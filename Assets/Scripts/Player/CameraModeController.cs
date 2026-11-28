@@ -57,6 +57,10 @@ namespace TheLastBell.Player
         private float currentBlend = 0f; // 0 = 1P, 1 = 3P/Orbit
         private float smoothedDistance;
         private float smoothedEyeY;
+        private Vector3 filteredEyeLocal;
+        private float interactionEyeBlend;
+        private bool eyeFilterReady;
+        private InteractionFocus interactionFocus;
         private bool hasSmoothedEyeY = false;
 
         // Serbest inceleme yörüngesi (karakter bakışından bağımsız)
@@ -167,6 +171,7 @@ namespace TheLastBell.Player
         {
             finaleEyePose = false;
             hasSmoothedEyeY = false;
+            eyeFilterReady = false;
         }
 
         public void StepCamera(float dt)
@@ -271,7 +276,19 @@ namespace TheLastBell.Player
                     smoothedEyeY = Mathf.Lerp(smoothedEyeY, stabilizedTargetY, 1f - Mathf.Exp(-eyeFollowSmooth * dt));
                 }
 
-                return new Vector3(rawEye.x, smoothedEyeY, rawEye.z);
+                Vector3 natural = new Vector3(rawEye.x, smoothedEyeY, rawEye.z);
+                Vector3 local = transform.InverseTransformPoint(natural);
+                if (interactionFocus == null) interactionFocus = GetComponent<InteractionFocus>();
+                bool focused = interactionFocus != null && interactionFocus.IsFocused;
+                float blend = 1f - Mathf.Exp(-dt * 9f);
+                interactionEyeBlend = Mathf.Lerp(interactionEyeBlend, focused ? 1f : 0f, blend);
+                if (!eyeFilterReady || interactionEyeBlend < 0.002f)
+                {
+                    filteredEyeLocal = local;
+                    eyeFilterReady = true;
+                }
+                else filteredEyeLocal = Vector3.Lerp(filteredEyeLocal, local, 1f - Mathf.Exp(-dt * 5f));
+                return Vector3.Lerp(natural, transform.TransformPoint(filteredEyeLocal), interactionEyeBlend);
             }
 
             return cameraPivot.position;

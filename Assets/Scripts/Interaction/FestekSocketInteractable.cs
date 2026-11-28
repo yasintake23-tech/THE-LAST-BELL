@@ -37,10 +37,8 @@ namespace TheLastBell.Interaction
         private static readonly int LensEmission = Shader.PropertyToID("_EmissionColor");
         private InteractionFocus focus;
         private ProtagonistAnimationController animation;
-        private Transform wrist;
         private GameObject rotationPanel;
-        private Vector3 itemToHandOffset;
-        private Quaternion itemToHandRotation;
+        [SerializeField] private FestekDockEndpoint dock;
         private float turn;
         private int notch;
         [SerializeField] private InteractionTarget approachProfile;
@@ -52,6 +50,7 @@ namespace TheLastBell.Interaction
         public bool AllowElevatorUse { get; set; }
         public event System.Action ElevatorLocked;
         public bool IsElevatorSocket => elevatorSocket;
+        public bool IsFacilitySocket => !elevatorSocket && dock == null;
         public FestekSocketState SocketState => socketState;
         public bool IsActivated => socketState == FestekSocketState.Activated;
         public FestekItem SeatedFestek => seatedFestek;
@@ -74,6 +73,8 @@ namespace TheLastBell.Interaction
             approachProfile.ConfigurePhysicalContact(2.16f, 0.56f, HandGripProfile.ForDevice(DeviceGripAction.ElectricalSeat));
         }
 
+        public void ConfigureDock(FestekDockEndpoint endpoint) => dock = endpoint;
+
         public void ConfigureMouth(Transform mouth) => socketMouth = mouth;
 
         public void ConfigureInventoryItem(InventoryItemDefinition definition) => inventoryItem = definition;
@@ -81,9 +82,10 @@ namespace TheLastBell.Interaction
         public InteractionFocus ActiveFocus => focus;
 
         private bool CanRemove => !elevatorSocket && IsActivated && seatedFestek != null && !removing && focus == null &&
-            powerManager != null && powerManager.IsPowerRestored;
+            (dock != null || (powerManager != null && powerManager.IsPowerRestored));
 
-        public string GetInteractionPrompt() => socketState == FestekSocketState.SeatedReadyToActivate
+        public string GetInteractionPrompt() => dock != null && socketState == FestekSocketState.Empty
+            ? dock.InsertPrompt : socketState == FestekSocketState.SeatedReadyToActivate
             ? "[E] - Feştek’i çevir" : socketState == FestekSocketState.Empty ? (elevatorSocket ? "[E] - Feştek’i kullan" : GetEmptyPrompt()) : CanRemove ? "[E] - Feştek’i çıkar" : "";
 
         private static string GetEmptyPrompt()
@@ -97,9 +99,9 @@ namespace TheLastBell.Interaction
         {
             if (statusLensRenderer == null) return;
             var player = ChapterObjectiveManager.Instance;
-            bool guiding = socketState == FestekSocketState.Empty && (elevatorSocket ? AllowElevatorUse :
+            bool guiding = socketState == FestekSocketState.Empty && (dock != null || (elevatorSocket ? AllowElevatorUse :
                 player != null && (player.CurrentState == ChapterObjectiveState.InsertFestek ||
-                 player.CurrentState == ChapterObjectiveState.LocateFestekSocket));
+                 player.CurrentState == ChapterObjectiveState.LocateFestekSocket)));
             if (lensProperties == null) lensProperties = new MaterialPropertyBlock();
             statusLensRenderer.GetPropertyBlock(lensProperties);
             float glow = guiding ? 0.17f + 0.12f * Mathf.Sin(Time.time * 2.8f) : 0f;
@@ -130,7 +132,7 @@ namespace TheLastBell.Interaction
                     interactor.ShowStatusMessage("Feştek’i çıkarmak için sol elin boş olmalı.");
                     return;
                 }
-                if (inventoryItem != null && BeginFocus(player, controller)) StartCoroutine(RemovePoweredDevice(player, inventory));
+                if ((inventoryItem != null || dock != null) && BeginFocus(player, controller)) StartCoroutine(RemovePoweredDevice(player, inventory));
                 return;
             }
 
@@ -148,11 +150,13 @@ namespace TheLastBell.Interaction
                 return;
             }
 
+            if (dock != null && !dock.Accepts(item))
+            {
+                dock.Reject(interactor);
+                return;
+            }
             if (!BeginFocus(player, controller)) return;
             carrier = player;
-            Transform hand = controller.LeftHandFestekSocket.parent;
-            itemToHandRotation = Quaternion.Inverse(item.transform.rotation) * hand.rotation;
-            itemToHandOffset = Quaternion.Inverse(item.transform.rotation) * (hand.position - item.transform.position);
             StartCoroutine(Insert(item, player));
         }
 
@@ -162,11 +166,6 @@ namespace TheLastBell.Interaction
             if (focus == null) return false;
             animation = controller;
             animation.IsPosingFestek = true;
-            if (wrist == null)
-            {
-                wrist = new GameObject("Festek_Left_Wrist_Target").transform;
-                wrist.SetParent(transform, false);
-            }
             return true;
         }
 
@@ -235,18 +234,21 @@ namespace TheLastBell.Interaction
             Play(socketInsertClip, 0.48f);
             for (float t = 0f; t < 0.45f; t += Time.deltaTime)
             {
-                device.localPosition = seatedPosition - Vector3.forward * (0.15f * Mathf.SmoothStep(0f, 1f, t / 0.45f));
+                device.localPosition = seatedPosition - insertionTransform.InverseTransformVector(insertionTransform.forward * 0.15f) * Mathf.SmoothStep(0f, 1f, t / 0.45f);
                 PoseHand(device.position, device.rotation);
                 yield return null;
             }
-            device.localPosition = seatedPosition - Vector3.forward * 0.15f;
+            device.localPosition = seatedPosition - insertionTransform.InverseTransformVector(insertionTransform.forward * 0.15f);
             PoseHand(device.position, device.rotation);
             yield return null;
+            FestekItem removed = seatedFestek;
+            Vector3 releasePosition = device.position;
+            Quaternion releaseRotation = device.rotation;
             if (TransferPoweredDevice(player, inventory))
             {
                 for (float t = 0f; t < 0.26f; t += Time.deltaTime)
                 {
-                    PoseHand(device.position, device.rotation, 1f - Mathf.Clamp01(t / 0.26f));
+                    PoseHand(releasePosition, releaseRotation, 1f - Mathf.Clamp01(t / 0.26f), removed);
                     yield return null;
                 }
             }
@@ -260,7 +262,7 @@ namespace TheLastBell.Interaction
                     PoseHand(device.position, device.rotation, 1f - blend);
                     yield return null;
                 }
-                SetTurn(RequiredTurn);
+                SetTurn(dock != null ? 0f : RequiredTurn);
                 player.GetComponent<PlayerInteractor>()?.ShowStatusMessage("Feştek sol ele geri alınamadı.");
             }
             removing = false;
@@ -269,17 +271,23 @@ namespace TheLastBell.Interaction
 
         private bool TransferPoweredDevice(GameObject player, PlayerInventory inventory)
         {
-            if (seatedFestek == null || inventory == null || inventoryItem == null || (inventory.EquippedItem != null && !inventory.IsEquipped(seatedFestek)))
+            if (seatedFestek == null || inventory == null || (inventoryItem == null && !inventory.IsEquipped(seatedFestek)) || (inventory.EquippedItem != null && !inventory.IsEquipped(seatedFestek)))
                 return false;
             if (!seatedFestek.AttachToLeftHand(player)) return false;
             if (!inventory.IsEquipped(seatedFestek) && !inventory.TryCollectEquipped(inventoryItem, seatedFestek))
             {
                 seatedFestek.SeatIntoSocket(insertionTransform, player, notify: false);
-                SetTurn(RequiredTurn);
+                SetTurn(dock != null ? 0f : RequiredTurn);
                 return false;
             }
             seatedFestek = null;
-            ChapterObjectiveManager.Instance?.NotifyFestekRemoved();
+            if (dock != null)
+            {
+                turn = 0f;
+                socketState = FestekSocketState.Empty;
+                dock.Disconnected();
+            }
+            else ChapterObjectiveManager.Instance?.NotifyFestekRemoved();
             return true;
         }
 
@@ -292,7 +300,7 @@ namespace TheLastBell.Interaction
         private IEnumerator Insert(FestekItem item, GameObject player)
         {
             socketState = FestekSocketState.Inserting;
-            ChapterObjectiveManager.Instance?.NotifyFestekInserting();
+            if (dock == null && !elevatorSocket) ChapterObjectiveManager.Instance?.NotifyFestekInserting();
             yield return ApproachSocket(player);
             if (!approachReached)
             {
@@ -333,26 +341,40 @@ namespace TheLastBell.Interaction
             insertionInProgress = null;
             Seat(item, player);
             Play(socketInsertClip, 0.85f);
-            OpenRotationPanel();
+            if (dock == null) OpenRotationPanel();
+            else
+            {
+                socketState = FestekSocketState.Activated;
+                dock.Connected(item);
+                for (float t = 0f; t < 0.33f; t += Time.deltaTime)
+                {
+                    PoseHand(part.position, part.rotation, 1f - Mathf.SmoothStep(0f, 1f, t / 0.33f));
+                    yield return null;
+                }
+                ReleaseFocus();
+            }
         }
 
         private void Seat(FestekItem item, GameObject player)
         {
             carrier = player;
             seatedFestek = item;
-            item.SeatIntoSocket(insertionTransform, player, notify: !elevatorSocket);
+            item.SeatIntoSocket(insertionTransform, player, notify: !elevatorSocket && dock == null);
             socketState = FestekSocketState.SeatedReadyToActivate;
         }
 
-        private void PoseHand(Vector3 itemPosition, Quaternion itemRotation, float weight = 1f)
+        private void PoseHand(Vector3 itemPosition, Quaternion itemRotation, float weight = 1f, FestekItem releasing = null)
         {
-            if (animation == null || wrist == null) return;
-            wrist.SetPositionAndRotation(itemPosition + itemRotation * itemToHandOffset, itemRotation * itemToHandRotation);
+            if (animation == null) return;
+            var item = releasing != null ? releasing : insertionInProgress != null ? insertionInProgress : seatedFestek;
+            if (item == null) return;
+            Transform part = item.transform;
+            Vector3 grip = item.GripPoint != null ? part.InverseTransformPoint(item.GripPoint.position) : Vector3.zero;
+            Vector3 center = itemPosition + itemRotation * Vector3.Scale(grip, part.lossyScale);
             DeviceGripAction action = removing || socketState == FestekSocketState.Withdrawing || IsActivated
                 ? DeviceGripAction.Withdraw : socketState == FestekSocketState.Activating ? DeviceGripAction.Turn :
                     elevatorSocket ? DeviceGripAction.ElevatorSeat : DeviceGripAction.ElectricalSeat;
-            animation.SetPhysicalWrist(PreferredInteractionHand.Left, wrist.position, wrist.rotation,
-                HandGripProfile.ForDevice(action), weight);
+            animation.PoseLeftHandForDevice(center, itemRotation, weight, HandGripProfile.ForDevice(action));
         }
 
         private void OpenRotationPanel()
@@ -526,7 +548,7 @@ namespace TheLastBell.Interaction
         private void OnDisable()
         {
             StopAllCoroutines();
-            if (removing && seatedFestek != null) SetTurn(RequiredTurn);
+            if (removing && seatedFestek != null) SetTurn(dock != null ? 0f : RequiredTurn);
             removing = false;
             if (socketState == FestekSocketState.Inserting)
             {

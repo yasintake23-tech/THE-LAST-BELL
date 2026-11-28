@@ -455,6 +455,34 @@ namespace TheLastBell.Player
             else ApplyGrip(leftCalibration, new HandGripProfile { pose = AuthoredGrip.Relaxed }, 0f, AuthoredGrip.Relaxed);
         }
 
+        private void SetStableElbowHint(AvatarIKHint hint, bool right, Vector3 wrist, Vector3 preferred, float weight)
+        {
+            Transform shoulder = animator.GetBoneTransform(right ? HumanBodyBones.RightUpperArm : HumanBodyBones.LeftUpperArm);
+            if (shoulder == null) return;
+            Transform actor = transform.root;
+            Vector3 outer = (right ? actor.right : -actor.right) - actor.up * 0.55f;
+            Vector3 axis = (wrist - shoulder.position).normalized;
+            Vector3 bend = ResolveArmBend(axis, outer, preferred - shoulder.position, -actor.up, actor.forward);
+            Vector3 midway = Vector3.Lerp(shoulder.position, wrist, 0.42f);
+            animator.SetIKHintPositionWeight(hint, weight);
+            animator.SetIKHintPosition(hint, midway + bend * 0.34f);
+        }
+
+        public static Vector3 ResolveArmBend(Vector3 axis, Vector3 outward, Vector3 preferred, Vector3 down, Vector3 forward)
+        {
+            Vector3 side = Vector3.ProjectOnPlane(outward, axis);
+            Vector3 downPlane = Vector3.ProjectOnPlane(down, axis);
+            Vector3 fallback = Vector3.ProjectOnPlane(forward, axis);
+            // The pole remains on the same side of the shoulder-wrist line when an authored hint crosses it.
+            Vector3 basis = side + downPlane * (1f - Mathf.Clamp01(side.sqrMagnitude * 3f)) * 0.40f;
+            if (basis.sqrMagnitude < 0.025f)
+                basis = Vector3.Lerp(fallback, basis, Mathf.Clamp01(basis.sqrMagnitude * 40f));
+            basis.Normalize();
+            Vector3 authored = Vector3.ProjectOnPlane(preferred, axis);
+            if (Vector3.Dot(authored, basis) < 0f) authored = Vector3.ProjectOnPlane(authored, basis);
+            return (basis * 0.65f + Vector3.ClampMagnitude(authored, 0.39f)).normalized;
+        }
+
         private void ApplyWrist(WristContact contact, bool right)
         {
             var goal = right ? AvatarIKGoal.RightHand : AvatarIKGoal.LeftHand;
@@ -465,8 +493,7 @@ namespace TheLastBell.Player
             animator.SetIKRotationWeight(goal, contact.weight);
             animator.SetIKPosition(goal, contact.position);
             animator.SetIKRotation(goal, contact.rotation);
-            animator.SetIKHintPositionWeight(elbow, contact.weight * 0.64f);
-            animator.SetIKHintPosition(elbow, transform.root.TransformPoint(hint));
+            SetStableElbowHint(elbow, right, contact.position, transform.root.TransformPoint(hint), contact.weight * 0.71f);
         }
 
         private void Update()
@@ -868,10 +895,9 @@ namespace TheLastBell.Player
                     animator.SetIKPositionWeight(AvatarIKGoal.RightHand, w);
                     animator.SetIKPosition(AvatarIKGoal.RightHand, rightHandIkTargetPos);
                     animator.SetIKRotationWeight(AvatarIKGoal.RightHand, flashlightEquipped ? w : w * 0.72f);
-                    animator.SetIKHintPositionWeight(AvatarIKHint.RightElbow, w * 0.75f);
                     var rightAnchor = transform.root;
-                    animator.SetIKHintPosition(AvatarIKHint.RightElbow,
-                        rightAnchor.TransformPoint(new Vector3(0.43f, animator.GetBool(HashIsCrouching) ? 0.77f : 1.02f, 0.14f)));
+                    SetStableElbowHint(AvatarIKHint.RightElbow, true, rightHandIkTargetPos,
+                        rightAnchor.TransformPoint(new Vector3(0.43f, animator.GetBool(HashIsCrouching) ? 0.77f : 1.02f, 0.14f)), w * 0.78f);
                     animator.SetIKRotation(AvatarIKGoal.RightHand, rightHandIkTargetRot);
                 }
             }
@@ -900,8 +926,8 @@ namespace TheLastBell.Player
                     float lookElevation = player != null ? player.DesiredLookDirection.y : 0f;
                     Vector3 carry = actor.TransformPoint(new Vector3(-0.28f, (crouched ? 0.97f : 1.43f) + lookElevation * 0.20f, 0.46f));
                     animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, 0.92f);
-                    animator.SetIKHintPositionWeight(AvatarIKHint.LeftElbow, 0.78f);
-                    animator.SetIKHintPosition(AvatarIKHint.LeftElbow, actor.TransformPoint(new Vector3(-0.43f, crouched ? 0.72f : 1.0f, 0.12f)));
+                    SetStableElbowHint(AvatarIKHint.LeftElbow, false, carry,
+                        actor.TransformPoint(new Vector3(-0.43f, crouched ? 0.72f : 1.0f, 0.12f)), 0.78f);
                     if (LeftHandFestekSocket != null)
                     {
                         Transform leftWrist = LeftHandFestekSocket.parent;

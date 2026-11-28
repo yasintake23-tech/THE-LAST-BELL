@@ -562,9 +562,14 @@ namespace TheLastBell.Player
                 float side = mount == animController.RightHandSocket ? -1f : 1f;
                 // Cylinder geometry defines forward. Cant the gripping palm inward, keeping the elbow on its own side.
                 Vector3 towardsChest = playerController.transform.right * side;
-                Vector3 vertical = Vector3.ProjectOnPlane(cameraUp * 0.70f + towardsChest * 0.46f, beam.normalized);
-                if (vertical.sqrMagnitude < 0.06f)
-                    vertical = Vector3.Cross(beam.normalized, playerController.transform.right);
+                Vector3 axis = beam.normalized;
+                Vector3 upright = Vector3.ProjectOnPlane(cameraUp, axis);
+                Vector3 inward = Vector3.ProjectOnPlane(towardsChest, axis);
+                if (upright.sqrMagnitude < 0.04f)
+                    upright = Vector3.ProjectOnPlane(playerController.transform.up, axis);
+                if (upright.sqrMagnitude < 0.04f) upright = inward;
+                // Independent forearm roll. The lateral bias cannot cancel the upright basis.
+                Vector3 vertical = upright.normalized + Vector3.ClampMagnitude(inward, 1f) * 0.32f;
                 facing = Quaternion.LookRotation(beam, vertical) * Quaternion.Inverse(wristToOptics);
                 Vector3 correction = target - (grip + facing * gripToLens);
                 if (Vector3.Dot(correction, cameraForward) >= 0.10f) beam = correction;

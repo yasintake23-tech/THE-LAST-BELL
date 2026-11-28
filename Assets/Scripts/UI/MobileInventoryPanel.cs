@@ -1,3 +1,4 @@
+using TheLastBell.Interaction;
 using TheLastBell.Gameplay;
 using TheLastBell.Player;
 using UnityEngine;
@@ -136,16 +137,20 @@ namespace TheLastBell.UI
             var item = count > 0 ? inventory.PhysicalItems[selectedIndex] : null;
             toggleLabel.text = PocketObjective ? "Cebe koy" : menuOpen ? "Kapat" : "Envanter";
             itemName.text = item != null ? item.Definition.DisplayName : "Envanter boş";
-            description.text = item != null ? item.Definition.Description : "";
-            bool inHand = item != null && item == inventory.EquippedItem;
-            equippedState.text = item == null ? "" : inHand ? "ELDE" : "CEPTE";
+            description.text = item?.Instance is FestekItem festek
+                ? "Erişim cihazı\nGüvenlik seviyesi: " + festek.SecurityLevel
+                : item != null ? item.Definition.Description : "";
+            bool docked = item?.Instance is FestekItem installed && installed.CurrentState == FestekItemState.SeatedInSocket;
+            bool inHand = item != null && item == inventory.EquippedItem && !docked;
+            equippedState.text = item == null ? "" : docked ? "YUVADA" : inHand ? "ELDE" : "CEPTE";
             equippedState.color = inHand ? new Color(0.90f, 0.72f, 0.47f) : new Color(0.67f, 0.72f, 0.67f);
             itemCount.text = count > 1 ? $"{selectedIndex + 1} / {count}" : "";
             icon.sprite = item != null ? item.Definition.Icon : null;
             icon.enabled = icon.sprite != null;
             equip.gameObject.SetActive(item != null);
             equip.interactable = !inventory.IsTransferring;
-            equipLabel.text = item != null && item == inventory.EquippedItem ? "Cebe koy" : "Eline al";
+            equipLabel.text = docked ? "Yuvada" : inHand ? "Cebe koy" : "Eline al";
+            if (docked) equip.interactable = false;
             previous.SetActive(count > 1);
             next.SetActive(count > 1);
         }

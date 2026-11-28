@@ -1400,12 +1400,14 @@ namespace TheLastBell.Editor
                 new Vector3(-4.5f, 0f, 5.5f), new Vector3(-7.5f, 0f, 5.5f),
                 new Vector3(-4.5f, 0f, 7.5f), new Vector3(-7.5f, 0f, 7.5f)
             };
+            Transform firstStudentDesk = null;
             for (int i = 0; i < c101Desks.Length; i++)
             {
                 Vector3 dp = c101Desks[i];
                 var d = InstantiateFbx("Assets/Environment/External/Models/SchoolDesk_01/SchoolDesk_01.fbx",
                     $"C101_RealDesk_{i}", parent, dp, Quaternion.Euler(0f, 180f, 0f), Vector3.one, isStatic: true);
                 AssignPolyHavenMats(d, mats["SchoolDesk_01"], null);
+                if (i == 0) firstStudentDesk = d.transform;
 
                 float chairYaw = (i == 1) ? 162f : 180f;
                 Vector3 chairOff = (i == 1) ? new Vector3(0.14f, 0f, 0.78f) : new Vector3(0f, 0f, 0.70f);
@@ -1418,10 +1420,12 @@ namespace TheLastBell.Editor
             var binder1 = InstantiateFbx("Assets/Environment/External/Models/binder_notebook/binder_notebook.fbx",
                 "C101_StudentNotebook", parent, new Vector3(-4.45f, 0.76f, 5.48f), Quaternion.Euler(0f, 24f, 0f), Vector3.one, isStatic: true);
             AssignPolyHavenMats(binder1, mats["binder_notebook"], null);
+            if (firstStudentDesk != null) SetPropOnFurniture(binder1.transform, firstStudentDesk);
 
             var clip1 = InstantiateFbx("Assets/Environment/External/Models/clipboard/clipboard.fbx",
                 "C101_AttendanceClipboard", parent, new Vector3(-5.75f, 0.79f, 3.72f), Quaternion.Euler(0f, -32f, 0f), Vector3.one, isStatic: true);
             AssignPolyHavenMats(clip1, mats["clipboard"], null);
+            SetPropOnFurniture(clip1.transform, tDesk101.transform);
 
             PlaceRadiator("C101_WindowRadiator", parent, new Vector3(-9.72f, 0f, 6.2f), 90f, mats["RustedMetal"]);
             AddCeilingFluorescent("C101_Fluorescent", parent, new Vector3(-6.0f, 3.46f, 6.0f), 90f, mats, poweredFixtures, false, 0.85f);
@@ -1444,6 +1448,14 @@ namespace TheLastBell.Editor
             var box103 = InstantiateFbx("Assets/Environment/External/Models/cardboard_box_01/cardboard_box_01.fbx",
                 "C103_ArchiveBox", parent, new Vector3(5.4f, 0f, 13.2f), Quaternion.Euler(0f, 38f, 0f), Vector3.one * 1.15f, isStatic: true);
             AssignPolyHavenMats(box103, mats["cardboard_box_01"], null);
+        }
+
+        private static void SetPropOnFurniture(Transform prop, Transform furniture)
+        {
+            var bounds = BoundsIn(furniture);
+            float surface = furniture.TransformPoint(new Vector3(0f, bounds.max.y, 0f)).y;
+            float bottom = prop.TransformPoint(new Vector3(0f, BoundsIn(prop).min.y, 0f)).y;
+            prop.position += Vector3.up * (surface - bottom + 0.002f);
         }
 
         private static void BuildPuzzleRoomAndPowerChain(
@@ -1958,6 +1970,7 @@ namespace TheLastBell.Editor
             "weed_plant_02" => 2.1253f,
             "wooden_bookshelf_worn" => 2.0634f,
             "metal_office_desk" => 2.0000f,
+            "Security_Console" => 0.922f,
             "fern_02" => 1.9725f,
             "metal_trash_can" => 1.8469f,
             "WoodenTable_01" => 1.7996f,

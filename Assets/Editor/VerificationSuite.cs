@@ -969,7 +969,7 @@ namespace TheLastBell.Editor
             var festek = UnityEngine.Object.FindAnyObjectByType<FestekItem>(FindObjectsInactive.Include);
             // The facility panel and elevator use the same component, but only the facility socket restores power.
             var facilitySockets = UnityEngine.Object.FindObjectsByType<FestekSocketInteractable>(FindObjectsInactive.Include)
-                .Where(candidate => !candidate.IsElevatorSocket).ToArray();
+                .Where(candidate => candidate.IsFacilitySocket).ToArray();
             if (facilitySockets.Length != 1)
             {
                 failures.Add($"Expected exactly one facility Feştek socket, found {facilitySockets.Length}.");
@@ -1373,6 +1373,7 @@ namespace TheLastBell.Editor
                 failures.Add("CRT and elevator progression gates, threshold or awakening room are incorrectly configured.");
             if (socket == null || blocker == null || finale.Awakening == null || finale.DraggingStart == null) return;
             VerifySocketAxis(socket, failures);
+            VerifyChapterTwoSecurity(finale, failures);
             var lockedDoors = UnityEngine.Object.FindObjectsByType<DoorInteractable>(FindObjectsInactive.Include);
             foreach (string id in new[] { "ClassroomDoor_Stairs_Locked", "ClassroomDoor_Awakening_Locked" })
             {
@@ -1458,6 +1459,65 @@ namespace TheLastBell.Editor
             }
             if (failures.Count == before)
                 log.AppendLine("  Finale structure, elevator traversal clearance, powered rotation and quest item continuity OK (EditMode).");
+        }
+
+        private static void VerifyChapterTwoSecurity(ChapterFinale finale, List<string> failures)
+        {
+            var room = finale.Awakening.parent;
+            var terminal = finale.SecurityTerminal;
+            var door = room.GetComponentInChildren<SecurityAccessDoor>(true);
+            var docks = room.GetComponentsInChildren<FestekSocketInteractable>(true);
+            if (terminal == null || !terminal.transform.IsChildOf(room) || terminal.IsUsable || door == null ||
+                door.RequiredLevel != 1 || door.IsOpen || door.NarrativeLocked || docks.Length != 2 ||
+                room.GetComponentInChildren<FestekItem>(true) != null)
+                failures.Add("The awakening room needs a disconnected terminal, two physical sockets and one separate locked Level 1 door.");
+            foreach (var dock in docks) VerifySocketAxis(dock, failures);
+
+            if (SecurityAccessDoor.GrantsAccess(0, 1, false) ||
+                !SecurityAccessDoor.GrantsAccess(1, 1, false) ||
+                !SecurityAccessDoor.GrantsAccess(3, 2, false) ||
+                SecurityAccessDoor.GrantsAccess(3, 1, true))
+                failures.Add("Security clearance or narrative lock rules returned an invalid result.");
+
+            int generated = 0;
+            var memory = new SecurityMemorySequence(() => generated++ % 4);
+            for (int round = 1; round <= SecurityMemorySequence.TotalRounds; round++)
+            {
+                memory.BeginDemonstration();
+                if (memory.Round != round || memory.Count != round || generated != round ||
+                    memory.Submit(0) != SecurityMemorySequence.Result.Ignored)
+                    failures.Add("The next memory round must extend the sequence exactly once and block input during demonstration.");
+                memory.EnableInput();
+                if (memory.Submit(1) != SecurityMemorySequence.Result.Retry || memory.CompletedRounds != round - 1)
+                    failures.Add("A wrong entry lost a completed round.");
+                memory.Pause();
+                memory.BeginDemonstration();
+                memory.EnableInput();
+                for (int i = 0; i < round; i++)
+                {
+                    var expected = i + 1 < round ? SecurityMemorySequence.Result.Correct :
+                        round == SecurityMemorySequence.TotalRounds ? SecurityMemorySequence.Result.Authorized :
+                        SecurityMemorySequence.Result.RoundComplete;
+                    if (memory[i] != i % 4 || memory.Submit(i % 4) != expected)
+                        failures.Add($"Memory round {round} failed at color {i + 1} after replay.");
+                }
+            }
+            memory.EnableInput();
+            if (!memory.Complete || memory.Submit(0) != SecurityMemorySequence.Result.Ignored)
+                failures.Add("Completed security upgrade accepted a repeated upgrade request.");
+
+            // A perpendicular, ipsilateral elbow pole stays usable even as the authored hint crosses the axis.
+            foreach (float sign in new[] { -1f, 1f })
+            foreach (float pitch in new[] { -80f, -20f, 0f, 20f, 80f })
+            {
+                Vector3 axis = Quaternion.Euler(pitch, sign * 35f, 0f) * Vector3.forward;
+                Vector3 side = Vector3.right * sign + Vector3.down * 0.55f;
+                Vector3 a = ProtagonistAnimationController.ResolveArmBend(axis, side, Vector3.right * -2f, Vector3.down, Vector3.forward);
+                Vector3 b = ProtagonistAnimationController.ResolveArmBend(axis, side, Vector3.right * 2f, Vector3.down, Vector3.forward);
+                if (a.sqrMagnitude < 0.9f || b.sqrMagnitude < 0.9f || Vector3.Dot(a, b) <= 0f ||
+                    Mathf.Abs(Vector3.Dot(a, axis)) > 0.015f || Mathf.Abs(Vector3.Dot(b, axis)) > 0.015f)
+                    failures.Add("An authored hint crossing the arm axis made the pole invalid or flip.");
+            }
         }
 
         private static void VerifySocketAxis(FestekSocketInteractable socket, List<string> failures)

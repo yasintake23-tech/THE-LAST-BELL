@@ -72,10 +72,11 @@ namespace TheLastBell.Editor
         {
             foreach (string obsolete in new[] { "C101_Door_Ajar", "C103_Door_Fallen", "Lounge_Door_Ajar" })
                 GameObject.Find(obsolete)?.SetActive(false);
-            var desk = GameObject.Find("C102_Barricade_Desk1");
-            if (desk != null) desk.transform.position = new Vector3(-4.2f, desk.transform.position.y, 11.7f);
-            var desk2 = GameObject.Find("C102_Barricade_Desk2");
-            if (desk2 != null) desk2.transform.position = new Vector3(-4.9f, desk2.transform.position.y, 15.65f);
+            // These loose objects in the base scene are one-piece proxy cubes. The production classrooms
+            // already have modeled furniture, and the old proxy colliders no longer represent it.
+            foreach (string proxy in new[] { "C101_Desk_Toppled", "C102_Barricade_Desk1", "C102_Barricade_Desk2",
+                "C103_Toppled_1", "C103_Toppled_2" })
+                DisableObjectCompletely(proxy);
 
             CreateClassroomDoor("C101", -2f, 6.25f, mats["PaintedWood"], mats, parent);
             CreateClassroomDoor("C102", -2f, 14.25f, mats["DarkWood"], mats, parent);
@@ -127,7 +128,7 @@ namespace TheLastBell.Editor
                     new Vector3(0.145f, 0.029f, 0.026f), mats["RustedMetal"]);
                 GameObjectUtility.SetStaticEditorFlags(bar, 0);
                 var contact = CreateGroup(side < 0 ? "Door_Handle_Target" : "Door_Handle_Opposite", hinge).transform;
-                contact.localPosition = lever.localPosition + new Vector3(-0.062f, 0f, side * 0.032f);
+                contact.localPosition = hinge.InverseTransformPoint(bar.GetComponent<Renderer>().bounds.center);
                 contact.localRotation = Quaternion.Euler(0f, side < 0 ? 180f : 0f, 0f);
             }
 

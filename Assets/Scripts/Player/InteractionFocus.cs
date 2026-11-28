@@ -95,6 +95,9 @@ namespace TheLastBell.Player
             Vector3 point = subject.position;
             if (composeContact)
             {
+                // Use the standing eye reference instead of feeding a moving, animated camera back into its own aim.
+                eye = transform.position + Vector3.up * (movement.IsCrouching ? 1.06f : 1.62f) +
+                    transform.forward * 0.10f;
                 // Include the wrist and the bar in the frame as the hinge or lever moves.
                 Vector3 towardsEye = Vector3.ProjectOnPlane(eye - point, Vector3.up).normalized;
                 point += towardsEye * 0.065f - Vector3.up * 0.035f;

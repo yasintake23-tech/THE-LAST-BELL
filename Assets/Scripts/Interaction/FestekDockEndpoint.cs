@@ -1,0 +1,41 @@
+using UnityEngine;
+using TheLastBell.Player;
+
+namespace TheLastBell.Interaction
+{
+    // A dock can authorize a mechanism or serve as a connection point without changing the item.
+    public sealed class FestekDockEndpoint : MonoBehaviour
+    {
+        [SerializeField] private FestekSocketInteractable socket;
+        [SerializeField] private SecurityAccessDoor door;
+        [SerializeField] private AudioSource speaker;
+        [SerializeField] private string insertPrompt;
+        public FestekItem Item => socket != null ? socket.SeatedFestek : null;
+        public string InsertPrompt => insertPrompt;
+
+        public void Configure(FestekSocketInteractable body, AudioSource source, string prompt, SecurityAccessDoor access = null)
+        {
+            socket = body;
+            door = access;
+            speaker = source;
+            insertPrompt = prompt;
+            body.ConfigureDock(this);
+        }
+
+        public bool Accepts(FestekItem item) => item != null && (door == null || door.Accepts(item));
+
+        public void Connected(FestekItem item)
+        {
+            SecurityTerminalAudio.Play(speaker, SecurityTerminalAudio.Cue.Connect);
+            if (door != null) door.Authorize(item);
+        }
+
+        public void Reject(PlayerInteractor interactor)
+        {
+            SecurityTerminalAudio.Play(speaker, SecurityTerminalAudio.Cue.Reject);
+            interactor.ShowStatusMessage(door != null && door.NarrativeLocked ? "Kapı kilitli." : "Yetersiz güvenlik seviyesi.");
+        }
+
+        public void Disconnected() => SecurityTerminalAudio.Play(speaker, SecurityTerminalAudio.Cue.Select);
+    }
+}

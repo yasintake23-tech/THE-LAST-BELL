@@ -53,3 +53,15 @@ The elevator now uses the recorded-source mixes below. These are 32 kHz mono edi
 | `Gas_Opacity.png` | Original procedural density texture authored for the project. The Android texture keeps the RGBA channel intact and the Built-in particle shader adds a transparent radial guard and camera fade. |
 
 [Blender contact sheet](Docs/FinalInteractionBlenderReview.jpg) shows the revised grip library and three original locomotion clip frames remapped to the protagonist rig. It is an offline reference for geometry and posing.
+
+## Chapter II security station
+
+| Asset | Source and use |
+|---|---|
+| Security console and keyboard | Original beveled Blender model for THE LAST BELL, exported as `Assets/Environment/Original/Terminal/Security_Console.fbx`. The screen is a physical world-space display. The enclosure, keys and fasteners use existing project materials. |
+| Digital Feştek | Original projection rendered in Blender from the project's existing `Festek_Device.fbx`. The screen uses this projection while the same physical inventory item stays docked. |
+| Workbench | [Metal Office Desk by Poly Haven](https://polyhaven.com/a/metal_office_desk), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Existing model and PBR maps, resized and placed in the awakening room. |
+| Dock hardware and Level 1 door | Project-original Feştek socket and elevator steel leaf meshes, with a new frame, cabling, controller and short enclosed threshold. |
+| Terminal sound and colored notes | Original additive synthesis for this project. Four distinct harmonic voicings, menu feedback, scanning, authorization and rejection cues. The station and mechanism also reuse the documented CC0 room tone, socket contact, latch and door recordings from Chapter I. |
+
+[Blender workstation previews](Docs/ChapterTwoTerminalBlender.jpg) show the actual console and desk models. The interactive screen, gameplay camera and lighting are evaluated separately in Unity.

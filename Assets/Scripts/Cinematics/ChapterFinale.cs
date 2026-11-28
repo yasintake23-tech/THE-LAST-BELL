@@ -22,6 +22,7 @@ namespace TheLastBell.Cinematics
         [SerializeField] private DialogueLine[] lines;
         [SerializeField] private FirstPersonController player;
         [SerializeField] private FestekSocketInteractable socket;
+        [SerializeField] private FestekSecurityTerminal securityTerminal;
         [SerializeField] private Transform elevatorThreshold, leftDoor, rightDoor;
         [SerializeField] private Collider thresholdBlocker;
         [SerializeField] private ParticleSystem gas;
@@ -56,6 +57,7 @@ namespace TheLastBell.Cinematics
         public Transform ElevatorThreshold => elevatorThreshold;
         public FestekSocketInteractable ElevatorSocket => socket;
         public Transform Awakening => awakening;
+        public FestekSecurityTerminal SecurityTerminal => securityTerminal;
         public Transform DraggingStart => dragStart;
         public bool AssetsReady => lines != null && lines.Length == 4 && System.Array.TrueForAll(lines, line => line != null && line.clip != null) &&
             fallClip != null && getUpClip != null && eyelidShader != null && gas != null && thresholdBlocker != null &&
@@ -63,6 +65,8 @@ namespace TheLastBell.Cinematics
             cabinPractical != null && emergencyLight != null && alarmSource != null && alarm != null &&
             slam != null && lockingBolt != null && malfunction != null && hiss != null && distress != null &&
             torchImpact != null && collapse != null;
+
+        public void ConfigureSecurityTerminal(FestekSecurityTerminal terminal) => securityTerminal = terminal;
 
         public void ConfigureAtmosphere(GameObject corridor, Light practical, Light emergency, AudioSource source, AudioClip clip, AudioClip bolt, AudioClip motorFault)
         {
@@ -300,7 +304,7 @@ namespace TheLastBell.Cinematics
                 float breath = (Mathf.PerlinNoise(t * (1.8f + knees * 1.2f), 1.7f) - 0.5f) * (0.04f + 0.22f * knees);
                 animation?.SetLowReach(Mathf.Clamp01(knees * 0.55f + breath));
                 float glance = Mathf.Sin(Mathf.Clamp01(t / 3.4f) * Mathf.PI) * 15f;
-                float sway = (Mathf.PerlinNoise(t * 1.32f, 6.6f) - 0.5f) * 11f;
+                float sway = (Mathf.PerlinNoise(t * 0.89f, 6.6f) - 0.5f) * 5.4f;
                 SetEyeCamera(Quaternion.Euler(Mathf.Lerp(startingPitch, 12f, knees) - glance * 0.43f + sway * knees,
                     doorYaw - glance + sway * knees, sway * knees * 0.8f), 0f);
                 SetEyes(1f - knees * 0.23f);
@@ -413,6 +417,7 @@ namespace TheLastBell.Cinematics
             yield return null;
             ReleaseActor();
             phase = Phase.ChapterTwo;
+            securityTerminal?.BeginChapter(player.gameObject);
         }
 
         private static float Peek(float time, float start, float end, float strength)

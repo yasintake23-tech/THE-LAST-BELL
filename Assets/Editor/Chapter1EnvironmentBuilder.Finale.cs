@@ -143,7 +143,7 @@ namespace TheLastBell.Editor
 
             var gas = BuildElevatorGas(threshold);
             var dragging = BuildDraggingCorridor(mats, root, out Transform dragStart);
-            var room = BuildAwakeningArea(mats, root, out Transform awakening);
+            var room = BuildAwakeningArea(mats, root, objectives, out Transform awakening, out var terminal);
             var cabin = CreateAudioEmitter(threshold, "Lift_Cabin_Audio", new Vector3(0f, 1.35f, 1.28f), 1.7f, 9f, "Environment");
             var body = CreateAudioEmitter(actor, "Finale_Body_Audio", new Vector3(0f, 0.8f, 0f), 1.0f, 7f, "Interactions");
             var music = CreateAudioEmitter(root, "Finale_Descent_Score", Vector3.zero, 1f, 1f, "Music");
@@ -167,6 +167,7 @@ namespace TheLastBell.Editor
                     FinaleAudio("Finale/Cab_Torch_Impact"), FinaleAudio("Finale/Cab_Body_Landing"), FinaleAudio("Finale/Shaft_Recorded_Descent"),
                     FinaleAudio("Finale/Shaft_Orchestral_Tension"), FinaleAudio("Finale/Drag_Textile_Concrete"), FinaleAudio("Amb_Interior_RoomTone")
                 });
+            director.ConfigureSecurityTerminal(terminal);
             director.ConfigureAtmosphere(dragging, practical, emergency, alarmEmitter, FinaleAudio("Finale/Cab_Recorded_Warning"),
                 FinaleAudio("Finale/Cab_Lock_Bolt"), FinaleAudio("Finale/Cab_Motor_Fault"));
             if (!director.AssetsReady)
@@ -380,7 +381,8 @@ namespace TheLastBell.Editor
             return room;
         }
 
-        private static GameObject BuildAwakeningArea(Dictionary<string, Material> mats, Transform parent, out Transform awakening)
+        private static GameObject BuildAwakeningArea(Dictionary<string, Material> mats, Transform parent,
+            ChapterObjectiveManager objectives, out Transform awakening, out FestekSecurityTerminal terminal)
         {
             var room = CreateGroup("Chapter2_Awakening_Only", parent);
             room.transform.position = new Vector3(25f, -24f, 69f);
@@ -394,8 +396,7 @@ namespace TheLastBell.Editor
                 BuildDetail("Worn_Skirting", r, new Vector3(side * 1.99f, 0.11f, 0f),
                     new Vector3(0.055f, 0.18f, 5.25f), mats["DarkWood"]);
             }
-            BuildDetail("Closed_Front_Wall", r, new Vector3(0f, 1.36f, -2.61f),
-                new Vector3(4.4f, 2.74f, 0.24f), mats["Concrete"], true);
+            terminal = BuildSecurityStation(mats, r, objectives);
             var doorBasis = CreateGroup("Awakening_Door_Wall", r).transform;
             doorBasis.localRotation = Quaternion.Euler(0f, -90f, 0f);
             BuildLockedArch("Awakening_Locked", 2.58f, 0f, mats["PaintedWood"], mats, doorBasis, 4.4f);

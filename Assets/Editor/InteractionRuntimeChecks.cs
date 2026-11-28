@@ -83,7 +83,7 @@ namespace TheLastBell.Editor
             var lever = UnityEngine.Object.FindAnyObjectByType<ElectricalPanelInteractable>();
             var item = UnityEngine.Object.FindAnyObjectByType<FestekItem>();
             var facility = UnityEngine.Object.FindAnyObjectByType<FacilityPowerManager>();
-            var socket = UnityEngine.Object.FindObjectsByType<FestekSocketInteractable>(FindObjectsInactive.Include).Single(s => !s.IsElevatorSocket);
+            var socket = UnityEngine.Object.FindObjectsByType<FestekSocketInteractable>(FindObjectsInactive.Include).Single(s => s.IsFacilitySocket);
 
             var animation = player.GetComponentInChildren<ProtagonistAnimationController>(true);
             if (!crouching) yield return VerifyRenderedFlashlight(player);
@@ -156,6 +156,146 @@ namespace TheLastBell.Editor
             yield return Until(() => item.CurrentState == FestekItemState.Stored && player.AllowMovement, 5f, "Pocket storage");
             Require(ChapterObjectiveManager.Instance.IsMilestoneComplete, "Television objective remained locked.");
             Debug.Log($"[InteractionRuntimeChecks] Electrical chain passed. Crouch={crouching}, pickup turn={totalTurn:F1}°.");
+            if (!crouching) yield return VerifySecurityStation(player, input, inventory, item);
+        }
+
+        private static IEnumerator VerifySecurityStation(FirstPersonController player, PlayerInteractor input, PlayerInventory inventory, FestekItem item)
+        {
+            // Isolate Chapter II input after exercising Chapter I up to television unlock.
+            var finale = UnityEngine.Object.FindAnyObjectByType<ChapterFinale>();
+            var room = finale.Awakening.parent;
+            room.gameObject.SetActive(true);
+            var terminal = finale.SecurityTerminal;
+            var door = room.GetComponentInChildren<SecurityAccessDoor>();
+            var stationSocket = room.Find("Workbench_Feştek_Dock").GetComponent<FestekSocketInteractable>();
+            var doorSocket = room.Find("Level_1_Authorization_Socket").GetComponent<FestekSocketInteractable>();
+            PlaceFixture(player, finale.Awakening.position, finale.Awakening.forward);
+            terminal.BeginChapter(player.gameObject);
+            Click(GameObject.Find("Inventory_Open"));
+            yield return Until(() => GameObject.Find("Toggle_Equipment")?.GetComponent<Button>()?.IsInteractable() == true,
+                2f, "Inventory selection");
+            Click(GameObject.Find("Toggle_Equipment"));
+            yield return Until(() => inventory.IsEquipped(item) && player.AllowMovement, 4f, "Feştek equipment");
+
+            PlaceBefore(player, doorSocket);
+            yield return TapWhenOffered(input, doorSocket);
+            Require(!door.Authorized && doorSocket.SeatedFestek == null && inventory.IsEquipped(item),
+                "An unupgraded Feştek opened the Level 1 door.");
+
+            PlaceBefore(player, stationSocket);
+            yield return TapWhenOffered(input, stationSocket);
+            yield return Until(() => terminal.IsUsable && player.AllowMovement, 8f, "Physical terminal docking");
+            Require(ReferenceEquals(stationSocket.SeatedFestek, item), "Docking did not retain the original Feştek.");
+
+            PlaceBefore(player, terminal);
+            yield return TapWhenOffered(input, terminal);
+            yield return Until(() => GameObject.Find("Onayla") != null, 6f, "Terminal controls");
+            PressTerminal("Onayla");
+            Require(ScreenSays(terminal, "İbrahim Arslan"), "Information menu omitted the device record.");
+            PressTerminal("Onayla");
+            PressTerminal("Aşağı");
+            PressTerminal("Onayla");
+            yield return Until(() => ScreenSays(terminal, "FEŞTEK SAĞLAM!") && ScreenSays(terminal, "100%"),
+                7f, "Live integrity diagnostic");
+            PressTerminal("Onayla");
+            PressTerminal("Yukarı");
+            PressTerminal("Onayla");
+            Require(ScreenSays(terminal, "erişim yetkisi yok"), "Security menu indicated Level 1 access too early.");
+            PressTerminal("Onayla");
+            PressTerminal("Aşağı");
+            PressTerminal("Aşağı");
+            PressTerminal("Onayla");
+
+            for (int round = 1; round <= SecurityMemorySequence.TotalRounds; round++)
+            {
+                if (round == 2)
+                {
+                    PressTerminal("Terminal_Exit");
+                    yield return Until(() => !terminal.IsOpen && player.AllowMovement, 2f, "Exit during demonstration");
+                    Require(terminal.CompletedRounds == 1, "Exit discarded a completed round.");
+                    yield return TapWhenOffered(input, terminal);
+                    yield return Until(() => GameObject.Find("Onayla") != null, 6f, "Resume terminal");
+                }
+                var observed = new List<int>();
+                yield return ObserveColors(terminal, round, observed);
+                int selected = 0;
+                if (round == 1)
+                {
+                    SelectColor(ref selected, (observed[0] + 1) % 4);
+                    PressTerminal("Onayla");
+                    yield return Until(() => ScreenSays(terminal, "Hatalı sıra."), 2f, "Incorrect color feedback");
+                    Require(terminal.CompletedRounds == 0, "Incorrect color advanced the round.");
+                    observed.Clear();
+                    yield return ObserveColors(terminal, 1, observed);
+                    selected = 0;
+                }
+                foreach (int color in observed)
+                {
+                    SelectColor(ref selected, color);
+                    PressTerminal("Onayla");
+                    yield return new WaitForSecondsRealtime(0.62f);
+                }
+
+                int completed = round;
+                yield return Until(() => terminal.CompletedRounds == completed, 2f, $"Memory round {round}");
+            }
+
+            yield return Until(() => !terminal.IsOpen && player.AllowMovement && item.SecurityLevel == 1, 6f, "Level 1 completion");
+            PlaceBefore(player, stationSocket);
+            yield return TapWhenOffered(input, stationSocket);
+            yield return Until(() => !terminal.IsUsable && player.AllowMovement && item.CurrentState == FestekItemState.HeldInLeftHand,
+                7f, "Retrieve upgraded device");
+            PlaceBefore(player, doorSocket);
+            yield return TapWhenOffered(input, doorSocket);
+            yield return Until(() => door.IsOpen && player.AllowMovement, 8f, "Authorize and open Level 1 door");
+            yield return TapWhenOffered(input, doorSocket);
+            yield return Until(() => doorSocket.SeatedFestek == null && player.AllowMovement, 7f, "Retrieve after authorization");
+            Require(door.IsOpen && item.SecurityLevel == 1 && inventory.PhysicalItems.Count == 1 &&
+                ReferenceEquals(inventory.EquippedItem?.Definition, inventory.PhysicalItems[0].Definition) &&
+                inventory.IsEquipped(item), "Authorization changed ownership, clearance or item identity.");
+            Debug.Log("[InteractionRuntimeChecks] Level 1 station passed via world interactions and mobile controls.");
+        }
+
+        private static IEnumerator ObserveColors(FestekSecurityTerminal terminal, int round, List<int> colors)
+        {
+            string[] labels = { "MAVİ", "SARI", "KIRMIZI", "YEŞİL" };
+            yield return Until(() => ScreenSays(terminal, $"Tur {round}/11") &&
+                ScreenSays(terminal, "GÖSTERİM"), 9f, "Memory demonstration");
+            var indicator = terminal.GetComponentsInChildren<Text>(true).Single(text => text.transform.parent.name == "Current color");
+            for (int i = 0; i < round; i++)
+            {
+                yield return Until(() => Array.Exists(labels, label => indicator.text.EndsWith(label, StringComparison.Ordinal)),
+                    2f, "Display a color");
+                colors.Add(Array.FindIndex(labels, label => indicator.text.EndsWith(label, StringComparison.Ordinal)));
+                yield return Until(() => indicator.text == "—", 2f, "Clear demonstrated color");
+            }
+            yield return Until(() => ScreenSays(terminal, "SIRA SENDE"), 2f, "Accept player colors");
+        }
+
+        private static void SelectColor(ref int selected, int color)
+        {
+            while (selected != color)
+            {
+                PressTerminal("Sağ");
+                selected = (selected + 1) % 5;
+            }
+        }
+
+        private static bool ScreenSays(FestekSecurityTerminal terminal, string value) =>
+            terminal.GetComponentsInChildren<Text>().Any(label => label.text.IndexOf(value, StringComparison.Ordinal) >= 0);
+
+        private static void PressTerminal(string name)
+        {
+            var button = GameObject.Find(name);
+            Require(button != null && button.GetComponent<Button>()?.IsInteractable() == true, "Missing terminal control " + name);
+            Click(button);
+        }
+
+        private static void PlaceBefore(FirstPersonController player, Component target)
+        {
+            var pose = target.GetComponent<InteractionTarget>();
+            var stand = pose.StandAnchor.position;
+            PlaceFixture(player, stand, pose.HandTarget.position - stand);
         }
 
         private static IEnumerator VerifyRenderedFlashlight(FirstPersonController player)

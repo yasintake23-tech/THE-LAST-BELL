@@ -56,6 +56,9 @@ namespace TheLastBell.Interaction
 
         public FestekItemState CurrentState => currentState;
         public Transform GripPoint => gripPoint;
+        [SerializeField, Min(0)] private int securityLevel;
+        public int SecurityLevel => securityLevel;
+        public void GrantSecurityLevel(int level) => securityLevel = Mathf.Max(securityLevel, level);
         public Transform InsertionAlignPoint => insertionAlignPoint;
         public Transform TipReference => tipReference;
         public Quaternion SocketLocalRotation
