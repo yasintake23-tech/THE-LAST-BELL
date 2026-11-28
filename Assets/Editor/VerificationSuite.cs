@@ -82,9 +82,13 @@ namespace TheLastBell.Editor
             return true;
         }
 
+        private static Canvas FindGameplayHudCanvas() =>
+            UnityEngine.Object.FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                .FirstOrDefault(candidate => candidate.gameObject.name == "Gameplay_HUD_Canvas");
+
         private static void VerifyLayoutAcrossResolutions(StringBuilder sb, List<string> failures)
         {
-            var canvas = UnityEngine.Object.FindAnyObjectByType<Canvas>(FindObjectsInactive.Include);
+            var canvas = FindGameplayHudCanvas();
             var scaler = canvas != null ? canvas.GetComponent<CanvasScaler>() : null;
             var mcUI = UnityEngine.Object.FindAnyObjectByType<MobileControlsUI>(FindObjectsInactive.Include);
 
@@ -481,7 +485,7 @@ namespace TheLastBell.Editor
 
         private static void RunFunctionalMovementAndJoystickTests(StringBuilder sb, List<string> failures)
         {
-            var canvas = UnityEngine.Object.FindAnyObjectByType<Canvas>(FindObjectsInactive.Include);
+            var canvas = FindGameplayHudCanvas();
             var cam = Camera.main ?? UnityEngine.Object.FindAnyObjectByType<Camera>(FindObjectsInactive.Include);
             var player = GameObject.Find("Player_Protagonist");
             var fpc = player != null ? player.GetComponent<FirstPersonController>() : null;
@@ -719,7 +723,7 @@ namespace TheLastBell.Editor
                 return;
             }
 
-            var canvas = UnityEngine.Object.FindAnyObjectByType<Canvas>(FindObjectsInactive.Include);
+            var canvas = FindGameplayHudCanvas();
             var cam = Camera.main ?? UnityEngine.Object.FindAnyObjectByType<Camera>(FindObjectsInactive.Include);
             var player = GameObject.Find("Player_Protagonist");
             var camMode = player != null ? player.GetComponent<CameraModeController>() : null;
@@ -1061,7 +1065,7 @@ namespace TheLastBell.Editor
             bool canRender = SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null;
             Camera shotCam = null;
             GameObject shotCamGo = null;
-            var canvas = UnityEngine.Object.FindAnyObjectByType<Canvas>(FindObjectsInactive.Include);
+            var canvas = FindGameplayHudCanvas();
             bool prevCanvasActive = canvas != null && canvas.gameObject.activeSelf;
             if (canRender)
             {

@@ -29,8 +29,8 @@ Shader "TheLastBell/ElevatorGas"
             fixed4 fragment(Pixel input) : SV_Target
             {
                 // A radial guard keeps the entire footprint inside the billboard even if hardware filtering changes.
-                half2 point = input.uv * 2.0 - 1.0;
-                half edge = 1.0 - smoothstep(0.62, 0.98, dot(point, point));
+                half2 radialOffset = input.uv * 2.0 - 1.0;
+                half edge = 1.0 - smoothstep(0.62, 0.98, dot(radialOffset, radialOffset));
                 half alpha = tex2D(_MainTex, input.uv).a * input.color.a * edge * input.nearFade;
                 return fixed4(input.color.rgb * alpha, alpha);
             }
