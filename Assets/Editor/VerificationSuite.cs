@@ -173,6 +173,18 @@ namespace TheLastBell.Editor
                 return;
             }
 
+            foreach (var direction in new[] { Vector3.forward, Vector3.up, Vector3.down, Vector3.left, Vector3.right })
+            {
+                Vector3 cameraTarget = direction * 5f;
+                Vector3 lens = new Vector3(0.29f, -0.25f, 0.42f);
+                Vector3 aim = CharacterProceduralController.ResolveOpticalDirection(lens, cameraTarget, direction);
+                if (Vector3.Angle(aim, cameraTarget - lens) > 0.1f)
+                    failures.Add($"Flashlight optics lost parallax alignment along {direction}.");
+            }
+            Vector3 nearAim = CharacterProceduralController.ResolveOpticalDirection(
+                new Vector3(0.25f, -0.16f, 0.35f), Vector3.forward * 0.2f, Vector3.forward);
+            if (Vector3.Dot(nearAim, Vector3.forward) <= 0f)
+                failures.Add("Flashlight tried to fold backward when a wall was closer than the lens.");
             if (spot.type != LightType.Spot) failures.Add($"SpotLight.type={spot.type}, expected Spot.");
             if (spot.renderMode != LightRenderMode.ForcePixel) failures.Add($"SpotLight.renderMode={spot.renderMode}, expected ForcePixel (prevents 4-vertex wall blowout).");
             if (spot.cookie == null) failures.Add("SpotLight.cookie is null.");
@@ -1419,6 +1431,15 @@ namespace TheLastBell.Editor
                 camera.transform.position = threshold.TransformPoint(new Vector3(0.05f, 1.36f, 0.89f));
                 camera.transform.LookAt(threshold.TransformPoint(new Vector3(0f, 2.42f, 1.54f)));
                 RenderAndSave(camera, 1024, 576, "Logs/Screenshots/Chapter1_Elevator_Ceiling.png", log);
+                var smoke = threshold.Find("Vent_Gas")?.GetComponent<ParticleSystem>();
+                if (smoke != null && SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
+                {
+                    camera.transform.position = threshold.TransformPoint(new Vector3(0.30f, 1.48f, 1.85f));
+                    camera.transform.LookAt(threshold.TransformPoint(new Vector3(-0.64f, 1.87f, 0.35f)));
+                    smoke.Simulate(4.4f, withChildren: true, restart: true, fixedTimeStep: true);
+                    RenderAndSave(camera, 1024, 576, "Logs/Screenshots/Chapter1_Elevator_Smoke.png", log);
+                    smoke.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                }
                 var corridor = finale.DraggingStart.parent.gameObject;
                 corridor.SetActive(true);
                 camera.transform.position = finale.DraggingStart.position + Vector3.up * 0.23f +

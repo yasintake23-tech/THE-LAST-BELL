@@ -301,8 +301,10 @@ namespace TheLastBell.Player
                 float yaw = Mathf.MoveTowardsAngle(transform.eulerAngles.y, interactionYaw, InteractionTurnDegreesPerSecond * boundedDelta);
                 transform.rotation = Quaternion.Euler(0f, yaw, 0f);
                 lastKnownBodyYaw = yaw;
-                desiredLookYaw = Mathf.MoveTowardsAngle(desiredLookYaw, interactionYaw, 160f * boundedDelta);
-                cameraPitch = Mathf.MoveTowards(cameraPitch, interactionPitch, 95f * boundedDelta);
+                float viewYaw = scriptedGazeActive
+                    ? yaw + Mathf.Clamp(Mathf.DeltaAngle(yaw, scriptedGazeYaw), -58f, 58f) : interactionYaw;
+                desiredLookYaw = Mathf.MoveTowardsAngle(desiredLookYaw, viewYaw, 160f * boundedDelta);
+                cameraPitch = Mathf.MoveTowards(cameraPitch, scriptedGazeActive ? scriptedGazePitch : interactionPitch, 95f * boundedDelta);
                 if (cameraHolder != null)
                     cameraHolder.localRotation = Quaternion.Euler(cameraPitch, Mathf.DeltaAngle(yaw, desiredLookYaw), 0f);
             }

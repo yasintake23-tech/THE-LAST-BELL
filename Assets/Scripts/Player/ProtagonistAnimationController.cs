@@ -352,16 +352,27 @@ namespace TheLastBell.Player
             return hand;
         }
 
+        public bool OwnsUpperBodyContact => leftContact.weight > 0.001f || rightContact.weight > 0.001f;
+        public bool CanTrimEquippedFlashlight => !isIsolatedPreview && !IsFullBodyOverrideActive &&
+            (leftHandHoldingFlashlight ? leftContact.weight < 0.001f : flashlightEquipped &&
+                !rightHandHoldingCustomItem && rightContact.weight < 0.001f);
+
         public void SetPhysicalContact(PreferredInteractionHand side, Transform point, HandGripProfile profile, float weight)
         {
             if (point == null) return;
             InitializeIfNeeded();
             var hand = side == PreferredInteractionHand.Right ? rightCalibration : leftCalibration;
             if (hand == null) return;
-            // The marker's forward points at the user's side of the handle. The palm faces the handle.
-            Quaternion destination = Quaternion.LookRotation(-point.forward, -point.up);
-            Quaternion rotation = destination * Quaternion.Inverse(hand.gripFrameInWrist);
-            Vector3 contact = point.position + point.forward * (profile.objectRadius + 0.007f);
+            // The anchor's X axis is the straight section of the bar. Approach over it with an open hand.
+            Vector3 tangent = point.right;
+            Vector3 exposed = Vector3.ProjectOnPlane(point.forward, tangent).normalized;
+            Vector3 top = Vector3.ProjectOnPlane(point.up, tangent).normalized;
+            float frontBias = profile.pose == AuthoredGrip.Switch ? 0.48f : 0.36f;
+            Vector3 outward = (top + exposed * frontBias).normalized;
+            Vector3 along = Vector3.ProjectOnPlane(-exposed, outward).normalized;
+            Quaternion gripFrame = Quaternion.LookRotation(-outward, along);
+            Quaternion rotation = gripFrame * Quaternion.Inverse(hand.gripFrameInWrist);
+            Vector3 contact = point.position + outward * (profile.objectRadius + 0.006f);
             SetPhysicalWrist(side, contact - rotation * hand.palmInWristMetres, rotation, profile, weight);
         }
 
@@ -887,14 +898,16 @@ namespace TheLastBell.Player
                     bool crouched = animator.GetBool(HashIsCrouching);
                     var player = actor.GetComponent<FirstPersonController>();
                     float lookElevation = player != null ? player.DesiredLookDirection.y : 0f;
-                    Vector3 carry = actor.TransformPoint(new Vector3(-0.28f, (crouched ? 0.93f : 1.36f) + lookElevation * 0.17f, 0.46f));
+                    Vector3 carry = actor.TransformPoint(new Vector3(-0.28f, (crouched ? 0.97f : 1.43f) + lookElevation * 0.20f, 0.46f));
                     animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, 0.92f);
                     animator.SetIKHintPositionWeight(AvatarIKHint.LeftElbow, 0.78f);
                     animator.SetIKHintPosition(AvatarIKHint.LeftElbow, actor.TransformPoint(new Vector3(-0.43f, crouched ? 0.72f : 1.0f, 0.12f)));
                     if (LeftHandFestekSocket != null)
                     {
                         Transform leftWrist = LeftHandFestekSocket.parent;
-                        Quaternion itemRotation = actor.rotation * Quaternion.Euler(-38f, 9f, 8f);
+                        Vector3 barrelDirection = (actor.forward * 0.79f + actor.up * 0.59f - actor.right * 0.10f).normalized;
+                        Vector3 gripUp = Vector3.ProjectOnPlane(actor.right * 0.74f + actor.up * 0.26f, barrelDirection);
+                        Quaternion itemRotation = Quaternion.LookRotation(barrelDirection, gripUp);
                         Quaternion wristRotation = itemRotation * Quaternion.Inverse(LeftHandFestekSocket.localRotation);
                         Vector3 fromWrist = Quaternion.Inverse(leftWrist.rotation) * (LeftHandFestekSocket.position - leftWrist.position);
                         animator.SetIKPosition(AvatarIKGoal.LeftHand, carry - wristRotation * fromWrist);

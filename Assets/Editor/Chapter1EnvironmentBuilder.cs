@@ -114,6 +114,31 @@ namespace TheLastBell.Editor
                         bool dirty = false;
                         var expectedType = isNormal ? TextureImporterType.NormalMap : TextureImporterType.Default;
                         if (ti.textureType != expectedType) { ti.textureType = expectedType; dirty = true; }
+                        if (low.EndsWith("/gas_opacity.png", StringComparison.Ordinal))
+                        {
+                            // Preserve the authored zero-alpha padding on Android, including during filtering.
+                            var smokeAndroid = ti.GetPlatformTextureSettings("Android");
+                            if (dirty || ti.alphaSource != TextureImporterAlphaSource.FromInput ||
+                                ti.alphaIsTransparency || ti.wrapMode != TextureWrapMode.Clamp || ti.mipmapEnabled ||
+                                ti.sRGBTexture || ti.textureCompression != TextureImporterCompression.Uncompressed ||
+                                ti.filterMode != FilterMode.Bilinear || !smokeAndroid.overridden ||
+                                smokeAndroid.maxTextureSize != 256 || smokeAndroid.format != TextureImporterFormat.RGBA32)
+                            {
+                                ti.alphaSource = TextureImporterAlphaSource.FromInput;
+                                ti.alphaIsTransparency = false;
+                                ti.wrapMode = TextureWrapMode.Clamp;
+                                ti.mipmapEnabled = false;
+                                ti.sRGBTexture = false;
+                                ti.textureCompression = TextureImporterCompression.Uncompressed;
+                                ti.filterMode = FilterMode.Bilinear;
+                                smokeAndroid.overridden = true;
+                                smokeAndroid.maxTextureSize = 256;
+                                smokeAndroid.format = TextureImporterFormat.RGBA32;
+                                ti.SetPlatformTextureSettings(smokeAndroid);
+                                ti.SaveAndReimport();
+                            }
+                            continue;
+                        }
                         if (!isNormal && ti.sRGBTexture == isLinearMask) { ti.sRGBTexture = !isLinearMask; dirty = true; }
 
                         int targetMax = isHero2K ? 2048 : 1024;
@@ -160,7 +185,7 @@ namespace TheLastBell.Editor
                         bool dirty = false;
                         if (!ai.forceToMono) { ai.forceToMono = true; dirty = true; }
                         var def = ai.defaultSampleSettings;
-                        bool isAmbLoop = low.Contains("amb_") || low.Contains("loop") || low.Contains("drag_long_corridor");
+                        bool isAmbLoop = low.Contains("amb_") || low.Contains("loop") || low.Contains("drag_textile_concrete");
                         var expectedLoad = isAmbLoop ? AudioClipLoadType.Streaming : AudioClipLoadType.DecompressOnLoad;
                         if (def.loadType != expectedLoad || def.compressionFormat != AudioCompressionFormat.Vorbis)
                         {

@@ -34,3 +34,22 @@ These project edits use the existing CC0 recordings documented in [AUDIO_PROVENA
 | `Lock_Rattle.wav` | Existing latch and metal impact recordings cut into a short locked-handle attempt. |
 
 The longer dragging corridor reuses the documented CC0 fluorescent model and building materials. The two permanently locked doors use the project's original classroom door model. The [Blender alignment contact sheet](Docs/FestekSocketAlignmentBlender.jpg) shows the original Feştek and socket meshes used to check the axis and insertion markers.
+
+## Final cinematic audio and smoke revision
+
+The elevator now uses the recorded-source mixes below. These are 32 kHz mono edits from Freesound's HQ previews. The listed sources publish their recordings under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The chapter's supplied dialogue and CRT footage retain their original assets.
+
+| Runtime asset under `Assets/Audio/Chapter1/Finale` | Recorded source and edit |
+|---|---|
+| `Cab_Door_Shut.wav` | [Elevator door closing by LukaCafuka](https://freesound.org/s/843022/), [door ground floor by mariiao2](https://freesound.org/s/232804/), and [Metal door in MU 1 by bsumusictech](https://freesound.org/s/83507/). Laid out as travel, strike and cab resonance. |
+| `Cab_Lock_Bolt.wav` and `Cab_Motor_Fault.wav` | [Lift-door hardware by LukaCafuka](https://freesound.org/s/843022/), [workshop steel by CHallSmith](https://freesound.org/s/870791/), [moving lift scrape by vestibule-door](https://freesound.org/s/669706/), and [steel door impact by bsumusictech](https://freesound.org/s/83507/). Short mechanical transients placed after the doors meet. |
+| `Cab_Recorded_Warning.wav` | [Factory Warning Buzzer by qubodup](https://freesound.org/s/832414/). Recorded bridge-crane warning cut into pulses with a short room response. |
+| `Cab_Vent_Discharge.wav` | [Pressure valve by Sadiquecat](https://freesound.org/s/879471/). Two filtered pressure-release excerpts with separate onset and decay. |
+| `Cab_Distress_Breath.wav` | [Man holds breath, gasp by morganveilleux](https://freesound.org/s/389996/) and [Breathless Panting by Drkvixn91](https://freesound.org/s/317477/). Crossfaded breath with escalating dynamics. |
+| `Cab_Torch_Impact.wav` and `Cab_Body_Landing.wav` | [Workshop steel by CHallSmith](https://freesound.org/s/870791/), [woven-fabric friction by AlienXXX](https://freesound.org/s/808593/) and [Grab1 by sound_and_fury](https://freesound.org/s/652661/). Separate casing impact and clothed-body landing edits. |
+| `Shaft_Recorded_Descent.wav` | [Recorded parking-garage lift by JoanCalsina](https://freesound.org/s/867596/), [moving lift scrape by vestibule-door](https://freesound.org/s/669706/), [steel door impact by bsumusictech](https://freesound.org/s/83507/) and [workshop steel by CHallSmith](https://freesound.org/s/870791/). A 6.65 s mechanical edit with increasing friction and a final stop. |
+| `Shaft_Orchestral_Tension.wav` | [Orchestral Suspense Loop 1 by awrmacd](https://freesound.org/s/387223/). 6.65 s cue excerpt with a rise and tail matched to the mechanical edit. |
+| `Drag_Textile_Concrete.wav` | [Heavy cloth by CHallSmith](https://freesound.org/s/870604/), [woven friction by AlienXXX](https://freesound.org/s/808593/), [breathing by giddster](https://freesound.org/s/336530/) and [lift room tone by JoanCalsina](https://freesound.org/s/867596/). Non-looping 25.1 s cut with varied contact, breath and a muffled last interval. |
+| `Gas_Opacity.png` | Original procedural density texture authored for the project. The Android texture keeps the RGBA channel intact and the Built-in particle shader adds a transparent radial guard and camera fade. |
+
+[Blender contact sheet](Docs/FinalInteractionBlenderReview.jpg) shows the revised grip library and three original locomotion clip frames remapped to the protagonist rig. It is an offline reference for geometry and posing.

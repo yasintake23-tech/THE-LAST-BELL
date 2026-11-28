@@ -1,32 +1,38 @@
 Shader "TheLastBell/ElevatorGas"
 {
-    Properties { _MainTex ("Gas density", 2D) = "white" {} }
+    Properties { _MainTex ("Smoke density (alpha)", 2D) = "black" {} }
     SubShader
     {
         Tags { "Queue"="Transparent" "RenderType"="Transparent" "IgnoreProjector"="True" }
-        Blend SrcAlpha OneMinusSrcAlpha
+        Blend One OneMinusSrcAlpha
         Cull Off ZWrite Off
         Pass
         {
             CGPROGRAM
+            #pragma target 2.0
             #pragma vertex vertex
             #pragma fragment fragment
             #include "UnityCG.cginc"
+
             sampler2D _MainTex;
-            struct Input { float4 position : POSITION; float2 uv : TEXCOORD0; fixed4 color : COLOR; };
-            struct Varying { float4 position : SV_POSITION; float2 uv : TEXCOORD0; fixed4 color : COLOR; };
-            Varying vertex(Input input)
+            struct Particle { float4 position : POSITION; fixed4 color : COLOR; float2 uv : TEXCOORD0; };
+            struct Pixel { float4 position : SV_POSITION; float2 uv : TEXCOORD0; fixed4 color : COLOR; half nearFade : TEXCOORD1; };
+            Pixel vertex(Particle particle)
             {
-                Varying output;
-                output.position = UnityObjectToClipPos(input.position);
-                output.uv = input.uv;
-                output.color = input.color;
+                Pixel output;
+                output.position = UnityObjectToClipPos(particle.position);
+                output.uv = particle.uv;
+                output.color = particle.color;
+                output.nearFade = saturate((-UnityObjectToViewPos(particle.position).z - 0.09) * 4.2);
                 return output;
             }
-            fixed4 fragment(Varying input) : SV_Target
+            fixed4 fragment(Pixel input) : SV_Target
             {
-                fixed4 density = tex2D(_MainTex, input.uv);
-                return fixed4(density.rgb * input.color.rgb, density.a * input.color.a);
+                // A radial guard keeps the entire footprint inside the billboard even if hardware filtering changes.
+                half2 point = input.uv * 2.0 - 1.0;
+                half edge = 1.0 - smoothstep(0.62, 0.98, dot(point, point));
+                half alpha = tex2D(_MainTex, input.uv).a * input.color.a * edge * input.nearFade;
+                return fixed4(input.color.rgb * alpha, alpha);
             }
             ENDCG
         }

@@ -40,7 +40,7 @@ namespace TheLastBell.Interaction
 
         private InteractionTarget interactionTarget;
         private Transform latchGrip;
-        private Quaternion latchRest;
+        private Quaternion latchRest, oppositeRest;
         private Transform oppositeLatch;
         private Transform latchVisual;
         private Transform oppositeVisual;
@@ -129,6 +129,7 @@ namespace TheLastBell.Interaction
             latchStart = handle.localPosition;
             oppositeStart = back.localPosition;
             latchRest = handle.localRotation;
+            oppositeRest = back.localRotation;
             interactionTarget.ConfigureApproach(null, null, back);
             interactionTarget.Configure(handle, PreferredInteractionHand.Left, "DoorOpen", 2.0f, 0.38f, 0.65f);
             var grip = classroomDoor ? HandGripProfile.DoorLever : HandGripProfile.Handle;
@@ -231,6 +232,7 @@ namespace TheLastBell.Interaction
                     (0.72f + Mathf.Sin(elapsed * 34f) * 0.28f);
                 if (classroomDoor) SetLatch(-12f * jiggle);
                 contact?.FadeContact(1f - Mathf.InverseLerp(0.33f, 0.65f, elapsed));
+                contact?.RefreshGrip();
                 if (elapsed >= 0.65f)
                 {
                     interactionActor?.GetComponent<PlayerInteractor>()?.ShowStatusMessage(lockedNotice);
@@ -245,6 +247,7 @@ namespace TheLastBell.Interaction
                 {
                     float depress = Mathf.Sin(Mathf.Clamp01(elapsed / ContactDelay) * Mathf.PI * 0.5f);
                     SetLatch(-20f * depress);
+                    contact?.RefreshGrip();
                 }
                 return;
             }
@@ -268,6 +271,7 @@ namespace TheLastBell.Interaction
             contact?.FadeContact(1f - Mathf.InverseLerp(0.72f, 0.97f, progress));
             if (classroomDoor) SetLatch(-20f * (1f - Mathf.InverseLerp(0.15f, 0.52f, progress)));
             ApplyPose(Mathf.SmoothStep(0f, 1f, targetOpen ? progress : 1f - progress));
+            contact?.RefreshGrip();
             if (progress >= 1f) FinishDoor(targetOpen);
         }
 
@@ -284,7 +288,7 @@ namespace TheLastBell.Interaction
             {
                 oppositeVisual.localRotation = movement;
                 oppositeLatch.localPosition = oppositeVisual.localPosition + movement * (oppositeStart - oppositeVisual.localPosition);
-                oppositeLatch.localRotation = movement;
+                oppositeLatch.localRotation = movement * oppositeRest;
             }
         }
 

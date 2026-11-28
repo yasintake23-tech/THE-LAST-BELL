@@ -29,7 +29,7 @@ namespace TheLastBell.Cinematics
         [SerializeField] private GameObject awakeningRoom, draggingCorridor;
         [SerializeField] private Light cabinPractical, emergencyLight;
         [SerializeField] private AudioSource alarmSource;
-        [SerializeField] private AudioClip alarm;
+        [SerializeField] private AudioClip alarm, lockingBolt, malfunction;
         [SerializeField] private Shader eyelidShader;
         [SerializeField] private AnimationClip fallClip, getUpClip;
         [SerializeField] private AudioSource cabinSound, bodySound, music;
@@ -60,15 +60,19 @@ namespace TheLastBell.Cinematics
         public bool AssetsReady => lines != null && lines.Length == 4 && System.Array.TrueForAll(lines, line => line != null && line.clip != null) &&
             fallClip != null && getUpClip != null && eyelidShader != null && gas != null && thresholdBlocker != null &&
             leftDoor != null && rightDoor != null && descent != null && score != null && dragging != null && draggingCorridor != null &&
-            cabinPractical != null && emergencyLight != null && alarmSource != null && alarm != null;
+            cabinPractical != null && emergencyLight != null && alarmSource != null && alarm != null &&
+            slam != null && lockingBolt != null && malfunction != null && hiss != null && distress != null &&
+            torchImpact != null && collapse != null;
 
-        public void ConfigureAtmosphere(GameObject corridor, Light practical, Light emergency, AudioSource source, AudioClip clip)
+        public void ConfigureAtmosphere(GameObject corridor, Light practical, Light emergency, AudioSource source, AudioClip clip, AudioClip bolt, AudioClip motorFault)
         {
             draggingCorridor = corridor;
             cabinPractical = practical;
             emergencyLight = emergency;
             alarmSource = source;
             alarm = clip;
+            lockingBolt = bolt;
+            malfunction = motorFault;
         }
 
         public void Configure(TelevisionScreening tv, ChapterObjectiveManager objective, ChapterDialogue voices,
@@ -232,30 +236,37 @@ namespace TheLastBell.Cinematics
         {
             InteractionFocus initialFocus = socket.ActiveFocus;
             Vector3 localStart = elevatorThreshold.InverseTransformPoint(player.transform.position);
-            // The authored camera direction faces the rear panel. Recoil is toward the shut doors.
             Vector3 recoil = elevatorThreshold.TransformPoint(new Vector3(
-                Mathf.Clamp(localStart.x + 0.18f, -0.65f, 0.65f), localStart.y, Mathf.Max(0.89f, localStart.z - 0.56f)));
-            StartCoroutine(MoveDoors(0f, 0.28f));
-            bool slammed = false;
-            for (float t = 0f; t < 0.69f; t += Delta)
+                Mathf.Clamp(localStart.x + 0.14f, -0.65f, 0.65f), localStart.y, Mathf.Max(0.94f, localStart.z - 0.35f)));
+            Play(cabinSound, slam, 0.93f);
+            StartCoroutine(MoveDoors(0f, 0.29f));
+            bool locked = false;
+            for (float t = 0f; t < 0.50f; t += Delta)
             {
-                initialFocus?.MoveTowards(recoil, t < 0.28f ? 0.75f : 1.18f, Delta);
-                yield return null;
-                if (!slammed && t >= 0.28f)
+                initialFocus?.MoveTowards(recoil, Mathf.SmoothStep(0.3f, 1.16f, t / 0.5f), Delta);
+                if (!locked && t >= 0.34f)
                 {
-                    slammed = true;
-                    Play(cabinSound, slam, 0.92f);
+                    locked = true;
+                    Play(cabinSound, lockingBolt, 0.72f);
                 }
+                yield return null;
             }
-            if (!slammed) Play(cabinSound, slam, 0.92f);
+            if (!locked) Play(cabinSound, lockingBolt, 0.72f);
             yield return socket.RecoverElevatorItem();
             if (inventory != null) yield return inventory.StoreEquippedForCinematic();
-            aim.position = elevatorThreshold.TransformPoint(new Vector3(0f, 1.50f, 0.12f));
+
+            aim.position = elevatorThreshold.TransformPoint(new Vector3(0f, 1.50f, 0.11f));
             initialFocus?.Follow(aim);
-            Vector3 collapsePosition = elevatorThreshold.TransformPoint(new Vector3(0.06f, localStart.y, 1.62f));
-            for (float t = 0f; t < 0.68f; t += Delta)
+            initialFocus?.FrameMovingContact();
+            for (float t = 0f; t < 0.9f && initialFocus != null && initialFocus.HeadingError > 49f; t += Delta)
+                yield return null;
+
+            // MoveForInteraction still uses the standing capsule and the authored backward locomotion blend.
+            Vector3 collapsePosition = elevatorThreshold.TransformPoint(new Vector3(0.03f, localStart.y, 1.79f));
+            for (float t = 0f; t < 0.92f; t += Delta)
             {
-                initialFocus?.MoveTowards(collapsePosition, 1.08f, Delta);
+                float step = Mathf.Pow(Mathf.Max(0f, Mathf.Sin(t * 15f + 0.2f)), 0.8f);
+                initialFocus?.MoveTowards(collapsePosition, 0.43f + step * 0.95f, Delta);
                 yield return null;
             }
             socket.ReleaseFocus();
@@ -263,8 +274,9 @@ namespace TheLastBell.Cinematics
             cameraMode?.SetCameraMode(CameraViewMode.FirstPerson);
             CreateOverlay();
 
-            const float exposureDuration = 5.65f;
-            Play(alarmSource, alarm, 0.56f);
+            const float exposureDuration = 6.48f;
+            Play(cabinSound, malfunction, 0.74f);
+            Play(alarmSource, alarm, 0.52f);
             float normalIntensity = cabinPractical.intensity;
             for (float t = 0f; t < 0.55f; t += Delta)
             {
@@ -273,8 +285,10 @@ namespace TheLastBell.Cinematics
                 yield return null;
             }
             gas.Play(true);
-            Play(cabinSound, hiss, 0.62f);
-            Play(bodySound, distress, 0.7f);
+            Play(cabinSound, hiss, 0.66f);
+            Play(bodySound, distress, 0.76f);
+            float doorYaw = player.DesiredLookYaw;
+            float startingPitch = player.DesiredLookPitch;
             for (float t = 0f; t < exposureDuration; t += Delta)
             {
                 float strain = Mathf.SmoothStep(0f, 1f, t / exposureDuration);
@@ -282,19 +296,29 @@ namespace TheLastBell.Cinematics
                 cabinPractical.intensity = normalIntensity * Mathf.Lerp(0.12f, 0.74f, flicker);
                 emergencyLight.intensity = 0.70f + Mathf.Sin(t * 2.4f) * 0.19f;
                 animation?.SetFearLevel(Mathf.Lerp(0.46f, 0.93f, strain));
-                animation?.SetLowReach(strain * 0.29f);
-                SetEyeCamera(Quaternion.Euler(Mathf.Sin(t * 2.7f) * 3f + strain * 8f,
-                    player.transform.eulerAngles.y + Mathf.Sin(t * 1.9f) * 3.4f, Mathf.Sin(t * 2.8f) * strain * 5.5f), 0f);
-                SetEyes(1f - strain * 0.23f);
+                float knees = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.8f, 5.9f, t));
+                float breath = (Mathf.PerlinNoise(t * (1.8f + knees * 1.2f), 1.7f) - 0.5f) * (0.04f + 0.22f * knees);
+                animation?.SetLowReach(Mathf.Clamp01(knees * 0.55f + breath));
+                float glance = Mathf.Sin(Mathf.Clamp01(t / 3.4f) * Mathf.PI) * 15f;
+                float sway = (Mathf.PerlinNoise(t * 1.32f, 6.6f) - 0.5f) * 11f;
+                SetEyeCamera(Quaternion.Euler(Mathf.Lerp(startingPitch, 12f, knees) - glance * 0.43f + sway * knees,
+                    doorYaw - glance + sway * knees, sway * knees * 0.8f), 0f);
+                SetEyes(1f - knees * 0.23f);
                 animation?.SetFlashlightGripWeight(1f - Mathf.Clamp01((t - (exposureDuration - 1.12f)) / 1.02f));
                 yield return null;
             }
             torch?.LoseInElevator(torchImpact);
+            for (float t = 0f; t < 0.22f; t += Delta)
+            {
+                animation?.SetLowReach(Mathf.Lerp(0.57f, 0.73f, t / 0.22f));
+                SetEyeCamera(Quaternion.Euler(12f + t * 47f, doorYaw, -2.5f - t * 9f), 0f);
+                yield return null;
+            }
             MobileControlManager.Instance?.SetFlashlightAvailable(false);
             animation?.SetCinematicOverride(true);
             StartPose(fallClip);
             Quaternion fallFrom = Camera.main != null ? Camera.main.transform.rotation : player.transform.rotation;
-            float fallDuration = Mathf.Clamp(fallClip.length, 0.85f, 1.7f);
+            float fallDuration = Mathf.Clamp(fallClip.length * 1.12f, 1.24f, 1.98f);
             bool landed = false;
             for (float t = 0f; t < fallDuration; t += Delta)
             {
@@ -313,9 +337,8 @@ namespace TheLastBell.Cinematics
             gas.Stop(true, ParticleSystemStopBehavior.StopEmitting);
             cabinPractical.intensity = 0.07f;
             emergencyLight.intensity = 0.40f;
-            // Begin the descent just before the final alarm decay clears the cab.
-            Play(cabinSound, descent, 0.90f);
-            Play(music, score, 0.33f);
+            Play(cabinSound, descent, 0.89f);
+            Play(music, score, 0.35f);
             for (float t = 0f; t < DescentDuration; t += Delta) yield return null;
 
             alarmSource.Stop();
@@ -327,14 +350,17 @@ namespace TheLastBell.Cinematics
             for (float t = 0f; t < DraggingDuration; t += Delta)
             {
                 float fraction = t / DraggingDuration;
-                float travel = Mathf.Lerp(fraction, Mathf.SmoothStep(0f, 1f, fraction), 0.33f);
-                player.transform.position = dragStart.position + dragStart.forward * (travel * DraggingDistance +
-                    Mathf.Sin(t * 5.1f) * 0.033f) + dragStart.right * (Mathf.Sin(t * 1.9f) * 0.029f);
-                SampleLyingPose(0.98f + 0.018f * Mathf.Sin(t * 3.1f));
-                Vector3 gaze = Vector3.up + dragStart.forward * (0.18f + Mathf.Sin(t * 2.5f) * 0.027f);
+                float travel = Mathf.Lerp(fraction, Mathf.SmoothStep(0f, 1f, fraction), 0.72f);
+                float irregularity = Mathf.Sin(t * 2.35f + Mathf.Sin(t * 0.41f)) * 0.046f * Mathf.Sin(fraction * Mathf.PI);
+                float lateral = (Mathf.PerlinNoise(t * 0.84f, 3.5f) - 0.5f) * 0.084f;
+                player.transform.position = dragStart.position + dragStart.forward * (travel * DraggingDistance + irregularity) +
+                    dragStart.right * lateral;
+                float catchOnFloor = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.56f, 0.86f, Mathf.PerlinNoise(t * 1.25f, 2.7f)));
+                SampleLyingPose(0.99f - catchOnFloor * 0.017f);
+                Vector3 gaze = Vector3.up + dragStart.forward * (0.14f + lateral);
                 Quaternion angle = Quaternion.LookRotation(gaze, -dragStart.forward) * Quaternion.Euler(
-                    Mathf.Sin(t * 8.2f) * 1.3f, Mathf.Sin(t * 3.1f) * 2.6f, Mathf.Sin(t * 5.8f) * 2.2f);
-                SetEyeCamera(angle, -0.01f, maxEyeHeight: 0.35f);
+                    catchOnFloor * 2.5f, lateral * 49f, catchOnFloor * 2.2f - 0.7f);
+                SetEyeCamera(angle, -0.024f + catchOnFloor * 0.018f, maxEyeHeight: 0.29f);
                 SetEyes(Peek(t, 0.7f, 5.1f, 0.54f) + Peek(t, 5.8f, 10.7f, 0.71f) +
                     Peek(t, 11.6f, 16.6f, 0.61f) + Peek(t, 17.2f, 21.3f, 0.50f) +
                     Peek(t, 21.65f, 24.7f, 0.37f));
@@ -380,8 +406,6 @@ namespace TheLastBell.Cinematics
                     0.94f * Mathf.SmoothStep(0f, 1f, Mathf.Min(t / 0.72f, (3.55f - t) / 0.75f)));
                 yield return null;
             }
-            draggingCorridor.SetActive(false);
-            awakeningRoom.SetActive(true);
             MoveActor(awakening.position, awakening.rotation, true);
             player.SetCrouch(false);
             // Flush the gameplay gaze to the standing direction before the camera hands back.

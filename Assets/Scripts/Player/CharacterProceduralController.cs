@@ -73,7 +73,6 @@ namespace TheLastBell.Player
         private float proceduralGazeWeight = 1f;
         private float wallPullback01 = 0f;
         private readonly RaycastHit[] aimHits = new RaycastHit[24];
-        private Camera aimCamera;
         private FlashlightController aimedTorch;
         private Vector3 computedRightHandIkPos;
         private Quaternion computedRightHandIkRot = Quaternion.identity;
@@ -285,7 +284,10 @@ namespace TheLastBell.Player
             Vector3 upAxis = root.up;
             Vector3 rightAxis = root.right;
 
-            if (enableTorsoTracking)
+            // Upper chest is upstream of both arms. Rotating it after IK breaks world-space contact.
+            bool armsLocked = animController != null && (animController.OwnsUpperBodyContact ||
+                animController.IsFlashlightEquipped || animController.IsHoldingFestek);
+            if (enableTorsoTracking && !armsLocked)
             {
                 float torsoYaw = Mathf.Clamp(smoothedRelYaw * 0.22f, -maxTorsoYaw, maxTorsoYaw) * weight;
                 float torsoPitch = Mathf.Clamp(smoothedPitch * 0.12f, -maxTorsoPitch, maxTorsoPitch) * weight;
@@ -327,10 +329,13 @@ namespace TheLastBell.Player
             float breatheAmp = Mathf.Lerp(0.55f, 1.35f, fear) * weight;
             float breatheAngle = Mathf.Sin(t * breatheFreq) * breatheAmp;
 
-            torsoBone.localRotation = torsoBone.localRotation * Quaternion.Euler(breatheAngle, 0f, 0f);
+            if (animController == null || (!animController.OwnsUpperBodyContact &&
+                !animController.IsFlashlightEquipped && !animController.IsHoldingFestek))
+                torsoBone.localRotation *= Quaternion.AngleAxis(breatheAngle, Vector3.right);
 
             // Korku yüksekse el feneri tutan sağ bilekte hafif, gerçekçi gerginlik titremesi
-            if (fear > 0.15f && boneRightHand != null && animController != null && animController.IsFlashlightEquipped)
+            if (fear > 0.15f && boneRightHand != null && animController != null &&
+                animController.IsFlashlightEquipped && !animController.OwnsUpperBodyContact)
             {
                 float tremor = (fear - 0.15f) * 0.9f * weight;
                 float rx = (Mathf.PerlinNoise(t * 9f, 0.3f) - 0.5f) * tremor;
@@ -459,10 +464,9 @@ namespace TheLastBell.Player
             }
             wallPullback01 = Mathf.Lerp(wallPullback01, targetPullback, 1f - Mathf.Exp(-14f * dt));
 
-            if (aimCamera == null) aimCamera = Camera.main;
-            Ray cameraRay = aimCamera != null ? aimCamera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f)) :
-                new Ray(gazeOrigin, gazeDir);
-            Vector3 cameraUp = aimCamera != null ? aimCamera.transform.up : upVec;
+            Quaternion currentGaze = Quaternion.Euler(playerController.DesiredLookPitch, playerController.DesiredLookYaw, 0f);
+            Ray cameraRay = new Ray(gazeOrigin, currentGaze * Vector3.forward);
+            Vector3 cameraUp = currentGaze * Vector3.up;
             Vector3 aimPoint = FindCrosshairTarget(cameraRay);
             bool flashlightNotDropped = flashlightPhysical == null || flashlightPhysical.CurrentState != FlashlightPhysicalState.DroppedPhysics;
             bool flashlightInLeftHand = animController.IsLeftHandHoldingFlashlight && flashlightNotDropped;
@@ -520,7 +524,7 @@ namespace TheLastBell.Player
             for (int i = 0; i < count; i++)
             {
                 var hit = aimHits[i];
-                if (hit.collider == null || hit.collider.transform.IsChildOf(actor) || hit.distance < 0.19f) continue;
+                if (hit.collider == null || hit.collider.transform.IsChildOf(actor) || hit.distance < 0.005f) continue;
                 distance = Mathf.Min(distance, hit.distance);
             }
             return ray.GetPoint(distance);
@@ -532,9 +536,9 @@ namespace TheLastBell.Player
             float sign = right ? 1f : -1f;
             float sidestep = Mathf.Clamp(Vector3.Dot(direction, actor.right), -0.65f, 0.65f) * 0.065f;
             float separation = Mathf.Clamp(0.275f + sidestep * sign, 0.23f, 0.34f);
-            float height = Mathf.Clamp(direction.y * 0.28f, -0.21f, 0.22f) - 0.24f;
+            float height = Mathf.Clamp(direction.y * 0.24f, -0.19f, 0.18f) - 0.135f;
             return new Vector3(actor.position.x, eye.y, actor.position.z) + actor.right * (sign * separation) +
-                actor.forward * Mathf.Lerp(0.44f, 0.25f, wallPullback01) + Vector3.up * height;
+                actor.forward * Mathf.Lerp(0.44f, 0.17f, wallPullback01) + Vector3.up * height;
         }
 
         private void SolveTorchWrist(Transform mount, Vector3 grip, Vector3 target, Vector3 cameraForward, Vector3 cameraUp,
@@ -555,7 +559,10 @@ namespace TheLastBell.Player
             if (Vector3.Dot(beam, cameraForward) < 0.13f) beam = cameraForward * 0.25f;
             for (int i = 0; i < 3; i++)
             {
-                Vector3 vertical = Vector3.ProjectOnPlane(cameraUp, beam.normalized);
+                float side = mount == animController.RightHandSocket ? -1f : 1f;
+                // Cylinder geometry defines forward. Cant the gripping palm inward, keeping the elbow on its own side.
+                Vector3 towardsChest = playerController.transform.right * side;
+                Vector3 vertical = Vector3.ProjectOnPlane(cameraUp * 0.70f + towardsChest * 0.46f, beam.normalized);
                 if (vertical.sqrMagnitude < 0.06f)
                     vertical = Vector3.Cross(beam.normalized, playerController.transform.right);
                 facing = Quaternion.LookRotation(beam, vertical) * Quaternion.Inverse(wristToOptics);
@@ -563,6 +570,40 @@ namespace TheLastBell.Player
                 if (Vector3.Dot(correction, cameraForward) >= 0.10f) beam = correction;
             }
             at = grip - facing * handToGrip;
+        }
+
+        // CameraModeController calls this after setting the actual rendered viewpoint and after the animator has
+        // placed the arm. Only a bounded residual rotates the wrist. The lens, model and fingers follow it together.
+        public void TrimTorchToRenderedReticle(Camera camera)
+        {
+            if (camera == null || !enableFlashlightAiming || !enableHandIK || animController == null ||
+                !animController.CanTrimEquippedFlashlight || flashlightPhysical == null ||
+                flashlightPhysical.CurrentState == FlashlightPhysicalState.DroppedPhysics) return;
+            Transform mount = animController.IsLeftHandHoldingFlashlight
+                ? animController.LeftHandFlashlightSocket : animController.RightHandSocket;
+            if (mount == null || mount.parent == null) return;
+            if (aimedTorch == null) aimedTorch = flashlightPhysical.GetComponent<FlashlightController>();
+            Transform lens = aimedTorch != null ? aimedTorch.Lens : null;
+            if (lens == null || !lens.IsChildOf(mount)) return;
+
+            Ray ray = camera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
+            Vector3 target = FindCrosshairTarget(ray);
+            Transform wrist = mount.parent;
+            Quaternion initial = wrist.rotation;
+            for (int i = 0; i < 3; i++)
+            {
+                Vector3 direction = ResolveOpticalDirection(lens.position, target, ray.direction);
+                Quaternion aligned = Quaternion.FromToRotation(lens.forward, direction) * wrist.rotation;
+                wrist.rotation = Quaternion.RotateTowards(initial, aligned, 30f);
+            }
+        }
+
+        public static Vector3 ResolveOpticalDirection(Vector3 lens, Vector3 target, Vector3 viewDirection)
+        {
+            Vector3 displacement = target - lens;
+            // When the surface is between camera and lens, don't rotate the hand back through the forearm.
+            float clearance = Vector3.Dot(displacement, viewDirection);
+            return (displacement + viewDirection * Mathf.Max(0f, 0.12f - clearance)).normalized;
         }
 
         private void UpdateDebugVisuals()

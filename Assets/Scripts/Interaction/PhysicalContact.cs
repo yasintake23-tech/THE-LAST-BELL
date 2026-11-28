@@ -142,6 +142,7 @@ namespace TheLastBell.Interaction
                 case PhysicalContactPhase.Align:
                     // One shortest-arc turn. The deadline starts the reach without scheduling another walk or turn.
                     if (focus.HeadingError > 8f && phaseTime < 1.45f) return;
+                    focus.FrameMovingContact();
                     if (owner is DoorInteractable) animation.TriggerDoorInteract();
                     SetPhase(PhysicalContactPhase.Reach);
                     return;
@@ -176,8 +177,6 @@ namespace TheLastBell.Interaction
 
         private void Pose(float weight, float closure)
         {
-            if (heldDevice == null && Ready && Vector3.ProjectOnPlane(point.position - player.transform.position, Vector3.up).magnitude > 0.96f)
-                releaseWeight = Mathf.Min(releaseWeight, 0.6f);
             weight *= releaseWeight;
             HandGripProfile grip = profile.Grip.Close(closure * releaseWeight);
             bool touched;
@@ -221,6 +220,11 @@ namespace TheLastBell.Interaction
             if (movement != null && movement.IsCrouching != wasCrouching &&
                 profile.RequiredPosture != RequiredInteractionPosture.Any)
                 movement.SetCrouch(wasCrouching);
+        }
+
+        public void RefreshGrip()
+        {
+            if (Ready) Pose(1f, 1f);
         }
 
         public void FadeContact(float amount)

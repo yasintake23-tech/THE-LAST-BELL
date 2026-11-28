@@ -2,6 +2,7 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 using UnityEngine.Video;
 using TheLastBell.UI;
 
@@ -55,6 +56,8 @@ namespace TheLastBell.Cinematics
         [SerializeField] private float prepareTimeoutSeconds = 8.0f;
 
         private GameObject tapSkipOverlay;
+        private RectTransform tapSkipRect;
+        private bool tapSkipPressed;
         private bool isTransitioning = false;
         private bool isVideoStarted = false;
         private float holdTimer = 0f;
@@ -140,6 +143,13 @@ namespace TheLastBell.Cinematics
 
         private void Update()
         {
+            if (tapSkipRect != null && tapSkipOverlay.activeSelf)
+            {
+                float target = tapSkipPressed ? 0.95f : 1f;
+                float scale = Mathf.Lerp(tapSkipRect.localScale.x, target, 1f - Mathf.Exp(-19f * Time.unscaledDeltaTime));
+                tapSkipRect.localScale = new Vector3(scale, scale, 1f);
+            }
+
             // Video oynatma takibi (yalnızca aktif oynatma sırasında ve son karelere ulaşıldığında)
             if (videoPlayer != null && isVideoStarted && !isTransitioning)
             {
@@ -387,15 +397,42 @@ namespace TheLastBell.Cinematics
             rect.SetParent(safe, false);
             rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one;
             rect.anchoredPosition = new Vector2(-24f, -22f);
-            rect.sizeDelta = new Vector2(98f, 47f);
-            button.GetComponent<Image>().color = new Color(0.065f, 0.073f, 0.077f, 0.84f);
+            rect.sizeDelta = new Vector2(124f, 56f);
+            tapSkipRect = rect;
+            var backdrop = button.GetComponent<Image>();
+            backdrop.color = new Color(0.08f, 0.09f, 0.09f, 0.67f);
+            button.targetGraphic = backdrop;
+            var colors = button.colors;
+            colors.normalColor = Color.white;
+            colors.highlightedColor = new Color(1f, 1f, 1f, 0.94f);
+            colors.pressedColor = new Color(0.77f, 0.74f, 0.68f, 0.86f);
+            colors.fadeDuration = 0.13f;
+            button.colors = colors;
+            var input = button.gameObject.AddComponent<EventTrigger>();
+            var down = new EventTrigger.Entry { eventID = EventTriggerType.PointerDown };
+            down.callback.AddListener(_ => tapSkipPressed = true);
+            input.triggers.Add(down);
+            var up = new EventTrigger.Entry { eventID = EventTriggerType.PointerUp };
+            up.callback.AddListener(_ => tapSkipPressed = false);
+            input.triggers.Add(up);
+            var exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
+            exit.callback.AddListener(_ => tapSkipPressed = false);
+            input.triggers.Add(exit);
+
+            var accent = new GameObject("Skip_Underline", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            accent.transform.SetParent(rect, false);
+            accent.rectTransform.anchorMin = accent.rectTransform.anchorMax = new Vector2(0.5f, 0f);
+            accent.rectTransform.sizeDelta = new Vector2(96f, 1.5f);
+            accent.rectTransform.anchoredPosition = Vector2.up * 5f;
+            accent.color = new Color(0.74f, 0.66f, 0.50f, 0.65f);
+            accent.raycastTarget = false;
             var label = new GameObject("Atla", typeof(RectTransform), typeof(Text)).GetComponent<Text>();
             label.transform.SetParent(rect, false);
             label.rectTransform.anchorMax = Vector2.one;
             label.rectTransform.offsetMin = label.rectTransform.offsetMax = Vector2.zero;
             label.text = "Atla";
             label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            label.fontSize = 21;
+            label.fontSize = 22;
             label.alignment = TextAnchor.MiddleCenter;
             label.color = new Color(0.94f, 0.88f, 0.75f);
             label.raycastTarget = false;

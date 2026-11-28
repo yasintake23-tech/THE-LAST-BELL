@@ -19,6 +19,7 @@ namespace TheLastBell.Player
         private bool wasFrozen;
         private bool steerGaze;
         private bool fixedHeading;
+        private bool composeContact;
         private float heading;
         private string diagnosticTarget, diagnosticPhase, failureReason;
         private Vector3 reservedStand;
@@ -45,6 +46,7 @@ namespace TheLastBell.Player
             focus.steerGaze = steerGaze;
             focus.subject = target;
             focus.fixedHeading = reserveHeading;
+            focus.composeContact = false;
             focus.heading = player.transform.eulerAngles.y;
             focus.diagnosticTarget = requester.name;
             focus.failureReason = "";
@@ -90,8 +92,15 @@ namespace TheLastBell.Player
 
             if (movement == null || !steerGaze) return;
             Vector3 eye = gameplayCamera != null ? gameplayCamera.transform.position : movement.transform.position + Vector3.up * 1.6f;
-            Vector3 offset = subject.position - eye;
-            if (fixedHeading)
+            Vector3 point = subject.position;
+            if (composeContact)
+            {
+                // Include the wrist and the bar in the frame as the hinge or lever moves.
+                Vector3 towardsEye = Vector3.ProjectOnPlane(eye - point, Vector3.up).normalized;
+                point += towardsEye * 0.065f - Vector3.up * 0.035f;
+            }
+            Vector3 offset = point - eye;
+            if (fixedHeading && !composeContact)
             {
                 // The animated eye drives pitch only. Its orbit around the capsule cannot feed back into body yaw.
                 float radius = Vector3.ProjectOnPlane(subject.position - transform.position, Vector3.up).magnitude;
@@ -103,6 +112,8 @@ namespace TheLastBell.Player
             float gazePitch = Mathf.Atan2(-offset.y, new Vector2(offset.x, offset.z).magnitude) * Mathf.Rad2Deg;
             movement.SetScriptedGazeOverride(true, yaw, gazePitch, 0.35f);
         }
+
+        public void FrameMovingContact() => composeContact = true;
 
         public void AlignOnce(Vector3 contact)
         {

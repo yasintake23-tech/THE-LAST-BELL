@@ -145,7 +145,7 @@ namespace TheLastBell.Editor
             var room = BuildAwakeningArea(mats, root, out Transform awakening);
             var cabin = CreateAudioEmitter(threshold, "Lift_Cabin_Audio", new Vector3(0f, 1.35f, 1.28f), 1.7f, 9f, "Environment");
             var body = CreateAudioEmitter(actor, "Finale_Body_Audio", new Vector3(0f, 0.8f, 0f), 1.0f, 7f, "Interactions");
-            var music = CreateAudioEmitter(root, "Finale_Original_Score", Vector3.zero, 1f, 1f, "Music");
+            var music = CreateAudioEmitter(root, "Finale_Descent_Score", Vector3.zero, 1f, 1f, "Music");
             music.spatialBlend = 0f;
 
             var director = root.gameObject.AddComponent<ChapterFinale>();
@@ -162,11 +162,12 @@ namespace TheLastBell.Editor
             }, actor.GetComponent<FirstPersonController>(), liftSocket, threshold, left.transform, right.transform, blocker, gas,
                 dragStart, awakening, room, eyeShader, HumanoidMotion("Fall_Forward_V2"), HumanoidMotion("Get_Up_V2"), cabin, body, music, new[]
                 {
-                    FinaleAudio("Finale/Elevator_Slam"), FinaleAudio("Finale/Vent_Hiss"), FinaleAudio("Finale/Distressed_Breath_Foley"),
-                    FinaleAudio("SFX_Festek_MetalDropImpact"), FinaleAudio("Finale/Collapse_Impact"), FinaleAudio("Finale/Shaft_Failure_Mix"),
-                    FinaleAudio("Finale/Original_Descent_Score"), FinaleAudio("Finale/Drag_Long_Corridor"), FinaleAudio("Amb_Interior_RoomTone")
+                    FinaleAudio("Finale/Cab_Door_Shut"), FinaleAudio("Finale/Cab_Vent_Discharge"), FinaleAudio("Finale/Cab_Distress_Breath"),
+                    FinaleAudio("Finale/Cab_Torch_Impact"), FinaleAudio("Finale/Cab_Body_Landing"), FinaleAudio("Finale/Shaft_Recorded_Descent"),
+                    FinaleAudio("Finale/Shaft_Orchestral_Tension"), FinaleAudio("Finale/Drag_Textile_Concrete"), FinaleAudio("Amb_Interior_RoomTone")
                 });
-            director.ConfigureAtmosphere(dragging, practical, emergency, alarmEmitter, FinaleAudio("Finale/Cab_Emergency_Alarm"));
+            director.ConfigureAtmosphere(dragging, practical, emergency, alarmEmitter, FinaleAudio("Finale/Cab_Recorded_Warning"),
+                FinaleAudio("Finale/Cab_Lock_Bolt"), FinaleAudio("Finale/Cab_Motor_Fault"));
             if (!director.AssetsReady)
                 throw new InvalidOperationException("Chapter I finale media, animation or geometry references are incomplete.");
         }
@@ -255,16 +256,17 @@ namespace TheLastBell.Editor
             main.playOnAwake = false;
             main.loop = false;
             main.duration = 6.4f;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(2.0f, 3.4f);
+            main.startLifetime = new ParticleSystem.MinMaxCurve(2.4f, 4.0f);
             main.startSpeed = new ParticleSystem.MinMaxCurve(0.30f, 0.81f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.30f, 0.99f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.38f, 0.90f);
             main.startRotation = new ParticleSystem.MinMaxCurve(-Mathf.PI, Mathf.PI);
-            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.20f, 0.16f, 0.15f, 0.62f),
-                new Color(0.10f, 0.082f, 0.079f, 0.85f));
-            main.maxParticles = 53;
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.18f, 0.15f, 0.14f, 0.66f),
+                new Color(0.075f, 0.062f, 0.057f, 0.84f));
+            main.maxParticles = 40;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             var emission = gas.emission;
-            emission.rateOverTime = 18f;
+            emission.rateOverTime = new ParticleSystem.MinMaxCurve(15f, new AnimationCurve(
+                new Keyframe(0f, 0.26f), new Keyframe(0.23f, 0.77f), new Keyframe(0.62f, 1f), new Keyframe(1f, 0.48f)));
             var shape = gas.shape;
             shape.shapeType = ParticleSystemShapeType.Cone;
             shape.radius = 0.17f;
@@ -275,6 +277,9 @@ namespace TheLastBell.Editor
             noise.frequency = 0.52f;
             noise.scrollSpeed = 0.29f;
             noise.quality = ParticleSystemNoiseQuality.Low;
+            var spin = gas.rotationOverLifetime;
+            spin.enabled = true;
+            spin.z = new ParticleSystem.MinMaxCurve(-0.42f, 0.54f);
             var size = gas.sizeOverLifetime;
             size.enabled = true;
             size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.28f, 1f, 1.64f));
@@ -294,18 +299,28 @@ namespace TheLastBell.Editor
                 mat = new Material(shader);
                 AssetDatabase.CreateAsset(mat, matPath);
             }
+            mat.shader = shader;
             mat.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(ElevatorAssets + "Gas_Opacity.png");
+            if (mat.mainTexture == null) throw new InvalidOperationException("Elevator gas alpha texture is missing.");
             EditorUtility.SetDirty(mat);
             var renderer = gas.GetComponent<ParticleSystemRenderer>();
             renderer.sharedMaterial = mat;
+            renderer.renderMode = ParticleSystemRenderMode.Billboard;
             renderer.sortMode = ParticleSystemSortMode.Distance;
+            renderer.SetActiveVertexStreams(new List<ParticleSystemVertexStream>
+            {
+                ParticleSystemVertexStream.Position, ParticleSystemVertexStream.Color, ParticleSystemVertexStream.UV
+            });
             var rear = UnityEngine.Object.Instantiate(root, parent);
             rear.name = "Rear_Vent_Gas";
             rear.transform.localPosition = new Vector3(-0.78f, 2.22f, 2.36f);
             rear.transform.localRotation = Quaternion.LookRotation(new Vector3(0.43f, -0.27f, -1f), Vector3.up);
             rear.transform.SetParent(root.transform, true);
             var rearEmission = rear.GetComponent<ParticleSystem>().emission;
-            rearEmission.rateOverTime = 11f;
+            rearEmission.rateOverTimeMultiplier = 8f;
+            var rearMain = rear.GetComponent<ParticleSystem>().main;
+            rearMain.startDelay = new ParticleSystem.MinMaxCurve(0.8f);
+            rearMain.maxParticles = 25;
             return gas;
         }
 

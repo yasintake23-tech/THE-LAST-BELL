@@ -152,6 +152,8 @@ namespace TheLastBell.Player
         private void LateUpdate()
         {
             StepCamera(Time.unscaledDeltaTime);
+            if (!finaleEyePose && currentBlend < 0.001f)
+                proceduralController?.TrimTorchToRenderedReticle(mainCamera);
         }
 
         public void SetFinaleEyePose(Vector3 position, Quaternion rotation)

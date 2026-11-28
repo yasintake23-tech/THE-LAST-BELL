@@ -192,6 +192,7 @@ namespace TheLastBell.Interaction
                 for (float t = 0f; t < 1.42f && focus.IsOwnedBy(this) && focus.HeadingError > 8f; t += Time.deltaTime)
                     yield return null;
                 approachReached = focus.IsOwnedBy(this);
+                if (approachReached) focus.FrameMovingContact();
             }
             if (!approachReached)
                 player.GetComponent<PlayerInteractor>()?.ShowStatusMessage(PhysicalContact.ObstructionMessage);

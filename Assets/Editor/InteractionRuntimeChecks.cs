@@ -85,9 +85,13 @@ namespace TheLastBell.Editor
             var facility = UnityEngine.Object.FindAnyObjectByType<FacilityPowerManager>();
             var socket = UnityEngine.Object.FindObjectsByType<FestekSocketInteractable>(FindObjectsInactive.Include).Single(s => !s.IsElevatorSocket);
 
+            var animation = player.GetComponentInChildren<ProtagonistAnimationController>(true);
+            if (!crouching) yield return VerifyRenderedFlashlight(player);
             PlaceFixture(player, new Vector3(0f, 0.04f, -1.6f), Vector3.forward);
             yield return TapWhenOffered(input, entrance);
+            yield return Until(() => animation.OwnsUpperBodyContact, 6f, "Entrance wrist contact ownership");
             yield return Until(() => entrance.IsOpen && player.AllowMovement, 9f, "Entrance opening");
+            Require(!animation.OwnsUpperBodyContact, "The entrance retained its wrist pose after releasing input.");
 
             PlaceFixture(player, new Vector3(0f, 0.04f, 2.2f), Vector3.forward);
             yield return null;
@@ -152,6 +156,42 @@ namespace TheLastBell.Editor
             yield return Until(() => item.CurrentState == FestekItemState.Stored && player.AllowMovement, 5f, "Pocket storage");
             Require(ChapterObjectiveManager.Instance.IsMilestoneComplete, "Television objective remained locked.");
             Debug.Log($"[InteractionRuntimeChecks] Electrical chain passed. Crouch={crouching}, pickup turn={totalTurn:F1}°.");
+        }
+
+        private static IEnumerator VerifyRenderedFlashlight(FirstPersonController player)
+        {
+            var camera = Camera.main;
+            var light = player.GetComponentInChildren<FlashlightController>(true);
+            Require(camera != null && light != null, "Camera or held flashlight is missing.");
+            PlaceFixture(player, new Vector3(0f, 0.05f, -12f), Vector3.forward);
+            var target = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            target.name = "Torch alignment fixture";
+            target.transform.localScale = Vector3.one * 0.36f;
+            try
+            {
+                var headings = new[] { Vector2.zero, new Vector2(0f, -25f), new Vector2(0f, 35f),
+                    new Vector2(-35f, 0f), new Vector2(35f, 0f) };
+                foreach (var heading in headings)
+                {
+                    player.SetScriptedGazeOverride(true, heading.x, heading.y, 1f);
+                    yield return new WaitForSeconds(0.42f);
+                    Ray ray = camera.ViewportPointToRay(new Vector3(0.5f, 0.5f));
+                    target.transform.position = ray.GetPoint(2.35f);
+                    Physics.SyncTransforms();
+                    yield return new WaitForSeconds(0.12f);
+                    ray = camera.ViewportPointToRay(new Vector3(0.5f, 0.5f));
+                    Require(target.GetComponent<Collider>().Raycast(ray, out var hit, 4f),
+                        $"Test surface missed the center of the rendered camera at {heading}.");
+                    Require(light.Lens != null && light.Lens.IsChildOf(light.transform) &&
+                        Vector3.Angle(light.Lens.forward, hit.point - light.Lens.position) < 5f,
+                        $"Held flashlight missed the rendered aim point at {heading}.");
+                }
+            }
+            finally
+            {
+                player.SetScriptedGazeOverride(false, 0f, 0f);
+                UnityEngine.Object.Destroy(target);
+            }
         }
 
         private static IEnumerator TapWhenOffered(PlayerInteractor input, IInteractable target, bool repeat = false)
