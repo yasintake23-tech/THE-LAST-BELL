@@ -80,6 +80,8 @@ namespace TheLastBell.Editor
                 string path = AssetDatabase.GUIDToAssetPath(guid);
                 if (string.IsNullOrEmpty(path) || Directory.Exists(path)) continue;
 
+                // The smoke mask keeps its RGBA import settings in its asset metadata.
+                if (path == ElevatorGasTexturePath) continue;
                 string low = path.ToLowerInvariant();
 
                 if (low.EndsWith(".hdr"))
@@ -114,31 +116,6 @@ namespace TheLastBell.Editor
                         bool dirty = false;
                         var expectedType = isNormal ? TextureImporterType.NormalMap : TextureImporterType.Default;
                         if (ti.textureType != expectedType) { ti.textureType = expectedType; dirty = true; }
-                        if (low.EndsWith("/gas_opacity.png", StringComparison.Ordinal))
-                        {
-                            // Preserve the authored zero-alpha padding on Android, including during filtering.
-                            var smokeAndroid = ti.GetPlatformTextureSettings("Android");
-                            if (dirty || ti.alphaSource != TextureImporterAlphaSource.FromInput ||
-                                ti.alphaIsTransparency || ti.wrapMode != TextureWrapMode.Clamp || ti.mipmapEnabled ||
-                                ti.sRGBTexture || ti.textureCompression != TextureImporterCompression.Uncompressed ||
-                                ti.filterMode != FilterMode.Bilinear || !smokeAndroid.overridden ||
-                                smokeAndroid.maxTextureSize != 256 || smokeAndroid.format != TextureImporterFormat.RGBA32)
-                            {
-                                ti.alphaSource = TextureImporterAlphaSource.FromInput;
-                                ti.alphaIsTransparency = false;
-                                ti.wrapMode = TextureWrapMode.Clamp;
-                                ti.mipmapEnabled = false;
-                                ti.sRGBTexture = false;
-                                ti.textureCompression = TextureImporterCompression.Uncompressed;
-                                ti.filterMode = FilterMode.Bilinear;
-                                smokeAndroid.overridden = true;
-                                smokeAndroid.maxTextureSize = 256;
-                                smokeAndroid.format = TextureImporterFormat.RGBA32;
-                                ti.SetPlatformTextureSettings(smokeAndroid);
-                                ti.SaveAndReimport();
-                            }
-                            continue;
-                        }
                         if (!isNormal && ti.sRGBTexture == isLinearMask) { ti.sRGBTexture = !isLinearMask; dirty = true; }
 
                         int targetMax = isHero2K ? 2048 : 1024;

@@ -15,6 +15,7 @@ namespace TheLastBell.Editor
     public static partial class Chapter1EnvironmentBuilder
     {
         private const string ElevatorAssets = "Assets/Environment/Original/Elevator/";
+        private const string ElevatorGasTexturePath = ElevatorAssets + "Gas_Opacity.png";
 
         private static void WireChapterFinale(Dictionary<string, Material> mats, Transform root,
             AbandonedTelevisionController crt, ChapterObjectiveManager objectives, ChapterDialogue voices, Transform actor)
@@ -294,15 +295,22 @@ namespace TheLastBell.Editor
             var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
             var shader = AssetDatabase.LoadAssetAtPath<Shader>(ElevatorAssets + "ElevatorGas.shader");
             if (shader == null) throw new InvalidOperationException("Elevator gas shader is missing.");
-            if (mat == null)
+            var density = AssetDatabase.LoadAssetAtPath<Texture2D>(ElevatorGasTexturePath);
+            if (density == null)
             {
-                mat = new Material(shader);
-                AssetDatabase.CreateAsset(mat, matPath);
+                AssetDatabase.ImportAsset(ElevatorGasTexturePath, ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
+                density = AssetDatabase.LoadAssetAtPath<Texture2D>(ElevatorGasTexturePath);
             }
-            mat.shader = shader;
-            mat.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(ElevatorAssets + "Gas_Opacity.png");
-            if (mat.mainTexture == null) throw new InvalidOperationException("Elevator gas alpha texture is missing.");
-            EditorUtility.SetDirty(mat);
+            if (density == null)
+                throw new InvalidOperationException($"Unity could not import the elevator gas mask at {ElevatorGasTexturePath}.");
+
+            bool newMaterial = mat == null;
+            if (newMaterial) mat = new Material(shader);
+            else if (mat.shader != shader) mat.shader = shader;
+            // Bind the shader property directly. A batch-mode material lookup is not an asset-import check.
+            mat.SetTexture("_MainTex", density);
+            if (newMaterial) AssetDatabase.CreateAsset(mat, matPath);
+            else EditorUtility.SetDirty(mat);
             var renderer = gas.GetComponent<ParticleSystemRenderer>();
             renderer.sharedMaterial = mat;
             renderer.renderMode = ParticleSystemRenderMode.Billboard;
