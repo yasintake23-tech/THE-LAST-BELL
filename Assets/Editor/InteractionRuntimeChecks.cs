@@ -138,7 +138,10 @@ namespace TheLastBell.Editor
             yield return TapWhenOffered(input, socket);
             yield return Until(() => UnityEngine.Object.FindAnyObjectByType<FestekRotationControl>() != null, 9f, "Socket insertion");
             Require(!facility.IsPowerRestored, "Power restored before the player rotated the device.");
-            TurnMobileDial(UnityEngine.Object.FindAnyObjectByType<FestekRotationControl>());
+            Require(socket.SocketMouth != null && item.TipReference != null &&
+                Vector3.Dot(socket.SocketMouth.forward, item.TipReference.position - socket.SocketMouth.position) > 0f,
+                "Feştek tip did not enter along the opening before the UI appeared.");
+            TurnMobileDial(UnityEngine.Object.FindAnyObjectByType<FestekRotationControl>(), socket, facility);
             yield return Until(() => facility.IsPowerRestored && player.AllowMovement, 9f, "Facility power restoration");
             yield return TapWhenOffered(input, socket);
             yield return Until(() => !socket.SeatedFestek && inventory.IsEquipped(item) && player.AllowMovement, 9f, "Powered withdrawal");
@@ -167,7 +170,7 @@ namespace TheLastBell.Editor
             ExecuteEvents.Execute(button, pointer, ExecuteEvents.pointerClickHandler);
         }
 
-        private static void TurnMobileDial(FestekRotationControl dial)
+        private static void TurnMobileDial(FestekRotationControl dial, FestekSocketInteractable socket, FacilityPowerManager facility)
         {
             var rect = (RectTransform)dial.transform;
             var data = new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left, pointerId = 92 };
@@ -176,7 +179,13 @@ namespace TheLastBell.Editor
                     18f + Mathf.Sin(angle * Mathf.Deg2Rad) * 67f, 0f)));
             data.position = Point(95f);
             ExecuteEvents.Execute(dial.gameObject, data, ExecuteEvents.pointerDownHandler);
-            foreach (float angle in new[] { 65f, 35f, 5f, -10f })
+            data.position = Point(65f);
+            ExecuteEvents.Execute(dial.gameObject, data, ExecuteEvents.dragHandler);
+            data.position = Point(82f);
+            ExecuteEvents.Execute(dial.gameObject, data, ExecuteEvents.dragHandler);
+            Require(Mathf.Abs(socket.RotationDegrees - 13f) < 2f && !facility.IsPowerRestored,
+                "The actual mobile dial did not reverse without locking.");
+            foreach (float angle in new[] { 55f, 24f, -10f })
             {
                 data.position = Point(angle);
                 ExecuteEvents.Execute(dial.gameObject, data, ExecuteEvents.dragHandler);

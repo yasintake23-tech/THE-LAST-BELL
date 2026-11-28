@@ -396,6 +396,22 @@ namespace TheLastBell.Gameplay
                 SetObjective(ChapterObjectiveState.InsertFestek, null);
         }
 
+        private readonly System.Collections.Generic.HashSet<ChapterObjectiveState> hintsShown = new System.Collections.Generic.HashSet<ChapterObjectiveState>();
+
+        private static string GetMechanicHint(ChapterObjectiveState state)
+        {
+            switch (state)
+            {
+                case ChapterObjectiveState.OperateElectricalPanel: return "Panoya yaklaş ve etkileşim düğmesine dokun.";
+                case ChapterObjectiveState.PickUpFestek: return "Feştek’e yaklaş ve Al düğmesine dokun.";
+                case ChapterObjectiveState.LocateFestekSocket: return "Feştek elinde. Eline almak için Envanter’i de kullanabilirsin.";
+                case ChapterObjectiveState.InsertFestek: return "Yuvaya yaklaş ve Yerleştir düğmesine dokun.";
+                case ChapterObjectiveState.RemoveFestek: return "Yuvadaki Feştek’i Çıkar düğmesiyle al.";
+                case ChapterObjectiveState.StoreFestek: return "Feştek’i saklamak için soldaki Cebe koy düğmesine dokun.";
+                default: return null;
+            }
+        }
+
         private void SetObjective(ChapterObjectiveState nextState, string statusThought)
         {
             string previous = GetObjectiveDescription(currentState);
@@ -408,8 +424,12 @@ namespace TheLastBell.Gameplay
             }
             else if (pendingObjective == null) RefreshObjectiveHudText();
 
-            if (!string.IsNullOrEmpty(statusThought) && PlayerHUD.Instance != null)
-                PlayerHUD.Instance.ShowStatusMessage(statusThought);
+            string tip = GetMechanicHint(nextState);
+            if (Application.isPlaying && PlayerHUD.Instance != null)
+            {
+                if (tip != null && hintsShown.Add(nextState)) PlayerHUD.Instance.ShowStatusMessage(tip);
+                else if (!string.IsNullOrEmpty(statusThought)) PlayerHUD.Instance.ShowStatusMessage(statusThought);
+            }
 
             OnObjectiveChanged?.Invoke(currentState);
         }

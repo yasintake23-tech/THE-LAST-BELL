@@ -58,6 +58,18 @@ namespace TheLastBell.Interaction
         public Transform GripPoint => gripPoint;
         public Transform InsertionAlignPoint => insertionAlignPoint;
         public Transform TipReference => tipReference;
+        public Quaternion SocketLocalRotation
+        {
+            get
+            {
+                if (tipReference == null || insertionAlignPoint == null) return Quaternion.identity;
+                Vector3 axis = transform.InverseTransformPoint(tipReference.position) -
+                    transform.InverseTransformPoint(insertionAlignPoint.position);
+                return axis.sqrMagnitude > 0.000001f
+                    ? Quaternion.FromToRotation(Vector3.Scale(axis, transform.lossyScale), Vector3.forward)
+                    : Quaternion.identity;
+            }
+        }
         public Transform ButtonPoint => buttonPoint;
 
         public event Action<FestekItemState> OnStateChanged;
@@ -341,8 +353,8 @@ namespace TheLastBell.Interaction
             {
                 Vector3 alignOffset = insertionAlignPoint != null ? transform.InverseTransformPoint(insertionAlignPoint.position) : Vector3.zero;
                 transform.SetParent(socketInsertionTransform, true);
-                transform.localRotation = Quaternion.identity;
-                transform.localPosition = -Vector3.Scale(alignOffset, transform.localScale);
+                transform.localRotation = SocketLocalRotation;
+                transform.localPosition = -(transform.localRotation * Vector3.Scale(alignOffset, transform.localScale));
             }
 
             currentState = FestekItemState.SeatedInSocket;

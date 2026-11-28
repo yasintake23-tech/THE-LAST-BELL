@@ -53,6 +53,7 @@ namespace TheLastBell.Interaction
         private PhysicalContact contact;
         private bool targetOpen;
         private bool latchPlayed;
+        private bool lockedAttempt;
         private bool swingStarted;
         private bool poseInitialized;
         private float elapsed;
@@ -60,6 +61,7 @@ namespace TheLastBell.Interaction
 
         public InteractionTarget DoorInteractionTarget => interactionTarget;
         public bool IsOpen => isOpen;
+        public bool IsPermanentlyLocked => isLocked && string.IsNullOrEmpty(requiredKeyId);
         public event System.Action<bool> OnDoorStateChanged;
 
         private void Awake()
@@ -136,7 +138,7 @@ namespace TheLastBell.Interaction
         public string GetInteractionPrompt()
         {
             if (isAnimating) return "";
-            if (isLocked) return "[E] - Kapıyı Aç (Kilitli)";
+            if (isLocked) return "[E] - Kapı kolunu dene";
             return isOpen ? "[E] - Kapıyı Kapat" : "[E] - Kapıyı Aç";
         }
 
@@ -146,18 +148,16 @@ namespace TheLastBell.Interaction
         {
             if (!isActiveAndEnabled || isAnimating || (doorLeafLeft == null && doorLeafRight == null)) return;
 
+            lockedAttempt = false;
             if (isLocked)
             {
                 var inventory = interactor != null ? interactor.GetComponent<PlayerInventory>() : null;
-                if (inventory == null || string.IsNullOrEmpty(requiredKeyId) || !inventory.HasKey(requiredKeyId))
+                lockedAttempt = inventory == null || string.IsNullOrEmpty(requiredKeyId) || !inventory.HasKey(requiredKeyId);
+                if (!lockedAttempt)
                 {
-                    PlayDoorSound(handleLatchClip, 0.65f);
-                    interactor?.ShowStatusMessage(lockedNotice);
-                    return;
+                    isLocked = false;
+                    interactor.ShowStatusMessage(unlockedNotice);
                 }
-
-                isLocked = false;
-                interactor.ShowStatusMessage(unlockedNotice);
             }
 
             PlayerInventory stow = null;
@@ -177,7 +177,7 @@ namespace TheLastBell.Interaction
             }
 
             InitializePose();
-            targetOpen = !isOpen;
+            targetOpen = !lockedAttempt && !isOpen;
             interactionActor = interactor != null ? interactor.transform : null;
             elapsed = 0f;
             latchPlayed = false;
@@ -223,6 +223,20 @@ namespace TheLastBell.Interaction
             {
                 latchPlayed = true;
                 PlayDoorSound(handleLatchClip, 0.85f);
+            }
+
+            if (lockedAttempt)
+            {
+                float jiggle = Mathf.Sin(Mathf.Clamp01(elapsed / 0.57f) * Mathf.PI) *
+                    (0.72f + Mathf.Sin(elapsed * 34f) * 0.28f);
+                if (classroomDoor) SetLatch(-12f * jiggle);
+                contact?.FadeContact(1f - Mathf.InverseLerp(0.33f, 0.65f, elapsed));
+                if (elapsed >= 0.65f)
+                {
+                    interactionActor?.GetComponent<PlayerInteractor>()?.ShowStatusMessage(lockedNotice);
+                    FinishDoor(false);
+                }
+                return;
             }
 
             if (elapsed < ContactDelay)

@@ -45,6 +45,8 @@ namespace TheLastBell.Interaction
         private int notch;
         [SerializeField] private InteractionTarget approachProfile;
         private bool approachReached;
+        [SerializeField] private Transform socketMouth;
+        private FestekItem insertionInProgress;
         private bool removing;
         [SerializeField] private bool elevatorSocket;
         public bool AllowElevatorUse { get; set; }
@@ -56,6 +58,7 @@ namespace TheLastBell.Interaction
         public float RotationProgress => Mathf.Clamp01(turn / RequiredTurn);
         public float RotationDegrees => turn;
         public Transform InsertionAnchor => insertionTransform;
+        public Transform SocketMouth => socketMouth;
 
         public void Configure(Transform insertPoint, Renderer lens, FacilityPowerManager power,
             AudioSource source, AudioClip insert, AudioClip click)
@@ -70,6 +73,8 @@ namespace TheLastBell.Interaction
             approachProfile.Configure(insertionTransform, PreferredInteractionHand.Left, "Feştek", 1.24f, 0.60f, 0.96f);
             approachProfile.ConfigurePhysicalContact(2.16f, 0.56f, HandGripProfile.ForDevice(DeviceGripAction.ElectricalSeat));
         }
+
+        public void ConfigureMouth(Transform mouth) => socketMouth = mouth;
 
         public void ConfigureInventoryItem(InventoryItemDefinition definition) => inventoryItem = definition;
         public void ConfigureElevatorSocket() => elevatorSocket = true;
@@ -294,41 +299,40 @@ namespace TheLastBell.Interaction
                 ReleaseFocus();
                 yield break;
             }
-            Vector3 offset = item.InsertionAlignPoint != null
-                ? Quaternion.Inverse(item.transform.rotation) * (item.InsertionAlignPoint.position - item.transform.position)
-                : Vector3.zero;
-            Quaternion aligned = insertionTransform.rotation;
+            Transform part = item.transform;
+            Quaternion aligned = insertionTransform.rotation * item.SocketLocalRotation;
+            Quaternion inverse = Quaternion.Inverse(part.rotation);
+            Vector3 offset = item.InsertionAlignPoint != null ? inverse * (item.InsertionAlignPoint.position - part.position) : Vector3.zero;
+            Vector3 tip = item.TipReference != null ? inverse * (item.TipReference.position - part.position) : offset;
             Vector3 end = insertionTransform.position - aligned * offset;
-            Vector3 mouth = end - insertionTransform.forward * 0.13f;
-            Vector3 from = item.transform.position;
-            Quaternion fromRotation = item.transform.rotation;
+            Vector3 mouthPlane = socketMouth != null ? socketMouth.position : insertionTransform.position;
+            Vector3 mouth = mouthPlane - aligned * tip - insertionTransform.forward * 0.018f;
+            Vector3 stage = mouth - insertionTransform.forward * 0.11f;
+            Vector3 from = part.position;
+            Quaternion fromRotation = part.rotation;
+            insertionInProgress = item;
+            part.SetParent(insertionTransform, true);
 
-            for (float elapsed = 0f; elapsed < 1.24f; elapsed += Time.deltaTime)
+            const float raise = 0.69f;
+            const float preseat = 0.28f;
+            const float insert = 0.50f;
+            for (float elapsed = 0f; elapsed < raise + preseat + insert; elapsed += Time.deltaTime)
             {
-                float approach = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / 0.74f));
-                float travel = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((elapsed - 0.74f) / 0.50f));
-                PoseHand(Vector3.Lerp(Vector3.Lerp(from, mouth, approach), end, travel),
-                    Quaternion.Slerp(fromRotation, aligned, approach));
+                float approach = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / raise));
+                float entry = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((elapsed - raise) / preseat));
+                float travel = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((elapsed - raise - preseat) / insert));
+                Vector3 position = Vector3.Lerp(Vector3.Lerp(Vector3.Lerp(from, stage, approach), mouth, entry), end, travel);
+                Quaternion rotation = Quaternion.Slerp(fromRotation, aligned, approach);
+                part.SetPositionAndRotation(position, rotation);
+                PoseHand(position, rotation);
                 yield return null;
             }
-
+            part.SetPositionAndRotation(end, aligned);
             PoseHand(end, aligned);
-            float settle = 0f;
-            while (settle < 0.38f && !IsAligned(item, end, aligned))
-            {
-                settle += Time.deltaTime;
-                yield return null;
-            }
-            // Exact alignment is applied by Seat after the reach animation. Retargeting cannot veto a clear socket operation.
+            insertionInProgress = null;
             Seat(item, player);
             Play(socketInsertClip, 0.85f);
             OpenRotationPanel();
-        }
-
-        private static bool IsAligned(FestekItem item, Vector3 position, Quaternion rotation)
-        {
-            return Vector3.SqrMagnitude(item.transform.position - position) <= 0.065f * 0.065f &&
-                   Quaternion.Angle(item.transform.rotation, rotation) <= 28f;
         }
 
         private void Seat(FestekItem item, GameObject player)
@@ -411,7 +415,7 @@ namespace TheLastBell.Interaction
             var device = seatedFestek.transform;
             Vector3 anchor = seatedFestek.InsertionAlignPoint != null
                 ? device.InverseTransformPoint(seatedFestek.InsertionAlignPoint.position) : Vector3.zero;
-            device.localRotation = Quaternion.AngleAxis(-turn, Vector3.forward);
+            device.localRotation = Quaternion.AngleAxis(-turn, Vector3.forward) * seatedFestek.SocketLocalRotation;
             device.localPosition = -(device.localRotation * Vector3.Scale(anchor, device.localScale));
             PoseHand(device.position, device.rotation);
         }
@@ -523,7 +527,12 @@ namespace TheLastBell.Interaction
             StopAllCoroutines();
             if (removing && seatedFestek != null) SetTurn(RequiredTurn);
             removing = false;
-            if (socketState == FestekSocketState.Inserting) socketState = FestekSocketState.Empty;
+            if (socketState == FestekSocketState.Inserting)
+            {
+                if (insertionInProgress != null && carrier != null) insertionInProgress.AttachToLeftHand(carrier);
+                insertionInProgress = null;
+                socketState = FestekSocketState.Empty;
+            }
             if (socketState == FestekSocketState.Withdrawing) CompleteWithdrawal();
             else ReleaseFocus();
         }

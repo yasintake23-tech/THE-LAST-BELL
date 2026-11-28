@@ -9,7 +9,8 @@ namespace TheLastBell.UI
     {
         private FestekSocketInteractable socket;
         private RectTransform dial;
-        private RectTransform marker;
+        private FestekDialGraphic graphic;
+        private static bool demonstrated;
         private Text progress;
         private bool hasAngle;
         private int finger = int.MinValue;
@@ -27,28 +28,34 @@ namespace TheLastBell.UI
             var background = new GameObject("Feştek Kadranı", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
             var target = background.rectTransform;
             target.SetParent(safe, false);
-            target.anchorMin = target.anchorMax = new Vector2(0.78f, 0.34f);
-            target.sizeDelta = new Vector2(274, 260);
+            target.anchorMin = target.anchorMax = new Vector2(0.82f, 0.38f);
+            target.sizeDelta = new Vector2(263, 278);
             background.color = new Color(0.07f, 0.08f, 0.085f, 0.9f);
-            var label = CreateText(target, "Feştek’i çevirmek için sürükle.", new Vector2(.5f,.19f), Vector2.zero, new Vector2(252, 46), 20);
+            var label = CreateText(target, "Parmağını ok yönünde sürükleyerek Feştek’i çevir.",
+                new Vector2(.5f, .15f), Vector2.zero, new Vector2(239, 65), 20);
             label.raycastTarget = false;
-            var ring = CreateText(target, "◯", new Vector2(.5f,.57f), Vector2.zero, new Vector2(170, 170), 140);
-            ring.raycastTarget = false;
-            var dot = CreateText(target, "●", new Vector2(.5f,.5f), Vector2.zero, new Vector2(35, 35), 23);
-            dot.raycastTarget = false;
-            dot.color = new Color(0.87f, 0.67f, 0.39f);
+
+            var face = new GameObject("Kadran", typeof(RectTransform), typeof(FestekDialGraphic)).GetComponent<FestekDialGraphic>();
+            var faceRect = face.rectTransform;
+            faceRect.SetParent(target, false);
+            faceRect.anchorMin = faceRect.anchorMax = new Vector2(.5f, .5f);
+            faceRect.anchoredPosition = Vector2.up * 18f;
+            faceRect.sizeDelta = new Vector2(200f, 200f);
+            face.raycastTarget = false;
 
             var control = target.gameObject.AddComponent<FestekRotationControl>();
             control.socket = socket;
             control.dial = target;
-            control.marker = dot.rectTransform;
-            control.progress = CreateText(target, "", new Vector2(.5f, .57f), Vector2.zero, new Vector2(100, 42), 23);
+            control.graphic = face;
+            control.progress = CreateText(target, "", new Vector2(.5f, .5f), Vector2.up * 18f, new Vector2(100, 42), 24);
             control.progress.raycastTarget = false;
             control.UpdateMarker();
 
-            var cancel = CreateText(safe, "İptal", new Vector2(.78f,.34f),
-                new Vector2(0,-163), new Vector2(112,48), 21);
-            cancel.gameObject.AddComponent<Button>().onClick.AddListener(socket.CancelAndWithdraw);
+            var cancel = CreateText(safe, "İptal", new Vector2(.82f, .38f),
+                new Vector2(0, -169), new Vector2(120, 48), 21);
+            var button = cancel.gameObject.AddComponent<Button>();
+            button.targetGraphic = cancel;
+            button.onClick.AddListener(socket.CancelAndWithdraw);
             return panel;
         }
 
@@ -85,7 +92,12 @@ namespace TheLastBell.UI
                 return;
             }
             if (hasAngle)
-                socket.ApplyRotationDelta(Mathf.DeltaAngle(angle, lastAngle));
+            {
+                float delta = Mathf.DeltaAngle(angle, lastAngle);
+                float before = socket.RotationDegrees;
+                socket.ApplyRotationDelta(delta);
+                if (socket.RotationDegrees > before + 0.5f) demonstrated = true;
+            }
             lastAngle = angle;
             hasAngle = true;
             UpdateMarker();
@@ -123,11 +135,15 @@ namespace TheLastBell.UI
             return true;
         }
 
+        private void Update()
+        {
+            if (!demonstrated && socket != null && Time.timeScale > 0f) UpdateMarker();
+        }
+
         private void UpdateMarker()
         {
-            float radians = (90f - socket.RotationDegrees) * Mathf.Deg2Rad;
             progress.text = $"{Mathf.RoundToInt(socket.RotationDegrees)}° / 90°";
-            marker.anchoredPosition = new Vector2(Mathf.Cos(radians), Mathf.Sin(radians)) * 67f + Vector2.up * 18f;
+            graphic.SetFeedback(socket.RotationDegrees, demonstrated ? -1f : Mathf.Repeat(Time.unscaledTime * 0.43f, 1f));
         }
     }
 }

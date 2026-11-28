@@ -856,7 +856,11 @@ namespace TheLastBell.Player
                 {
                     animator.SetIKPositionWeight(AvatarIKGoal.RightHand, w);
                     animator.SetIKPosition(AvatarIKGoal.RightHand, rightHandIkTargetPos);
-                    animator.SetIKRotationWeight(AvatarIKGoal.RightHand, w * 0.72f);
+                    animator.SetIKRotationWeight(AvatarIKGoal.RightHand, flashlightEquipped ? w : w * 0.72f);
+                    animator.SetIKHintPositionWeight(AvatarIKHint.RightElbow, w * 0.75f);
+                    var rightAnchor = transform.root;
+                    animator.SetIKHintPosition(AvatarIKHint.RightElbow,
+                        rightAnchor.TransformPoint(new Vector3(0.43f, animator.GetBool(HashIsCrouching) ? 0.77f : 1.02f, 0.14f)));
                     animator.SetIKRotation(AvatarIKGoal.RightHand, rightHandIkTargetRot);
                 }
             }
@@ -880,21 +884,30 @@ namespace TheLastBell.Player
                 else if (IsHoldingFestek)
                 {
                     var actor = transform.root;
-                    Vector3 carry = actor.TransformPoint(new Vector3(-0.24f, animator.GetBool(HashIsCrouching) ? 0.82f : 1.26f, 0.42f));
-                    animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, 0.82f);
-                    animator.SetIKPosition(AvatarIKGoal.LeftHand, carry);
+                    bool crouched = animator.GetBool(HashIsCrouching);
+                    var player = actor.GetComponent<FirstPersonController>();
+                    float lookElevation = player != null ? player.DesiredLookDirection.y : 0f;
+                    Vector3 carry = actor.TransformPoint(new Vector3(-0.28f, (crouched ? 0.93f : 1.36f) + lookElevation * 0.17f, 0.46f));
+                    animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, 0.92f);
+                    animator.SetIKHintPositionWeight(AvatarIKHint.LeftElbow, 0.78f);
+                    animator.SetIKHintPosition(AvatarIKHint.LeftElbow, actor.TransformPoint(new Vector3(-0.43f, crouched ? 0.72f : 1.0f, 0.12f)));
                     if (LeftHandFestekSocket != null)
                     {
-                        var itemRotation = actor.rotation * Quaternion.Euler(-19f, 12f, 8f);
-                        animator.SetIKRotationWeight(AvatarIKGoal.LeftHand, 0.73f);
-                        animator.SetIKRotation(AvatarIKGoal.LeftHand, itemRotation * Quaternion.Inverse(LeftHandFestekSocket.localRotation));
+                        Transform leftWrist = LeftHandFestekSocket.parent;
+                        Quaternion itemRotation = actor.rotation * Quaternion.Euler(-38f, 9f, 8f);
+                        Quaternion wristRotation = itemRotation * Quaternion.Inverse(LeftHandFestekSocket.localRotation);
+                        Vector3 fromWrist = Quaternion.Inverse(leftWrist.rotation) * (LeftHandFestekSocket.position - leftWrist.position);
+                        animator.SetIKPosition(AvatarIKGoal.LeftHand, carry - wristRotation * fromWrist);
+                        animator.SetIKRotationWeight(AvatarIKGoal.LeftHand, 0.88f);
+                        animator.SetIKRotation(AvatarIKGoal.LeftHand, wristRotation);
                     }
+                    else animator.SetIKPosition(AvatarIKGoal.LeftHand, carry);
                 }
                 else if (leftHandAimIkWeight > 0.01f)
                 {
                     animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, leftHandAimIkWeight);
                     animator.SetIKPosition(AvatarIKGoal.LeftHand, leftHandAimIkPos);
-                    animator.SetIKRotationWeight(AvatarIKGoal.LeftHand, leftHandAimIkWeight * 0.65f);
+                    animator.SetIKRotationWeight(AvatarIKGoal.LeftHand, leftHandAimIkWeight);
                     animator.SetIKRotation(AvatarIKGoal.LeftHand, leftHandAimIkRot);
                 }
             }

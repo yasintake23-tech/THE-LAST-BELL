@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using UnityEngine.Video;
+using TheLastBell.UI;
 
 namespace TheLastBell.Cinematics
 {
@@ -53,6 +54,7 @@ namespace TheLastBell.Cinematics
         [SerializeField] private string streamingAssetsFileName = "OpeningCinematicVideo.mp4";
         [SerializeField] private float prepareTimeoutSeconds = 8.0f;
 
+        private GameObject tapSkipOverlay;
         private bool isTransitioning = false;
         private bool isVideoStarted = false;
         private float holdTimer = 0f;
@@ -107,6 +109,7 @@ namespace TheLastBell.Cinematics
 
         private void Start()
         {
+            BuildTapSkipButton();
             if (videoPlayer != null)
             {
                 if (videoPlayer.clip == null && string.IsNullOrEmpty(videoPlayer.url) && !string.IsNullOrEmpty(streamingAssetsFileName))
@@ -362,10 +365,60 @@ namespace TheLastBell.Cinematics
             else videoPlayer.Play();
         }
 
+        private void BuildTapSkipButton()
+        {
+            MobileControlManager.EnsureEventSystemExists();
+            var overlay = new GameObject("Opening_TapSkip", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            tapSkipOverlay = overlay;
+            overlay.transform.SetParent(transform, false);
+            var canvas = overlay.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 500;
+            var scaler = overlay.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1280f, 720f);
+            var safe = new GameObject("Skip_SafeArea", typeof(RectTransform), typeof(SafeAreaFitter)).GetComponent<RectTransform>();
+            safe.SetParent(overlay.transform, false);
+            safe.anchorMin = Vector2.zero;
+            safe.anchorMax = Vector2.one;
+            safe.offsetMin = safe.offsetMax = Vector2.zero;
+            var button = new GameObject("Opening_SkipButton", typeof(RectTransform), typeof(Image), typeof(Button)).GetComponent<Button>();
+            var rect = (RectTransform)button.transform;
+            rect.SetParent(safe, false);
+            rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one;
+            rect.anchoredPosition = new Vector2(-24f, -22f);
+            rect.sizeDelta = new Vector2(98f, 47f);
+            button.GetComponent<Image>().color = new Color(0.065f, 0.073f, 0.077f, 0.84f);
+            var label = new GameObject("Atla", typeof(RectTransform), typeof(Text)).GetComponent<Text>();
+            label.transform.SetParent(rect, false);
+            label.rectTransform.anchorMax = Vector2.one;
+            label.rectTransform.offsetMin = label.rectTransform.offsetMax = Vector2.zero;
+            label.text = "Atla";
+            label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            label.fontSize = 21;
+            label.alignment = TextAnchor.MiddleCenter;
+            label.color = new Color(0.94f, 0.88f, 0.75f);
+            label.raycastTarget = false;
+            button.onClick.AddListener(SkipOpening);
+        }
+
+        private void SkipOpening()
+        {
+            if (isTransitioning) return;
+            isTransitioning = true;
+            tapSkipOverlay?.SetActive(false);
+            videoPlayer?.Stop();
+            horrorAudioSource?.Stop();
+            if (videoCanvasGroup != null) videoCanvasGroup.alpha = 0f;
+            if (blackFadeOverlay != null) blackFadeOverlay.alpha = 1f;
+            LoadGameplayScene();
+        }
+
         private void StartTransitionToTitle()
         {
             if (isTransitioning) return;
             isTransitioning = true;
+            tapSkipOverlay?.SetActive(false);
             StartCoroutine(CinematicFlowCoroutine());
         }
 
@@ -462,7 +515,11 @@ namespace TheLastBell.Cinematics
 
             yield return new WaitForSeconds(0.5f);
 
-            // 6. ADIM: Sonraki Sahneye Geçiş (AbandonedSchool)
+            LoadGameplayScene();
+        }
+
+        private void LoadGameplayScene()
+        {
             if (Application.CanStreamedLevelBeLoaded(nextSceneName))
             {
                 Debug.Log("[THE LAST BELL] Açılış sinematiği tamamlandı. Oyun sahnesine geçiliyor: " + nextSceneName);

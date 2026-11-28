@@ -108,8 +108,20 @@ namespace TheLastBell.Editor
                 BuildDetail("Lift_Seal", threshold, new Vector3(side * 1.02f, 1.19f, -0.161f),
                     new Vector3(0.035f, 2.36f, 0.063f), mats["PanelDark"]);
             }
-            CreateFinaleLight(threshold, "Cab_Practical_Fluorescent", new Vector3(0f, 2.24f, 1.4f),
+            var practical = CreateFinaleLight(threshold, "Cab_Practical_Fluorescent", new Vector3(0f, 2.24f, 1.4f),
                 new Color(0.71f, 0.78f, 0.73f), 1.23f, 3.6f);
+
+            var emergency = CreateFinaleLight(threshold, "Cab_Amber_Emergency", new Vector3(-0.93f, 2.12f, 0.40f),
+                new Color(1f, 0.34f, 0.13f), 0f, 3.4f);
+            foreach (float z in new[] { 0.30f, 2.37f })
+            {
+                BuildDetail("Recessed_Elevator_Vent", threshold, new Vector3(-0.79f, 2.31f, z),
+                    new Vector3(0.46f, 0.043f, 0.24f), mats["PanelDark"]);
+                for (int slot = -3; slot <= 3; slot++)
+                    BuildDetail("Weathered_Vent_Louvre", threshold, new Vector3(-0.79f + slot * 0.060f, 2.282f, z),
+                        new Vector3(0.026f, 0.026f, 0.21f), mats["PanelSteel"]);
+            }
+            var alarmEmitter = CreateAudioEmitter(threshold, "Alarm_Grille", new Vector3(-0.9f, 2.15f, 0.4f), 1.4f, 7f, "Environment");
 
             Vector3 panel = threshold.InverseTransformPoint(backplate.position);
             var socket = InstantiateFbx("Assets/Environment/Original/Electrical/FestekSocket_Unit.fbx",
@@ -120,18 +132,17 @@ namespace TheLastBell.Editor
             var socketBounds = BoundsIn(socket.transform);
             socketCollider.center = socketBounds.center;
             socketCollider.size = socketBounds.size + Vector3.one * 0.028f;
-            var raw = FindDeep(socket.transform, "Insertion_Transform");
-            var insert = CreateGroup("Lift_Insertion_Unity_Anchor", threshold).transform;
-            insert.SetPositionAndRotation(raw != null ? raw.position : socket.transform.position + socket.transform.forward * 0.10f,
-                Quaternion.LookRotation(threshold.forward, Vector3.up));
+            Transform insert = BuildSocketAnchors(socket.transform, out Transform mouth);
             var socketAudio = CreateAudioEmitter(socket.transform, "Lift_Socket_Foley", Vector3.zero, 0.8f, 7.5f, "Interactions");
             var liftSocket = socket.AddComponent<FestekSocketInteractable>();
             liftSocket.Configure(insert, FindDeep(socket.transform, "Socket_StatusLens")?.GetComponent<Renderer>(), null,
                 socketAudio, FinaleAudio("SFX_Festek_SocketInsert"), FinaleAudio("SFX_Festek_ButtonClick"));
+            liftSocket.ConfigureMouth(mouth);
             liftSocket.ConfigureElevatorSocket();
 
             var gas = BuildElevatorGas(threshold);
-            var room = BuildAwakeningArea(mats, root, out Transform dragStart, out Transform awakening);
+            var dragging = BuildDraggingCorridor(mats, root, out Transform dragStart);
+            var room = BuildAwakeningArea(mats, root, out Transform awakening);
             var cabin = CreateAudioEmitter(threshold, "Lift_Cabin_Audio", new Vector3(0f, 1.35f, 1.28f), 1.7f, 9f, "Environment");
             var body = CreateAudioEmitter(actor, "Finale_Body_Audio", new Vector3(0f, 0.8f, 0f), 1.0f, 7f, "Interactions");
             var music = CreateAudioEmitter(root, "Finale_Original_Score", Vector3.zero, 1f, 1f, "Music");
@@ -152,11 +163,33 @@ namespace TheLastBell.Editor
                 dragStart, awakening, room, eyeShader, HumanoidMotion("Fall_Forward_V2"), HumanoidMotion("Get_Up_V2"), cabin, body, music, new[]
                 {
                     FinaleAudio("Finale/Elevator_Slam"), FinaleAudio("Finale/Vent_Hiss"), FinaleAudio("Finale/Distressed_Breath_Foley"),
-                    FinaleAudio("SFX_Festek_MetalDropImpact"), FinaleAudio("Finale/Collapse_Impact"), FinaleAudio("Finale/Shaft_Descent"),
-                    FinaleAudio("Finale/Original_Descent_Score"), FinaleAudio("Finale/Dragging_Floor"), FinaleAudio("Amb_Interior_RoomTone")
+                    FinaleAudio("SFX_Festek_MetalDropImpact"), FinaleAudio("Finale/Collapse_Impact"), FinaleAudio("Finale/Shaft_Failure_Mix"),
+                    FinaleAudio("Finale/Original_Descent_Score"), FinaleAudio("Finale/Drag_Long_Corridor"), FinaleAudio("Amb_Interior_RoomTone")
                 });
+            director.ConfigureAtmosphere(dragging, practical, emergency, alarmEmitter, FinaleAudio("Finale/Cab_Emergency_Alarm"));
             if (!director.AssetsReady)
                 throw new InvalidOperationException("Chapter I finale media, animation or geometry references are incomplete.");
+        }
+
+        private static Transform BuildSocketAnchors(Transform socket, out Transform mouth)
+        {
+            var bore = FindDeep(socket, "Socket_ApertureBore")?.GetComponent<Renderer>();
+            var authoredSeat = FindDeep(socket, "Insertion_Transform");
+            var approach = FindDeep(socket, "Insertion_Approach_Point");
+            if (bore == null || authoredSeat == null || approach == null)
+                throw new InvalidOperationException("Feştek socket is missing its measured bore or insertion markers.");
+            Vector3 axis = (bore.bounds.center - approach.position).normalized;
+            Vector3 centre = bore.bounds.center;
+            Bounds boreBounds = BoundsIn(bore.transform);
+            float radiusAlongAxis = Mathf.Abs(Vector3.Dot(axis, bore.transform.TransformVector(Vector3.right * boreBounds.extents.x))) +
+                Mathf.Abs(Vector3.Dot(axis, bore.transform.TransformVector(Vector3.up * boreBounds.extents.y))) +
+                Mathf.Abs(Vector3.Dot(axis, bore.transform.TransformVector(Vector3.forward * boreBounds.extents.z)));
+            Quaternion frame = Quaternion.LookRotation(axis, Vector3.up);
+            mouth = CreateGroup("Calibrated_Socket_Mouth", socket).transform;
+            mouth.SetPositionAndRotation(centre - axis * radiusAlongAxis, frame);
+            var seat = CreateGroup("Calibrated_Seat_And_Rotation_Pivot", socket).transform;
+            seat.SetPositionAndRotation(centre + axis * Vector3.Dot(authoredSeat.position - centre, axis), frame);
+            return seat;
         }
 
         private static AnimationClip HumanoidMotion(string name) =>
@@ -214,24 +247,24 @@ namespace TheLastBell.Editor
         private static ParticleSystem BuildElevatorGas(Transform parent)
         {
             var root = CreateGroup("Vent_Gas", parent);
-            root.transform.localPosition = new Vector3(0.70f, 1.95f, 2.407f);
-            root.transform.localRotation = Quaternion.LookRotation(new Vector3(-0.29f, -0.15f, -1f), Vector3.up);
+            root.transform.localPosition = new Vector3(-0.78f, 2.22f, 0.30f);
+            root.transform.localRotation = Quaternion.LookRotation(new Vector3(0.31f, -0.33f, 1f), Vector3.up);
             var gas = root.AddComponent<ParticleSystem>();
             gas.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var main = gas.main;
             main.playOnAwake = false;
             main.loop = false;
-            main.duration = 4.3f;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(1.4f, 2.8f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(0.36f, 0.94f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.46f, 1.16f);
+            main.duration = 6.4f;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(2.0f, 3.4f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.30f, 0.81f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.30f, 0.99f);
             main.startRotation = new ParticleSystem.MinMaxCurve(-Mathf.PI, Mathf.PI);
-            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.105f, 0.115f, 0.109f, 0.65f),
-                new Color(0.04f, 0.043f, 0.038f, 0.91f));
-            main.maxParticles = 86;
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.20f, 0.16f, 0.15f, 0.62f),
+                new Color(0.10f, 0.082f, 0.079f, 0.85f));
+            main.maxParticles = 53;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             var emission = gas.emission;
-            emission.rateOverTime = 34f;
+            emission.rateOverTime = 18f;
             var shape = gas.shape;
             shape.shapeType = ParticleSystemShapeType.Cone;
             shape.radius = 0.17f;
@@ -263,52 +296,93 @@ namespace TheLastBell.Editor
             }
             mat.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(ElevatorAssets + "Gas_Opacity.png");
             EditorUtility.SetDirty(mat);
-            gas.GetComponent<ParticleSystemRenderer>().sharedMaterial = mat;
+            var renderer = gas.GetComponent<ParticleSystemRenderer>();
+            renderer.sharedMaterial = mat;
+            renderer.sortMode = ParticleSystemSortMode.Distance;
+            var rear = UnityEngine.Object.Instantiate(root, parent);
+            rear.name = "Rear_Vent_Gas";
+            rear.transform.localPosition = new Vector3(-0.78f, 2.22f, 2.36f);
+            rear.transform.localRotation = Quaternion.LookRotation(new Vector3(0.43f, -0.27f, -1f), Vector3.up);
+            rear.transform.SetParent(root.transform, true);
+            var rearEmission = rear.GetComponent<ParticleSystem>().emission;
+            rearEmission.rateOverTime = 11f;
             return gas;
         }
 
-        private static GameObject BuildAwakeningArea(Dictionary<string, Material> mats, Transform parent,
-            out Transform dragStart, out Transform awakening)
+        private static GameObject BuildDraggingCorridor(Dictionary<string, Material> mats, Transform parent, out Transform dragStart)
         {
-            var room = CreateGroup("Chapter2_Awakening_Only", parent);
+            var room = CreateGroup("Chapter2_Dragging_Corridor", parent);
             room.transform.position = new Vector3(0f, -24f, 69f);
             Transform r = room.transform;
-            BuildDetail("Sealed_Concrete_Floor", r, new Vector3(0f, -0.10f, 0.7f), new Vector3(3.5f, 0.20f, 7.8f), mats["FloorTiles"], true);
-            BuildDetail("Sealed_Overhead_Slab", r, new Vector3(0f, 2.81f, 0.7f), new Vector3(3.56f, 0.18f, 7.85f), mats["Concrete"], true);
+            BuildDetail("Sealed_Concrete_Floor", r, new Vector3(0f, -0.10f, 0f), new Vector3(3.6f, 0.20f, 21.5f), mats["FloorTiles"], true);
+            BuildDetail("Sealed_Overhead_Slab", r, new Vector3(0f, 2.82f, 0f), new Vector3(3.6f, 0.24f, 21.5f), mats["Concrete"], true);
             for (int side = -1; side <= 1; side += 2)
             {
-                BuildDetail("Sealed_Return_Wall", r, new Vector3(1.77f * side, 1.36f, 0.7f),
-                    new Vector3(0.2f, 2.73f, 7.82f), mats["Plaster"], true);
-                BuildDetail("Sealed_End_Wall", r, new Vector3(0f, 1.36f, 0.7f + side * 3.88f),
-                    new Vector3(3.56f, 2.73f, 0.16f), mats["Concrete"], true);
+                BuildDetail("Sealed_Return_Wall", r, new Vector3(1.72f * side, 1.36f, 0f),
+                    new Vector3(0.24f, 2.74f, 21.5f), mats["Plaster"], true);
+                BuildDetail("Sealed_End_Wall", r, new Vector3(0f, 1.36f, side * 10.65f),
+                    new Vector3(3.58f, 2.74f, 0.22f), mats["Concrete"], true);
                 for (int k = 0; k < 2; k++)
                 {
                     GameObject pipe = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                     pipe.name = "Old_Overhead_Conduit";
                     pipe.transform.SetParent(r, false);
-                    pipe.transform.localPosition = new Vector3(side * (1.14f + 0.16f * k), 2.62f - k * 0.05f, 0.7f);
+                    pipe.transform.localPosition = new Vector3(side * (1.08f + 0.19f * k), 2.59f - k * 0.08f, 0f);
                     pipe.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                    pipe.transform.localScale = new Vector3(0.067f, 3.82f, 0.067f);
+                    pipe.transform.localScale = new Vector3(0.057f + k * 0.019f, 10.54f, 0.057f + k * 0.019f);
                     DestroyImmediateIfPresent(pipe.GetComponent<Collider>());
                     pipe.GetComponent<Renderer>().sharedMaterial = mats["RustedMetal"];
                 }
             }
-            for (int i = 0; i < 4; i++)
+            float[] fixtures = { -8.5f, -6.05f, -2.6f, 0.45f, 4.15f, 6.35f, 9.2f };
+            for (int i = 0; i < fixtures.Length; i++)
             {
-                float z = -2.30f + i * 1.95f;
-                BuildDetail("Overhead_Coffer_Beam", r, new Vector3(0f, 2.66f, z + 0.69f),
-                    new Vector3(3.44f, 0.17f, 0.12f), mats["Concrete"]);
+                float z = fixtures[i];
+                float x = i % 3 == 0 ? -0.34f : 0.10f;
+                BuildDetail("Overhead_Concrete_Joist", r, new Vector3(0f, 2.64f, z + 0.73f),
+                    new Vector3(3.44f, 0.19f, i % 2 == 0 ? 0.24f : 0.13f), mats["Concrete"]);
                 var fixture = InstantiateFbx("Assets/Environment/External/Models/mounted_fluorescent_lights/mounted_fluorescent_lights.fbx",
-                    "Industrial_Ceiling_Fitting_" + i, r, new Vector3(0f, 2.68f, z), Quaternion.identity, Vector3.one, true);
-                AssignPolyHavenMats(fixture, mats["mounted_fluorescent_lights"], mats["FluorescentTubeGlass"]);
-                CreateFinaleLight(r, "Weak_Industrial_Light_" + i, new Vector3(0f, 2.48f, z),
-                    new Color(0.64f, 0.74f, 0.68f), 0.88f, 3.05f);
+                    "Industrial_Ceiling_Fitting_" + i, r, new Vector3(x, 2.68f, z), Quaternion.identity, Vector3.one, true);
+                bool dead = i == 2 || i == 5;
+                AssignPolyHavenMats(fixture, mats["mounted_fluorescent_lights"], mats[dead ? "PanelDark" : "FluorescentTubeGlass"]);
+                if (!dead)
+                {
+                    Color temperature = i % 2 == 0 ? new Color(0.81f, 0.67f, 0.49f) : new Color(0.63f, 0.75f, 0.68f);
+                    CreateFinaleLight(r, "Weak_Industrial_Light_" + i, new Vector3(x, 2.47f, z), temperature, i == 4 ? 0.62f : 0.91f, 3.3f);
+                }
             }
             dragStart = CreateGroup("Dragging_Path_Start", r).transform;
-            dragStart.localPosition = new Vector3(0f, 0f, -1.93f);
-            dragStart.localRotation = Quaternion.identity;
+            dragStart.localPosition = new Vector3(0f, 0.014f, -8.8f);
+            room.SetActive(false);
+            return room;
+        }
+
+        private static GameObject BuildAwakeningArea(Dictionary<string, Material> mats, Transform parent, out Transform awakening)
+        {
+            var room = CreateGroup("Chapter2_Awakening_Only", parent);
+            room.transform.position = new Vector3(25f, -24f, 69f);
+            Transform r = room.transform;
+            BuildDetail("Worn_Tiled_Floor", r, new Vector3(0f, -0.10f, 0f), new Vector3(4.4f, 0.20f, 5.45f), mats["FloorTiles"], true);
+            BuildDetail("Solid_Overhead_Slab", r, new Vector3(0f, 2.82f, 0f), new Vector3(4.4f, 0.24f, 5.45f), mats["Concrete"], true);
+            foreach (float side in new[] { -1f, 1f })
+            {
+                BuildDetail("Plastered_Return", r, new Vector3(side * 2.10f, 1.36f, 0f),
+                    new Vector3(0.20f, 2.74f, 5.45f), mats["Plaster"], true);
+                BuildDetail("Worn_Skirting", r, new Vector3(side * 1.99f, 0.11f, 0f),
+                    new Vector3(0.055f, 0.18f, 5.25f), mats["DarkWood"]);
+            }
+            BuildDetail("Closed_Front_Wall", r, new Vector3(0f, 1.36f, -2.61f),
+                new Vector3(4.4f, 2.74f, 0.24f), mats["Concrete"], true);
+            var doorBasis = CreateGroup("Awakening_Door_Wall", r).transform;
+            doorBasis.localRotation = Quaternion.Euler(0f, -90f, 0f);
+            BuildLockedArch("Awakening_Locked", 2.58f, 0f, mats["PaintedWood"], mats, doorBasis, 4.4f);
+            var fixture = InstantiateFbx("Assets/Environment/External/Models/mounted_fluorescent_lights/mounted_fluorescent_lights.fbx",
+                "Awakening_Ceiling_Fitting", r, new Vector3(-0.55f, 2.68f, -1.25f), Quaternion.identity, Vector3.one, true);
+            AssignPolyHavenMats(fixture, mats["mounted_fluorescent_lights"], mats["FluorescentTubeGlass"]);
+            CreateFinaleLight(r, "Awakening_Practical", new Vector3(-0.55f, 2.45f, -1.25f),
+                new Color(0.79f, 0.72f, 0.59f), 1.12f, 5.4f);
             awakening = CreateGroup("Awakening_Stand_Position", r).transform;
-            awakening.localPosition = new Vector3(0f, 0.012f, 1.2f);
+            awakening.localPosition = new Vector3(0f, 0.012f, 0.77f);
             awakening.localRotation = Quaternion.Euler(0f, 180f, 0f);
             room.SetActive(false);
             return room;

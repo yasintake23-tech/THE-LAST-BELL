@@ -1217,6 +1217,7 @@ namespace TheLastBell.Editor
             if (objMgr.CurrentState != ChapterObjectiveState.InsertFestek)
                 failures.Add($"Expected InsertFestek near socket, got {objMgr.CurrentState}.");
 
+            VerifySocketAxis(socket, failures);
             socket.ApplyRotationDelta(90f);
             if (socket.IsActivated || powerMgr.IsPowerRestored || socket.RemoveForVerification(player))
                 failures.Add("An empty socket accepted a turn or removal.");
@@ -1227,9 +1228,16 @@ namespace TheLastBell.Editor
                 failures.Add($"Facility insertion did not advance to ActivateFestek (got {objMgr.CurrentState}).");
             socket.ApplyRotationDelta(45f);
             if (socket.IsActivated || powerMgr.IsPowerRestored || Mathf.Abs(socket.RotationProgress - 0.5f) > 0.01f ||
-                Quaternion.Angle(festek.transform.localRotation, Quaternion.AngleAxis(-45f, Vector3.forward)) > 1f ||
+                Quaternion.Angle(festek.transform.localRotation, Quaternion.AngleAxis(-45f, Vector3.forward) * festek.SocketLocalRotation) > 1f ||
                 (festek.InsertionAlignPoint != null && Vector3.Distance(festek.InsertionAlignPoint.position, socket.InsertionAnchor.position) > 0.004f))
                 failures.Add("Partial rotation failed to keep the device centered and power off.");
+            if (socket.SocketMouth != null && festek.TipReference != null)
+            {
+                Vector3 entryToTip = festek.TipReference.position - socket.SocketMouth.position;
+                if (Vector3.Dot(entryToTip, socket.SocketMouth.forward) < 0.008f ||
+                    Vector3.ProjectOnPlane(entryToTip, socket.SocketMouth.forward).magnitude > 0.006f)
+                    failures.Add("The actual Feştek tip did not pass through the center of the socket opening.");
+            }
             socket.ApplyRotationDelta(-65f);
             if (socket.IsActivated || powerMgr.IsPowerRestored || Mathf.Abs(socket.RotationDegrees + 20f) > 0.01f)
                 failures.Add("Counterclockwise rotation did not reverse progress through zero.");
@@ -1346,9 +1354,21 @@ namespace TheLastBell.Editor
             if (!finale.Screening.CanInteract() || socket == null || !socket.IsElevatorSocket || socket.CanInteract() ||
                 blocker == null || !blocker.enabled || !Mathf.Approximately(threshold.position.z, 26.10f) ||
                 ChapterFinale.IsCabInterior(Vector3.forward * 0.1f) || !ChapterFinale.IsCabInterior(Vector3.forward) ||
-                finale.Awakening == null || finale.Awakening.parent.gameObject.activeSelf)
+                finale.Awakening == null || finale.Awakening.parent.gameObject.activeSelf ||
+                finale.DraggingStart == null || finale.DraggingStart.parent.gameObject.activeSelf ||
+                finale.Awakening.parent == finale.DraggingStart.parent ||
+                Vector3.Distance(finale.Awakening.position, finale.DraggingStart.position) < 20f)
                 failures.Add("CRT and elevator progression gates, threshold or awakening room are incorrectly configured.");
-            if (socket == null || blocker == null || finale.Awakening == null) return;
+            if (socket == null || blocker == null || finale.Awakening == null || finale.DraggingStart == null) return;
+            VerifySocketAxis(socket, failures);
+            var lockedDoors = UnityEngine.Object.FindObjectsByType<DoorInteractable>(FindObjectsInactive.Include);
+            foreach (string id in new[] { "ClassroomDoor_Stairs_Locked", "ClassroomDoor_Awakening_Locked" })
+            {
+                var door = System.Array.Find(lockedDoors, candidate => candidate.name == id);
+                if (door == null || !door.IsPermanentlyLocked || door.IsOpen ||
+                    door.GetComponent<BoxCollider>() is not { enabled: true })
+                    failures.Add($"Expected permanently locked, opaque passage and enabled blocker: {id}.");
+            }
 
             blocker.enabled = false;
             Physics.SyncTransforms();
@@ -1399,18 +1419,41 @@ namespace TheLastBell.Editor
                 camera.transform.position = threshold.TransformPoint(new Vector3(0.05f, 1.36f, 0.89f));
                 camera.transform.LookAt(threshold.TransformPoint(new Vector3(0f, 2.42f, 1.54f)));
                 RenderAndSave(camera, 1024, 576, "Logs/Screenshots/Chapter1_Elevator_Ceiling.png", log);
-                var room = finale.Awakening.parent.gameObject;
-                room.SetActive(true);
-                camera.transform.position = finale.Awakening.position + new Vector3(0f, 0.23f, -1.54f);
+                var corridor = finale.DraggingStart.parent.gameObject;
+                corridor.SetActive(true);
+                camera.transform.position = finale.DraggingStart.position + Vector3.up * 0.23f +
+                    finale.DraggingStart.forward * (ChapterFinale.DraggingDistance * 0.44f);
                 camera.transform.rotation = Quaternion.LookRotation(new Vector3(0f, 1f, 0.26f), Vector3.back);
                 RenderAndSave(camera, 1280, 720, "Logs/Screenshots/Chapter2_Dragging_Ceiling.png", log);
+                corridor.SetActive(false);
+                var room = finale.Awakening.parent.gameObject;
+                room.SetActive(true);
                 camera.transform.SetPositionAndRotation(finale.Awakening.position + Vector3.up * 1.64f, finale.Awakening.rotation);
                 RenderAndSave(camera, 1280, 720, "Logs/Screenshots/Chapter2_Awakening_Standing.png", log);
+                camera.transform.rotation = finale.Awakening.rotation * Quaternion.Euler(0f, 180f, 0f);
+                RenderAndSave(camera, 1024, 576, "Logs/Screenshots/Chapter2_Awakening_Locked_Door.png", log);
                 room.SetActive(false);
                 camera.transform.SetPositionAndRotation(oldPosition, oldRotation);
             }
             if (failures.Count == before)
                 log.AppendLine("  Finale structure, elevator traversal clearance, powered rotation and quest item continuity OK (EditMode).");
+        }
+
+        private static void VerifySocketAxis(FestekSocketInteractable socket, List<string> failures)
+        {
+            var mouth = socket.SocketMouth;
+            var seat = socket.InsertionAnchor;
+            if (mouth == null || seat == null)
+            {
+                failures.Add($"Socket {socket.name} needs a measured mouth and rotation pivot.");
+                return;
+            }
+
+            Vector3 axis = seat.forward;
+            Vector3 separation = seat.position - mouth.position;
+            if (Vector3.ProjectOnPlane(separation, axis).sqrMagnitude > 0.000001f ||
+                Mathf.Abs(Vector3.Dot(separation, axis)) > 0.10f || Vector3.Angle(mouth.forward, axis) > 0.2f)
+                failures.Add($"Socket {socket.name} has a non-coaxial mouth and pivot.");
         }
 
         private static void VerifyHeroGeometry(GameObject sedan, AbandonedTelevisionController television,
@@ -1483,6 +1526,15 @@ namespace TheLastBell.Editor
             }
 
             int previousFailures = failures.Count;
+            var doors = UnityEngine.Object.FindObjectsByType<DoorInteractable>(FindObjectsInactive.Include);
+            foreach (var door in doors)
+            {
+                var hinge = door.transform.Find("Classroom_Physical_Hinge");
+                if (hinge == null) continue;
+                foreach (var renderer in hinge.GetComponentsInChildren<Renderer>(true))
+                    if ((GameObjectUtility.GetStaticEditorFlags(renderer.gameObject) & StaticEditorFlags.BatchingStatic) != 0)
+                        failures.Add($"{door.name}: movable hardware {renderer.name} is marked for static batching.");
+            }
             canvas.gameObject.SetActive(true);
             var button = GameObject.Find("Mobile_ActionButton")?.GetComponent<Button>();
             if (button == null)

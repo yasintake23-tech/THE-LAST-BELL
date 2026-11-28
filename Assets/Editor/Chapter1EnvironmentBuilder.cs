@@ -160,7 +160,7 @@ namespace TheLastBell.Editor
                         bool dirty = false;
                         if (!ai.forceToMono) { ai.forceToMono = true; dirty = true; }
                         var def = ai.defaultSampleSettings;
-                        bool isAmbLoop = low.Contains("amb_") || low.Contains("loop");
+                        bool isAmbLoop = low.Contains("amb_") || low.Contains("loop") || low.Contains("drag_long_corridor");
                         var expectedLoad = isAmbLoop ? AudioClipLoadType.Streaming : AudioClipLoadType.DecompressOnLoad;
                         if (def.loadType != expectedLoad || def.compressionFormat != AudioCompressionFormat.Vorbis)
                         {
@@ -671,6 +671,13 @@ namespace TheLastBell.Editor
             // 4G. Dış Rüzgar ve İç Mekan Oda Sesi (Spatial 3D Ambience)
             BuildSpatialAudioZones(audioGroup.transform);
             WireFootstepAudio();
+            var flashlight = UnityEngine.Object.FindAnyObjectByType<FlashlightController>(FindObjectsInactive.Include);
+            if (flashlight != null)
+            {
+                var clicks = flashlight.GetComponent<AudioSource>() ?? flashlight.gameObject.AddComponent<AudioSource>();
+                ConfigureSpatialAudioSource(clicks, 0.45f, 6f, "Interactions");
+                flashlight.ConfigureToggleAudio(clicks, FinaleAudio("Finale/Torch_Click_On"), FinaleAudio("Finale/Torch_Click_Off"));
+            }
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
@@ -1673,15 +1680,10 @@ namespace TheLastBell.Editor
                 EditorUtility.SetDirty(socketLens);
                 lensRend.sharedMaterial = socketLens;
             }
-            Transform rawInsertT = FindDeep(socketGo.transform, "Insertion_Transform");
-            var insertAnchorGo = new GameObject("Insertion_Unity_Anchor");
-            insertAnchorGo.transform.SetParent(socketGo.transform, false);
-            insertAnchorGo.transform.position = rawInsertT != null ? rawInsertT.position : socketGo.transform.position + socketGo.transform.forward * 0.06f;
-            // Feştek ucu (+Z) duvardaki yuva deliğine (-wrapper.forward) doğru kayar
-            insertAnchorGo.transform.rotation = Quaternion.LookRotation(-socketGo.transform.forward, Vector3.up);
-            insertAnchorGo.transform.localScale = Vector3.one;
+            Transform seatAnchor = BuildSocketAnchors(socketGo.transform, out Transform mouthAnchor);
+            socketInteract.ConfigureMouth(mouthAnchor);
             socketInteract.Configure(
-                insertAnchorGo.transform,
+                seatAnchor,
                 lensRend,
                 powerMgr,
                 socketAudio,

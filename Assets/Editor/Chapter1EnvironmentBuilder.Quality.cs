@@ -81,9 +81,10 @@ namespace TheLastBell.Editor
             CreateClassroomDoor("C102", -2f, 14.25f, mats["DarkWood"], mats, parent);
             CreateClassroomDoor("C103", 2f, 14.25f, mats["PaintedWood"], mats, parent);
             CreateClassroomDoor("Lounge", 2f, 6.25f, mats["DarkWood"], mats, parent);
+            BuildLockedArch("Stairs_Locked", -2f, 22f, mats["PaintedWood"], mats, parent);
         }
 
-        private static void CreateClassroomDoor(string id, float x, float z, Material paint,
+        private static DoorInteractable CreateClassroomDoor(string id, float x, float z, Material paint,
             Dictionary<string, Material> mats, Transform parent)
         {
             Transform root = CreateGroup("ClassroomDoor_" + id, parent).transform;
@@ -118,8 +119,10 @@ namespace TheLastBell.Editor
             {
                 var lever = CreateGroup(side < 0 ? "Door_Lever_Pivot" : "Door_Lever_Pivot_Back", hinge).transform;
                 lever.localPosition = new Vector3(1.065f, 1.015f, side * 0.060f);
-                BuildDetail("Aged_Handle_Backplate", hinge, lever.localPosition - side * Vector3.forward * 0.022f,
+                var backplate = BuildDetail("Aged_Handle_Backplate", hinge, lever.localPosition - side * Vector3.forward * 0.022f,
                     new Vector3(0.065f, 0.22f, 0.017f), mats["RustedMetal"]);
+                // Static batching bakes a world transform, even below a movable hinge.
+                GameObjectUtility.SetStaticEditorFlags(backplate, 0);
                 var bar = BuildDetail("Steel_Lever_Bar", lever, new Vector3(-0.059f, 0f, side * 0.027f),
                     new Vector3(0.145f, 0.029f, 0.026f), mats["RustedMetal"]);
                 GameObjectUtility.SetStaticEditorFlags(bar, 0);
@@ -140,6 +143,22 @@ namespace TheLastBell.Editor
             door.ConfigureClassroomDoor();
             door.ConfigureAudio(audio, FinaleAudio("SFX_Door_HandleLatch"), FinaleAudio("SFX_Door_HeavyHingeOpen"),
                 FinaleAudio("SFX_Door_HeavyHingeClose"));
+            return door;
+        }
+
+        private static void BuildLockedArch(string id, float x, float z, Material doorMaterial,
+            Dictionary<string, Material> mats, Transform parent, float span = 4f)
+        {
+            float shoulder = (span - 1.5f) * 0.5f;
+            var door = CreateClassroomDoor(id, x, z, doorMaterial, mats, parent);
+            foreach (float side in new[] { -1f, 1f })
+                BuildDetail("Locked_Door_Masonry_Return", door.transform, new Vector3(side * (0.745f + shoulder * 0.5f), 1.35f, 0f),
+                    new Vector3(shoulder + 0.018f, 2.70f, 0.31f), mats["Plaster"], true);
+            BuildDetail("Locked_Door_Opaque_Header", door.transform, new Vector3(0f, 2.64f, 0f),
+                new Vector3(1.51f, 0.31f, 0.31f), mats["Plaster"], true);
+            var audio = door.GetComponentInChildren<AudioSource>(true);
+            door.ConfigureAudio(audio, FinaleAudio("Finale/Lock_Rattle"), null, null);
+            door.SetLockState(true, "", "Kapı kilitli.");
         }
 
         private static void CompleteDoorwayArchitecture(Dictionary<string, Material> mats, Transform parent)

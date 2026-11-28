@@ -523,23 +523,9 @@ namespace TheLastBell.UI
             if (flashlightButton != null) StartCoroutine(PunchButtonScaleRoutine(flashlightButton.transform));
             if (flashlight == null) flashlight = FindAnyObjectByType<FlashlightController>();
 
-            Light spot = null;
-            var spotGo = GameObject.Find("SpotLight");
-            if (spotGo != null) spot = spotGo.GetComponent<Light>();
-            if (spot == null) spot = GameObject.Find("Flashlight_Rig")?.GetComponentInChildren<Light>();
-
-            if (flashlight != null)
-            {
-                flashlight.ToggleFlashlight();
-                bool isOn = flashlight.IsOn;
-                if (spot != null && spot.enabled != isOn) spot.enabled = isOn;
-                UpdateFlashlightVisual(isOn);
-            }
-            else if (spot != null)
-            {
-                spot.enabled = !spot.enabled;
-                UpdateFlashlightVisual(spot.enabled);
-            }
+            if (flashlight == null || !flashlight.isActiveAndEnabled || flashlight.IsPhysicsDropped) return;
+            flashlight.ToggleFlashlight();
+            UpdateFlashlightVisual(flashlight.IsOn);
         }
 
         private void OnFlashlightStateChanged(bool isOn)

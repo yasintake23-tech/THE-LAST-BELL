@@ -165,7 +165,7 @@ namespace TheLastBell.Editor
                     spotT = spotGO.transform;
                 }
 
-                spotT.localPosition = new Vector3(0f, 0f, 0.02f);
+                spotT.localPosition = Vector3.forward * FlashlightController.LensOffset;
                 spotT.localRotation = Quaternion.identity;
 
                 spotLight = spotT.GetComponent<Light>();

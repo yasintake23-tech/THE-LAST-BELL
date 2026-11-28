@@ -14,7 +14,8 @@ namespace TheLastBell.Cinematics
     {
         private enum Phase { Television, Reaction, Corridor, Elevator, Approach, Interior, Trap, ChapterTwo }
         public const float DescentDuration = 6.65f;
-        public const float DraggingDuration = 4.45f;
+        public const float DraggingDuration = 25f;
+        public const float DraggingDistance = 15f;
         [SerializeField] private TelevisionScreening screening;
         [SerializeField] private ChapterObjectiveManager objectives;
         [SerializeField] private ChapterDialogue dialogue;
@@ -25,7 +26,10 @@ namespace TheLastBell.Cinematics
         [SerializeField] private Collider thresholdBlocker;
         [SerializeField] private ParticleSystem gas;
         [SerializeField] private Transform dragStart, awakening;
-        [SerializeField] private GameObject awakeningRoom;
+        [SerializeField] private GameObject awakeningRoom, draggingCorridor;
+        [SerializeField] private Light cabinPractical, emergencyLight;
+        [SerializeField] private AudioSource alarmSource;
+        [SerializeField] private AudioClip alarm;
         [SerializeField] private Shader eyelidShader;
         [SerializeField] private AnimationClip fallClip, getUpClip;
         [SerializeField] private AudioSource cabinSound, bodySound, music;
@@ -52,9 +56,20 @@ namespace TheLastBell.Cinematics
         public Transform ElevatorThreshold => elevatorThreshold;
         public FestekSocketInteractable ElevatorSocket => socket;
         public Transform Awakening => awakening;
+        public Transform DraggingStart => dragStart;
         public bool AssetsReady => lines != null && lines.Length == 4 && System.Array.TrueForAll(lines, line => line != null && line.clip != null) &&
             fallClip != null && getUpClip != null && eyelidShader != null && gas != null && thresholdBlocker != null &&
-            leftDoor != null && rightDoor != null && descent != null && score != null && dragging != null;
+            leftDoor != null && rightDoor != null && descent != null && score != null && dragging != null && draggingCorridor != null &&
+            cabinPractical != null && emergencyLight != null && alarmSource != null && alarm != null;
+
+        public void ConfigureAtmosphere(GameObject corridor, Light practical, Light emergency, AudioSource source, AudioClip clip)
+        {
+            draggingCorridor = corridor;
+            cabinPractical = practical;
+            emergencyLight = emergency;
+            alarmSource = source;
+            alarm = clip;
+        }
 
         public void Configure(TelevisionScreening tv, ChapterObjectiveManager objective, ChapterDialogue voices,
             DialogueLine[] dialogueLines, FirstPersonController actor, FestekSocketInteractable cabSocket,
@@ -248,18 +263,30 @@ namespace TheLastBell.Cinematics
             cameraMode?.SetCameraMode(CameraViewMode.FirstPerson);
             CreateOverlay();
 
-            gas.Play();
-            Play(cabinSound, hiss, 0.55f);
-            Play(bodySound, distress, 0.7f);
-            for (float t = 0f; t < 2.55f; t += Delta)
+            const float exposureDuration = 5.65f;
+            Play(alarmSource, alarm, 0.56f);
+            float normalIntensity = cabinPractical.intensity;
+            for (float t = 0f; t < 0.55f; t += Delta)
             {
-                float strain = Mathf.SmoothStep(0f, 1f, t / 2.55f);
-                animation?.SetFearLevel(Mathf.Lerp(0.55f, 0.91f, strain));
+                cabinPractical.intensity = Mathf.Lerp(normalIntensity, normalIntensity * 0.3f, t / 0.55f);
+                emergencyLight.intensity = Mathf.Lerp(0f, 0.84f, t / 0.55f);
+                yield return null;
+            }
+            gas.Play(true);
+            Play(cabinSound, hiss, 0.62f);
+            Play(bodySound, distress, 0.7f);
+            for (float t = 0f; t < exposureDuration; t += Delta)
+            {
+                float strain = Mathf.SmoothStep(0f, 1f, t / exposureDuration);
+                float flicker = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.27f, 0.68f, Mathf.PerlinNoise(t * 1.85f, 2.8f)));
+                cabinPractical.intensity = normalIntensity * Mathf.Lerp(0.12f, 0.74f, flicker);
+                emergencyLight.intensity = 0.70f + Mathf.Sin(t * 2.4f) * 0.19f;
+                animation?.SetFearLevel(Mathf.Lerp(0.46f, 0.93f, strain));
                 animation?.SetLowReach(strain * 0.29f);
                 SetEyeCamera(Quaternion.Euler(Mathf.Sin(t * 2.7f) * 3f + strain * 8f,
                     player.transform.eulerAngles.y + Mathf.Sin(t * 1.9f) * 3.4f, Mathf.Sin(t * 2.8f) * strain * 5.5f), 0f);
                 SetEyes(1f - strain * 0.23f);
-                animation?.SetFlashlightGripWeight(1f - Mathf.Clamp01((t - 1.42f) / 0.96f));
+                animation?.SetFlashlightGripWeight(1f - Mathf.Clamp01((t - (exposureDuration - 1.12f)) / 1.02f));
                 yield return null;
             }
             torch?.LoseInElevator(torchImpact);
@@ -284,29 +311,39 @@ namespace TheLastBell.Cinematics
             }
             SetEyes(0f);
             gas.Stop(true, ParticleSystemStopBehavior.StopEmitting);
-            Play(cabinSound, descent, 0.72f);
-            Play(music, score, 0.64f);
+            cabinPractical.intensity = 0.07f;
+            emergencyLight.intensity = 0.40f;
+            // Begin the descent just before the final alarm decay clears the cab.
+            Play(cabinSound, descent, 0.90f);
+            Play(music, score, 0.33f);
             for (float t = 0f; t < DescentDuration; t += Delta) yield return null;
 
-            awakeningRoom.SetActive(true);
+            alarmSource.Stop();
+            draggingCorridor.SetActive(true);
             MoveActor(dragStart.position, dragStart.rotation, false);
             StartPose(getUpClip);
             SampleLyingPose(1f);
             Play(bodySound, dragging, 0.83f);
             for (float t = 0f; t < DraggingDuration; t += Delta)
             {
-                float travel = t / DraggingDuration;
-                player.transform.position = dragStart.position + dragStart.forward * (travel * 2.75f + Mathf.Sin(t * 9f) * 0.014f);
+                float fraction = t / DraggingDuration;
+                float travel = Mathf.Lerp(fraction, Mathf.SmoothStep(0f, 1f, fraction), 0.33f);
+                player.transform.position = dragStart.position + dragStart.forward * (travel * DraggingDistance +
+                    Mathf.Sin(t * 5.1f) * 0.033f) + dragStart.right * (Mathf.Sin(t * 1.9f) * 0.029f);
                 SampleLyingPose(0.98f + 0.018f * Mathf.Sin(t * 3.1f));
                 Vector3 gaze = Vector3.up + dragStart.forward * (0.18f + Mathf.Sin(t * 2.5f) * 0.027f);
                 Quaternion angle = Quaternion.LookRotation(gaze, -dragStart.forward) * Quaternion.Euler(
                     Mathf.Sin(t * 8.2f) * 1.3f, Mathf.Sin(t * 3.1f) * 2.6f, Mathf.Sin(t * 5.8f) * 2.2f);
                 SetEyeCamera(angle, -0.01f, maxEyeHeight: 0.35f);
-                SetEyes(Peek(t, 0.35f, 1.73f, 0.62f) + Peek(t, 2.1f, 3.84f, 0.73f));
+                SetEyes(Peek(t, 0.7f, 5.1f, 0.54f) + Peek(t, 5.8f, 10.7f, 0.71f) +
+                    Peek(t, 11.6f, 16.6f, 0.61f) + Peek(t, 17.2f, 21.3f, 0.50f) +
+                    Peek(t, 21.65f, 24.7f, 0.37f));
                 yield return null;
             }
 
             SetEyes(0f);
+            draggingCorridor.SetActive(false);
+            awakeningRoom.SetActive(true);
             MoveActor(awakening.position, awakening.rotation, false);
             SampleLyingPose(1f);
             if (roomTone != null)
@@ -343,6 +380,8 @@ namespace TheLastBell.Cinematics
                     0.94f * Mathf.SmoothStep(0f, 1f, Mathf.Min(t / 0.72f, (3.55f - t) / 0.75f)));
                 yield return null;
             }
+            draggingCorridor.SetActive(false);
+            awakeningRoom.SetActive(true);
             MoveActor(awakening.position, awakening.rotation, true);
             player.SetCrouch(false);
             // Flush the gameplay gaze to the standing direction before the camera hands back.
@@ -371,7 +410,7 @@ namespace TheLastBell.Cinematics
             Transform eye = procedural != null ? procedural.EyeAnchor : null;
             Vector3 actual = eye != null ? eye.position : player.transform.position + Vector3.up * 1.62f;
             actual.y = player.transform.position.y + Mathf.Clamp(actual.y - player.transform.position.y + heightBias, 0.15f, maxEyeHeight);
-            if (!awakeningRoom.activeSelf)
+            if (!awakeningRoom.activeSelf && !draggingCorridor.activeSelf)
             {
                 Vector3 local = elevatorThreshold.InverseTransformPoint(actual);
                 local.x = Mathf.Clamp(local.x, -1.02f, 1.02f);
@@ -482,6 +521,7 @@ namespace TheLastBell.Cinematics
             SetPaused(cabinSound, paused);
             SetPaused(bodySound, paused);
             SetPaused(music, paused);
+            SetPaused(alarmSource, paused);
             if (gas != null && paused && gas.isPlaying) gas.Pause();
             else if (gas != null && !paused && gas.isPaused) gas.Play();
         }

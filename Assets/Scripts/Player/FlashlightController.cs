@@ -41,7 +41,9 @@ namespace TheLastBell.Player
         public event Action<float> OnBatteryChanged;
         public event Action<bool> OnFlashlightToggled;
 
+        public const float LensOffset = 0.122f;
         public bool IsOn => isOn;
+        public Transform Lens => flashlightLight != null ? flashlightLight.transform : null;
         public float BatteryPercent => currentBattery / maxBattery;
         public bool IsPhysicsDropped => isPhysicsDropped;
 
@@ -98,8 +100,9 @@ namespace TheLastBell.Player
                 flashlightLight.cookie = spotCookie;
             }
 
-            flashlightLight.transform.localPosition = new Vector3(0f, 0f, 0.02f);
-            flashlightLight.transform.localRotation = Quaternion.identity;
+            // A Unity cylinder is two units long before scaling. The barrel's authored scale puts its cap at 0.12 m.
+            if (flashlightLight.transform.parent == transform && flashlightLight.name == "SpotLight")
+                flashlightLight.transform.SetLocalPositionAndRotation(Vector3.forward * LensOffset, Quaternion.identity);
         }
 
         private void Update()
@@ -131,16 +134,10 @@ namespace TheLastBell.Player
                 // Fiziksel fener ve SpotLight hüzmesi daima el soketiyle birebir senkronize kalır
                 transform.localPosition = Vector3.zero;
                 transform.localRotation = Quaternion.identity;
-                if (flashlightLight != null)
-                {
-                    flashlightLight.transform.localPosition = new Vector3(0f, 0f, 0.02f);
-                    flashlightLight.transform.localRotation = Quaternion.identity;
-                }
                 return;
             }
 
             transform.localPosition = mountOffset;
-            if (flashlightLight != null) flashlightLight.transform.localRotation = Quaternion.identity;
 
             Quaternion targetWorldRot = transform.parent.rotation;
             if (cameraTarget != null)
@@ -197,7 +194,7 @@ namespace TheLastBell.Player
 
         public void ToggleFlashlight()
         {
-            if (!isActiveAndEnabled) return;
+            if (!isActiveAndEnabled || isPhysicsDropped) return;
             if (currentBattery <= 0f)
             {
                 currentBattery = maxBattery;
@@ -242,6 +239,13 @@ namespace TheLastBell.Player
                     audioSource.PlayOneShot(clip, 0.85f);
                 }
             }
+        }
+
+        public void ConfigureToggleAudio(AudioSource source, AudioClip on, AudioClip off)
+        {
+            audioSource = source;
+            switchOnClick = on;
+            switchOffClick = off;
         }
 
         public void Configure(Light spot, Transform cam, AudioSource aSource, AudioClip onClick, AudioClip offClick)
