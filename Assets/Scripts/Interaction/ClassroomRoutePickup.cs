@@ -57,11 +57,10 @@ namespace TheLastBell.Interaction
             var contact = PhysicalContact.TryBegin(interactor.gameObject, target, this, allowOccupiedHand: true);
             if (contact == null) return;
             reserved = true;
-            StartCoroutine(Use(contact, hand, pose, inventory, card, interactor));
+            StartCoroutine(Use(contact, inventory, card, interactor));
         }
 
-        private IEnumerator Use(PhysicalContact contact, Transform hand, ProtagonistAnimationController pose,
-            PlayerInventory inventory, ElectricKeycard card, PlayerInteractor interactor)
+        private IEnumerator Use(PhysicalContact contact, PlayerInventory inventory, ElectricKeycard card, PlayerInteractor interactor)
         {
             if (kind == ItemKind.Keycard && inventory.EquippedItem != null &&
                 !(inventory.EquippedItem.Instance is FestekItem { CurrentState: FestekItemState.SeatedInSocket }))
@@ -89,18 +88,7 @@ namespace TheLastBell.Interaction
             }
             else if (kind == ItemKind.Flashlight)
             {
-                itemVisual.SetParent(hand, true);
-                var torchGrip = pose.RightHandSocket;
-                for (float t = 0; t < .30f; t += Time.deltaTime)
-                {
-                    contact.FadeContact(1f - Mathf.Clamp01(t / .30f));
-                    contact.RefreshGrip();
-                    yield return null;
-                }
-                if (torchGrip != null) itemVisual.SetPositionAndRotation(torchGrip.position, torchGrip.rotation);
-                contact.End();
-                route.CollectTorch();
-                itemVisual.gameObject.SetActive(false);
+                yield return LiftTorch(contact, interactor.transform);
                 gameObject.SetActive(false);
             }
             else
@@ -113,6 +101,32 @@ namespace TheLastBell.Interaction
                 if (route.HasKeycard) gameObject.SetActive(false);
             }
             reserved = false;
+        }
+
+        private IEnumerator LiftTorch(PhysicalContact contact, Transform actor)
+        {
+            var grip = target.HandTarget;
+            Vector3 shelf = grip.position;
+            Quaternion onShelf = grip.rotation;
+            var eyes = Camera.main != null ? Camera.main.transform : actor;
+            Vector3 chest = actor.position + actor.right * .24f + actor.forward * .36f +
+                Vector3.up * 1.36f;
+            Quaternion carry = Quaternion.LookRotation(eyes.forward, -actor.right + Vector3.up * .35f);
+
+            // Exchange the shelf visual for the playable torch while the wrist still owns the shelf contact.
+            itemVisual.gameObject.SetActive(false);
+            route.CollectTorch();
+            for (float t = 0; t < .58f; t += Time.deltaTime)
+            {
+                float move = Mathf.SmoothStep(0f, 1f, t / .58f);
+                grip.SetPositionAndRotation(Vector3.Lerp(shelf, chest, move) +
+                    Vector3.up * (.095f * Mathf.Sin(move * Mathf.PI)),
+                    Quaternion.Slerp(onShelf, carry, move));
+                contact.RefreshGrip();
+                yield return null;
+            }
+            grip.SetPositionAndRotation(shelf, onShelf);
+            contact.End();
         }
 
         private IEnumerator ReadCard(PhysicalContact contact, ElectricKeycard card, PlayerInventory inventory)

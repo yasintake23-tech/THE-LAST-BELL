@@ -179,7 +179,9 @@ namespace TheLastBell.Interaction
             {
                 // Read the previous evaluated IK pose before letting the fingers close.
                 bool button = profile.Grip.pose == AuthoredGrip.Button || profile.Grip.pose == AuthoredGrip.Paper;
-                float gap = animation.GripDistance(hand, point.position);
+                float gap = profile.Grip.surface == GraspSurface.Flashlight && animation.RightHandSocket != null
+                    ? Vector3.Distance(animation.RightHandSocket.position, point.position)
+                    : animation.GripDistance(hand, point.position);
                 bool touching = phaseTime > duration * 0.7f && gap <= (button ? 0.024f : 0.050f);
                 if (!touching && phaseTime < duration + 0.22f) closure = 0f;
                 if (button && !touching && phaseTime >= duration + 0.30f)
@@ -224,8 +226,17 @@ namespace TheLastBell.Interaction
             {
                 if (profile.GuidedBend > 0f)
                     animation.SetLowReach(profile.GuidedBend * weight);
-                animation.SetPhysicalContact(hand, point, grip, weight);
-                touched = animation.GripDistance(hand, point.position) <= 0.050f;
+                if (hand == PreferredInteractionHand.Right && grip.surface == GraspSurface.Flashlight)
+                {
+                    animation.PoseRightHandForFlashlight(point.position, point.rotation, grip, weight);
+                    touched = animation.RightHandSocket != null &&
+                        Vector3.Distance(animation.RightHandSocket.position, point.position) <= .050f;
+                }
+                else
+                {
+                    animation.SetPhysicalContact(hand, point, grip, weight);
+                    touched = animation.GripDistance(hand, point.position) <= 0.050f;
+                }
             }
             focus.ReportContact(weight, touched);
         }

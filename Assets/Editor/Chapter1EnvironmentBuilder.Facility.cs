@@ -612,6 +612,15 @@ namespace TheLastBell.Editor
             return pivot.gameObject;
         }
 
+        private const float TifasStandingHeight = 2.95f;
+
+        private static void FitTifasModel(GameObject model, SkinnedMeshRenderer render)
+        {
+            float standingHeight = render.bounds.size.y;
+            if (standingHeight <= .001f) throw new InvalidOperationException("Tıfas has invalid standing bounds.");
+            model.transform.localScale *= TifasStandingHeight / standingHeight;
+        }
+
         private static FacilityMascot BuildFacilityMascot(Transform cabin, ChapterDialogue voices)
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(MascotAssets + "Tifas_Mascot.fbx");
@@ -623,9 +632,7 @@ namespace TheLastBell.Editor
             model.transform.SetParent(baseStand, false);
             var render = model.GetComponentInChildren<SkinnedMeshRenderer>();
             if (render == null) throw new InvalidOperationException("Tıfas has no production skin.");
-            var bounds = render.bounds;
-            float scale = 2.95f / Mathf.Max(bounds.size.y, .001f);
-            model.transform.localScale *= scale;
+            FitTifasModel(model, render);
             baseStand.position += Vector3.up * (cabin.position.y - render.bounds.min.y);
             var material = CreateCustomPbrMat("Mascot_Original_Casing", MascotAssets + "Mascot_Albedo.png", MascotAssets + "Mascot_MetallicSmoothness.png", null, Color.white, .29f);
             if (material.mainTexture == null || material.GetTexture("_MetallicGlossMap") == null)

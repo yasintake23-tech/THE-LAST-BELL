@@ -35,12 +35,14 @@ namespace TheLastBell.Gameplay
 
         public ElectricKeycard CreateCardVisual(Transform parent)
         {
-            var model = Instantiate(cardDefinition.Model, parent, false);
-            model.name = "Elektrik_Karti";
+            var item = new GameObject("Elektrik_Karti");
+            item.transform.SetParent(parent, false);
+            var model = Instantiate(cardDefinition.Model, item.transform, false);
+            ElectricKeycard.CalibrateModel(item.transform, model.transform);
             foreach (var part in model.GetComponentsInChildren<MeshRenderer>(true))
                 part.sharedMaterial = cardSurfaces[part.name.Contains("Face") ? 0 : part.name.Contains("Chip") ? 2 :
                     part.name.Contains("Stripe") ? 3 : 1];
-            return model.AddComponent<ElectricKeycard>();
+            return item.AddComponent<ElectricKeycard>();
         }
         private bool revealing;
         private bool torchRestored;

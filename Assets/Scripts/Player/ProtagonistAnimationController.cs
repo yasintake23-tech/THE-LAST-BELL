@@ -214,6 +214,12 @@ namespace TheLastBell.Player
         public Quaternion CardMountRotation => leftCalibration != null
             ? Quaternion.LookRotation(leftCalibration.along, -leftCalibration.inward) : Quaternion.identity;
         public bool IsPosingFestek { get; set; }
+        public Vector3 CardGripPosition => leftCalibration != null
+            ? leftCalibration.wrist.position + leftCalibration.wrist.rotation *
+                (leftCalibration.knuckles + leftCalibration.along * .038f - leftCalibration.across * .017f +
+                    leftCalibration.inward * .011f)
+            : LeftHandFestekSocket.position;
+
         public Transform LeftHandFlashlightSocket => leftHandFlashlightSocket;
 
         private void Awake()
@@ -519,6 +525,16 @@ namespace TheLastBell.Player
             SetPhysicalWrist(PreferredInteractionHand.Left, gripCentre - rotation * offset, rotation, profile ?? HandGripProfile.Device, weight);
         }
 
+        internal void PoseRightHandForFlashlight(Vector3 gripCentre, Quaternion mountRotation,
+            HandGripProfile profile, float weight)
+        {
+            if (RightHandSocket == null) return;
+            Transform wrist = RightHandSocket.parent;
+            Quaternion rotation = mountRotation * Quaternion.Inverse(RightHandSocket.localRotation);
+            Vector3 offset = Quaternion.Inverse(wrist.rotation) * (RightHandSocket.position - wrist.position);
+            SetPhysicalWrist(PreferredInteractionHand.Right, gripCentre - rotation * offset, rotation, profile, weight);
+        }
+
         public void ClearPhysicalContact(PreferredInteractionHand side)
         {
             if (side == PreferredInteractionHand.Right) rightContact = default;
@@ -587,7 +603,12 @@ namespace TheLastBell.Player
             // written the skeleton. A later Animator layer cannot move the contacted hand away.
             StepPhysicalArmContacts();
 
-            if (rightContact.weight > 0.001f) ApplyGrip(rightCalibration, rightContact.grip, 1f, AuthoredGrip.Open);
+            if (rightContact.weight > 0.001f)
+            {
+                var grip = rightContact.grip;
+                if (flashlightEquipped && grip.surface == GraspSurface.Flashlight) grip = HandGripProfile.Flashlight;
+                ApplyGrip(rightCalibration, grip, 1f, AuthoredGrip.Open);
+            }
             else if (flashlightEquipped && !leftHandHoldingFlashlight)
                 ApplyGrip(rightCalibration, HandGripProfile.Flashlight, flashlightGripWeight, AuthoredGrip.Release);
             else ApplyGrip(rightCalibration, new HandGripProfile { pose = AuthoredGrip.Relaxed }, 0f, AuthoredGrip.Relaxed);

@@ -93,3 +93,20 @@ The school, freight corridor, reception and classroom interior are independently
 The encounter reuses Tıfas's production skeleton, original textures, body motion clips, chase score and the original mechanical stinger. The new spatial roar is [Robotic Monster Roar](https://freesound.org/people/ItsThatRoboGuy/sounds/528772/) by ItsThatRoboGuy, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The high-quality preview was slowed, filtered, given a short early reflection and exported as an offline mono WAV at 44.1 kHz. It runs for 2.35 seconds. The lift performance still uses the existing song.
 
 [Six Blender pose and camera samples](../validation/chapter2-tifas-classroom-revision.jpg) use the production mascot FBX and albedo. These offline samples are not Unity gameplay captures.
+
+### Classroom encounter retake and pickup calibration
+
+The classroom and freight elevator now use the same 2.95 m standing-reference scale, measured before the crawl renderer's culling bounds are expanded. The same 48-bone model and original textures are used. The protagonist uses the existing backward step, fall and get-up clips plus a contact-driven right leg pose for the kick. The [Blender comparison](../validation/chapter2-classroom-pickups-retake.jpg) shows the production hand, flashlight and mascot meshes in isolated poses. It does not cover Unity UI, continuous gameplay or kick timing on the device.
+
+The service flashlight stem was calibrated to its 22.9 mm rib radius with separate left- and right-hand joint values using the protagonist's bind pose. The card wrapper measures imported mesh bounds and keeps its 85.6 mm body through the shelf, hand and reader. The service pickup keeps the normal flashlight's calibrated socket and optics throughout the lift. The legacy ground pickup clip is exclusive to picking up the physically dropped flashlight.
+
+| Game cue | Source |
+| --- | --- |
+| Classroom pursuit score | [Outrunners](https://opengameart.org/content/outrunners), OOG37 / Two Litre Falls Music. 38-second edit with level adjustment, fades and Ogg encoding. |
+| Vent scrape | [Raw Industrial Recordings—Scratching Metal 006](https://freesound.org/people/AudioPapkin/sounds/831781/), AudioPapkin. |
+| Cabinet landing | [Heavy Metal Impact 2](https://freesound.org/people/magnuswaker/sounds/614063/), magnuswaker. |
+| Crawl palm impact | [Big robot footstep 002](https://freesound.org/people/AudioPapkin/sounds/813053/), AudioPapkin. |
+| Kick contact | [Big robot footstep](https://freesound.org/people/AudioPapkin/sounds/813056/), AudioPapkin. |
+| Recoil servo | [Servos Pitched Two Variations Sci Fi Robotics](https://freesound.org/people/Derrick_Espino/sounds/687150/), Derrick_Espino. |
+
+All six sources are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The five effects use high-quality previews edited for duration, filtered, faded and downmixed to mono 44.1 kHz WAV. The offline clips are local to the classroom encounter.

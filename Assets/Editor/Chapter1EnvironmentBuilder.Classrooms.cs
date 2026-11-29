@@ -105,7 +105,8 @@ namespace TheLastBell.Editor
                 Transform model;
                 if (reward == 1)
                 {
-                    model = MakeMarker(item,"Torch_Recovery_Model",new Vector3(0,.025f,0),90);
+                    model = MakeMarker(item,"Torch_Recovery_Model",new Vector3(0,.0265f,0),90);
+                    model.localRotation *= Quaternion.Euler(-2.25f,0,180f);
                     BuildServiceFlashlight(model);
                 }
                 else
@@ -117,7 +118,9 @@ namespace TheLastBell.Editor
                 trigger.size = new Vector3(.25f,.22f,.22f);
                 trigger.isTrigger = true;
                 var grip = MakeMarker(item,"Recovery_Finger_Contact",new Vector3(0,.031f,-.009f));
-                var target = SetRouteContact(item,grip,MakeMarker(cabinet,"Reward_Stand",new Vector3(0,.01f,-.38f)),
+                if (reward == 1) grip.SetPositionAndRotation(model.position, model.rotation);
+                Vector3 standPoint = reward == 1 ? new Vector3(-.12f,.01f,-.29f) : new Vector3(0,.01f,-.38f);
+                var target = SetRouteContact(item,grip,MakeMarker(cabinet,"Reward_Stand",standPoint),
                     flashlight: reward == 1);
                 var pickup = item.gameObject.AddComponent<ClassroomRoutePickup>();
                 pickup.Configure(route,target,reward == 1 ? ClassroomRoutePickup.ItemKind.Flashlight : ClassroomRoutePickup.ItemKind.Keycard,model);
@@ -152,7 +155,7 @@ namespace TheLastBell.Editor
             var target = owner.gameObject.AddComponent<InteractionTarget>();
             target.Configure(hand,flashlight ? PreferredInteractionHand.Right : PreferredInteractionHand.Left,"",1.11f,.56f,1);
             target.ConfigurePhysicalContact(1.85f,.56f,flashlight ? HandGripProfile.Flashlight : HandGripProfile.Paper);
-            target.ConfigureApproach(stand,null);
+            target.ConfigureApproach(stand,null,posture: flashlight ? RequiredInteractionPosture.Standing : RequiredInteractionPosture.Any);
             target.ConfigureGuidedTouch(flashlight ? 0f : .15f);
             return target;
         }
@@ -322,10 +325,10 @@ namespace TheLastBell.Editor
             render.sharedMaterial.SetFloat("_GlossMapScale",.95f);
             render.quality=SkinQuality.Bone4;
             render.updateWhenOffscreen=false;
+            FitTifasModel(model, render);
             Bounds cullBounds = render.localBounds;
             cullBounds.Expand(cullBounds.size.y * .7f);
             render.localBounds = cullBounds;
-            model.transform.localScale*=2.62f/Mathf.Max(.01f,render.bounds.size.y);
             var motor=CreateAudioEmitter(actor,"Tifas_Crawl_Plant_and_Metal",Vector3.zero,.75f,13f,"Interactions");
             var robot=actor.gameObject.AddComponent<TifasCrawl>();
             var fa=new Transform[15]; var fb=new Transform[15];
@@ -334,7 +337,7 @@ namespace TheLastBell.Editor
                 FindDeep(model.transform,"UpperA"),FindDeep(model.transform,"ElbowA"),FindDeep(model.transform,"WristA"),
                 FindDeep(model.transform,"UpperB"),FindDeep(model.transform,"ElbowB"),FindDeep(model.transform,"WristB"),
                 fa,fb,new Vector3(-.1758f,-.5000f,-.1649f),new Vector3(.1758f,-.2032f,.1496f),
-                motor,FinaleAudio("Finale/Cab_Lock_Bolt"));
+                motor,ClassroomAudio("Tifas_Crawl_Palm.wav"));
             if (!robot.IsConfigured) throw new InvalidOperationException("Tıfas crawl arm, head or hand rig is missing.");
             actor.gameObject.SetActive(false);
 
@@ -354,8 +357,8 @@ namespace TheLastBell.Editor
             var checkpoint=MakeMarker(corridor,"Classrooms_Retry_Checkpoint",new Vector3(0,.018f,1.51f));
             var music=CreateAudioEmitter(controller,"Classrooms_Chase_Score",Vector3.zero,.80f,5f,"Music");
             music.spatialBlend=0;
-            music.clip=FinaleAudio("Finale/Shaft_Orchestral_Tension");
-            music.volume=.57f;
+            music.clip=ClassroomAudio("Tifas_Classroom_Pursuit.ogg");
+            music.volume=.64f;
             music.loop=true;
             var result=controller.gameObject.AddComponent<ClassroomChase>();
             var scream=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Chapter2/Tifas_Chase_Stinger.wav");
@@ -364,8 +367,16 @@ namespace TheLastBell.Editor
             result.Configure(robot,alert,grille,lip,brace,hiding.inside,hiding.hinge,hiding.outside,checkpoint,track,door,
                 corridor.GetComponentsInChildren<DoorInteractable>(true),
                 HumanoidMotion("Walk_Backward_V2"),HumanoidMotion("Fall_Forward_V2"),HumanoidMotion("Get_Up_V2"),motor,music,
-                FinaleAudio("Finale/Cab_Motor_Fault"),scream,roar,FinaleAudio("Finale/Collapse_Impact"),objectives);
+                ClassroomAudio("Tifas_Vent_Scrape.wav"),scream,roar,FinaleAudio("Finale/Collapse_Impact"),
+                ClassroomAudio("Tifas_Cabinet_Landing.wav"),ClassroomAudio("Tifas_Kick_Contact.wav"),
+                ClassroomAudio("Tifas_Kick_Recoil.wav"),objectives);
             return result;
+        }
+
+        private static AudioClip ClassroomAudio(string file)
+        {
+            return AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Chapter2/" + file)
+                ?? throw new InvalidOperationException("Missing classroom encounter audio: " + file);
         }
 
         private static Transform MakeMarker(Transform parent,string name,Vector3 position,float yaw=0f)

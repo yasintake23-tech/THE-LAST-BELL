@@ -569,7 +569,7 @@ namespace TheLastBell.Player
                     upright = Vector3.ProjectOnPlane(playerController.transform.up, axis);
                 if (upright.sqrMagnitude < 0.04f) upright = inward;
                 // Independent forearm roll. The lateral bias cannot cancel the upright basis.
-                Vector3 vertical = upright.normalized * 0.69f + Vector3.ClampMagnitude(inward, 1f) * 0.78f;
+                Vector3 vertical = upright.normalized * 0.46f + Vector3.ClampMagnitude(inward, 1f) * 0.89f;
                 facing = Quaternion.LookRotation(beam, vertical) * Quaternion.Inverse(wristToOptics);
                 facing = animController.FitFlashlightWristRoll(right, grip, axis, facing);
                 beam = ResolveOpticalDirection(grip + facing * gripToLens, target, cameraForward);
@@ -593,7 +593,7 @@ namespace TheLastBell.Player
             Transform body = playerController.transform;
             Ray ray = camera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
             Vector3 target = FindCrosshairTarget(ray);
-            Vector3 framed = camera.ViewportToWorldPoint(new Vector3(right ? 0.71f : 0.29f, 0.29f, 0.53f));
+            Vector3 framed = camera.ViewportToWorldPoint(new Vector3(right ? 0.73f : 0.27f, 0.30f, 0.59f));
             Vector3 local = body.InverseTransformPoint(Vector3.Lerp(framed, CarryRegion(camera.transform.position, ray.direction, right),
                 wallPullback01));
             float side = right ? 1f : -1f;

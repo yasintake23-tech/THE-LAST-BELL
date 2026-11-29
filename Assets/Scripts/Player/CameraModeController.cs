@@ -188,14 +188,14 @@ namespace TheLastBell.Player
 
         public void StepCamera(float dt)
         {
-            if (mainCamera == null || cameraPivot == null) return;
-            if (mainCamera.transform.parent != cameraPivot) return;
+            if (mainCamera == null) return;
             if (finaleEyePose)
             {
                 mainCamera.transform.SetPositionAndRotation(finaleEyePosition, finaleEyeRotation);
                 return;
             }
 
+            if (cameraPivot == null || mainCamera.transform.parent != cameraPivot) return;
             float safeDt = Mathf.Max(0.0001f, dt);
             float targetBlend = IsThirdPerson ? 1f : 0f;
             currentBlend = Mathf.MoveTowards(currentBlend, targetBlend, safeDt * (transitionSpeed * 0.35f));

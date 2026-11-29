@@ -480,7 +480,11 @@ namespace TheLastBell.Editor
                 if (physItem.CurrentState != FlashlightPhysicalState.DroppedPhysics || (spot != null && !spot.enabled))
                     failures.Add("Test D failed: DropWithPhysics failed or turned off light.");
 
+                var pickupPose = UnityEngine.Object.FindAnyObjectByType<ProtagonistAnimationController>(FindObjectsInactive.Include);
+                bool wasFullBody = pickupPose != null && pickupPose.IsFullBodyOverrideActive;
                 physItem.PickupAndReattach(true);
+                if (!wasFullBody && pickupPose != null && pickupPose.IsFullBodyOverrideActive)
+                    failures.Add("A flashlight attachment restarted the floor pickup animation.");
                 if (physItem.CurrentState != FlashlightPhysicalState.HeldInHandBone)
                     failures.Add("Test D failed: PickupAndReattach did not return to HeldInHandBone.");
 
@@ -1822,6 +1826,13 @@ namespace TheLastBell.Editor
                     room.GetComponentsInChildren<DoorInteractable>(true).Length != 1)
                     failures.Add(room.name + " has incorrect furniture or door configuration.");
             }
+            if (ClassroomChase.LockerExitAvailable(17.99f, true, 12f) ||
+                ClassroomChase.LockerExitAvailable(21f, false, 12f) ||
+                ClassroomChase.LockerExitAvailable(18f, true, 0f) ||
+                !ClassroomChase.LockerExitAvailable(18f, true, 8f) ||
+                !ClassroomChase.LockerExitAvailable(21f, true, 0f))
+                failures.Add("The classroom locker release needs a settled player, a wait, and a blocked-path fallback.");
+
             int lockers = wing.GetComponentsInChildren<Transform>(true)
                 .Count(node => node.name == "Classroom_Student_Locker" || node.name == "Classroom_Hiding_Locker");
             if (lockers != 26) failures.Add("Expected exactly 26 student lockers.");
@@ -1839,8 +1850,13 @@ namespace TheLastBell.Editor
                 }
                 var torchContact = maintenance.GetComponentsInChildren<InteractionTarget>(true)
                     .FirstOrDefault(target => target.name == "Recovered_Flashlight_Display");
-                if (torchContact == null || Mathf.Abs(torchContact.GuidedBend) > .001f)
+                if (torchContact == null || Mathf.Abs(torchContact.GuidedBend) > .001f ||
+                    torchContact.RequiredPosture != RequiredInteractionPosture.Standing)
                     failures.Add("The cabinet flashlight must use a standing reach.");
+                var card = maintenance.GetComponentInChildren<ElectricKeycard>(true);
+                Vector3 cardSize = card != null ? ElectricKeycard.CalculateBounds(card.transform).size : Vector3.zero;
+                if (Mathf.Abs(Mathf.Max(cardSize.x, Mathf.Max(cardSize.y, cardSize.z)) - ElectricKeycard.WidthMetres) > .002f)
+                    failures.Add("The physical keycard failed its 85.6 mm mesh calibration.");
             }
             else failures.Add("Missing HATTES maintenance room.");
 

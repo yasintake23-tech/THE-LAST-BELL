@@ -77,6 +77,7 @@ namespace TheLastBell.Interaction
             gameObject.SetActive(true);
             if (flashlightController != null) flashlightController.enabled = true;
             TheLastBell.UI.MobileControlManager.Instance?.SetFlashlightAvailable(true);
+            // The shelf interaction owns the reach and lift. Restoring ownership cannot play a second pickup.
             PickupAndReattach(true);
         }
 
@@ -225,7 +226,6 @@ namespace TheLastBell.Interaction
 
         public void PickupAndReattach(bool attachToHandBone = false)
         {
-            animController?.TriggerFlashlightPickup();
             if (animController != null && animController.IsRightHandHoldingCustomItem)
             {
                 currentState = FlashlightPhysicalState.HeldInRig;
@@ -315,7 +315,9 @@ namespace TheLastBell.Interaction
         public void Interact(PlayerInteractor interactor)
         {
             if (!CanInteract()) return;
-            PickupAndReattach(attachToHandBone: false);
+            // Only a physical recovery from the floor can use the legacy floor clip.
+            animController?.TriggerFlashlightPickup();
+            PickupAndReattach(attachToHandBone: true);
         }
         #endregion
     }

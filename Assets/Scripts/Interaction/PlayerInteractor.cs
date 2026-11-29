@@ -44,6 +44,14 @@ namespace TheLastBell.Interaction
             }
         }
 
+        private void OnDisable()
+        {
+            currentInteractable = null;
+            if (currentPrompt == null) return;
+            currentPrompt = null;
+            OnPromptUpdated?.Invoke(null);
+        }
+
         private void Update()
         {
             if (Time.timeScale <= 0f) return;
