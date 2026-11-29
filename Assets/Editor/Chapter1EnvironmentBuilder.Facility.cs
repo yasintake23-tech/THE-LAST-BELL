@@ -400,8 +400,35 @@ namespace TheLastBell.Editor
             using var hash = SHA256.Create();
             string key = BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(caption)))
                 .Replace("-", "").Substring(0, 16).ToLowerInvariant();
-            return AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Environment/Original/Facility/Signs/" + key + ".png")
-                ?? throw new InvalidOperationException("Missing printed sign: " + caption);
+            string path = "Assets/Environment/Original/Facility/Signs/" + key + ".png";
+            var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (texture != null) return texture;
+
+            // The source PNG can exist even when the importer has not exposed a Texture2D.
+            // Retry the import, then preserve the actual printed artwork in a persistent asset.
+            if (!File.Exists(path))
+                throw new InvalidOperationException("Missing printed sign file: " + caption + " (" + path + ")");
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
+            texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (texture != null) return texture;
+
+            string fallbackPath = Path.ChangeExtension(path, ".asset");
+            texture = AssetDatabase.LoadAssetAtPath<Texture2D>(fallbackPath);
+            if (texture != null) return texture;
+            texture = new Texture2D(2, 2, TextureFormat.RGBA32, true);
+            if (!ImageConversion.LoadImage(texture, File.ReadAllBytes(path), false))
+            {
+                UnityEngine.Object.DestroyImmediate(texture);
+                throw new InvalidOperationException("Invalid printed sign PNG: " + caption + " (" + path + ")");
+            }
+            texture.name = key;
+            texture.wrapMode = TextureWrapMode.Clamp;
+            texture.filterMode = FilterMode.Bilinear;
+            texture.Apply(true, false);
+            AssetDatabase.CreateAsset(texture, fallbackPath);
+            EditorUtility.SetDirty(texture);
+            Debug.LogWarning("Recovered printed sign from source PNG: " + caption);
+            return texture;
         }
 
         private static Renderer FacilitySign(Transform parent, Vector3 at, float yaw, string caption, float size,
