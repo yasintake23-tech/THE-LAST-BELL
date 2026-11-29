@@ -197,10 +197,10 @@ namespace TheLastBell.UI
 
         public void BeginRound(int round, int completed)
         {
-            Reset("KAPI YETKİSİ GÜNCELLEME", $"Tur {round}/11");
+            Reset("KAPI YETKİSİ GÜNCELLEME", $"Tur {round}/{SecurityMemorySequence.TotalRounds}");
             meterLabel.gameObject.SetActive(true);
             bar.gameObject.SetActive(true);
-            SetUpgradePercent((float)completed / 11f);
+            SetUpgradePercent((float)completed / SecurityMemorySequence.TotalRounds);
             foreach (var card in cards) card.gameObject.SetActive(true);
             device.gameObject.SetActive(true);
             indicator.gameObject.SetActive(true);

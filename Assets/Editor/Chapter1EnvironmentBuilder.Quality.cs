@@ -75,7 +75,7 @@ namespace TheLastBell.Editor
             // These loose objects in the base scene are one-piece proxy cubes. The production classrooms
             // already have modeled furniture, and the old proxy colliders no longer represent it.
             foreach (string proxy in new[] { "C101_Desk_Toppled", "C102_Barricade_Desk1", "C102_Barricade_Desk2",
-                "C103_Toppled_1", "C103_Toppled_2" })
+                "C103_Toppled_1", "C103_Toppled_2", "C102_Barricade_Locker", "C101_Podium" })
                 DisableObjectCompletely(proxy);
 
             CreateClassroomDoor("C101", -2f, 6.25f, mats["PaintedWood"], mats, parent);

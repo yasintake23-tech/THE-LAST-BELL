@@ -193,6 +193,39 @@ namespace TheLastBell.Interaction
             OnStateChanged?.Invoke(currentState);
         }
 
+        public void DropFromRejectedSocket(GameObject playerRoot, Vector3 outward)
+        {
+            ResolveAnchorsAndPhysics();
+            Vector3 flat = Vector3.ProjectOnPlane(outward, Vector3.up).normalized;
+            Vector3 fallback = playerRoot.transform.position + playerRoot.transform.forward * 0.45f;
+            Vector3 sample = transform.position + flat * 0.35f;
+            if (Physics.Raycast(sample + Vector3.up * 0.15f, Vector3.down, out var floor, 3f,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) && floor.normal.y > 0.65f &&
+                !floor.transform.IsChildOf(playerRoot.transform))
+                safeFloorRecoveryPoint = floor.point + Vector3.up * 0.025f;
+            else safeFloorRecoveryPoint = fallback + Vector3.up * 0.08f;
+            transform.SetParent(null, true);
+            currentState = FestekItemState.DroppedPhysics;
+            droppedAt = Time.time;
+            sweptRestingFloor = false;
+            hasNotifiedFloorDiscovery = true;
+            recoveryActor = playerRoot.GetComponent<FirstPersonController>();
+            ApplyPhysicsForState(currentState);
+            if (itemRigidbody != null)
+            {
+                itemRigidbody.linearVelocity = Vector3.zero;
+                itemRigidbody.angularVelocity = Vector3.zero;
+                if (Application.isPlaying)
+                {
+                    itemRigidbody.AddForce(flat * 0.22f, ForceMode.Impulse);
+                    itemRigidbody.AddTorque(Vector3.right * 0.035f, ForceMode.Impulse);
+                }
+            }
+            var animation = playerRoot.GetComponentInChildren<ProtagonistAnimationController>(true);
+            if (animation != null) animation.IsHoldingFestek = false;
+            OnStateChanged?.Invoke(currentState);
+        }
+
         private void OnCollisionEnter(Collision collision)
         {
             if (currentState != FestekItemState.DroppedPhysics) return;

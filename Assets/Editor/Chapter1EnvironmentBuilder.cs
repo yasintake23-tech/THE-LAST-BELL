@@ -653,6 +653,8 @@ namespace TheLastBell.Editor
             // 4C. Dış Avlu: Gerçekçi Araba + Yabani Otlar + 3B HARPUT ENGLISH COURSE Tabelası
             BuildCourtyardAndFacadeSign(mats, extGroup.transform);
             DressCourtyard(mats, extGroup.transform);
+            BuildClosedCourtyardGate(mats, extGroup.transform);
+            BuildLightCourtyardRain(extGroup.transform);
 
             // 4D. Ana Giriş Kapısı: Detaylı Çift Kanatlı Kapı, Menteşeler, Kollar ve Sol El IK + Ses
             DoorInteractable mainEntranceDoor = UpgradeMainEntranceDoor(mats);
@@ -855,6 +857,114 @@ namespace TheLastBell.Editor
                 var wgo = InstantiateFbx(fbx, $"Courtyard_Overgrowth_{i}", parent, w.pos, Quaternion.Euler(0f, w.yaw, 0f), Vector3.one * w.sc, isStatic: true);
                 AssignPolyHavenMats(wgo, w.isFern ? mats["fern_02"] : mats["weed_plant_02"], null);
             }
+        }
+
+        // Original, opaque sliding steel gate fitted to the existing 6 m rear opening.
+        private static void BuildClosedCourtyardGate(Dictionary<string, Material> mats, Transform parent)
+        {
+            var gate = CreateGroup("Courtyard_Closed_Sliding_Gate", parent).transform;
+            gate.localPosition = new Vector3(0f, 0f, -25f);
+            var steel = mats["RustedMetal"];
+            var sheet = mats["PanelSteel"];
+            BuildDetail("Opaque_Weathered_Leaf", gate, new Vector3(0f, 1.48f, 0.04f),
+                new Vector3(5.94f, 2.94f, 0.15f), sheet, true);
+            for (int i = 0; i < 26; i++)
+                BuildDetail("Pressed_Steel_Rib", gate, new Vector3(-2.80f + i * 0.224f, 1.48f, 0.132f),
+                    new Vector3(0.045f, 2.74f, 0.048f), steel);
+            foreach (float y in new[] { 0.12f, 1.48f, 2.86f })
+                BuildDetail("Sliding_Leaf_Brace", gate, new Vector3(0f, y, 0.16f), new Vector3(5.94f, 0.085f, 0.09f), steel);
+            foreach (float x in new[] { -2.93f, 2.93f })
+                BuildDetail("Gate_Edge_Channel", gate, new Vector3(x, 1.48f, 0.16f), new Vector3(0.10f, 2.96f, 0.11f), steel);
+            BuildDetail("Sliding_Ground_Track", gate, new Vector3(0f, 0.025f, 0.12f), new Vector3(6.2f, 0.05f, 0.15f), steel);
+            BuildDetail("Gate_Lock_Housing", gate, new Vector3(2.66f, 1.14f, 0.20f), new Vector3(0.25f, 0.18f, 0.12f), steel);
+        }
+
+        private static void BuildLightCourtyardRain(Transform parent)
+        {
+            var root = CreateGroup("Courtyard_Light_Rain", parent);
+            root.transform.localPosition = new Vector3(0f, 5.1f, -12.5f);
+            root.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            var shader = Shader.Find("Legacy Shaders/Particles/Alpha Blended");
+            if (shader != null)
+            {
+                var rain = root.AddComponent<ParticleSystem>();
+                rain.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                var main = rain.main;
+                main.loop = true;
+                main.playOnAwake = true;
+                main.startLifetime = 0.74f;
+                main.startSpeed = new ParticleSystem.MinMaxCurve(6.6f, 7.8f);
+                main.startSize = new ParticleSystem.MinMaxCurve(0.012f, 0.023f);
+                main.startColor = new Color(0.68f, 0.76f, 0.86f, 0.24f);
+                main.maxParticles = 430;
+                main.simulationSpace = ParticleSystemSimulationSpace.World;
+                var shape = rain.shape;
+                shape.shapeType = ParticleSystemShapeType.Box;
+                shape.scale = new Vector3(28.8f, 23.8f, 0.08f);
+                var emission = rain.emission;
+                emission.rateOverTime = 420f;
+                var renderer = rain.GetComponent<ParticleSystemRenderer>();
+                renderer.renderMode = ParticleSystemRenderMode.Stretch;
+                renderer.lengthScale = 4.0f;
+                renderer.velocityScale = 0.032f;
+                renderer.cameraVelocityScale = 0f;
+                const string path = MAT_DIR + "/Courtyard_Light_Rain.mat";
+                var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+                if (material == null)
+                {
+                    material = new Material(shader);
+                    AssetDatabase.CreateAsset(material, path);
+                }
+                material.shader = shader;
+                material.mainTexture = Texture2D.whiteTexture;
+                material.color = Color.white;
+                EditorUtility.SetDirty(material);
+                renderer.sharedMaterial = material;
+                renderer.shadowCastingMode = ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
+            }
+
+            // Original deterministic rain ambience generated as PCM, no downloaded audio or license dependency.
+            const string audioPath = "Assets/Audio/Chapter1/Amb_LightRain_Original.wav";
+            if (!File.Exists(audioPath))
+            {
+                const int rate = 22050;
+                const int count = rate * 12;
+                var random = new System.Random(5813);
+                using (var writer = new BinaryWriter(File.Create(audioPath)))
+                {
+                    writer.Write(System.Text.Encoding.ASCII.GetBytes("RIFF"));
+                    writer.Write(36 + count * 2);
+                    writer.Write(System.Text.Encoding.ASCII.GetBytes("WAVEfmt "));
+                    writer.Write(16);
+                    writer.Write((short)1);
+                    writer.Write((short)1);
+                    writer.Write(rate);
+                    writer.Write(rate * 2);
+                    writer.Write((short)2);
+                    writer.Write((short)16);
+                    writer.Write(System.Text.Encoding.ASCII.GetBytes("data"));
+                    writer.Write(count * 2);
+                    float slow = 0f, fast = 0f, drop = 0f;
+                    for (int i = 0; i < count; i++)
+                    {
+                        float noise = (float)(random.NextDouble() * 2.0 - 1.0);
+                        slow += (noise - slow) * 0.018f;
+                        fast += (noise - fast) * 0.22f;
+                        if (random.NextDouble() < 0.0019) drop = 0.09f + (float)random.NextDouble() * 0.11f;
+                        drop *= 0.992f;
+                        float fade = Mathf.Min(1f, Mathf.Min(i, count - 1 - i) / 1600f);
+                        float sample = ((fast - slow) * 0.37f + noise * (0.018f + drop)) * fade;
+                        writer.Write((short)(Mathf.Clamp(sample, -1f, 1f) * 32767f));
+                    }
+                }
+            }
+            AssetDatabase.ImportAsset(audioPath, ImportAssetOptions.ForceSynchronousImport);
+            var speaker = CreateAudioEmitter(parent, "Ambience_Light_Rain", new Vector3(0f, 1.2f, -10.5f), 5f, 23f, "Ambience");
+            speaker.clip = AssetDatabase.LoadAssetAtPath<AudioClip>(audioPath);
+            speaker.loop = true;
+            speaker.playOnAwake = true;
+            speaker.volume = 0.25f;
         }
 
         private static void DressCourtyard(Dictionary<string, Material> mats, Transform parent)

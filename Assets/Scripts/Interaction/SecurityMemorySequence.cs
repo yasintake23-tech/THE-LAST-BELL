@@ -5,7 +5,7 @@ namespace TheLastBell.Interaction
 {
     public sealed class SecurityMemorySequence
     {
-        public const int TotalRounds = 11;
+        public const int TotalRounds = 6;
         public enum Result { Ignored, Correct, Retry, RoundComplete, Authorized }
         private readonly List<int> sequence = new List<int>(TotalRounds);
         private readonly Func<int> nextColor;

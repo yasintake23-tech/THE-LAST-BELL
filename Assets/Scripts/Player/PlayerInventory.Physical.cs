@@ -51,6 +51,14 @@ namespace TheLastBell.Player
             return true;
         }
 
+        public void ReleasePhysicalItem(IInventoryPhysicalItem item)
+        {
+            if (item == null) return;
+            if (IsEquipped(item)) EquippedItem = null;
+            physicalItems.RemoveAll(entry => ReferenceEquals(entry.Instance, item));
+            PhysicalItemsChanged?.Invoke();
+        }
+
         public void ToggleEquipment(PhysicalItem selected)
         {
             if (transferring || selected == null || !physicalItems.Contains(selected)) return;

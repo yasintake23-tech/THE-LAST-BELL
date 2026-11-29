@@ -12,6 +12,7 @@ namespace TheLastBell.Interaction
         [SerializeField] private string insertPrompt;
         public FestekItem Item => socket != null ? socket.SeatedFestek : null;
         public string InsertPrompt => insertPrompt;
+        public bool IsConnected => socket != null && socket.IsActivated && socket.SeatedFestek != null;
 
         public void Configure(FestekSocketInteractable body, AudioSource source, string prompt, SecurityAccessDoor access = null)
         {

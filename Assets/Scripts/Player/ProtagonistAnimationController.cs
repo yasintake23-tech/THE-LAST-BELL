@@ -281,8 +281,8 @@ namespace TheLastBell.Player
             }
             leftCalibration ??= CalibrateHand(true);
             rightCalibration ??= CalibrateHand(false);
-            ApplyCylinderMount(rightHandAttachSocket, rightCalibration, 0.0305f);
-            ApplyCylinderMount(LeftHandFestekSocket, leftCalibration, 0.026f);
+            ApplyCylinderMount(rightHandAttachSocket, rightCalibration, 0.0305f, true);
+            ApplyCylinderMount(LeftHandFestekSocket, leftCalibration, 0.026f, true);
             if (leftHand != null && leftHandFlashlightSocket == null)
             {
                 Transform existingLeft = leftHand.Find("LeftHand_Flashlight_Socket");
@@ -301,12 +301,12 @@ namespace TheLastBell.Player
             }
         }
 
-        private static void ApplyCylinderMount(Transform socket, HandCalibration hand, float radiusAndSpacing)
+        private static void ApplyCylinderMount(Transform socket, HandCalibration hand, float radiusAndSpacing, bool reverseRoll)
         {
             if (socket == null || hand == null) return;
             socket.localPosition = hand.wrist.InverseTransformPoint(hand.cylinderCentre +
                 hand.wrist.rotation * (hand.gripFrameInWrist * Vector3.forward) * radiusAndSpacing);
-            socket.localRotation = hand.cylinderFrame;
+            socket.localRotation = hand.cylinderFrame * (reverseRoll ? Quaternion.AngleAxis(180f, Vector3.forward) : Quaternion.identity);
         }
 
         private HandCalibration CalibrateHand(bool left)
@@ -372,7 +372,7 @@ namespace TheLastBell.Player
             Vector3 along = Vector3.ProjectOnPlane(-exposed, outward).normalized;
             Quaternion gripFrame = Quaternion.LookRotation(-outward, along);
             Quaternion rotation = gripFrame * Quaternion.Inverse(hand.gripFrameInWrist);
-            Vector3 contact = point.position + outward * (profile.objectRadius + 0.006f);
+            Vector3 contact = point.position + outward * (Mathf.Max(0.005f, profile.objectRadius - 0.004f));
             SetPhysicalWrist(side, contact - rotation * hand.palmInWristMetres, rotation, profile, weight);
         }
 
@@ -932,7 +932,7 @@ namespace TheLastBell.Player
                     {
                         Transform leftWrist = LeftHandFestekSocket.parent;
                         Vector3 barrelDirection = (actor.forward * 0.79f + actor.up * 0.59f - actor.right * 0.10f).normalized;
-                        Vector3 gripUp = Vector3.ProjectOnPlane(actor.right * 0.74f + actor.up * 0.26f, barrelDirection);
+                        Vector3 gripUp = Vector3.ProjectOnPlane(actor.right * 0.55f + actor.up * 0.45f, barrelDirection);
                         Quaternion itemRotation = Quaternion.LookRotation(barrelDirection, gripUp);
                         Quaternion wristRotation = itemRotation * Quaternion.Inverse(LeftHandFestekSocket.localRotation);
                         Vector3 fromWrist = Quaternion.Inverse(leftWrist.rotation) * (LeftHandFestekSocket.position - leftWrist.position);

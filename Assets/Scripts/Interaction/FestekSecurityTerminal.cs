@@ -41,7 +41,7 @@ namespace TheLastBell.Interaction
         private Quaternion restingRotation;
         private readonly Vector2 floatPosition = new Vector2(0f, 65f);
 
-        public bool IsUsable => dock != null && dock.Item != null;
+        public bool IsUsable => dock != null && dock.IsConnected;
         public bool IsOpen => sessionReserved;
         public int CompletedRounds => memory?.CompletedRounds ?? 0;
 
@@ -237,7 +237,7 @@ namespace TheLastBell.Interaction
         {
             int level = dock.Item.SecurityLevel;
             display.Readout("GÜVENLİK DURUMU", "Feştek güvenlik seviyesi  " + level +
-                "\nGüncelleme  " + (level >= 1 ? "Tamamlandı" : $"{memory.CompletedRounds}/11 tur") +
+                "\nGüncelleme  " + (level >= 1 ? "Tamamlandı" : $"{memory.CompletedRounds}/{SecurityMemorySequence.TotalRounds} tur") +
                 "\nBağlantı  Bağlı\n\n" + (level >= 1 ? "Seviye 1 kapılarına erişim yetkisi mevcut."
                     : "Seviye 1 kapılarına erişim yetkisi yok."), false);
         }
@@ -343,7 +343,7 @@ namespace TheLastBell.Interaction
                 SecurityTerminalAudio.Play(speaker, SecurityTerminalAudio.Cue.Complete, 0.89f);
                 for (float t = 0f; t < 1.1f; t += Time.unscaledDeltaTime)
                 {
-                    display.SetUpgradePercent(Mathf.Lerp(10f / 11f, 1f, Mathf.SmoothStep(0f, 1f, t / 1.1f)));
+                    display.SetUpgradePercent(Mathf.Lerp((SecurityMemorySequence.TotalRounds - 1f) / SecurityMemorySequence.TotalRounds, 1f, Mathf.SmoothStep(0f, 1f, t / 1.1f)));
                     yield return null;
                 }
                 display.Readout("GÜNCELLEME TAMAMLANDI", "FEŞTEK GÜVENLİK SEVİYESİ: 1", true, false);

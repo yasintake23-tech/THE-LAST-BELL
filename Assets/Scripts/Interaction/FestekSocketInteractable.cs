@@ -150,11 +150,6 @@ namespace TheLastBell.Interaction
                 return;
             }
 
-            if (dock != null && !dock.Accepts(item))
-            {
-                dock.Reject(interactor);
-                return;
-            }
             if (!BeginFocus(player, controller)) return;
             carrier = player;
             StartCoroutine(Insert(item, player));
@@ -341,18 +336,7 @@ namespace TheLastBell.Interaction
             insertionInProgress = null;
             Seat(item, player);
             Play(socketInsertClip, 0.85f);
-            if (dock == null) OpenRotationPanel();
-            else
-            {
-                socketState = FestekSocketState.Activated;
-                dock.Connected(item);
-                for (float t = 0f; t < 0.33f; t += Time.deltaTime)
-                {
-                    PoseHand(part.position, part.rotation, 1f - Mathf.SmoothStep(0f, 1f, t / 0.33f));
-                    yield return null;
-                }
-                ReleaseFocus();
-            }
+            OpenRotationPanel();
         }
 
         private void Seat(FestekItem item, GameObject player)
@@ -403,6 +387,16 @@ namespace TheLastBell.Interaction
             notch = detent;
             if (turn < RequiredTurn) return;
 
+            if (dock != null && !dock.Accepts(seatedFestek))
+            {
+                if (rotationPanel != null) Destroy(rotationPanel);
+                rotationPanel = null;
+                socketState = FestekSocketState.Withdrawing;
+                dock.Reject(carrier.GetComponent<PlayerInteractor>());
+                if (Application.isPlaying) StartCoroutine(EjectRejectedDevice());
+                else FinishRejectedDevice();
+                return;
+            }
             socketState = FestekSocketState.Activated;
             Play(buttonClickClip, 0.92f);
             if (statusLensRenderer != null)
@@ -412,6 +406,15 @@ namespace TheLastBell.Interaction
                 properties.SetColor(LensColor, new Color(0.32f, 0.78f, 0.36f));
                 properties.SetColor(LensEmission, new Color(0.26f, 0.68f, 0.28f));
                 statusLensRenderer.SetPropertyBlock(properties);
+            }
+            if (dock != null)
+            {
+                dock.Connected(seatedFestek);
+                if (rotationPanel != null) Destroy(rotationPanel);
+                rotationPanel = null;
+                if (Application.isPlaying) StartCoroutine(ReleaseAfterLock());
+                else ReleaseFocus();
+                return;
             }
             if (elevatorSocket)
             {
@@ -429,6 +432,38 @@ namespace TheLastBell.Interaction
                 StartCoroutine(ReleaseAfterLock());
             }
             else powerManager?.ExecuteImmediateForTest();
+        }
+
+        private IEnumerator EjectRejectedDevice()
+        {
+            if (seatedFestek != null)
+            {
+                var device = seatedFestek.transform;
+                Vector3 start = device.localPosition;
+                for (float t = 0f; t < 0.24f; t += Time.deltaTime)
+                {
+                    device.localPosition = start - Vector3.forward * (0.15f * Mathf.SmoothStep(0f, 1f, t / 0.24f));
+                    PoseHand(device.position, device.rotation, 1f - Mathf.Clamp01(t / 0.24f));
+                    yield return null;
+                }
+            }
+            FinishRejectedDevice();
+        }
+
+        private void FinishRejectedDevice()
+        {
+            var item = seatedFestek;
+            if (item != null && carrier != null)
+            {
+                var inventory = carrier.GetComponent<PlayerInventory>();
+                inventory?.ReleasePhysicalItem(item);
+                item.DropFromRejectedSocket(carrier, -insertionTransform.forward);
+            }
+            seatedFestek = null;
+            turn = 0f;
+            notch = 0;
+            socketState = FestekSocketState.Empty;
+            ReleaseFocus();
         }
 
         private void SetTurn(float angle)

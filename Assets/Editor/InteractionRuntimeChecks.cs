@@ -179,11 +179,23 @@ namespace TheLastBell.Editor
 
             PlaceBefore(player, doorSocket);
             yield return TapWhenOffered(input, doorSocket);
-            Require(!door.Authorized && doorSocket.SeatedFestek == null && inventory.IsEquipped(item),
-                "An unupgraded Feştek opened the Level 1 door.");
+            yield return Until(() => UnityEngine.Object.FindAnyObjectByType<FestekRotationControl>() != null, 9f, "Unupgraded door insertion");
+            TurnSecurityDial(UnityEngine.Object.FindAnyObjectByType<FestekRotationControl>());
+            yield return Until(() => doorSocket.SeatedFestek == null && player.AllowMovement &&
+                item.CurrentState == FestekItemState.DroppedPhysics, 5f, "Rejected Feştek ejection");
+            Require(!door.Authorized && inventory.PhysicalItems.Count == 0, "Rejected device opened door or stayed duplicated in inventory.");
+            yield return new WaitForSeconds(1.6f);
+            Vector3 itemFloor = item.transform.position;
+            itemFloor.y = player.transform.position.y;
+            PlaceFixture(player, itemFloor + new Vector3(0f, 0f, 0.65f), -Vector3.forward);
+            yield return TapWhenOffered(input, item);
+            yield return Until(() => inventory.IsEquipped(item) && player.AllowMovement, 8f, "Retrieve rejected device");
 
             PlaceBefore(player, stationSocket);
             yield return TapWhenOffered(input, stationSocket);
+            yield return Until(() => UnityEngine.Object.FindAnyObjectByType<FestekRotationControl>() != null, 9f, "Terminal insertion");
+            Require(!terminal.IsUsable, "Terminal powered before rotation.");
+            TurnSecurityDial(UnityEngine.Object.FindAnyObjectByType<FestekRotationControl>());
             yield return Until(() => terminal.IsUsable && player.AllowMovement, 8f, "Physical terminal docking");
             Require(ReferenceEquals(stationSocket.SeatedFestek, item), "Docking did not retain the original Feştek.");
 
@@ -247,6 +259,8 @@ namespace TheLastBell.Editor
                 7f, "Retrieve upgraded device");
             PlaceBefore(player, doorSocket);
             yield return TapWhenOffered(input, doorSocket);
+            yield return Until(() => UnityEngine.Object.FindAnyObjectByType<FestekRotationControl>() != null, 9f, "Upgraded door insertion");
+            TurnSecurityDial(UnityEngine.Object.FindAnyObjectByType<FestekRotationControl>());
             yield return Until(() => door.IsOpen && player.AllowMovement, 8f, "Authorize and open Level 1 door");
             yield return TapWhenOffered(input, doorSocket);
             yield return Until(() => doorSocket.SeatedFestek == null && player.AllowMovement, 7f, "Retrieve after authorization");
@@ -259,7 +273,7 @@ namespace TheLastBell.Editor
         private static IEnumerator ObserveColors(FestekSecurityTerminal terminal, int round, List<int> colors)
         {
             string[] labels = { "MAVİ", "SARI", "KIRMIZI", "YEŞİL" };
-            yield return Until(() => ScreenSays(terminal, $"Tur {round}/11") &&
+            yield return Until(() => ScreenSays(terminal, $"Tur {round}/{SecurityMemorySequence.TotalRounds}") &&
                 ScreenSays(terminal, "GÖSTERİM"), 9f, "Memory demonstration");
             var indicator = terminal.GetComponentsInChildren<Text>(true).Single(text => text.transform.parent.name == "Current color");
             for (int i = 0; i < round; i++)
@@ -366,6 +380,23 @@ namespace TheLastBell.Editor
             Require(Mathf.Abs(socket.RotationDegrees - 13f) < 2f && !facility.IsPowerRestored,
                 "The actual mobile dial did not reverse without locking.");
             foreach (float angle in new[] { 55f, 24f, -10f })
+            {
+                data.position = Point(angle);
+                ExecuteEvents.Execute(dial.gameObject, data, ExecuteEvents.dragHandler);
+            }
+            ExecuteEvents.Execute(dial.gameObject, data, ExecuteEvents.pointerUpHandler);
+        }
+
+        private static void TurnSecurityDial(FestekRotationControl dial)
+        {
+            var rect = (RectTransform)dial.transform;
+            var data = new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left, pointerId = 93 };
+            Vector2 Point(float angle) => RectTransformUtility.WorldToScreenPoint(null,
+                rect.TransformPoint(new Vector3(Mathf.Cos(angle * Mathf.Deg2Rad) * 67f,
+                    18f + Mathf.Sin(angle * Mathf.Deg2Rad) * 67f, 0f)));
+            data.position = Point(95f);
+            ExecuteEvents.Execute(dial.gameObject, data, ExecuteEvents.pointerDownHandler);
+            foreach (float angle in new[] { 65f, 35f, 5f, -20f })
             {
                 data.position = Point(angle);
                 ExecuteEvents.Execute(dial.gameObject, data, ExecuteEvents.dragHandler);
