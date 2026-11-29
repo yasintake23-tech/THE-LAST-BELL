@@ -157,7 +157,7 @@ namespace TheLastBell.Player
         {
             StepCamera(Time.unscaledDeltaTime);
             if (!finaleEyePose && currentBlend < 0.001f)
-                proceduralController?.TrimTorchToRenderedReticle(mainCamera);
+                proceduralController?.FrameEquippedFlashlight(mainCamera);
         }
 
         public void SetFinaleEyePose(Vector3 position, Quaternion rotation)

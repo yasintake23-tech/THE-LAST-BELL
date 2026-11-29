@@ -1560,6 +1560,37 @@ namespace TheLastBell.Editor
                     failures.Add($"Mount at {mount.name} points away from the thumb or places the cylinder outside the palm.");
             }
 
+            // Drive the final contact on the imported bones, including a full dial turn at a fixed grip.
+            Transform grip = animation.LeftHandFestekSocket;
+            Transform upper = actor.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+            Transform lower = actor.GetBoneTransform(HumanBodyBones.LeftLowerArm);
+            Transform hand = actor.GetBoneTransform(HumanBodyBones.LeftHand);
+            if (grip != null && upper != null && lower != null && hand != null)
+            {
+                Quaternion upperRest = upper.localRotation;
+                Quaternion lowerRest = lower.localRotation;
+                Quaternion handRest = hand.localRotation;
+                float upperLength = Vector3.Distance(upper.position, lower.position);
+                float lowerLength = Vector3.Distance(lower.position, hand.position);
+                Vector3 target = upper.position + actor.transform.forward * (upperLength + lowerLength) * 0.58f +
+                    actor.transform.up * -0.10f;
+                Quaternion neutral = Quaternion.LookRotation(actor.transform.forward, actor.transform.up);
+                for (int angle = -25; angle <= 100; angle += 25)
+                {
+                    Quaternion turn = neutral * Quaternion.AngleAxis(angle, Vector3.forward);
+                    animation.PoseLeftHandForDevice(target, turn, 1f, HandGripProfile.ForDevice(DeviceGripAction.Turn));
+                    animation.StepPhysicalArmContacts();
+                    if (Vector3.Distance(grip.position, target) > 0.015f || Quaternion.Angle(grip.rotation, turn) > 0.5f ||
+                        Mathf.Abs(Vector3.Distance(upper.position, lower.position) - upperLength) > 0.005f ||
+                        Mathf.Abs(Vector3.Distance(lower.position, hand.position) - lowerLength) > 0.005f)
+                        failures.Add($"Physical wrist lost Feştek contact or changed arm length at {angle} degrees.");
+                }
+                animation.ClearPhysicalContact(PreferredInteractionHand.Left);
+                upper.localRotation = upperRest;
+                lower.localRotation = lowerRest;
+                hand.localRotation = handRest;
+            }
+
             var lever = GameObject.Find("Lever_Hand_Target")?.transform;
             var bar = GameObject.Find("Main_Lever_GripBar")?.GetComponent<Renderer>();
             if (lever == null || bar == null || Vector3.Distance(lever.position, bar.transform.TransformPoint(bar.localBounds.center)) > 0.004f ||

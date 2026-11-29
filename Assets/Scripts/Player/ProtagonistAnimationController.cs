@@ -168,6 +168,8 @@ namespace TheLastBell.Player
         private sealed class HandCalibration
         {
             public Transform wrist;
+            public Transform upperArm;
+            public Transform forearm;
             public Vector3 knuckles;
             public Vector3 along;
             public Vector3 inward;
@@ -363,6 +365,8 @@ namespace TheLastBell.Player
             var hand = new HandCalibration
             {
                 wrist = wrist, knuckles = knuckles, along = along, inward = inward,
+                upperArm = animator.GetBoneTransform(left ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm),
+                forearm = animator.GetBoneTransform(left ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm),
                 cylinderFrame = Quaternion.LookRotation(across, inward),
                 digits = digits, bindRotations = new Quaternion[15], bendAxes = new Vector3[15],
                 spreadAxes = new Vector3[15], blendedDigits = new Quaternion[15]
@@ -391,14 +395,14 @@ namespace TheLastBell.Player
             bool crouched = animator.GetBool(HashIsCrouching);
             var player = actor.GetComponent<FirstPersonController>();
             float elevation = player != null ? player.DesiredLookDirection.y : 0f;
-            center = actor.TransformPoint(new Vector3(-0.28f, (crouched ? 0.97f : 1.43f) + elevation * 0.20f, 0.46f));
+            center = actor.TransformPoint(new Vector3(-0.25f, (crouched ? 0.92f : 1.35f) + elevation * 0.20f, 0.49f));
             Vector3 axis = (actor.forward * 0.79f + actor.up * 0.59f - actor.right * 0.10f).normalized;
             Vector3 palm = Vector3.ProjectOnPlane(actor.right * 0.77f + actor.up * 0.37f, axis);
             orientation = Quaternion.LookRotation(axis, palm);
         }
 
         public bool OwnsUpperBodyContact => leftContact.weight > 0.001f || rightContact.weight > 0.001f;
-        public bool CanTrimEquippedFlashlight => !isIsolatedPreview && !IsFullBodyOverrideActive &&
+        public bool CanFrameEquippedFlashlight => !isIsolatedPreview && !IsFullBodyOverrideActive &&
             (leftHandHoldingFlashlight ? leftContact.weight < 0.001f : flashlightEquipped &&
                 !rightHandHoldingCustomItem && rightContact.weight < 0.001f);
 
@@ -507,6 +511,10 @@ namespace TheLastBell.Player
                 if (rightCalibration != null) rightCalibration.wasPosed = false;
                 return;
             }
+            // Re-evaluate exact contacts after the animation graph and procedural torso have
+            // written the skeleton. A later Animator layer cannot move the contacted hand away.
+            StepPhysicalArmContacts();
+
             if (rightContact.weight > 0.001f) ApplyGrip(rightCalibration, rightContact.grip, 1f, AuthoredGrip.Open);
             else if (flashlightEquipped && !leftHandHoldingFlashlight)
                 ApplyGrip(rightCalibration, HandGripProfile.Flashlight, flashlightGripWeight, AuthoredGrip.Release);
@@ -516,6 +524,75 @@ namespace TheLastBell.Player
             else if (IsHoldingFestek) ApplyGrip(leftCalibration, HandGripProfile.Device, 1f, AuthoredGrip.Relaxed);
             else if (leftHandHoldingFlashlight) ApplyGrip(leftCalibration, HandGripProfile.Flashlight, 1f, AuthoredGrip.Relaxed);
             else ApplyGrip(leftCalibration, new HandGripProfile { pose = AuthoredGrip.Relaxed }, 0f, AuthoredGrip.Relaxed);
+        }
+
+        public void StepPhysicalArmContacts()
+        {
+            if (IsFullBodyOverrideActive || isIsolatedPreview) return;
+            SolveContactArm(rightCalibration, rightContact, true);
+            SolveContactArm(leftCalibration, leftContact, false);
+        }
+
+        public void PoseRenderedFlashlightArm(bool right, Vector3 position, Quaternion orientation)
+        {
+            if (!CanFrameEquippedFlashlight) return;
+            SolveContactArm(right ? rightCalibration : leftCalibration, new WristContact
+            {
+                position = position, rotation = orientation, weight = 1f, grip = HandGripProfile.Flashlight
+            }, right);
+        }
+
+        private static bool HasArmChain(HandCalibration hand) =>
+            hand != null && hand.upperArm != null && hand.forearm != null && hand.wrist != null;
+
+        private void SolveContactArm(HandCalibration hand, WristContact contact, bool right)
+        {
+            if (contact.weight <= 0.001f || !HasArmChain(hand)) return;
+            Transform actor = transform.root;
+            Vector3 shoulder = hand.upperArm.position;
+            Vector3 requested = Vector3.Lerp(hand.wrist.position, contact.position, contact.weight);
+            float upperLength = Vector3.Distance(shoulder, hand.forearm.position);
+            float lowerLength = Vector3.Distance(hand.forearm.position, hand.wrist.position);
+            if (!TryGetArmTriangle(shoulder, requested, upperLength, lowerLength,
+                out Vector3 axis, out Vector3 wrist, out float along, out float bendHeight)) return;
+
+            Vector3 outer = (right ? actor.right : -actor.right) - actor.up * 0.55f;
+            Vector3 hint = contact.grip.elbowOffset;
+            if (!right) hint.x = -hint.x;
+            Vector3 bend = ResolveArmBend(axis, outer, actor.TransformPoint(hint) - shoulder, -actor.up, actor.forward);
+            Vector3 elbow = shoulder + axis * along + bend * bendHeight;
+            Quaternion palm = Quaternion.Slerp(hand.wrist.rotation, contact.rotation, contact.weight);
+
+            hand.upperArm.rotation = Quaternion.FromToRotation(hand.forearm.position - shoulder, elbow - shoulder) * hand.upperArm.rotation;
+            Vector3 actualElbow = hand.forearm.position;
+            hand.forearm.rotation = Quaternion.FromToRotation(hand.wrist.position - actualElbow, wrist - actualElbow) * hand.forearm.rotation;
+
+            // Share axial roll with the forearm while keeping the wrist on the same point.
+            Vector3 forearmAxis = (hand.wrist.position - actualElbow).normalized;
+            Quaternion delta = palm * Quaternion.Inverse(hand.wrist.rotation);
+            float twist = Mathf.DeltaAngle(0f, 2f * Mathf.Atan2(Vector3.Dot(
+                new Vector3(delta.x, delta.y, delta.z), forearmAxis), delta.w) * Mathf.Rad2Deg);
+            float sharedTwist = Mathf.Sin(twist * Mathf.Deg2Rad) * 40f;
+            hand.forearm.rotation = Quaternion.AngleAxis(sharedTwist, forearmAxis) * hand.forearm.rotation;
+            hand.wrist.rotation = palm;
+        }
+
+        public static bool TryGetArmTriangle(Vector3 shoulder, Vector3 target, float upper, float lower,
+            out Vector3 axis, out Vector3 wrist, out float elbowAlong, out float elbowHeight)
+        {
+            Vector3 reach = target - shoulder;
+            float distance = reach.magnitude;
+            axis = distance > 0.001f ? reach / distance : Vector3.zero;
+            wrist = shoulder;
+            elbowAlong = elbowHeight = 0f;
+            if (distance <= 0.001f || upper <= 0.01f || lower <= 0.01f) return false;
+
+            // Keep the elbow off the singular straight line without extending either bone.
+            distance = Mathf.Clamp(distance, Mathf.Abs(upper - lower) + 0.003f, upper + lower - 0.006f);
+            wrist += axis * distance;
+            elbowAlong = (upper * upper - lower * lower + distance * distance) / (2f * distance);
+            elbowHeight = Mathf.Sqrt(Mathf.Max(0f, upper * upper - elbowAlong * elbowAlong));
+            return true;
         }
 
         private void SetStableElbowHint(AvatarIKHint hint, bool right, Vector3 wrist, Vector3 preferred, float weight)
@@ -940,12 +1017,12 @@ namespace TheLastBell.Player
 
             if (layerIndex == idxRightArm && rightContact.weight > 0.01f)
             {
-                ApplyWrist(rightContact, true);
+                if (!HasArmChain(rightCalibration)) ApplyWrist(rightContact, true);
                 return;
             }
             if (layerIndex == idxLeftArm && leftContact.weight > 0.01f)
             {
-                ApplyWrist(leftContact, false);
+                if (!HasArmChain(leftCalibration)) ApplyWrist(leftContact, false);
                 return;
             }
 

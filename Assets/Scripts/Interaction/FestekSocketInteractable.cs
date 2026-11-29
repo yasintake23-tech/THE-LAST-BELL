@@ -70,7 +70,7 @@ namespace TheLastBell.Interaction
             buttonClickClip = click;
             approachProfile = GetComponent<InteractionTarget>() ?? gameObject.AddComponent<InteractionTarget>();
             approachProfile.Configure(insertionTransform, PreferredInteractionHand.Left, "Feştek", 1.24f, 0.60f, 0.96f);
-            approachProfile.ConfigurePhysicalContact(2.16f, 0.56f, HandGripProfile.ForDevice(DeviceGripAction.ElectricalSeat));
+            approachProfile.ConfigurePhysicalContact(2.16f, 0.46f, HandGripProfile.ForDevice(DeviceGripAction.ElectricalSeat));
         }
 
         public void ConfigureDock(FestekDockEndpoint endpoint) => dock = endpoint;
@@ -359,6 +359,12 @@ namespace TheLastBell.Interaction
                 ? DeviceGripAction.Withdraw : socketState == FestekSocketState.Activating ? DeviceGripAction.Turn :
                     elevatorSocket ? DeviceGripAction.ElevatorSeat : DeviceGripAction.ElectricalSeat;
             animation.PoseLeftHandForDevice(center, itemRotation, weight, HandGripProfile.ForDevice(action));
+        }
+
+        private void LateUpdate()
+        {
+            if (socketState == FestekSocketState.Activating && seatedFestek != null && focus != null && focus.IsOwnedBy(this))
+                PoseHand(seatedFestek.transform.position, seatedFestek.transform.rotation);
         }
 
         private void OpenRotationPanel()

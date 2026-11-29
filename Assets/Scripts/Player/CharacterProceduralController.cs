@@ -555,8 +555,7 @@ namespace TheLastBell.Player
             Vector3 gripToLens = lens != null && lens.IsChildOf(mount) ?
                 wristInverse * (lens.position - mount.position) : wristInverse * mount.forward * FlashlightController.LensOffset;
             Quaternion wristToOptics = wristInverse * (lens != null && lens.IsChildOf(mount) ? lens.rotation : mount.rotation);
-            Vector3 beam = target - grip;
-            if (Vector3.Dot(beam, cameraForward) < 0.13f) beam = cameraForward * 0.25f;
+            Vector3 beam = ResolveOpticalDirection(grip, target, cameraForward);
             for (int i = 0; i < 3; i++)
             {
                 float side = mount == animController.RightHandSocket ? -1f : 1f;
@@ -571,35 +570,42 @@ namespace TheLastBell.Player
                 // Independent forearm roll. The lateral bias cannot cancel the upright basis.
                 Vector3 vertical = upright.normalized * 0.69f + Vector3.ClampMagnitude(inward, 1f) * 0.78f;
                 facing = Quaternion.LookRotation(beam, vertical) * Quaternion.Inverse(wristToOptics);
-                Vector3 correction = target - (grip + facing * gripToLens);
-                if (Vector3.Dot(correction, cameraForward) >= 0.10f) beam = correction;
+                beam = ResolveOpticalDirection(grip + facing * gripToLens, target, cameraForward);
             }
             at = grip - facing * handToGrip;
         }
 
-        // CameraModeController calls this after setting the actual rendered viewpoint and after the animator has
-        // placed the arm. Only a bounded residual rotates the wrist. The lens, model and fingers follow it together.
-        public void TrimTorchToRenderedReticle(Camera camera)
+        // Called after the first-person camera has published the actual frame and before rendering.
+        public void FrameEquippedFlashlight(Camera camera)
         {
-            if (camera == null || !enableFlashlightAiming || !enableHandIK || animController == null ||
-                !animController.CanTrimEquippedFlashlight || flashlightPhysical == null ||
+            if (camera == null || playerController == null || !enableFlashlightAiming || !enableHandIK ||
+                animController == null || !animController.CanFrameEquippedFlashlight || flashlightPhysical == null ||
                 flashlightPhysical.CurrentState == FlashlightPhysicalState.DroppedPhysics) return;
-            Transform mount = animController.IsLeftHandHoldingFlashlight
-                ? animController.LeftHandFlashlightSocket : animController.RightHandSocket;
+            bool right = !animController.IsLeftHandHoldingFlashlight;
+            Transform mount = right ? animController.RightHandSocket : animController.LeftHandFlashlightSocket;
             if (mount == null || mount.parent == null) return;
             if (aimedTorch == null) aimedTorch = flashlightPhysical.GetComponent<FlashlightController>();
             Transform lens = aimedTorch != null ? aimedTorch.Lens : null;
             if (lens == null || !lens.IsChildOf(mount)) return;
 
+            Transform body = playerController.transform;
             Ray ray = camera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
             Vector3 target = FindCrosshairTarget(ray);
-            Transform wrist = mount.parent;
-            Quaternion initial = wrist.rotation;
-            for (int i = 0; i < 3; i++)
+            Vector3 framed = camera.ViewportToWorldPoint(new Vector3(right ? 0.71f : 0.29f, 0.29f, 0.53f));
+            Vector3 local = body.InverseTransformPoint(Vector3.Lerp(framed, CarryRegion(camera.transform.position, ray.direction, right),
+                wallPullback01));
+            float side = right ? 1f : -1f;
+            local.x = side * Mathf.Clamp(local.x * side, 0.17f, 0.31f);
+            local.z = Mathf.Clamp(local.z, 0.22f, 0.62f);
+            Vector3 grip = body.TransformPoint(local);
+
+            SolveTorchWrist(mount, grip, target, ray.direction, camera.transform.up, out Vector3 at, out Quaternion facing);
+            animController.PoseRenderedFlashlightArm(right, at, facing);
+            // If the framed point was beyond arm's reach, solve parallax from the real held position.
+            if ((mount.position - grip).sqrMagnitude > 0.000225f)
             {
-                Vector3 direction = ResolveOpticalDirection(lens.position, target, ray.direction);
-                Quaternion aligned = Quaternion.FromToRotation(lens.forward, direction) * wrist.rotation;
-                wrist.rotation = Quaternion.RotateTowards(initial, aligned, 30f);
+                SolveTorchWrist(mount, mount.position, target, ray.direction, camera.transform.up, out at, out facing);
+                animController.PoseRenderedFlashlightArm(right, at, facing);
             }
         }
 
@@ -608,7 +614,9 @@ namespace TheLastBell.Player
             Vector3 displacement = target - lens;
             // When the surface is between camera and lens, don't rotate the hand back through the forearm.
             float clearance = Vector3.Dot(displacement, viewDirection);
-            return (displacement + viewDirection * Mathf.Max(0f, 0.12f - clearance)).normalized;
+            Vector3 direction = (displacement + viewDirection * Mathf.Max(0f, 0.12f - clearance)).normalized;
+            float cone = Mathf.Lerp(38f, 90f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.12f, 0.55f, clearance)));
+            return Vector3.RotateTowards(viewDirection, direction, cone * Mathf.Deg2Rad, 0f);
         }
 
         private void UpdateDebugVisuals()
