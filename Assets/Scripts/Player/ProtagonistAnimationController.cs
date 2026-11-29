@@ -281,8 +281,8 @@ namespace TheLastBell.Player
             }
             leftCalibration ??= CalibrateHand(true);
             rightCalibration ??= CalibrateHand(false);
-            ApplyCylinderMount(rightHandAttachSocket, rightCalibration, 0.0305f, false);
-            ApplyCylinderMount(LeftHandFestekSocket, leftCalibration, 0.026f, false);
+            ApplyCylinderMount(rightHandAttachSocket, rightCalibration, 0.0305f, true);
+            ApplyCylinderMount(LeftHandFestekSocket, leftCalibration, 0.026f, true);
             if (leftHand != null && leftHandFlashlightSocket == null)
             {
                 Transform existingLeft = leftHand.Find("LeftHand_Flashlight_Socket");
@@ -304,8 +304,8 @@ namespace TheLastBell.Player
         private static void ApplyCylinderMount(Transform socket, HandCalibration hand, float radiusAndSpacing, bool reverseRoll)
         {
             if (socket == null || hand == null) return;
-            socket.localPosition = hand.wrist.InverseTransformPoint(hand.wrist.position + hand.wrist.rotation *
-                (hand.palmInWristMetres + hand.gripFrameInWrist * Vector3.forward * radiusAndSpacing));
+            socket.localPosition = hand.wrist.InverseTransformPoint(hand.cylinderCentre +
+                hand.wrist.rotation * (hand.gripFrameInWrist * Vector3.forward) * radiusAndSpacing);
             socket.localRotation = hand.cylinderFrame * (reverseRoll ? Quaternion.AngleAxis(180f, Vector3.forward) : Quaternion.identity);
         }
 
@@ -372,7 +372,7 @@ namespace TheLastBell.Player
             Vector3 along = Vector3.ProjectOnPlane(-exposed, outward).normalized;
             Quaternion gripFrame = Quaternion.LookRotation(-outward, along);
             Quaternion rotation = gripFrame * Quaternion.Inverse(hand.gripFrameInWrist);
-            Vector3 contact = point.position + outward * (profile.objectRadius + 0.002f);
+            Vector3 contact = point.position + outward * (Mathf.Max(0.005f, profile.objectRadius - 0.004f));
             SetPhysicalWrist(side, contact - rotation * hand.palmInWristMetres, rotation, profile, weight);
         }
 
