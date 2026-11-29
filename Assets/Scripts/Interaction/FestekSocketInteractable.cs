@@ -330,7 +330,7 @@ namespace TheLastBell.Interaction
                 socketState = FestekSocketState.Empty;
                 dock.Disconnected();
             }
-            else ChapterObjectiveManager.Instance?.NotifyFestekRemoved();
+            else ChapterObjectiveManager.Instance?.NotifyFestekReturnedFromPanel();
             return true;
         }
 

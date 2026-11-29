@@ -129,15 +129,13 @@ namespace TheLastBell.Gameplay
 
             // Aşama 3: Sağ taraftaki terk edilmiş CRT televizyonun devreye girmesi
             isPowerRestored = true;
-            ChapterObjectiveManager.Instance?.NotifyTelevisionActivated();
             televisionController?.ActivateTelevision(immediate: false);
+            ChapterObjectiveManager.Instance?.NotifyTelevisionActivated();
 
             OnPowerRestored?.Invoke();
 
             yield return new WaitForSeconds(1.25f);
 
-            // Aşama 4: Bölüm I dönüm noktası tamamlandı (Oyuncu kontrolde kalır!)
-            ChapterObjectiveManager.Instance?.NotifyMilestoneComplete();
             sequenceRunning = false;
         }
 
@@ -198,10 +196,9 @@ namespace TheLastBell.Gameplay
                 SetFixtureEmission(f, f.emissionColor * mult);
             }
 
-            ChapterObjectiveManager.Instance?.NotifyTelevisionActivated();
             televisionController?.ActivateTelevision(immediate: true);
+            ChapterObjectiveManager.Instance?.NotifyTelevisionActivated();
             OnPowerRestored?.Invoke();
-            ChapterObjectiveManager.Instance?.NotifyMilestoneComplete();
         }
 
         private static void SetFixtureEmission(FacilityLightFixture f, Color emission)

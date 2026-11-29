@@ -149,11 +149,17 @@ namespace TheLastBell.Editor
             yield return Until(() => facility.IsPowerRestored && player.AllowMovement, 9f, "Facility power restoration");
             yield return Until(() => !socket.SeatedFestek && inventory.IsEquipped(item) && player.AllowMovement, 9f, "Automatic powered withdrawal");
             Require(inventory.PhysicalItems.Count == 1, "Withdrawal created a second item.");
+            var television = UnityEngine.Object.FindAnyObjectByType<TelevisionScreening>();
+            Require(ChapterObjectiveManager.Instance.IsMilestoneComplete && television != null && television.CanInteract(),
+                "The TV must become available without storing Feştek.");
             var pocketButton = GameObject.Find("Inventory_Open")?.GetComponent<Button>();
             Require(pocketButton != null && pocketButton.IsInteractable(), "Inventory button missing.");
             Click(pocketButton.gameObject);
-            yield return Until(() => item.CurrentState == FestekItemState.Stored && player.AllowMovement, 5f, "Pocket storage");
-            Require(ChapterObjectiveManager.Instance.IsMilestoneComplete, "Television objective remained locked.");
+            yield return Until(() => GameObject.Find("Toggle_Equipment")?.GetComponent<Button>()?.IsInteractable() == true,
+                2f, "Open inventory for optional storage");
+            Click(GameObject.Find("Toggle_Equipment"));
+            yield return Until(() => item.CurrentState == FestekItemState.Stored && player.AllowMovement, 5f, "Optional pocket storage");
+            Require(television.CanInteract(), "Optional storage re-locked the TV.");
             Debug.Log($"[InteractionRuntimeChecks] Electrical chain passed. Crouch={crouching}, pickup turn={totalTurn:F1}°.");
             if (!crouching) yield return VerifySecurityStation(player, input, inventory, item);
         }

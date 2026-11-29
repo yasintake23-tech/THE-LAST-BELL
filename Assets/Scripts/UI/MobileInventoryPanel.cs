@@ -93,18 +93,13 @@ namespace TheLastBell.UI
 
         private void OnObjectiveChanged(ChapterObjectiveState state)
         {
-            if (state == ChapterObjectiveState.StoreFestek || state == ChapterObjectiveState.ChapterMilestoneComplete)
+            if (state == ChapterObjectiveState.ChapterMilestoneComplete)
                 SetOpen(false);
             Refresh();
         }
 
         private void Toggle()
         {
-            if (PocketObjective && inventory.EquippedItem != null)
-            {
-                inventory.ToggleEquipment(inventory.EquippedItem);
-                return;
-            }
             SetOpen(!menuOpen);
             Refresh();
         }
@@ -124,8 +119,6 @@ namespace TheLastBell.UI
             menu.anchoredPosition = new Vector2(-8f * (1f - menuFade.alpha), -67f);
             if (!menuOpen && menuFade.alpha <= 0f) contents.SetActive(false);
         }
-
-        private bool PocketObjective => objectives != null && objectives.CurrentState == ChapterObjectiveState.StoreFestek;
 
         private void Cycle(int direction)
         {
@@ -154,7 +147,7 @@ namespace TheLastBell.UI
             int count = inventory.PhysicalItems.Count;
             selectedIndex = Mathf.Clamp(selectedIndex, 0, Mathf.Max(0, count - 1));
             var item = count > 0 ? inventory.PhysicalItems[selectedIndex] : null;
-            toggleLabel.text = PocketObjective ? "Cebe koy" : menuOpen ? "Kapat" : "Envanter";
+            toggleLabel.text = menuOpen ? "Kapat" : "Envanter";
             itemName.text = item != null ? item.Definition.DisplayName : "Envanter boş";
             description.text = item?.Instance is FestekItem festek
                 ? "Erişim cihazı\nGüvenlik seviyesi: " + festek.SecurityLevel

@@ -151,7 +151,7 @@ namespace TheLastBell.Interaction
                 Phase.Approach => cabin.InverseTransformPoint(player.transform.position).z < -55f ?
                     "Koridoru keşfet." : "Yük asansörüne ulaş.",
                 Phase.AwaitPower => power.Item == null ? "Asansörün elektriğini geri getir." : "Feştek’i çevir.",
-                Phase.Powered => power.Item != null ? "Feştek eline dönüyor." : "Kırmızı düğmeye bas.",
+                Phase.Powered => "Kırmızı düğmeye bas.",
                 Phase.Arrived => "Karşılama salonunu keşfet.",
                 _ => "Asansörün varmasını bekle."
             };

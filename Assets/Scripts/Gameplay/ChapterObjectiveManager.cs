@@ -22,9 +22,7 @@ namespace TheLastBell.Gameplay
         ActivateFestek = 9,
         RestoreElectricity = 10,
         TelevisionActivation = 11,
-        ChapterMilestoneComplete = 12,
-        RemoveFestek = 13,
-        StoreFestek = 14
+        ChapterMilestoneComplete = 12
     }
 
     /// <summary>
@@ -55,7 +53,7 @@ namespace TheLastBell.Gameplay
         private bool televisionReady;
         private string finaleObjective;
         private bool finaleObjectiveActive;
-        private bool festekStored;
+        private bool festekReturnedFromPanel;
         [SerializeField] private AudioSource objectiveAudio;
         [SerializeField] private AudioClip objectiveCue;
         private string pendingObjective;
@@ -78,6 +76,8 @@ namespace TheLastBell.Gameplay
             if (Instance == null) Instance = this;
             else if (Instance != this) { Destroy(gameObject); return; }
 
+            // Older scene data may still carry either of the removed manual handback objectives.
+            if ((int)currentState is 13 or 14) currentState = ChapterObjectiveState.RestoreElectricity;
             ResolveReferences();
             EnsureObjectiveHudWidget();
             RefreshObjectiveHudText();
@@ -131,6 +131,15 @@ namespace TheLastBell.Gameplay
         {
             intro = FindAnyObjectByType<SeamlessIntroManager>();
             InitializePresentation();
+
+            if (currentState != ChapterObjectiveState.RestoreElectricity &&
+                currentState != ChapterObjectiveState.TelevisionActivation) return;
+
+            var socket = festekSocketTransform != null ? festekSocketTransform.GetComponent<FestekSocketInteractable>() : null;
+            if (socket != null && socket.IsFacilitySocket && socket.IsActivated && socket.SeatedFestek == null)
+                NotifyFestekReturnedFromPanel();
+            if (FacilityPowerManager.Instance != null && FacilityPowerManager.Instance.IsPowerRestored)
+                NotifyTelevisionActivated();
         }
 
         private void OnDestroy()
@@ -361,13 +370,20 @@ namespace TheLastBell.Gameplay
         public void NotifyTelevisionActivated()
         {
             televisionReady = true;
-            if (currentState == ChapterObjectiveState.RestoreElectricity)
-                SetObjective(ChapterObjectiveState.RemoveFestek, null);
+            TryCompletePanelObjective();
         }
 
-        public void NotifyMilestoneComplete()
+        public void NotifyFestekReturnedFromPanel()
         {
-            if (!televisionReady || !festekStored || IsMilestoneComplete) return;
+            festekReturnedFromPanel = true;
+            TryCompletePanelObjective();
+        }
+
+        private void TryCompletePanelObjective()
+        {
+            if (!televisionReady || !festekReturnedFromPanel || (currentState != ChapterObjectiveState.RestoreElectricity &&
+                currentState != ChapterObjectiveState.TelevisionActivation)) return;
+
             SetObjective(ChapterObjectiveState.ChapterMilestoneComplete,
                 "Köşedeki eski televizyon kendi kendine açıldı... Yalnız değilim ya da biri az önce buradaydı.");
         }
@@ -376,19 +392,6 @@ namespace TheLastBell.Gameplay
         {
             if (nextState <= currentState) return;
             SetObjective(nextState, statusThought);
-        }
-
-        public void NotifyFestekRemoved()
-        {
-            if (currentState == ChapterObjectiveState.RemoveFestek)
-                SetObjective(ChapterObjectiveState.StoreFestek, null);
-        }
-
-        public void NotifyFestekStored()
-        {
-            if (currentState != ChapterObjectiveState.StoreFestek) return;
-            festekStored = true;
-            NotifyMilestoneComplete();
         }
 
         public void NotifyFestekWithdrawn()
@@ -407,8 +410,6 @@ namespace TheLastBell.Gameplay
                 case ChapterObjectiveState.PickUpFestek: return "Feştek’e yaklaş ve Al düğmesine dokun.";
                 case ChapterObjectiveState.LocateFestekSocket: return "Feştek elinde. Eline almak için Envanter’i de kullanabilirsin.";
                 case ChapterObjectiveState.InsertFestek: return "Yuvaya yaklaş ve Yerleştir düğmesine dokun.";
-                case ChapterObjectiveState.RemoveFestek: return "Yuvadaki Feştek’i Çıkar düğmesiyle al.";
-                case ChapterObjectiveState.StoreFestek: return "Feştek’i saklamak için soldaki Cebe koy düğmesine dokun.";
                 default: return null;
             }
         }
@@ -460,10 +461,6 @@ namespace TheLastBell.Gameplay
                     return "Feştek’i çevirerek elektriği aç.";
                 case ChapterObjectiveState.RestoreElectricity:
                     return "Elektriğin gelmesini bekle.";
-                case ChapterObjectiveState.RemoveFestek:
-                    return "Feştek’i yuvadan çıkar.";
-                case ChapterObjectiveState.StoreFestek:
-                    return "Feştek’i cebine koy.";
                 case ChapterObjectiveState.TelevisionActivation:
                     return "Televizyonu kontrol et.";
                 case ChapterObjectiveState.ChapterMilestoneComplete:

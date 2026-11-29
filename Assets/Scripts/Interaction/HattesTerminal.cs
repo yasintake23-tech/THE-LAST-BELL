@@ -384,7 +384,7 @@ namespace TheLastBell.Interaction
                 dock.Item.InstallHattesSoftware();
                 SecurityTerminalAudio.Play(audioSource, SecurityTerminalAudio.Cue.Complete);
                 ShowWarning();
-                objectives?.SetFinaleObjective("Feştek’i çıkar.");
+                if (dock.RetainsDevice) objectives?.SetFinaleObjective("Feştek’i terminalden al.");
                 return;
             }
             bool wrong = result == FestekUpgradeRound.Outcome.Wrong;
@@ -411,7 +411,7 @@ namespace TheLastBell.Interaction
                 !administration.IsOpen ? "İdareci kapısını aç." :
                 local.z < 6f ? "İdare koridorunu keşfet." : local.z < 25f ? "Konferans salonuna ulaş." :
                 !HattesProgress.Has(HattesProgress.Software) ? "Feştek güncelleme bilgisayarını bul." :
-                workshop != null && workshop.dock.Item != null ? "Feştek’i çıkar." : null;
+                workshop != null && workshop.dock.RetainsDevice && workshop.dock.Item != null ? "Feştek’i terminalden al." : null;
             if (objective == lastObjective) return;
             lastObjective = objective;
             objectives?.SetFinaleObjective(objective);

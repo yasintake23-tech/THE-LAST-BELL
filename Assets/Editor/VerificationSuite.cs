@@ -1297,15 +1297,17 @@ namespace TheLastBell.Editor
             if (!tvCtrl.IsPoweredOn || tvCtrl.ScreenLocalLight == null || !tvCtrl.ScreenLocalLight.enabled)
                 failures.Add("AbandonedTelevisionController or its local glow light did not activate when electricity restored.");
             var inventory = player.GetComponent<PlayerInventory>();
+            var screening = tvCtrl.GetComponent<TelevisionScreening>();
             if (inventory == null || inventory.PhysicalItems.Count != 1 || !inventory.IsEquipped(festek) ||
-                objMgr.CurrentState != ChapterObjectiveState.RemoveFestek)
-                failures.Add("Power restoration did not preserve the originally collected item and the removal objective.");
+                objMgr.CurrentState != ChapterObjectiveState.RestoreElectricity || screening == null || screening.CanInteract())
+                failures.Add("Power restoration lost the originally collected item or enabled TV before Feştek handback.");
             if (!socket.RemoveForVerification(player) || socket.RemoveForVerification(player) ||
                 !socket.IsActivated || !powerMgr.IsPowerRestored || !tvCtrl.IsPoweredOn || socket.SeatedFestek != null ||
                 festek.CurrentState != FestekItemState.HeldInLeftHand ||
                 animCtrl == null || !festek.transform.IsChildOf(animCtrl.LeftHandFestekSocket) ||
-                objMgr.CurrentState != ChapterObjectiveState.StoreFestek)
-                failures.Add("Powered removal failed, duplicated the item, lost left-hand attachment, or changed facility power.");
+                objMgr.CurrentState != ChapterObjectiveState.ChapterMilestoneComplete || screening == null || !screening.CanInteract())
+                failures.Add("Feştek handback failed or did not unlock TV with the original quest item still in hand.");
+            VerifyPanelObjectiveOrder(failures);
 
             var entry = inventory != null ? inventory.EquippedItem : null;
             if (entry == null || inventory.PhysicalItems.Count != 1)
@@ -1339,7 +1341,7 @@ namespace TheLastBell.Editor
                 failures.Add("Player movement was locked at ChapterMilestoneComplete (player must remain in control!).");
 
             if (failures.Count == puzzleStartFailures)
-                sb.AppendLine("  Chapter I Puzzle Chain: Arrival -> Enter -> Explore -> Panel Lever -> Feştek Physics Drop & Recovery -> Left-Hand Pickup + Right-Hand Flashlight -> Socket Insert, Reverse, Withdraw, Reinsert & 90-Degree Turn -> Power Restored -> Powered Removal -> Pocket Storage & Re-equip -> CRT TV Active -> ChapterMilestoneComplete OK");
+                sb.AppendLine("  Chapter I Puzzle Chain: Arrival -> Enter -> Explore -> Panel Lever -> Feştek Physics Drop & Recovery -> Left-Hand Pickup + Right-Hand Flashlight -> Socket Insert, Reverse, Withdraw, Reinsert & 90-Degree Turn -> Power Restored -> Automatic Handback -> CRT TV Available -> Optional Pocket Storage & Re-equip OK");
 
             VerifyChapterFinale(player, inventory, entry, festek, powerMgr, shotCam, sb, failures);
 
@@ -1769,6 +1771,35 @@ namespace TheLastBell.Editor
             if (lever == null || bar == null || Vector3.Distance(lever.position, bar.transform.TransformPoint(bar.localBounds.center)) > 0.004f ||
                 Mathf.Abs(Vector3.Dot(lever.right, ElectricalPanelInteractable.GripAxis(bar.localBounds.size, bar.transform))) < 0.99f)
                 failures.Add("The electrical lever hand contact does not follow the centre and long axis of the actual grip bar.");
+        }
+
+        private static void VerifyPanelObjectiveOrder(List<string> failures)
+        {
+            foreach (bool handbackFirst in new[] { true, false })
+            {
+                var probe = new GameObject("Panel objective order check");
+                probe.SetActive(false);
+                try
+                {
+                    var manager = probe.AddComponent<ChapterObjectiveManager>();
+                    manager.AdvanceTo(ChapterObjectiveState.RestoreElectricity, null);
+                    int updates = 0;
+                    manager.OnObjectiveChanged += _ => updates++;
+
+                    if (handbackFirst) manager.NotifyFestekReturnedFromPanel();
+                    else manager.NotifyTelevisionActivated();
+                    if (manager.IsMilestoneComplete || updates != 0)
+                        failures.Add("The Chapter I panel advanced before both power and handback were ready.");
+
+                    if (handbackFirst) manager.NotifyTelevisionActivated();
+                    else manager.NotifyFestekReturnedFromPanel();
+                    manager.NotifyTelevisionActivated();
+                    manager.NotifyFestekReturnedFromPanel();
+                    if (!manager.IsMilestoneComplete || updates != 1)
+                        failures.Add("Power and automatic Feştek handback must unlock the TV exactly once, in either order.");
+                }
+                finally { UnityEngine.Object.DestroyImmediate(probe); }
+            }
         }
 
         private static void VerifyClassroomWing(Transform reception, List<string> failures)

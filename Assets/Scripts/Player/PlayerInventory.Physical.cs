@@ -221,7 +221,6 @@ namespace TheLastBell.Player
             EquippedItem = null;
             if (pose == null) pose = GetComponentInChildren<ProtagonistAnimationController>(true);
             if (pose != null) pose.IsHoldingFestek = false;
-            if (item.Instance is FestekItem) ChapterObjectiveManager.Instance?.NotifyFestekStored();
             PhysicalItemStored?.Invoke(item.Definition);
         }
 
