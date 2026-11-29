@@ -15,6 +15,22 @@ namespace TheLastBell.Interaction
         [SerializeField] private AudioClip unlock;
         [SerializeField] private AudioClip travel;
         private bool authorized;
+        private Vector3 closedPosition;
+
+        private void Awake()
+        {
+            if (leaf != null) closedPosition = leaf.localPosition;
+        }
+
+        internal void SetOpenForDeveloper(bool open)
+        {
+            if (!DeveloperTestSession.Active || narrativeLocked || leaf == null) return;
+            StopAllCoroutines();
+            authorized = IsOpen = open;
+            leaf.localPosition = open ? openPosition.localPosition : closedPosition;
+            if (administration) HattesProgress.SetForTest(HattesProgress.Administration, open);
+        }
+
         [SerializeField] private bool administration;
         public bool IsAdministration => administration;
         public void ConfigureAdministration() => administration = true;

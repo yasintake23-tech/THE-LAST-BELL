@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using TMPro;
+using TheLastBell.Gameplay;
 using TheLastBell.Player;
 using TheLastBell.Interaction;
 
@@ -120,7 +121,11 @@ namespace TheLastBell.UI
             if (actionButton != null) actionButton.onClick.AddListener(OnActionButtonClicked);
             if (crouchButton != null) crouchButton.onClick.AddListener(OnCrouchButtonClicked);
             if (flashlightButton != null) flashlightButton.onClick.AddListener(OnFlashlightButtonClicked);
-            if (pauseButton != null) pauseButton.onClick.AddListener(TogglePause);
+            if (pauseButton != null)
+            {
+                pauseButton.onClick.AddListener(TogglePause);
+                if (DeveloperTestSession.MenuEnabled) DeveloperCheatMenu.Install(pauseButton, this, interactor);
+            }
 
             SetupSprintButtonHold();
 
@@ -244,7 +249,7 @@ namespace TheLastBell.UI
         private void Update()
         {
             UpdateReportHint();
-            if (Input.GetKeyDown(KeyCode.Escape))
+            if (!DeveloperCheatMenu.IsOpen && Input.GetKeyDown(KeyCode.Escape))
             {
                 if (PlayerHUD.Instance == null || !PlayerHUD.Instance.IsReadingNote)
                 {
@@ -646,6 +651,8 @@ namespace TheLastBell.UI
             ReportTutorial.Highlight(tutorialBagButton, pending && isPaused);
             if (reportBagHint != null) reportBagHint.gameObject.SetActive(pending && isPaused);
         }
+
+        internal bool IsPaused => isPaused;
 
         public void TogglePause()
         {

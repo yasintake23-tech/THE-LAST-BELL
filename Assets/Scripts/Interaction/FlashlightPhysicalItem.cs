@@ -57,6 +57,23 @@ namespace TheLastBell.Interaction
             if (flashlightController != null) flashlightController.enabled = false;
         }
 
+        internal void SetForDeveloper(bool equipped)
+        {
+            if (!TheLastBell.Gameplay.DeveloperTestSession.Active) return;
+            TheLastBell.UI.MobileControlManager.Instance?.SetFlashlightAvailable(equipped);
+            if (!equipped)
+            {
+                LoseInElevator(null);
+                gameObject.SetActive(false);
+                return;
+            }
+            lost = false;
+            lostImpact = null;
+            gameObject.SetActive(true);
+            if (flashlightController != null) flashlightController.enabled = true;
+            PickupAndReattach(true);
+        }
+
         private void OnCollisionEnter(Collision hit)
         {
             if (!lost || lostImpact == null || hit.contactCount == 0 || hit.relativeVelocity.sqrMagnitude < 0.36f || Time.time - lastImpact < 0.22f) return;

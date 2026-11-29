@@ -25,6 +25,12 @@ namespace TheLastBell.Interaction
     {
         [Header("--- Fiziksel Hedefler ---")]
         [SerializeField] private Transform handTarget;
+        [SerializeField] private Transform contactHousing;
+
+        public void ConfigureContactHousing(Transform housing) => contactHousing = housing;
+
+        public bool OwnsContactCollider(Collider collider) =>
+            contactHousing != null && collider != null && collider.transform.IsChildOf(contactHousing);
         [SerializeField] private Transform standAnchor;
         [SerializeField] private Transform alternativeStandAnchor;
         [SerializeField] private Transform oppositeGrip;

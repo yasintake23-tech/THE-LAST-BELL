@@ -48,6 +48,7 @@ namespace TheLastBell.Editor
             var stand = CreateGroup("View_Console_Stand", room).transform;
             stand.localPosition = new Vector3(-1.15f, 0.01f, -0.91f);
             terminalApproach.ConfigureApproach(stand, null);
+            terminalApproach.ConfigureContactHousing(console.transform);
             var computer = screen.gameObject.AddComponent<FestekSecurityTerminal>();
 
             var door = BuildChapterTwoSecurityDoor(mats, room);

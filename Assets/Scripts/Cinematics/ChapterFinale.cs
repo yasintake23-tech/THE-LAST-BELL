@@ -209,6 +209,26 @@ namespace TheLastBell.Cinematics
             }
         }
 
+        internal void PrepareElevatorForDeveloper(bool chapterTwo)
+        {
+            if (!DeveloperTestSession.Active || trapRunning) return;
+            if (chapterTwo)
+            {
+                phase = Phase.ChapterTwo;
+                awakeningRoom.SetActive(true);
+                draggingCorridor.SetActive(false);
+                securityTerminal.BeginChapter(player.gameObject);
+                torch?.SetForDeveloper(false);
+                return;
+            }
+            StopAllCoroutines();
+            phase = Phase.Interior;
+            thresholdBlocker.enabled = false;
+            leftDoor.localPosition = leftClosed + Vector3.left * 1.05f;
+            rightDoor.localPosition = rightClosed + Vector3.right * 1.05f;
+            socket.AllowElevatorUse = true;
+        }
+
         public static bool IsCabInterior(Vector3 local) => Mathf.Abs(local.x) <= 1.14f && local.z > 0.42f && local.z < 2.45f;
 
         private IEnumerator MoveDoors(float open, float seconds)

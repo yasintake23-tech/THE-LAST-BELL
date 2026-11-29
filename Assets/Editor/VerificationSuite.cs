@@ -53,6 +53,8 @@ namespace TheLastBell.Editor
                 CaptureVisualScreenshots(sb);
                 EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
                 VerifyChapter1ProductionAndPuzzleArc(sb, failures);
+                VerifyContactObstruction(sb, failures);
+                VerifyDeveloperConfiguration(sb, failures);
             }
             catch (Exception ex)
             {
@@ -1730,6 +1732,82 @@ namespace TheLastBell.Editor
             if (lever == null || bar == null || Vector3.Distance(lever.position, bar.transform.TransformPoint(bar.localBounds.center)) > 0.004f ||
                 Mathf.Abs(Vector3.Dot(lever.right, ElectricalPanelInteractable.GripAxis(bar.localBounds.size, bar.transform))) < 0.99f)
                 failures.Add("The electrical lever hand contact does not follow the centre and long axis of the actual grip bar.");
+        }
+
+        private static void VerifyDeveloperConfiguration(StringBuilder log, List<string> failures)
+        {
+            var anchors = UnityEngine.Object.FindObjectsByType<DeveloperDestination>(FindObjectsInactive.Include);
+            if (DeveloperTestSession.MenuEnabled && (anchors.Length != 13 || anchors.Select(a => a.Stage).Distinct().Count() != 13))
+                failures.Add("Expected 13 explicitly placed developer destinations.");
+            var sockets = UnityEngine.Object.FindObjectsByType<FestekSocketInteractable>(FindObjectsInactive.Include);
+            if (sockets.Length != 9) failures.Add("Expected nine authored Feştek sockets.");
+            foreach (var socket in sockets)
+            {
+                VerifySocketAxis(socket, failures);
+                if (socket.GetComponent<InteractionTarget>()?.HandTarget != socket.SocketMouth)
+                    failures.Add(socket.name + " approaches the seat instead of the shared socket mouth.");
+            }
+            log.AppendLine($"[Interaction] {anchors.Length} authoring destinations, {sockets.Length} measured sockets.");
+        }
+
+        private static void VerifyContactObstruction(StringBuilder log, List<string> failures)
+        {
+            var actor = new GameObject("Verification_Player_Colliders");
+            var target = new GameObject("Verification_Socket_Housing");
+            var backing = new GameObject("Verification_Socket_Associated_Cover");
+            var wall = new GameObject("Verification_Solid_Wall");
+            var door = new GameObject("Verification_Closed_Door");
+            var profile = target.AddComponent<InteractionTarget>();
+            profile.ConfigureContactHousing(backing.transform);
+            var sceneOrigin = new Vector3(950f,-400f,950f);
+            actor.transform.position = sceneOrigin;
+            target.transform.position = sceneOrigin + Vector3.forward * .54f;
+            var held = new GameObject("Verification_Held_Festek");
+            held.transform.SetParent(actor.transform,false);
+            try
+            {
+                Box(actor, new Vector3(0f,1.3f,.14f), false);
+                Box(held, new Vector3(0f,1.3f,.23f), false);
+                Box(target, new Vector3(0f,1.3f,-.06f), false);
+                backing.transform.position = sceneOrigin;
+                Box(backing, new Vector3(0f,1.3f,.36f), false);
+                wall.transform.position = door.transform.position = sceneOrigin;
+                var wallBox = Box(wall, new Vector3(0f,1.3f,.39f), true);
+                var doorBox = Box(door, new Vector3(0f,1.3f,.42f), false);
+                doorBox.enabled = false;
+                Vector3 eye = sceneOrigin + Vector3.up * 1.3f;
+                Vector3 grip = eye + Vector3.forward * .54f;
+                Physics.SyncTransforms();
+                if (!Clear(out _)) failures.Add("The own housing, player, held Feştek or trigger falsely blocked insertion.");
+                wallBox.isTrigger = false;
+                Physics.SyncTransforms();
+                if (Clear(out var obstacle) || obstacle != wallBox) failures.Add("A solid wall did not block insertion.");
+                wallBox.enabled = false;
+                doorBox.enabled = true;
+                Physics.SyncTransforms();
+                if (Clear(out obstacle) || obstacle != doorBox) failures.Add("A closed door did not block insertion.");
+                if (InteractionApproach.WithinContact(new Vector3(.62f, .8f, 0f), .60f, false) ||
+                    InteractionApproach.WithinContact(new Vector3(0f, .64f, 0f), .63f, true))
+                    failures.Add("Contact verification accepted an out-of-range or too-high stand.");
+                log.AppendLine("[Interaction] Own collision, unrelated wall, closed door and reach bounds checked.");
+
+                bool Clear(out Collider obstruction) => InteractionApproach.ClearTargetLine(eye, grip,
+                    actor.transform, target.transform, profile, out obstruction);
+            }
+            finally
+            {
+                foreach (var probe in new[] { actor, target, backing, wall, door })
+                    UnityEngine.Object.DestroyImmediate(probe);
+            }
+
+            BoxCollider Box(GameObject owner, Vector3 center, bool trigger)
+            {
+                var box = owner.AddComponent<BoxCollider>();
+                box.center = center;
+                box.size = new Vector3(.12f,.42f,.046f);
+                box.isTrigger = trigger;
+                return box;
+            }
         }
 
         private static void VerifySocketAxis(FestekSocketInteractable socket, List<string> failures)

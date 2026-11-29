@@ -164,6 +164,23 @@ namespace TheLastBell.Player
 
         public event Action<float> OnStaminaChanged;
 
+        internal void RelocateForDeveloper(Vector3 position, Quaternion rotation)
+        {
+            if (!TheLastBell.Gameplay.DeveloperTestSession.Active) return;
+            controller.enabled = false;
+            transform.SetPositionAndRotation(position, rotation);
+            controller.enabled = true;
+            moveVelocity = Vector3.zero;
+            verticalVelocity = 0f;
+            MobileMoveInput = MobileLookInput = Vector2.zero;
+            MobileSprintInput = MobileCrouchInput = false;
+            SetScriptedGazeOverride(false, 0f, 0f);
+            SetInteractionHeading(false);
+            desiredLookYaw = lastKnownBodyYaw = transform.eulerAngles.y;
+            cameraPitch = 0f;
+            if (cameraHolder != null) cameraHolder.localRotation = Quaternion.identity;
+        }
+
         public void SetScriptedGazeOverride(bool active, float worldYaw, float pitch, float blend = 1f)
         {
             scriptedGazeActive = active;
@@ -289,7 +306,7 @@ namespace TheLastBell.Player
 
         private void Update()
         {
-            StepController(Time.deltaTime);
+            if (Time.timeScale > 0f) StepController(Time.deltaTime);
         }
 
         public void StepController(float deltaTime)

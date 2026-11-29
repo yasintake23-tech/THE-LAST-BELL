@@ -7,7 +7,7 @@ namespace TheLastBell.UI
     public static class ReportTutorial
     {
         public static bool Pending => !HattesProgress.Has(HattesProgress.Tutorial) &&
-            PlayerPrefs.GetInt("CollectedDocument." + CollectedDocument.ReceptionId) == 1;
+            CollectedDocument.HasCollected(CollectedDocument.ReceptionId);
 
         public static void Highlight(Button button, bool visible)
         {

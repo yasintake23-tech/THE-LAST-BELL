@@ -1900,6 +1900,7 @@ namespace TheLastBell.Editor
                 LoadDialogue("Inside", new SubtitleSegment(0f, 2.56f, "Hadi ama, elektrik de yokmuş."),
                     new SubtitleSegment(2.74f, 4.30f, "En iyisi panoyu arayayım.")));
             WireChapterFinale(mats, sysParent, tvCtrl, objMgr, voices, playerT);
+            BuildDeveloperDestinations(sysParent, playerT);
         }
 
         private static InventoryItemDefinition CreateFestekInventoryDefinition()

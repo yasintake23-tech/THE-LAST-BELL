@@ -57,6 +57,22 @@ namespace TheLastBell.Interaction
             if (!IsUpgrade) SyncSystems();
         }
 
+        internal void RefreshForDeveloper(bool resetMinigame)
+        {
+            if (!DeveloperTestSession.Active) return;
+            if (resetMinigame && IsUpgrade)
+            {
+                rounds = null;
+                feedback = 0f;
+            }
+            if (!IsUpgrade)
+            {
+                startup = -1f;
+                lastObjective = null;
+                SyncSystems();
+            }
+        }
+
         private void SyncSystems()
         {
             bool started = HattesProgress.Has(HattesProgress.Started);
@@ -64,17 +80,22 @@ namespace TheLastBell.Interaction
             if (administrationSocket != null) administrationSocket.SetActive(started);
         }
 
-        public string GetInteractionPrompt() => IsUpgrade ? "Güncelleme bilgisayarını kullan" : "Merkezi kontrolü kullan";
-        public bool CanInteract() => !opening && panel == null && (IsUpgrade ? dock.IsConnected : HattesProgress.Has(HattesProgress.Tutorial));
+        public string GetInteractionPrompt() => IsUpgrade && !dock.IsConnected ? "Güncelleme bilgisayarını incele" : IsUpgrade ? "Güncelleme bilgisayarını kullan" : "Merkezi kontrolü kullan";
+        public bool CanInteract() => !opening && panel == null && (IsUpgrade || HattesProgress.Has(HattesProgress.Tutorial));
 
         public void Interact(PlayerInteractor interactor)
         {
             if (!CanInteract() || interactor == null) return;
+            if (IsUpgrade && !dock.IsConnected)
+            {
+                interactor.ShowStatusMessage("Önce Feştek’i yuvaya tak ve çevir.");
+                return;
+            }
             player = interactor.transform;
             contact = PhysicalContact.TryBegin(interactor.gameObject, reach, this, allowOccupiedHand: false);
             if (contact == null)
             {
-                interactor.ShowStatusMessage("Bilgisayarı kullanmak için sol elini boşalt.");
+                interactor.ShowStatusMessage("Bilgisayar şu anda kullanılamıyor.");
                 return;
             }
             opening = true;
@@ -261,7 +282,7 @@ namespace TheLastBell.Interaction
             Vector3 local = administrationRoute.InverseTransformPoint(player.position);
             // Own the shared HUD after the elevator's reception threshold has released it.
             string objective = !HattesProgress.Has(HattesProgress.Tutorial) ?
-                (PlayerPrefs.GetInt("CollectedDocument." + CollectedDocument.ReceptionId) == 1 ?
+                (CollectedDocument.HasCollected(CollectedDocument.ReceptionId) ?
                     "Çantadan resepsiyon raporunu oku." : "Resepsiyon raporunu al.") :
                 !HattesProgress.Has(HattesProgress.Started) ? "Merkezi kontrol sistemini başlat." :
                 !administration.IsOpen ? "İdareci kapısını aç." :

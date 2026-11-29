@@ -71,23 +71,21 @@ namespace TheLastBell.Interaction
             socketInsertClip = insert;
             buttonClickClip = click;
             approachProfile = GetComponent<InteractionTarget>() ?? gameObject.AddComponent<InteractionTarget>();
-            approachProfile.Configure(insertionTransform, PreferredInteractionHand.Left, "Feştek", 1.24f, 0.60f, 0.96f);
+            approachProfile.Configure(socketMouth != null ? socketMouth : insertionTransform, PreferredInteractionHand.Left, "Feştek", 1.24f, 0.60f, 0.96f);
             approachProfile.ConfigurePhysicalContact(2.16f, 0.46f, HandGripProfile.ForDevice(DeviceGripAction.ElectricalSeat));
         }
 
         public void ConfigureDock(FestekDockEndpoint endpoint) => dock = endpoint;
 
-        [SerializeField] private bool approachAtMouth;
         [SerializeField] private bool checkMeasuredSeat;
-        public void UseMouthForApproach(bool requireSeatProof = false)
+        public void RequireMeasuredSeat() => checkMeasuredSeat = true;
+
+        public void ConfigureMouth(Transform mouth)
         {
-            approachAtMouth = true;
-            checkMeasuredSeat = requireSeatProof;
+            socketMouth = mouth;
             if (approachProfile != null && socketMouth != null)
                 approachProfile.Configure(socketMouth, PreferredInteractionHand.Left, "Feştek", 1.24f, .60f, .96f);
         }
-
-        public void ConfigureMouth(Transform mouth) => socketMouth = mouth;
 
         public void ConfigureInventoryItem(InventoryItemDefinition definition) => inventoryItem = definition;
         public void ConfigureElevatorSocket() => elevatorSocket = true;
@@ -184,17 +182,18 @@ namespace TheLastBell.Interaction
             if (approachProfile == null) approachProfile = GetComponent<InteractionTarget>();
             if (approachProfile == null)
             {
-                player.GetComponent<PlayerInteractor>()?.ShowStatusMessage(PhysicalContact.ObstructionMessage);
+                InteractionDiagnostics.Reject(transform, "Yuvasının yaklaşma hedefi eksik.");
+                player.GetComponent<PlayerInteractor>()?.ShowStatusMessage("Yuvanın yaklaşma hedefi eksik.");
                 yield break;
             }
-            Transform reach = approachAtMouth && socketMouth != null ? socketMouth : insertionTransform;
+            Transform reach = socketMouth != null ? socketMouth : insertionTransform;
             var approach = new InteractionApproach(player, approachProfile, reach, focus);
             while (!approach.Arrived && !approach.Blocked)
             {
                 approach.Step(Time.deltaTime);
                 yield return null;
             }
-            approachReached = approach.Arrived && InteractionApproach.HasClearReach(player, approachProfile, reach);
+            approachReached = approach.Arrived && InteractionApproach.HasClearReach(player, approachProfile, reach, report: true);
             if (approachReached)
             {
                 focus.AlignOnce(insertionTransform.position);
@@ -365,6 +364,7 @@ namespace TheLastBell.Interaction
                 item.AttachToLeftHand(player);
                 seatedFestek = null;
                 socketState = FestekSocketState.Empty;
+                InteractionDiagnostics.Reject(transform, "Uç veya dönüş ekseni ölçülen yuvaya oturmadı.");
                 player.GetComponent<PlayerInteractor>()?.ShowStatusMessage("Feştek yuvasına oturmadı.");
                 ReleaseFocus();
                 yield break;
@@ -722,6 +722,19 @@ namespace TheLastBell.Interaction
         {
             if (Application.isPlaying && socketAudioSource != null && clip != null)
                 socketAudioSource.PlayOneShot(clip, gain);
+        }
+
+        internal void FreeForDeveloper(FestekItem item)
+        {
+            if (!DeveloperTestSession.Active || item == null || (seatedFestek != item && insertionInProgress != item)) return;
+            StopAllCoroutines();
+            seatedFestek = null;
+            insertionInProgress = null;
+            removing = false;
+            socketState = FestekSocketState.Empty;
+            turn = 0f;
+            dock?.Disconnected();
+            ReleaseFocus();
         }
 
         public void SeatForVerification(FestekItem item, GameObject player)

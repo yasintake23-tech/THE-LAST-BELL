@@ -67,6 +67,7 @@ namespace TheLastBell.Gameplay
             objectiveCue = cue;
         }
 
+        internal string VisibleObjective => finaleObjectiveActive ? finaleObjective : GetObjectiveDescription(currentState);
         public ChapterObjectiveState CurrentState => currentState;
         public bool IsMilestoneComplete => currentState == ChapterObjectiveState.ChapterMilestoneComplete;
 

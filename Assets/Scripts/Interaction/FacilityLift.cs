@@ -70,6 +70,37 @@ namespace TheLastBell.Interaction
             if (playerCamera != null) playerCamera.SetFreightVibration(0f);
         }
 
+        internal bool InMotion => phase == Phase.Closing || phase == Phase.Descending || phase == Phase.Stopping || closingReception && !ReceptionEnteredThisSession;
+        internal SecurityAccessDoor Entry => access;
+        internal FestekDockEndpoint PowerDock => power;
+
+        internal void PrepareForDeveloper(bool arrived)
+        {
+            if (!DeveloperTestSession.Active || InMotion) return;
+            StopAllCoroutines();
+            mascot.ResetForDeveloper();
+            machinery.Stop();
+            rails?.Stop();
+            access.SetOpenForDeveloper(true);
+            for (int i = 0; i < inLeaves.Length; i++)
+            {
+                float side = i == 0 ? -1f : 1f;
+                inLeaves[i].localPosition = entryOpen[i] - Vector3.right * (arrived ? side * 1.70f : 0f);
+                outLeaves[i].localPosition = exitClosed[i];
+            }
+            containment.enabled = arrived;
+            receptionInterlock.enabled = arrived;
+            closingReception = false;
+            ReceptionEnteredThisSession = arrived;
+            HattesProgress.SetForTest("FreightSealed", arrived);
+            stored = false;
+            energizedWith = null;
+            button.localPosition = buttonRest;
+            phase = arrived ? Phase.Arrived : Phase.AwaitPower;
+            indicator.SetFloor(arrived ? 6 : 1);
+            shown = null;
+        }
+
         private void Restore(FestekItem item)
         {
             if ((int)phase >= (int)Phase.Powered) return;

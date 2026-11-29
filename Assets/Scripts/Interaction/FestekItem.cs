@@ -65,6 +65,11 @@ namespace TheLastBell.Interaction
             HattesProgress.Commit(HattesProgress.Software);
             return true;
         }
+        internal InventoryItemDefinition Definition => inventoryDefinition;
+        internal void SetTestClearance(int level)
+        {
+            if (DeveloperTestSession.Active) securityLevel = Mathf.Clamp(level, 0, 1);
+        }
         public void GrantSecurityLevel(int level) => securityLevel = Mathf.Max(securityLevel, level);
         public Transform InsertionAlignPoint => insertionAlignPoint;
         public Transform TipReference => tipReference;

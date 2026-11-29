@@ -57,8 +57,8 @@ namespace TheLastBell.Editor
             Decor(desk, "classic_laptop", 1.15f, 1.12f, -.60f, .34f, 164);
             Decor(desk, "clipboard", -.97f, 1.12f, -.73f, .31f, -16);
             Decor(desk, "binder_notebook", 2.12f, 1.12f, -.67f, .32f, 13);
-            Decor(desk, "vintage_radio_transceiver", 3.03f, 1.12f, .76f, .40f, -86);
-            Decor(desk, "book_encyclopedia_set_01", -3.05f, 1.12f, .75f, .39f, 87);
+            Decor(desk, "vintage_radio_transceiver", 3.03f, 1.12f, .65f, .40f, -86);
+            Decor(desk, "book_encyclopedia_set_01", -3.03f, 1.12f, .76f, .36f, 90);
             Decor(desk, "adjustable_wrench", 3.04f, 1.12f, .12f, .21f, 75);
             Decor(desk, "measuring_tape_01", -3.03f, 1.12f, .12f, .105f, -26);
             BuildReceptionReport(desk);

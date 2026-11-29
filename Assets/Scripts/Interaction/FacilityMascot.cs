@@ -128,6 +128,20 @@ namespace TheLastBell.Interaction
             Apply(0f, -1f, -1, 0f, 0f, true);
         }
 
+        internal void ResetForDeveloper()
+        {
+            if (!TheLastBell.Gameplay.DeveloperTestSession.Active) return;
+            speaker.Stop();
+            speaker.timeSamples = 0;
+            servos.Stop();
+            started = running = paused = false;
+            progress = elapsed = 0f;
+            lastPhrase = -1;
+            observer = null;
+            subtitles?.ShowSpatialSubtitles(null, null);
+            Apply(0f, -1f, -1, 0f, 0f, true);
+        }
+
         public void Begin(Transform player)
         {
             if (started) return;

@@ -197,6 +197,30 @@ namespace TheLastBell.Player
             PhysicalItemStored?.Invoke(item.Definition);
         }
 
+        internal void RefreshDeveloperInventory()
+        {
+            if (DeveloperTestSession.Active) PhysicalItemsChanged?.Invoke();
+        }
+
+        internal bool RecoverFestekForTest(FestekItem item, bool equip)
+        {
+            if (!DeveloperTestSession.Active || item == null || item.Definition == null || transferring) return false;
+            var existing = physicalItems.Find(entry => entry.Definition.ItemId == item.Definition.ItemId);
+            if (existing != null && !ReferenceEquals(existing.Instance, item)) return false;
+            foreach (var socket in FindObjectsByType<FestekSocketInteractable>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                socket.FreeForDeveloper(item);
+            if (EquippedItem != null && !IsEquipped(item)) CommitStorage();
+            if (!item.TryEquip(gameObject)) return false;
+            if (existing == null)
+            {
+                if (!TryCollectEquipped(item.Definition, item)) return false;
+            }
+            else EquippedItem = existing;
+            if (!equip) CommitStorage();
+            PhysicalItemsChanged?.Invoke();
+            return true;
+        }
+
         private void EndTransfer()
         {
             if (pose != null)

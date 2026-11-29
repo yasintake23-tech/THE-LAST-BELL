@@ -15,13 +15,13 @@ namespace TheLastBell.Gameplay
         public string author;
         public Texture2D page;
 
-        private string StorageKey => "CollectedDocument." + id;
-        public bool IsCollected => !string.IsNullOrEmpty(id) && PlayerPrefs.GetInt(StorageKey) == 1;
+        private static string StorageKey(string documentId) => "CollectedDocument." + documentId;
+        public static bool HasCollected(string documentId) => DeveloperTestSession.Read(StorageKey(documentId));
+        public bool IsCollected => !string.IsNullOrEmpty(id) && HasCollected(id);
         public bool Collect()
         {
             if (string.IsNullOrEmpty(id) || IsCollected) return false;
-            PlayerPrefs.SetInt(StorageKey, 1);
-            PlayerPrefs.Save();
+            DeveloperTestSession.Write(StorageKey(id), true);
             return true;
         }
     }

@@ -46,6 +46,7 @@ namespace TheLastBell.Interaction
 
         private void Update()
         {
+            if (Time.timeScale <= 0f) return;
             CheckForInteractable();
 
             if (Input.GetKeyDown(KeyCode.E))
@@ -66,7 +67,7 @@ namespace TheLastBell.Interaction
             }
 
             IInteractable target = FindAlongRay(origin, forward, maxInteractionDistance, out _);
-            if (!CanOffer(target)) target = FindNearbyInteractable();
+            if (!CanOffer(target, report: InteractionDiagnostics.Detailed)) target = FindNearbyInteractable();
 
             if (Time.time - lastInteractTime < interactionCooldown) target = null;
             currentInteractable = target;
@@ -77,11 +78,11 @@ namespace TheLastBell.Interaction
             OnPromptUpdated?.Invoke(nextPrompt);
         }
 
-        private bool CanOffer(IInteractable target)
+        private bool CanOffer(IInteractable target, bool report = false)
         {
             if (!(target is Component behaviour) || behaviour == null || !target.CanInteract()) return false;
             var profile = behaviour.GetComponent<InteractionTarget>();
-            return profile == null || InteractionApproach.CanAcquire(gameObject, profile);
+            return profile == null || InteractionApproach.CanAcquire(gameObject, profile, report);
         }
 
         private IInteractable FindAlongRay(Vector3 origin, Vector3 direction, float distance, out bool blocked)
@@ -125,8 +126,14 @@ namespace TheLastBell.Interaction
                     Vector3 direction = offset / distance;
                     Vector3 flat = Vector3.ProjectOnPlane(direction, Vector3.up);
                     if (flat.sqrMagnitude > 0.16f && Vector3.Dot(transform.forward, flat.normalized) < -0.15f) continue;
-                    var visible = FindAlongRay(eye, direction, distance + 0.03f, out bool blocked);
-                    if (blocked || (visible != null && visible != candidate)) continue;
+                    var component = (Component)candidate;
+                    if (!InteractionApproach.ClearTargetLine(eye, eye + direction * (distance + .03f), transform,
+                        component.transform, component.GetComponent<InteractionTarget>(), out var blocker, interactionLayers))
+                    {
+                        if (InteractionDiagnostics.Detailed && candidate is FestekSocketInteractable)
+                            InteractionDiagnostics.Reject(component.transform, "Kameradan yuvaya görüş kapalı.", blocker);
+                        continue;
+                    }
                 }
                 nearest = distance;
                 result = candidate;
@@ -136,7 +143,7 @@ namespace TheLastBell.Interaction
 
         public void TriggerInteraction()
         {
-            if (!isActiveAndEnabled) return;
+            if (!isActiveAndEnabled || Time.timeScale <= 0f) return;
             // Reserve the target represented by the visible prompt instead of raycasting a different one on tap.
             var selected = currentInteractable;
             if (Time.time - lastInteractTime < interactionCooldown || selected == null || string.IsNullOrEmpty(currentPrompt)) return;

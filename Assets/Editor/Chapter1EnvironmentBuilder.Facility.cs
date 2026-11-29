@@ -121,7 +121,7 @@ namespace TheLastBell.Editor
             var power = BuildAccessDock(mats, cabin, "Freight_Power_Dock", new Vector3(3.22f, 1.32f, -1.48f), .68f,
                 "Feştek’i asansörün güç yuvasına tak.");
             Transform machine = power.transform;
-            power.Socket.UseMouthForApproach(requireSeatProof: true);
+            power.Socket.RequireMeasuredSeat();
             var freightMouth = power.Socket.SocketMouth;
             power.Socket.InsertionAnchor.position = freightMouth.position + freightMouth.forward * .026f;
             Transform stand = FindDeep(cabin, "Freight_Power_Dock_Stand");
@@ -175,26 +175,31 @@ namespace TheLastBell.Editor
             Material steel = mats["PanelSteel"];
             foreach (int side in new[] { -1, 1 })
             {
-                BuildDetail("Freight_Pocket_Wall", cabin, new Vector3(side * 2.56f, 1.60f, z), new Vector3(1.94f, 3.2f, .24f), steel, true);
-                BuildDetail("Freight_Guide_Post", cabin, new Vector3(side * 1.58f, 1.57f, z + .17f), new Vector3(.105f, 3.14f, .14f), mats["RustedMetal"]);
-                // Two stepped returns overlap the outer leaf edge in projection while
-                // staying in front of the moving panel's depth plane.
-                float inboard = entrance ? 1f : -1f;
-                BuildDetail("Freight_Pocket_Solid_Return", cabin, new Vector3(side*1.61f,1.59f,z - inboard*.12f),
-                    new Vector3(.22f,3.18f,.13f), steel, true);
-                BuildDetail("Freight_Jamb_Rebate", cabin, new Vector3(side*1.57f,1.56f,z - inboard*.20f),
-                    new Vector3(.12f,3.12f,.045f), mats["PanelDark"]);
+                float direction = entrance ? 1f : -1f;
+                float track = z + direction * .19f;
+                BuildDetail("Freight_Pocket_Back", cabin, new Vector3(side * 2.53f, 1.6f, track - direction * .152f),
+                    new Vector3(2.01f, 3.20f, .10f), steel, true);
+                BuildDetail("Freight_Pocket_Face", cabin, new Vector3(side * 2.50f, 1.6f, track + direction * .161f),
+                    new Vector3(2.08f, 3.20f, .10f), steel, true);
+                BuildDetail("Freight_Pocket_End_Cap", cabin, new Vector3(side * 3.467f, 1.60f, track),
+                    new Vector3(.14f, 3.20f, .39f), steel, true);
+                BuildDetail("Freight_Captive_Guide", cabin, new Vector3(side * 1.516f, 1.56f, track + direction * .111f),
+                    new Vector3(.084f, 3.152f, .025f), mats["RustedMetal"]);
                 var leaf = CreateGroup(entrance ? "Shaft_Entry_Leaf" : "Reception_Exit_Leaf", cabin).transform;
-                leaf.localPosition = new Vector3(side * (entrance ? 2.48f : .78f), 0, z + (entrance ? .19f : -.19f));
-                BuildDetail("Sealed_Heavy_Panel", leaf, new Vector3(0, 1.56f, 0), new Vector3(1.56f, 3.12f, .13f), mats["PanelDark"], true);
+                leaf.localPosition = new Vector3(side * (entrance ? 2.48f : .78f), 0, track);
+                BuildDetail("Sealed_Heavy_Panel", leaf, new Vector3(side * .045f, 1.56f, 0),
+                    new Vector3(1.65f, 3.12f, .13f), mats["PanelDark"], true);
                 for (int rib = 0; rib < 7; rib++)
-                    BuildDetail("Pressed_Locking_Rib", leaf, new Vector3(-.68f + rib * .226f, 1.60f, entrance ? .075f : -.075f),
-                        new Vector3(.045f, 2.74f, .036f), steel);
+                    BuildDetail("Pressed_Locking_Rib", leaf, new Vector3(-.62f + rib * .205f, 1.60f, direction * .075f),
+                        new Vector3(.045f, 2.74f, .030f), steel);
                 foreach (Transform moving in leaf.GetComponentsInChildren<Transform>())
                     GameObjectUtility.SetStaticEditorFlags(moving.gameObject, 0);
                 panels[side < 0 ? 0 : 1] = leaf;
             }
-            BuildDetail("Heavy_Crosshead", cabin, new Vector3(0, 3.57f, z), new Vector3(7.06f, .91f, .25f), steel, true);
+            float interior = entrance ? 1f : -1f;
+            BuildDetail("Heavy_Crosshead", cabin, new Vector3(0, 3.566f, z), new Vector3(7.10f, .93f, .47f), steel, true);
+            BuildDetail("Freight_Head_Track_Interior_Seal", cabin, new Vector3(0, 3.145f, z + interior * .295f),
+                new Vector3(3.10f, .10f, .074f), mats["RustedMetal"]);
             BuildDetail("Captured_Bottom_Track", cabin, new Vector3(0, .008f, z), new Vector3(3.19f, .017f, .25f), mats["RustedMetal"]);
             return panels;
         }

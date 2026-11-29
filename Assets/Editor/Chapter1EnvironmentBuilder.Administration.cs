@@ -37,13 +37,13 @@ namespace TheLastBell.Editor
             var operation = CreateGroup("Administration_Switched_Lighting",portal);
             for (int axis = 0; axis < 4; axis++)
                 CreateFinaleLight(operation.transform,"Administration_Corridor_Operational",
-                    new Vector3(.48f,3.36f,3.0f + axis * 5.85f),new Color(.84f,.88f,.76f),1.3f,7.5f);
+                    new Vector3(.48f,3.36f,3.0f + axis * 5.85f),new Color(.91f,.86f,.70f),1.3f,7.5f);
             for (int i = 0; i < 4; i++)
                 CreateFinaleLight(operation.transform,"Reception_Operational",
                     portal.InverseTransformPoint(reception.TransformPoint(new Vector3(i % 2 == 0 ? -5f : 5f,4.72f,i < 2 ? 7f : 19f))),
                     new Color(.95f,.87f,.65f),1.24f,12f);
             operation.SetActive(false);
-            var computer = MakeHattesTerminal(desk,new Vector3(-.46f,1.12f,-.72f),null,objective);
+            var computer = MakeHattesTerminal(desk,new Vector3(-.46f,1.12f,-.72f),null,objective, FindDeep(desk, "Reception_Offline_Monitor"));
             computer.ConfigureSystems(operation,door,authorization.gameObject,portal);
             FacilitySign(desk,new Vector3(-.46f,1.49f,-.837f),0,"MERKEZİ KONTROL SİSTEMİ",.025f,dark);
 
@@ -81,6 +81,7 @@ namespace TheLastBell.Editor
             FacilitySign(portal,new Vector3(0,2.72f,.44f),0,"İDARE / RESEPSİYON",.071f,dark);
             AddPolishAmbience(portal,new Vector3(-2f,3f,12f),"Facility_Airflow",.17f,15f);
             CreateFinaleLight(portal,"Emergency_Navigation",new Vector3(1.4f,2.7f,22.3f),new Color(.91f,.44f,.29f),.51f,7f);
+            DressAdministrationV121(portal, mats);
             computer.ConfigureWorkshop(BuildConferenceV12(portal,mats,lit,objective));
         }
 
@@ -164,7 +165,7 @@ namespace TheLastBell.Editor
             {
                 BuildDetail("Conference_Column_Speaker",hall,new Vector3(side*9.85f,4.81f,31.08f),
                     new Vector3(.74f,1.98f,.48f),dark);
-                Louver(hall,new Vector3(side*9.85f,4.81f,30.82f),0,.64f,1.86f,dark,steel);
+                Louver(hall,new Vector3(side*9.85f,4.81f,30.837f),0,.64f,1.86f,dark,steel);
                 CreateFinaleLight(hall,"Stage_Warm_Wash",new Vector3(side*5.6f,6.12f,25.3f),
                     new Color(.96f,.79f,.61f),1.06f,9f);
             }
@@ -191,6 +192,7 @@ namespace TheLastBell.Editor
                 new Vector3(22.56f,8.1f,.22f),shell,true);
             BuildDetail("Conference_Back_Wall_East_Return",hall,new Vector3(13.47f,4.04f,34),
                 new Vector3(1.25f,8.1f,.22f),shell,true);
+            DressConferenceV121(hall, mats);
             return BuildHattesWorkshop(wing,mats,lit,objective);
         }
 
@@ -212,7 +214,9 @@ namespace TheLastBell.Editor
             AddPractical(room,new Vector3(.63f,3.47f,6.4f),lit,dark,true);
             var bench = DecorV12(room,"metal_office_desk",0,0,6.8f,2.00f,180,true);
             Bounds benchBounds = BoundsIn(bench.transform);
-            float top = room.InverseTransformPoint(bench.transform.TransformPoint(new Vector3(0,benchBounds.max.y,0))).y;
+            float top = room.InverseTransformPoint(bench.transform.TransformPoint(new Vector3(0, benchBounds.max.y, 0))).y;
+            float front = room.InverseTransformPoint(bench.transform.TransformPoint(new Vector3(0, 0, benchBounds.max.z))).z;
+            front = Mathf.Min(front, room.InverseTransformPoint(bench.transform.TransformPoint(new Vector3(0, 0, benchBounds.min.z))).z);
             DecorV12(room,"painted_wooden_shelves",-1.67f,0,2.88f,1.66f,90,true);
             DecorV12(room,"adjustable_wrench",-.79f,top,6.71f,.21f,43);
             DecorV12(room,"measuring_tape_01",.84f,top,6.66f,.12f,13);
@@ -225,34 +229,40 @@ namespace TheLastBell.Editor
             var terminalModel=InstantiateFbx("Assets/Environment/Original/Terminal/Security_Console.fbx","Hattes_Upgrade_Monitor",
                 room,new Vector3(-.28f,top,6.88f),Quaternion.Euler(0,180,0),Vector3.one*.76f,true);
             ApplyCabMaterials(terminalModel,mats);
-            var socket=BuildAccessDock(mats,room,"Hattes_Upgrade_Dock",new Vector3(.67f,top+.10f,6.48f),.56f,
+            var socket=BuildAccessDock(mats,room,"Hattes_Upgrade_Dock",new Vector3(.62f,top+.13f,front-.06f),.56f,
                 "Feştek’i güncelleme yuvasına tak.");
             socket.transform.localRotation=Quaternion.Euler(0,180,0);
-            socket.Socket.UseMouthForApproach();
-            FindDeep(room,"Hattes_Upgrade_Dock_Stand").localPosition=new Vector3(.74f,.005f,5.70f);
-            AddTerminalCable(room,dark,new Vector3(.68f,1.05f,6.62f),new Vector3(.65f,.98f,6.9f),
-                new Vector3(.25f,.95f,7.05f),new Vector3(-.15f,1.01f,7.04f));
-            var terminal = MakeHattesTerminal(room,new Vector3(-.28f,top,6.88f),socket,objective);
+            FindDeep(room,"Hattes_Upgrade_Dock_Stand").localPosition = new Vector3(.62f,.005f,front-.41f);
+            BuildDetail("Upgrade_Dock_Bolted_Saddle", room, new Vector3(.62f,top-.12f,front-.012f),
+                new Vector3(.37f,.245f,.13f), steel);
+            BuildDetail("Upgrade_Dock_Support_Tray", room, new Vector3(.62f,top+.005f,front-.076f),
+                new Vector3(.40f,.04f,.24f), dark);
+            AddTerminalCable(room,dark,new Vector3(.62f,top+.10f,front+.033f),new Vector3(.65f,top+.018f,front+.13f),
+                new Vector3(.35f,top+.018f,6.94f),new Vector3(-.12f,top+.06f,6.98f));
+            var terminal = MakeHattesTerminal(room,new Vector3(-.28f,top,front-.018f),socket,objective,terminalModel.transform);
+            FindDeep(terminal.transform, "Monitor_Camera_Target").localPosition = new Vector3(0,.37f,6.75f-front);
             FacilitySign(room,new Vector3(0,2.14f,7.67f),0,"FEŞTEK GÜNCELLEMESİ",.082f,dark);
+            DressWorkshopV121(room, top, front, mats);
             return terminal;
         }
 
-        private static HattesTerminal MakeHattesTerminal(Transform parent,Vector3 at,FestekDockEndpoint dock,ChapterObjectiveManager objective)
+        private static HattesTerminal MakeHattesTerminal(Transform parent,Vector3 at,FestekDockEndpoint dock,ChapterObjectiveManager objective, Transform housing)
         {
             var station=CreateGroup(dock==null?"Reception_Central_Control":"Hattes_Technical_Console",parent).transform;
             station.localPosition=at;
             var target=CreateGroup("Keyboard_Physical_Contact",station).transform;
-            target.SetLocalPositionAndRotation(new Vector3(.01f,.046f,-.19f),Quaternion.Euler(-28,180,0));
+            target.SetLocalPositionAndRotation(new Vector3(.01f,.073f,-.065f),Quaternion.Euler(-28,180,0));
             var stand=CreateGroup("Computer_Safe_Stand",station).transform;
-            stand.localPosition=new Vector3(.14f,-at.y+.006f,-.71f);
+            stand.localPosition=new Vector3(.14f,-at.y+.006f,-.50f);
             var glass=CreateGroup("Monitor_Camera_Target",station).transform;
             glass.localPosition=new Vector3(0,.37f,-.13f);
             var hit=station.gameObject.AddComponent<BoxCollider>();
-            hit.center=new Vector3(0,.24f,-.14f); hit.size=new Vector3(.68f,.46f,.27f); hit.isTrigger=true;
+            hit.center=new Vector3(0,.24f,-.12f); hit.size=new Vector3(.56f,.45f,.24f); hit.isTrigger=true;
             var reach=station.gameObject.AddComponent<InteractionTarget>();
             reach.Configure(target,PreferredInteractionHand.Right,"",.86f,.56f,1f);
             reach.ConfigurePhysicalContact(2f,.51f,HandGripProfile.Button);
             reach.ConfigureApproach(stand,null);
+            reach.ConfigureContactHousing(housing);
             var speaker=CreateAudioEmitter(station,"Terminal_Relay",new Vector3(0,.22f,.08f),1,6,"Interactions");
             var terminal=station.gameObject.AddComponent<HattesTerminal>();
             terminal.Configure(reach,glass,speaker,

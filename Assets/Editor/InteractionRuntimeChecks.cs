@@ -268,6 +268,75 @@ namespace TheLastBell.Editor
                 ReferenceEquals(inventory.EquippedItem?.Definition, inventory.PhysicalItems[0].Definition) &&
                 inventory.IsEquipped(item), "Authorization changed ownership, clearance or item identity.");
             Debug.Log("[InteractionRuntimeChecks] Level 1 station passed via world interactions and mobile controls.");
+            yield return VerifyHattesStation(player, input, inventory, item);
+        }
+
+        private static IEnumerator VerifyHattesStation(FirstPersonController player, PlayerInteractor input, PlayerInventory inventory, FestekItem item)
+        {
+            bool persisted = HattesProgress.Has(HattesProgress.Software);
+            DeveloperTestSession.Begin();
+            DeveloperTestSession.Write("ChapterII.V12.HattesSoftware", false);
+            var socket = UnityEngine.Object.FindObjectsByType<FestekSocketInteractable>(FindObjectsInactive.Include)
+                .Single(candidate => candidate.name == "Hattes_Upgrade_Dock");
+            var terminal = socket.transform.parent.Find("Hattes_Technical_Console").GetComponent<HattesTerminal>();
+            var dock = socket.GetComponent<FestekDockEndpoint>();
+            try
+            {
+                PlaceBefore(player, socket);
+                yield return TapWhenOffered(input, socket);
+                yield return Until(() => UnityEngine.Object.FindAnyObjectByType<FestekRotationControl>() != null, 9f, "Workshop insertion");
+                Require(!dock.IsConnected && socket.SeatedFestek == item, "Workshop powered before rotation.");
+                TurnSecurityDial(UnityEngine.Object.FindAnyObjectByType<FestekRotationControl>());
+                yield return Until(() => dock.IsConnected && player.AllowMovement, 8f, "Workshop rotary activation");
+                PlaceBefore(player, terminal);
+                yield return TapWhenOffered(input, terminal);
+                yield return Until(() => GameObject.Find("FEŞTEK GÜNCELLEMESİ") != null, 7f, "Workshop computer");
+                Click(GameObject.Find("FEŞTEK GÜNCELLEMESİ"));
+                string[] colors = { "KIRMIZI", "MAVİ", "YEŞİL", "SARI" };
+                for (int round = 0; round < FestekUpgradeRound.Required; round++)
+                {
+                    if (round > 0) yield return new WaitForSeconds(.35f);
+                    HattesDragField field = null;
+                    Text clue = null;
+                    yield return Until(() =>
+                    {
+                        field = UnityEngine.Object.FindAnyObjectByType<HattesDragField>();
+                        clue = field != null ? field.transform.parent.GetComponentsInChildren<Text>()
+                            .FirstOrDefault(text => text.text.StartsWith("HEDEF: ", StringComparison.Ordinal)) : null;
+                        return clue != null;
+                    }, 2f, "Live target");
+                    int target = Array.FindIndex(colors, color => clue.text.StartsWith("HEDEF: " + color, StringComparison.Ordinal));
+                    Require(target >= 0, "No Turkish target color.");
+                    DragHattes(field, (target + .5f) / 4f);
+                    int progress = round + 1;
+                    yield return Until(() => GameObject.Find("HATTES_Overlay").GetComponentsInChildren<Text>()
+                        .Any(text => text.text == $"GÜNCELLEME: {progress}/10"), 6f, "Workshop color match");
+                }
+                Require(item.HasHattesSoftware && item.SecurityLevel == 1, "HATTES flag or security clearance incorrect.");
+                Click(GameObject.Find("ÇIKIŞ"));
+                yield return Until(() => player.AllowMovement, 3f, "Workshop computer exit");
+                PlaceBefore(player, socket);
+                yield return TapWhenOffered(input, socket);
+                yield return Until(() => !dock.IsConnected && inventory.IsEquipped(item) && player.AllowMovement, 8f, "Workshop device retrieval");
+                Require(inventory.PhysicalItems.Count == 1, "Workshop created or lost an item.");
+            }
+            finally { DeveloperTestSession.End(); }
+            Require(persisted == HattesProgress.Has(HattesProgress.Software), "Test modified the normal saved upgrade.");
+        }
+
+        private static void DragHattes(HattesDragField field, float normalized)
+        {
+            var rect = (RectTransform)field.transform;
+            var pointer = new PointerEventData(EventSystem.current)
+            {
+                position = RectTransformUtility.WorldToScreenPoint(null,
+                    rect.TransformPoint(Mathf.Lerp(rect.rect.xMin, rect.rect.xMax, normalized), rect.rect.center.y, 0)),
+                pointerId = 411,
+                button = PointerEventData.InputButton.Left
+            };
+            ExecuteEvents.Execute(field.gameObject, pointer, ExecuteEvents.pointerDownHandler);
+            ExecuteEvents.Execute(field.gameObject, pointer, ExecuteEvents.dragHandler);
+            ExecuteEvents.Execute(field.gameObject, pointer, ExecuteEvents.pointerUpHandler);
         }
 
         private static IEnumerator ObserveColors(FestekSecurityTerminal terminal, int round, List<int> colors)

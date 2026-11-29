@@ -393,6 +393,13 @@ namespace TheLastBell.Interaction
             if (activeControls && (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Backspace))) Exit();
         }
 
+        internal void UpdateClearanceForDeveloper(FestekItem item)
+        {
+            if (!DeveloperTestSession.Active || item == null) return;
+            installed = item;
+            if (chapterStarted) display?.SetClearance(item.SecurityLevel);
+        }
+
         private void UpdateObjective()
         {
             int level = installed != null ? installed.SecurityLevel : 0;

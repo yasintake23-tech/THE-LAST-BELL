@@ -1,0 +1,49 @@
+using TheLastBell.Cinematics;
+using TheLastBell.Gameplay;
+using UnityEngine;
+
+namespace TheLastBell.Editor
+{
+    public static partial class Chapter1EnvironmentBuilder
+    {
+        private static void BuildDeveloperDestinations(Transform root, Transform actor)
+        {
+            if (!DeveloperTestSession.MenuEnabled) return;
+            var old = root.Find("Developer_Test_Destinations");
+            if (old != null) Object.DestroyImmediate(old.gameObject);
+            Transform anchors = CreateGroup("Developer_Test_Destinations", root).transform;
+            var finale = root.GetComponent<ChapterFinale>();
+            Transform hall = FindDeep(root, "Central_Reception");
+            Transform admin = FindDeep(hall, "East_Future_Clearance");
+            Transform conference = FindDeep(admin, "ChapterII_Conference_Hall");
+            Transform workshop = FindDeep(conference, "ChapterII_Hattes_Workshop");
+            Transform freight = FindDeep(root, "Freight_Cabin");
+            Transform service = freight.parent;
+            Anchor(0, "Oyun Başlangıcı", actor.position, actor.eulerAngles.y);
+            Anchor(1, "Okul Girişi", new Vector3(0f, .025f, -.85f), 0f);
+            Anchor(2, "Elektrik Panosu", new Vector3(3.89f, .025f, 8.11f), 0f);
+            Anchor(3, "Televizyon Odası", new Vector3(6.46f, .025f, 7.22f), 30f);
+            Anchor(4, "Bölüm I Asansörü", finale.ElevatorThreshold.TransformPoint(new Vector3(0,.025f,1.10f)), finale.ElevatorThreshold.eulerAngles.y);
+            Anchor(5, "Bölüm II Uyanış Odası", finale.Awakening.position, finale.Awakening.eulerAngles.y);
+            At(6, "Güvenlik Bilgisayarı", finale.SecurityTerminal.transform.parent, new Vector3(-1.13f,.025f,-.87f), 180f);
+            At(7, "Seviye 1 Koridoru", service, new Vector3(0,.025f,4.90f));
+            At(8, "Tıfas Asansörü", freight, new Vector3(1.35f,.025f,-.85f), 65f);
+            At(9, "Resepsiyon", hall, new Vector3(0,.025f,5.4f));
+            At(10, "İdareci Koridoru", admin, new Vector3(0,.025f,3.5f));
+            At(11, "Konferans Salonu", conference, new Vector3(0,.025f,3.6f));
+            At(12, "Feştek Güncelleme Odası", workshop, new Vector3(0,.025f,4.43f));
+
+            void At(int index, string label, Transform frame, Vector3 local, float yaw = 0f)
+            {
+                Anchor(index, label, frame.TransformPoint(local), frame.eulerAngles.y + yaw);
+            }
+
+            void Anchor(int index, string label, Vector3 position, float yaw)
+            {
+                var anchor = CreateGroup("Dev_" + index.ToString("00"), anchors).AddComponent<DeveloperDestination>();
+                anchor.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
+                anchor.Configure(index, label);
+            }
+        }
+    }
+}

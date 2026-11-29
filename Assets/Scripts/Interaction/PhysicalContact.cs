@@ -195,7 +195,7 @@ namespace TheLastBell.Interaction
             if (progress < 1f) return;
 
             // The planned, unobstructed stance is gameplay authority. Retargeted hand bones are presentation only.
-            if (heldDevice != null && !InteractionApproach.HasClearReach(player, profile, point))
+            if (heldDevice != null && !InteractionApproach.HasClearReach(player, profile, point, report: true))
             {
                 Fail("Parçaya uzanma yolu kapanmış");
                 return;

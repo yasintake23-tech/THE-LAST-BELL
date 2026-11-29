@@ -6,11 +6,11 @@ namespace TheLastBell.Gameplay
     public static class HattesProgress
     {
         private const string Prefix = "ChapterII.V12.";
-        public static bool Has(string flag) => PlayerPrefs.GetInt(Prefix + flag) == 1;
-        public static void Commit(string flag)
+        public static bool Has(string flag) => DeveloperTestSession.Read(Prefix + flag);
+        public static void Commit(string flag) => DeveloperTestSession.Write(Prefix + flag, true);
+        internal static void SetForTest(string flag, bool value)
         {
-            PlayerPrefs.SetInt(Prefix + flag, 1);
-            PlayerPrefs.Save();
+            if (DeveloperTestSession.Active) DeveloperTestSession.Write(Prefix + flag, value);
         }
 
         public const string Tutorial = "ReportRead";
