@@ -87,3 +87,9 @@ Power and door sockets return the same Feştek to the left hand after authorized
 The electric card, its printed text and icon, and the three-group service flashlight were produced for this project. No external model or texture license was added. The print uses the project's existing DejaVu font license. The original pickup and interaction grip banks and torch optics are reused. [Blender prop preview](../validation/chapter2-electric-card-and-torch.jpg) shows the imported production meshes.
 
 The school, freight corridor, reception and classroom interior are independently activated at progression boundaries inside the existing Unity scene. Inactive sectors stop participating in rendering, collision, audio and script updates. The referenced assets remain part of the same loaded Unity scene. Device profiling and Unity Play Mode are needed to measure the performance improvement and verify the animated contacts.
+
+### Classroom encounter revision
+
+The encounter reuses Tıfas's production skeleton, original textures, body motion clips, chase score and the original mechanical stinger. The new spatial roar is [Robotic Monster Roar](https://freesound.org/people/ItsThatRoboGuy/sounds/528772/) by ItsThatRoboGuy, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The high-quality preview was slowed, filtered, given a short early reflection and exported as an offline mono WAV at 44.1 kHz. It runs for 2.35 seconds. The lift performance still uses the existing song.
+
+[Six Blender pose and camera samples](../validation/chapter2-tifas-classroom-revision.jpg) use the production mascot FBX and albedo. These offline samples are not Unity gameplay captures.

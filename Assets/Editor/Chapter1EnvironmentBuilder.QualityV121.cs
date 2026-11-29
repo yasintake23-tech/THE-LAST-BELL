@@ -12,8 +12,19 @@ namespace TheLastBell.Editor
             foreach (float x in new[] { -wall, wall })
             {
                 float side = Mathf.Sign(x);
-                BuildDetail("V121_Impact_Rail", route, new Vector3(x - side * .055f, .89f, 11.98f),
-                    new Vector3(.11f,.115f,23.8f), wood);
+                const float railStart = .08f, railEnd = 23.88f, openingHalfSpan = .88f;
+                if (side < 0f)
+                {
+                    Rail(railStart, MaintenanceDoorZ - openingHalfSpan);
+                    Rail(MaintenanceDoorZ + openingHalfSpan, railEnd);
+                }
+                else Rail(railStart, railEnd);
+
+                void Rail(float from, float to)
+                {
+                    BuildDetail("V121_Impact_Rail", route, new Vector3(x - side * .055f, .89f, (from + to) * .5f),
+                        new Vector3(.11f,.115f,to - from), wood);
+                }
                 for (int bay = 0; bay < 4; bay++)
                 {
                     float z = 2.45f + bay * 6.15f;
@@ -31,13 +42,13 @@ namespace TheLastBell.Editor
             }
 
             // The fire and notice stations are built onto the wall finish, clear of door swings.
-            BuildDetail("V121_Noticeboard_Cork_Face", route, new Vector3(-2.24f,1.78f,10.28f),
-                new Vector3(.092f,.62f,.91f),wood);
-            BuildDetail("V121_Noticeboard_Recess", route, new Vector3(-2.184f,1.78f,10.28f),
-                new Vector3(.028f,.53f,.81f),mats["CoursePaper"]);
-            FacilitySign(route, new Vector3(-2.164f,1.79f,10.28f), -90f,
+            BuildDetail("V121_Noticeboard_Cork_Face", route, new Vector3(-2.24f,1.78f,10.05f),
+                new Vector3(.092f,.35f,.76f),wood);
+            BuildDetail("V121_Noticeboard_Recess", route, new Vector3(-2.184f,1.78f,10.05f),
+                new Vector3(.028f,.28f,.69f),mats["CoursePaper"]);
+            FacilitySign(route, new Vector3(-2.164f,1.79f,10.05f), -90f,
                 "ZİYARETÇİ TALİMATLARI\nKayıt için karşılama bankosuna başvurun.\nGüvenlik kapıları yetki gerektirir.",
-                .039f, steel);
+                .023f, steel);
             BuildDetail("V121_Fire_Call_Point_Flush_Mount", route, new Vector3(2.226f,1.42f,19.94f),
                 new Vector3(.111f,.14f,.145f),mats["PanelRed"]);
             BuildDetail("V121_Fire_Call_Point_Inset", route, new Vector3(2.166f,1.42f,19.94f),

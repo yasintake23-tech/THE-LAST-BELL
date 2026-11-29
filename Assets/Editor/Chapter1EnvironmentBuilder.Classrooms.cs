@@ -62,7 +62,7 @@ namespace TheLastBell.Editor
             }
             AddPractical(room,new Vector3(-.95f,3.61f,3.0f),tube,dark,true);
             AddPractical(room,new Vector3(1.12f,3.61f,6.1f),tube,dark,true);
-            FacilitySign(room,new Vector3(0,2.55f,-.133f),0,"HATTES / BAKIM",.090f,dark);
+            FacilitySign(room,new Vector3(0,2.55f,-.133f),0,"HATTES / BAKIM",.056f,dark);
             var audio = CreateAudioEmitter(room,"Maintenance_Door_Track",new Vector3(0,1.15f,0),.83f,10f,"Interactions");
             audio.clip = FinaleAudio("SFX_Door_HeavyHingeOpen");
             return (MakeMarker(room,"Maintenance_Reveal_Focus",new Vector3(0,1.28f,0)), door, audio);
@@ -153,7 +153,7 @@ namespace TheLastBell.Editor
             target.Configure(hand,flashlight ? PreferredInteractionHand.Right : PreferredInteractionHand.Left,"",1.11f,.56f,1);
             target.ConfigurePhysicalContact(1.85f,.56f,flashlight ? HandGripProfile.Flashlight : HandGripProfile.Paper);
             target.ConfigureApproach(stand,null);
-            target.ConfigureGuidedTouch(.21f);
+            target.ConfigureGuidedTouch(flashlight ? 0f : .15f);
             return target;
         }
 
@@ -306,9 +306,11 @@ namespace TheLastBell.Editor
                 BuildDetail("Ambush_Duct_Inside_End",grilleBasis,new Vector3(0,.92f,side*1.18f-.05f),new Vector3(2.11f,1.8f,.14f),mats["PanelDark"]);
             }
             BuildDetail("Ambush_Duct_Occluding_Top",grilleBasis,new Vector3(0,2.1f,-.05f),new Vector3(2.3f,.20f,2.43f),mats["PanelDark"]);
-            var grille=MakeMarker(grilleBasis,"Ambush_Vent_Grille_Hinge",new Vector3(0,-.057f,-1.14f));
+            var grille=MakeMarker(grilleBasis,"Ambush_Vent_Grille_Hinge",new Vector3(0,-.057f,1.10f));
             for(int slat=0;slat<14;slat++)
-                BuildDetail("Ambush_Grate_Slat",grille,new Vector3(0,0,.157f*slat),new Vector3(2.05f,.058f,.081f),mats["RustedMetal"]);
+                BuildDetail("Ambush_Grate_Slat",grille,new Vector3(0,0,-.157f*slat),new Vector3(2.05f,.058f,.081f),mats["RustedMetal"]);
+            BuildDetail("Ambush_Hatch_Dust_Shield",grille,new Vector3(0,.038f,-.94f),
+                new Vector3(1.96f,.040f,1.74f),mats["PanelDark"]);
             SetMoving(grille);
             var controller=MakeMarker(corridor,"Classroom_Chase_Director",Vector3.zero);
             var actor=MakeMarker(controller,"Tifas_Crawl_Mechanical_Base",Vector3.zero);
@@ -323,7 +325,7 @@ namespace TheLastBell.Editor
             Bounds cullBounds = render.localBounds;
             cullBounds.Expand(cullBounds.size.y * .7f);
             render.localBounds = cullBounds;
-            model.transform.localScale*=2.15f/Mathf.Max(.01f,render.bounds.size.y);
+            model.transform.localScale*=2.62f/Mathf.Max(.01f,render.bounds.size.y);
             var motor=CreateAudioEmitter(actor,"Tifas_Crawl_Plant_and_Metal",Vector3.zero,.75f,13f,"Interactions");
             var robot=actor.gameObject.AddComponent<TifasCrawl>();
             var fa=new Transform[15]; var fb=new Transform[15];
@@ -347,6 +349,7 @@ namespace TheLastBell.Editor
                 MakeMarker(corridor,"Chase_Track_Pass_Locker",new Vector3(.50f,.006f,29.4f))
             };
             var brace=MakeMarker(room,"Tifas_Physical_Jamb_Contact",new Vector3(.585f,.62f,.035f));
+            var lip=MakeMarker(grilleBasis,"Tifas_Grille_Hand_Contact",new Vector3(-.37f,-.045f,-1.06f));
             var alert=MakeMarker(room,"Ambush_Floor_Trigger",new Vector3(0,0,1.60f));
             var checkpoint=MakeMarker(corridor,"Classrooms_Retry_Checkpoint",new Vector3(0,.018f,1.51f));
             var music=CreateAudioEmitter(controller,"Classrooms_Chase_Score",Vector3.zero,.80f,5f,"Music");
@@ -356,9 +359,12 @@ namespace TheLastBell.Editor
             music.loop=true;
             var result=controller.gameObject.AddComponent<ClassroomChase>();
             var scream=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Chapter2/Tifas_Chase_Stinger.wav");
-            result.Configure(robot,alert,grille,brace,hiding.inside,hiding.hinge,hiding.outside,checkpoint,track,door,
-                HumanoidMotion("Fall_Forward_V2"),HumanoidMotion("Get_Up_V2"),motor,music,
-                FinaleAudio("Finale/Cab_Motor_Fault"),scream,FinaleAudio("Finale/Collapse_Impact"),objectives);
+            var roar=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Chapter2/Tifas_Classroom_Roar.wav");
+            if (roar == null) throw new InvalidOperationException("The Tıfas classroom roar is missing.");
+            result.Configure(robot,alert,grille,lip,brace,hiding.inside,hiding.hinge,hiding.outside,checkpoint,track,door,
+                corridor.GetComponentsInChildren<DoorInteractable>(true),
+                HumanoidMotion("Walk_Backward_V2"),HumanoidMotion("Fall_Forward_V2"),HumanoidMotion("Get_Up_V2"),motor,music,
+                FinaleAudio("Finale/Cab_Motor_Fault"),scream,roar,FinaleAudio("Finale/Collapse_Impact"),objectives);
             return result;
         }
 

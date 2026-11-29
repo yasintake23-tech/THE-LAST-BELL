@@ -20,6 +20,10 @@ namespace TheLastBell.Cinematics
         private float previousTime;
 
         public Transform Face => head;
+        public Vector3 Mouth => Vector3.Lerp(head.position, jaw.position, .88f) + mouthForward * .115f;
+        public Vector3 MouthForward => mouthForward;
+        private Vector3 mouthForward;
+        private Vector3 faceAxis;
         public bool IsConfigured => model != null && head != null && jaw != null && upperA != null && elbowA != null &&
             handA != null && upperB != null && elbowB != null && handB != null &&
             fingersA?.Length == 15 && fingersB?.Length == 15;
@@ -45,6 +49,7 @@ namespace TheLastBell.Cinematics
             joints = new[] { head, jaw, upperA, elbowA, handA, upperB, elbowB, handB };
             rests = new Quaternion[joints.Length];
             for (int i = 0; i < joints.Length; i++) rests[i] = joints[i].localRotation;
+            faceAxis = head.InverseTransformDirection(transform.forward);
             CalibrateFingers(fingersA, handA, out fingerRestsA, out fingerAxesA);
             CalibrateFingers(fingersB, handB, out fingerRestsB, out fingerAxesB);
         }
@@ -72,14 +77,37 @@ namespace TheLastBell.Cinematics
         }
 
         public void Pose(Vector3 floor, Vector3 forward, float time, float height, float activity, Vector3? jamb = null,
-            float catchAmount = 0f, bool narrow = false)
+            float catchAmount = 0f, bool narrow = false, float headYaw = 0f)
+        {
+            float tilt = Mathf.Lerp(84f + Mathf.Sin(time * 9f) * 1.4f * activity, 66f, catchAmount);
+            float gape = (Mathf.Sin(time * 20f) * 6f + 8f) * activity + catchAmount * 13f;
+            Quaternion aim = SetBase(floor, forward, height, tilt, -43f - catchAmount * 12f, headYaw, gape);
+            float trackWidth = narrow ? .235f : .42f;
+            PlaceArm(0, upperA, elbowA, handA, fingersA, fingerRestsA, fingerAxesA, floor, aim, trackWidth, time, activity, null);
+            PlaceArm(1, upperB, elbowB, handB, fingersB, fingerRestsB, fingerAxesB, floor, aim, -trackWidth, time, activity, jamb);
+            previousTime = time;
+        }
+
+        // Cinematic contact poses use world-space marks. The same skeleton, cabinet and digit chains drive gameplay.
+        public void Perform(Vector3 floor, Vector3 forward, float height, float tilt, float pitch, float yaw,
+            float gape, Vector3? palmA, Vector3? palmB, float fingers, bool braceA = false, bool braceB = false)
+        {
+            Quaternion aim = SetBase(floor, forward, height, tilt, pitch, yaw, gape);
+            if (palmA.HasValue) ContactArm(upperA, elbowA, handA, fingersA, fingerRestsA, fingerAxesA,
+                palmA.Value, .48f, aim, fingers, braceA);
+            if (palmB.HasValue) ContactArm(upperB, elbowB, handB, fingersB, fingerRestsB, fingerAxesB,
+                palmB.Value, -.48f, aim, fingers, braceB);
+        }
+
+        private Quaternion SetBase(Vector3 floor, Vector3 forward, float height, float tilt, float pitch,
+            float yaw, float gape)
         {
             Vector3 heading = Vector3.ProjectOnPlane(forward, Vector3.up).normalized;
-            if (heading.sqrMagnitude < .5f) heading = transform.forward;
+            if (heading.sqrMagnitude < .5f) heading = Vector3.forward;
             Quaternion aim = Quaternion.LookRotation(heading, Vector3.up);
-            float tilt = Mathf.Lerp(84f + Mathf.Sin(time * 9f) * 1.4f * activity, 66f, catchAmount);
             transform.SetPositionAndRotation(floor, aim * Quaternion.Euler(tilt, 0, 0));
-            for (int index = 0; index < joints.Length; index++) joints[index].localRotation = rests[index];
+            for (int i = 0; i < joints.Length; i++) joints[i].localRotation = rests[i];
+
             float bottom = float.PositiveInfinity;
             for (int index = 0; index < 8; index++)
             {
@@ -88,20 +116,24 @@ namespace TheLastBell.Cinematics
                 bottom = Mathf.Min(bottom, model.TransformPoint(corner).y);
             }
             transform.position += Vector3.up * (floor.y - bottom + .018f + height);
-            Quaternion raised = Quaternion.AngleAxis(-43f - catchAmount * 12f, aim * Vector3.right);
-            head.rotation = raised * head.rotation;
-            Quaternion jawMotion = Quaternion.AngleAxis((Mathf.Sin(time * 20f) * 6f + 8f) * activity + catchAmount * 13f, aim * Vector3.right);
-            jaw.rotation = jawMotion * jaw.rotation;
+            head.rotation = Quaternion.AngleAxis(yaw, Vector3.up) *
+                Quaternion.AngleAxis(pitch, aim * Vector3.right) * head.rotation;
+            mouthForward = head.TransformDirection(faceAxis);
+            jaw.rotation = Quaternion.AngleAxis(gape, Quaternion.AngleAxis(yaw, Vector3.up) * (aim * Vector3.right)) * jaw.rotation;
+            return aim;
+        }
 
-            if (height > .23f)
+        private void ContactArm(Transform upper, Transform elbow, Transform wrist, Transform[] fingers,
+            Quaternion[] rest, Vector3[] axes, Vector3 palm, float side, Quaternion aim, float closure, bool brace)
+        {
+            palm = KeepHandInReachVolume(upper.position, palm, brace);
+            Vector3 pole = aim * new Vector3(Mathf.Sign(side) * .34f, .86f, -.24f);
+            SolveArm(upper, elbow, wrist, palm, pole, aim, brace);
+            for (int i = 0; i < fingers.Length; i++)
             {
-                previousTime = time;
-                return;
+                float flex = Mathf.Lerp(5f, i % 3 == 0 ? 46f : 33f, closure);
+                fingers[i].localRotation = rest[i] * Quaternion.AngleAxis(flex, axes[i]);
             }
-            float trackWidth = narrow ? .235f : .42f;
-            PlaceArm(0, upperA, elbowA, handA, fingersA, fingerRestsA, fingerAxesA, floor, aim, trackWidth, time, activity, null);
-            PlaceArm(1, upperB, elbowB, handB, fingersB, fingerRestsB, fingerAxesB, floor, aim, -trackWidth, time, activity, jamb);
-            previousTime = time;
         }
 
         private void PlaceArm(int index, Transform upper, Transform elbow, Transform wrist, Transform[] fingers,

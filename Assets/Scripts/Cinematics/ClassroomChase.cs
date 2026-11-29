@@ -12,14 +12,15 @@ namespace TheLastBell.Cinematics
 {
     public sealed class ClassroomChase : MonoBehaviour
     {
-        private enum Stage { Waiting, Reveal, Pursuit, Locker, Captured, Cleared }
+        private enum Stage { Waiting, Reveal, LeavingRoom, Pursuit, Locker, Captured, Cleared }
         [SerializeField] private TifasCrawl robot;
-        [SerializeField] private Transform encounter, ventPanel, jamb, locker, lockerHinge, lockerExit, checkpoint;
+        [SerializeField] private Transform encounter, ventPanel, ventGrip, jamb, locker, lockerHinge, lockerExit, checkpoint;
         [SerializeField] private Transform[] crawlRoute;
         [SerializeField] private DoorInteractable ambushDoor;
-        [SerializeField] private AnimationClip fall, rise;
+        [SerializeField] private DoorInteractable[] roomDoors;
+        [SerializeField] private AnimationClip retreat, fall, rise;
         [SerializeField] private AudioSource effects, score;
-        [SerializeField] private AudioClip grate, voice, impact;
+        [SerializeField] private AudioClip grate, voice, roar, impact;
         [SerializeField] private ChapterObjectiveManager objective;
         private Stage stage;
         private FirstPersonController actor;
@@ -34,7 +35,24 @@ namespace TheLastBell.Cinematics
         private Vector3 robotHeading;
         private float travelTime;
         private int routeIndex;
+        private float lockerTime;
+        private float effort;
+        private float decisionTime;
+        private Vector3 destination;
+        private bool passedLocker;
+        private CameraViewMode previousMode;
+        private SkinnedMeshRenderer[] playerSkin;
+        private bool[] initialSkinFlags;
+        private bool skinSuppressed;
+        private Animator posedAnimator;
+        private bool animationEvents;
+        private GameObject lockerOverlay;
+        private Button leaveButton;
+        private readonly RaycastHit[] viewHits = new RaycastHit[8];
+        public const float LockerWaitSeconds = 18f;
+        public const float VentRevealSeconds = 10f;
         private Quaternion ventRest;
+        private bool ventRestCaptured;
         private GameObject blackout;
         private bool priorInteractor;
         private bool priorCapsule;
@@ -46,23 +64,31 @@ namespace TheLastBell.Cinematics
         private bool IsNearLocker => Planar(actor.transform.position - lockerExit.position).sqrMagnitude < .82f * .82f;
         public bool OwnsObjective => stage != Stage.Waiting;
         public bool IsConfigured => robot != null && robot.IsConfigured && crawlRoute?.Length >= 5 &&
-            checkpoint != null && locker != null && fall != null && rise != null;
+            checkpoint != null && locker != null && ventGrip != null && roomDoors?.Length == 13 &&
+            roar != null && retreat != null && fall != null && rise != null;
         public int AuthoredTrackPoints => crawlRoute?.Length ?? 0;
 
-        public void Configure(TifasCrawl mascot, Transform presence, Transform grille, Transform frame, Transform inside,
-            Transform hinge, Transform outside, Transform retry, Transform[] route, DoorInteractable door,
-            AnimationClip collapse, AnimationClip stand, AudioSource sound, AudioSource music, AudioClip ventSound,
-            AudioClip scare, AudioClip landing, ChapterObjectiveManager objectives)
+        public void Configure(TifasCrawl mascot, Transform presence, Transform grille, Transform grilleGrip, Transform frame, Transform inside,
+            Transform hinge, Transform outside, Transform retry, Transform[] route, DoorInteractable door, DoorInteractable[] doors,
+            AnimationClip stepBack, AnimationClip collapse, AnimationClip stand, AudioSource sound, AudioSource music, AudioClip ventSound,
+            AudioClip scare, AudioClip alarmRoar, AudioClip landing, ChapterObjectiveManager objectives)
         {
-            robot = mascot; encounter = presence; ventPanel = grille; jamb = frame; locker = inside; lockerHinge = hinge;
-            lockerExit = outside; checkpoint = retry; crawlRoute = route; ambushDoor = door; fall = collapse; rise = stand;
-            effects = sound; score = music; grate = ventSound; voice = scare; impact = landing; objective = objectives;
+            robot = mascot; encounter = presence; ventPanel = grille; ventGrip = grilleGrip; jamb = frame; locker = inside; lockerHinge = hinge;
+            lockerExit = outside; checkpoint = retry; crawlRoute = route; ambushDoor = door; roomDoors = doors; retreat = stepBack; fall = collapse; rise = stand;
+            effects = sound; score = music; grate = ventSound; voice = scare; roar = alarmRoar; impact = landing; objective = objectives;
         }
 
         private void Awake()
         {
-            ventRest = ventPanel.localRotation;
+            CaptureVentRest();
             if (HattesProgress.Has(ClassroomRoute.Finished)) stage = Stage.Cleared;
+        }
+
+        private void CaptureVentRest()
+        {
+            if (ventRestCaptured) return;
+            ventRest = ventPanel.localRotation;
+            ventRestCaptured = true;
         }
 
         private void Update()
@@ -76,9 +102,13 @@ namespace TheLastBell.Cinematics
                 actor.TryGetComponent(out interactor);
                 actor.TryGetComponent(out cameraOwner);
                 animation = actor.GetComponentInChildren<ProtagonistAnimationController>();
+                var model = actor.transform.Find("Character_Model");
+                playerSkin = model != null ? model.GetComponentsInChildren<SkinnedMeshRenderer>(true) :
+                    System.Array.Empty<SkinnedMeshRenderer>();
+                initialSkinFlags = new bool[playerSkin.Length];
             }
 
-            if (lockerTest && IsNearLocker)
+            if (lockerTest && IsNearLocker && actor.AllowMovement)
             {
                 lockerTest = false;
                 robot.gameObject.SetActive(true);
@@ -93,7 +123,8 @@ namespace TheLastBell.Cinematics
             }
             if (stage == Stage.Cleared) return;
             Vector3 inRoom = encounter.parent.InverseTransformPoint(actor.transform.position);
-            bool crossedDoorway = inRoom.z >= .55f && inRoom.z <= 5.3f && Mathf.Abs(inRoom.x) < 2.93f && Mathf.Abs(inRoom.y) < 1.25f;
+            bool crossedDoorway = inRoom.z >= .86f && inRoom.z <= 5.3f &&
+                Mathf.Abs(inRoom.x) < 2.93f && Mathf.Abs(inRoom.y) < 1.25f;
             if (stage == Stage.Waiting && crossedDoorway &&
                 (pursuitTest || HattesProgress.Has(ClassroomRoute.CardUsed)))
             {
@@ -105,17 +136,32 @@ namespace TheLastBell.Cinematics
                 }
                 return;
             }
-            if (stage != Stage.Pursuit && stage != Stage.Locker) return;
+            if (stage != Stage.LeavingRoom && stage != Stage.Pursuit && stage != Stage.Locker) return;
 
             AdvanceRobot();
-            if (stage != Stage.Pursuit) return;
-            if (IsNearLocker)
+            if (stage == Stage.Locker)
+            {
+                if (lockerSettled) lockerTime += Time.deltaTime;
+                if (leaveButton == null && lockerTime >= LockerWaitSeconds &&
+                    transform.parent.InverseTransformPoint(robotPosition).z < transform.parent.InverseTransformPoint(lockerExit.position).z - 9f)
+                {
+                    score?.Stop();
+                    ShowLockerExit();
+                }
+                if (leaveButton != null)
+                {
+                    leaveButton.interactable = lockerSettled && !(MobileControlsUI.Instance?.IsPaused ?? false);
+                    if (Input.GetKeyDown(KeyCode.E)) RequestLockerExit();
+                }
+                return;
+            }
+            if (IsNearLocker && actor.AllowMovement)
             {
                 StartCoroutine(Hide());
                 return;
             }
-            if (travelTime > 1f && robot.gameObject.activeSelf && Mathf.Abs(actor.transform.position.y - robotPosition.y) < 1.3f &&
-                Planar(actor.transform.position - robotPosition).sqrMagnitude < 1.12f * 1.12f &&
+            if (stage == Stage.Pursuit && travelTime > 1.3f && Mathf.Abs(actor.transform.position.y - robotPosition.y) < 1.3f &&
+                Planar(actor.transform.position - robotPosition).sqrMagnitude < 1.43f * 1.43f &&
                 InteractionApproach.ClearTargetLine(actor.transform.position + Vector3.up * .48f,
                     robotPosition + Vector3.up * .52f, actor.transform, robot.transform, null, out _))
                 StartCoroutine(Capture());
@@ -132,106 +178,274 @@ namespace TheLastBell.Cinematics
         private IEnumerator Ambush()
         {
             stage = Stage.Reveal;
-            objective.SetFinaleObjective("Geri çekil!");
-            ambushDoor.SetOpenImmediate(true);
-            animation?.TriggerImpactFlinch();
-            cameraOwner?.SetCameraMode(CameraViewMode.FirstPerson);
+            objective.SetFinaleObjective("Havalandırmaya bak.");
+            ambushDoor.RequestClassroomChaseOpening();
+            BeginCloseShot();
             robot.gameObject.SetActive(true);
             robot.ResetStride();
             robotPosition = crawlRoute[0].position;
             robotHeading = Heading(0);
-            Tone(grate, .82f);
-            Vector3 originalEye = Eye(1.60f);
-            Vector3 start = actor.transform.position;
-            Vector3 away = Planar(start - robotPosition).normalized;
-            float moved = 0f;
-            for (float t = 0; t < .77f; t += Time.deltaTime)
+            Vector3 opening = ventGrip.position;
+            Vector3 floor = robotPosition;
+            Vector3 originalEye = StartingEye();
+            Tone(grate, .55f);
+            float advanced = 0f;
+            for (float t = 0; t < VentRevealSeconds; t += Time.deltaTime)
             {
-                float open = Mathf.SmoothStep(0, 1, t / .28f);
-                float drop = Mathf.Clamp01((t - .12f) / .61f);
-                ventPanel.localRotation = ventRest * Quaternion.Euler(103f * open, 0, 0);
-                robot.Pose(robotPosition, robotHeading, t, 3.05f * (1f - drop * drop), .34f);
-                float step = Mathf.SmoothStep(0, 1, t / .65f);
-                actor.MoveForInteraction(away * ((step - moved) * .27f), Time.deltaTime);
-                moved = step;
-                Look(Vector3.Lerp(originalEye, Eye(1.56f), step), robot.Face.position);
-                yield return null;
-            }
-            robot.Pose(robotPosition, robotHeading, 0f, 0f, .17f);
-            Tone(impact, .78f);
-            Tone(voice, .76f);
-            score?.Play();
+                float unseal = 11f * Ease(t, .48f, 1.44f) + 76f * Ease(t, 3.48f, 3.91f);
+                float creep = Ease(t, 1.25f, 3.60f);
+                float drop = Mathf.Pow(Mathf.InverseLerp(3.63f, 4.42f, t), 1.85f);
+                float land = Ease(t, 4.42f, 5.25f);
+                float lookUp = Ease(t, 5.85f, 9.65f);
+                Vector3 basePosition = floor + robotHeading * (.31f * (1f - drop));
+                float height = Mathf.Lerp(3.83f, 0f, drop);
+                float tilt = Mathf.Lerp(93f, 89f, drop) - 5f * land + 1.4f * Mathf.Sin(land * 10f) * (1f - land);
+                float headPitch = Mathf.Lerp(Mathf.Lerp(-26f, 8f, drop), -62f, lookUp);
+                float gaze = Vector3.SignedAngle(robotHeading, Planar(actor.transform.position - floor), Vector3.up);
+                Vector3 palmB = Vector3.Lerp(opening + Vector3.up * .27f - robotHeading * .16f, opening, creep);
+                Vector3 palmA = Vector3.Lerp(Palm(basePosition, .49f, -.22f, 4.14f),
+                    Palm(basePosition, .50f, .88f, .092f), drop);
+                palmB = Vector3.Lerp(palmB, Palm(basePosition, -.53f, .71f, .092f),
+                    Ease(t, 3.65f, 4.48f));
+                ventPanel.localRotation = ventRest * Quaternion.Euler(unseal, 0, 0);
+                robot.Perform(basePosition, robotHeading, height, tilt, headPitch,
+                    Mathf.Clamp(gaze, -28f, 28f) * lookUp, 1.5f + 5f * lookUp,
+                    palmA, palmB, Mathf.Lerp(.72f * creep, .34f, drop), braceB: t < 3.68f);
+                if (t < 4.42f && t + Time.deltaTime >= 4.42f) Tone(impact, .92f);
+                if (t >= 2.80f && t < 4.70f)
+                {
+                    if (!graph.IsValid()) StartPose(retreat);
+                    Sample(Mathf.InverseLerp(2.80f, 4.70f, t));
+                }
+                else if (graph.IsValid()) ReleasePose();
 
-            Vector3 faceForward = Planar(robotPosition - actor.transform.position).normalized;
-            actor.SetStoryPosition(actor.transform.position, Quaternion.LookRotation(-faceForward, Vector3.up));
-            StartPose(fall);
-            for (float t = 0f; t < .67f; t += Time.deltaTime)
-            {
-                float collapse = Mathf.SmoothStep(0, 1, t / .67f);
-                Sample(collapse);
-                RollHips(Mathf.SmoothStep(0, 1, (t - .30f) / .31f));
-                Look(Eye(Mathf.Lerp(1.55f, .28f, collapse)), robot.Face.position);
-                robot.Pose(robotPosition, robotHeading, t, 0f, .57f);
+                float step = .35f * Ease(t, 2.80f, 4.70f);
+                actor.MoveForInteraction(robotHeading * (step - advanced), Time.deltaTime);
+                advanced = step;
+                Vector3 eye = Vector3.Lerp(originalEye, Eye(1.54f), Ease(t, 0, .75f));
+                Vector3 watched = Vector3.Lerp(opening, robot.Face.position, Ease(t, 3.66f, 4.30f));
+                Look(eye, watched);
                 yield return null;
             }
-            StartPose(rise);
-            for (float t = 0f; t < 1.04f; t += Time.deltaTime)
+
+            Vector3 back = Planar(actor.transform.position - floor).normalized;
+            if (back.sqrMagnitude < .1f) back = robotHeading;
+            actor.SetStoryPosition(actor.transform.position, Quaternion.LookRotation(back, Vector3.up));
+            Vector3 lungeStart = robotPosition;
+            Vector3 lungeGoal = actor.transform.position - back * 1.33f;
+            lungeGoal.y = lungeStart.y;
+            SetCloseShotSkin(true);
+            StartPose(fall);
+            float displaced = 0f;
+            Tone(voice, .61f);
+            for (float t = 0f; t < 1.67f; t += Time.deltaTime)
             {
-                float lift = Mathf.SmoothStep(0, 1, t / 1.04f);
-                float rollOver = Mathf.SmoothStep(1f, 0f, t / .33f);
-                Sample(Mathf.InverseLerp(.29f, .98f, t));
-                RollHips(rollOver);
-                Look(Eye(Mathf.Lerp(.28f, 1.59f, lift)), robot.Face.position);
+                float push = Ease(t, .15f, .64f);
+                float impactWeight = Ease(t, .38f, 1.12f);
+                float stop = Ease(t, .64f, 1.19f);
+                Vector3 desired = Vector3.Lerp(lungeStart, lungeGoal, push);
+                robotPosition += SweepCabinet(desired - robotPosition);
+                float bump = Mathf.Sin(push * Mathf.PI);
+                float recoil = .71f * Ease(t, .41f, .94f);
+                actor.MoveForInteraction(back * (recoil - displaced), Time.deltaTime);
+                displaced = recoil;
+                Sample(impactWeight);
+                RollHips(Ease(t, .47f, 1.14f));
+                robot.Perform(robotPosition, robotHeading, .08f * bump, 84f - 4f * bump,
+                    -52f + stop * 8f, 0, 7f + bump * 23f,
+                    Palm(robotPosition, .46f, .74f + .32f * push, .09f + .36f * bump),
+                    Vector3.Lerp(Palm(lungeStart, -.48f, .64f, .09f),
+                        Palm(robotPosition, -.48f, .68f, .09f), Ease(t, .48f, 1.05f)), .35f + .27f * stop);
+                if (t < .97f && t + Time.deltaTime >= .97f) Tone(impact, .70f);
+                Look(Eye(Mathf.Lerp(1.53f, .24f, impactWeight)) - back * .15f * impactWeight, robot.Face.position);
+                yield return null;
+            }
+
+            StartPose(rise);
+            for (float t = 0f; t < 1.46f; t += Time.deltaTime)
+            {
+                Sample(Ease(t, .12f, 1.46f));
+                RollHips(1f - Ease(t, 0f, .46f));
+                robot.Perform(robotPosition, robotHeading, 0, 84f, -44f, 0, 5f,
+                    Palm(robotPosition,.47f,.85f,.091f), Palm(robotPosition,-.47f,.68f,.091f), .4f);
+                Look(Eye(Mathf.Lerp(.24f, 1.57f, Ease(t, .18f, 1.42f))), robot.Face.position);
                 yield return null;
             }
             ReleasePose();
-            actor.SetStoryPosition(actor.transform.position, Quaternion.LookRotation(-faceForward, Vector3.up));
-            cameraOwner?.ClearFinaleEyePose();
-            focus.End();
-            focus = null;
+            SetCloseShotSkin(false);
+            Tone(roar, .99f);
+            Quaternion turnStart = Quaternion.LookRotation(-back, Vector3.up);
+            Vector3 towardDoor = Planar(crawlRoute[2].position - actor.transform.position).normalized;
+            if (towardDoor.sqrMagnitude < .1f) towardDoor = back;
+            Quaternion turnEnd = Quaternion.LookRotation(towardDoor, Vector3.up);
+            for (float t = 0f; t < 3.13f; t += Time.deltaTime)
+            {
+                float arch = Ease(t, .04f, .50f) * (1f - Ease(t, 1.97f, 2.47f));
+                float mouth = arch * (29f + 6f * Mathf.Sin(t * 16f));
+                robot.Perform(robotPosition, robotHeading, 0, 84f - 4f * arch, -47f - 55f * arch,
+                    8f * arch, mouth, Palm(robotPosition,.50f,.78f,.09f), Palm(robotPosition,-.48f,.71f,.09f), .53f);
+                float turns = Ease(t, 2.35f, 3.13f);
+                actor.transform.rotation = Quaternion.Slerp(turnStart, turnEnd, turns);
+                Vector3 eye = Eye(1.57f) + actor.transform.forward * .07f;
+                Quaternion gaze = Quaternion.LookRotation(robot.Face.position - eye, Vector3.up);
+                SetView(eye, Quaternion.Slerp(gaze, turnEnd, turns));
+                yield return null;
+            }
+            actor.SetStoryPosition(actor.transform.position, turnEnd);
+            actor.SetCrouch(false);
+            FinishCloseShot();
             travelTime = 0f;
             routeIndex = 0;
+            effort = 0f;
             robot.ResetStride();
-            stage = Stage.Pursuit;
+            stage = Stage.LeavingRoom;
+            score?.Play();
             objective.SetFinaleObjective("Koş! İşaretli öğrenci dolabına saklan.");
         }
 
+        private Vector3 Palm(Vector3 floor, float side, float forward, float height) =>
+            floor + Quaternion.LookRotation(robotHeading, Vector3.up) * new Vector3(side, height, forward);
+
+        private static float Ease(float time, float start, float end) =>
+            Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(start, end, time));
+
         private void AdvanceRobot()
         {
-            travelTime += Time.deltaTime;
-            int next = Mathf.Min(routeIndex + 1, crawlRoute.Length - 1);
-            Vector3 end = crawlRoute[next].position;
-            bool bracing = routeIndex == 1;
-            if (routeIndex < 3 && !ambushDoor.IsOpen) ambushDoor.SetOpenImmediate(true);
-            // Peak casing velocity while either planted palm is pulling into the next step.
-            float push = .80f + .36f * Mathf.Pow(Mathf.Sin(travelTime * 4.76f * Mathf.PI), 2f);
-            float speed = (bracing ? 1.42f : Mathf.Min(3.22f, 1.73f + travelTime * .58f)) * push;
-            Vector3 delta = Planar(end - robotPosition);
-            if (delta.sqrMagnitude > .004f)
+            float dt = Time.deltaTime;
+            travelTime += dt;
+            bool exiting = stage == Stage.LeavingRoom || stage == Stage.Locker && routeIndex < 3;
+            bool bracing = exiting && routeIndex is 1 or 2;
+            Vector3 goal;
+            float speed, scan = 0f;
+            if (exiting)
             {
-                robotHeading = Vector3.RotateTowards(robotHeading, delta.normalized, Time.deltaTime * 6f, 2f);
-                Vector3 step = Vector3.MoveTowards(robotPosition, end, speed * Time.deltaTime) - robotPosition;
-                robotPosition += SweepCabinet(step);
+                goal = crawlRoute[Mathf.Min(routeIndex + 1, 3)].position;
+                if (routeIndex >= 1) ambushDoor.RequestClassroomChaseOpening();
+                if (Planar(goal - robotPosition).sqrMagnitude < .16f * .16f)
+                {
+                    routeIndex++;
+                    if (routeIndex == 1) Tone(grate, .32f);
+                    if (routeIndex >= 3 && stage == Stage.LeavingRoom)
+                    {
+                        stage = Stage.Pursuit;
+                        decisionTime = 0;
+                    }
+                }
+                speed = bracing ? 1.42f : 1.73f;
             }
-            else if (next < crawlRoute.Length - 1)
+            else if (stage == Stage.Locker)
             {
-                routeIndex = next;
-                if (routeIndex == 1) Tone(grate, .34f);
+                Transform hall = transform.parent;
+                Vector3 insideHall = hall.InverseTransformPoint(lockerExit.position);
+                Vector3 besideLocker = hall.TransformPoint(new Vector3(-.58f, .006f, insideHall.z - .80f));
+                Vector3 hallEnd = hall.TransformPoint(new Vector3(0f, .006f, 2.65f));
+                if (Planar(besideLocker - robotPosition).sqrMagnitude < .27f * .27f) passedLocker = true;
+                goal = !passedLocker ? besideLocker : lockerTime < 5.6f ? robotPosition : hallEnd;
+                decisionTime -= dt;
+                if (decisionTime <= 0f)
+                {
+                    decisionTime = .19f;
+                    destination = PursuitGoal(goal);
+                }
+                goal = destination;
+                speed = !passedLocker ? 2.1f : 1.58f;
+                scan = Mathf.Sin(lockerTime * .93f) * (passedLocker ? 30f : 17f);
             }
             else
             {
-                if (stage == Stage.Locker) StartCoroutine(LeaveLocker());
-                else if (stage == Stage.Pursuit)
+                decisionTime -= dt;
+                if (decisionTime <= 0 || Planar(destination - robotPosition).sqrMagnitude < .22f * .22f)
                 {
-                    // The hiding place stays reachable even if the player overshoots the marked locker.
-                    robot.gameObject.SetActive(false);
-                    score?.Stop();
+                    decisionTime = .19f;
+                    destination = PursuitGoal(actor.transform.position);
+                }
+                goal = destination;
+                speed = Mathf.Lerp(2.22f, 3.90f, Mathf.Clamp01((travelTime - 1.7f) * .32f));
+            }
+
+            Vector3 delta = Planar(goal - robotPosition);
+            bool moving = delta.sqrMagnitude > .012f;
+            float motion = moving ? .87f : .13f;
+            effort = Mathf.MoveTowards(effort, motion, dt * 3f);
+            if (moving)
+            {
+                robotHeading = Vector3.RotateTowards(robotHeading, delta.normalized, dt * (bracing ? 3.8f : 5.5f), 0f);
+                float push = .83f + .34f * Mathf.Pow(Mathf.Sin(travelTime * 4.76f * Mathf.PI), 2f);
+                Vector3 advance = Vector3.ClampMagnitude(delta, speed * push * dt);
+                // Avoid translating sideways as the cabinet makes a hard ninety-degree turn out of a room.
+                float aligned = Vector3.Dot(advance.normalized, robotHeading);
+                if (aligned > .35f) robotPosition += SweepCabinet(advance * Mathf.Clamp01(aligned));
+            }
+
+            Vector3? grip = null;
+            if (bracing && Planar(jamb.position - robotPosition).sqrMagnitude < 1.12f * 1.12f)
+                grip = jamb.position;
+            robot.Pose(robotPosition, robotHeading, travelTime, 0f, effort,
+                jamb: grip, narrow: bracing, headYaw: scan);
+        }
+
+        private Vector3 PursuitGoal(Vector3 target)
+        {
+            Transform hall = transform.parent;
+            Vector3 inHall = hall.InverseTransformPoint(target);
+            inHall.z = Mathf.Clamp(inHall.z, 1.4f, 52.9f);
+            if (inHall.z <= 1.4f) inHall.x = Mathf.Clamp(inHall.x, -1.5f, 1.5f);
+            target = hall.TransformPoint(inHall);
+            Transform fromRoom = RoomAt(robotPosition, .03f, out var fromDoor);
+            Transform toRoom = RoomAt(target, .17f, out var toDoor);
+
+            if (fromRoom != null)
+            {
+                Vector3 here = fromRoom.InverseTransformPoint(robotPosition);
+                if (fromRoom == toRoom && here.z > .52f)
+                {
+                    Vector3 there = fromRoom.InverseTransformPoint(target);
+                    Vector3 aisle = fromRoom.TransformPoint(new Vector3(0, .006f, Mathf.Clamp(there.z, .65f, 6.65f)));
+                    return ClearMove(target) ? target : ClearMove(aisle) ? aisle :
+                        fromRoom.TransformPoint(new Vector3(0, .006f, here.z));
+                }
+                fromDoor.RequestClassroomChaseOpening();
+                if (here.z > .74f && Mathf.Abs(here.x) > .23f)
+                    return fromRoom.TransformPoint(new Vector3(0, .006f, here.z));
+                return fromRoom.TransformPoint(new Vector3(0, .006f, fromRoom == toRoom ? .92f : -1.65f));
+            }
+
+            if (toRoom != null)
+            {
+                Vector3 entry = toRoom.InverseTransformPoint(robotPosition);
+                Vector3 jambCenter = toRoom.TransformPoint(new Vector3(0, .006f, -.89f));
+                if (entry.z < -1.04f && Mathf.Abs(entry.x) > .24f)
+                {
+                    if (ClearMove(jambCenter)) return jambCenter;
+                    return hall.TransformPoint(new Vector3(0, .006f, hall.InverseTransformPoint(jambCenter).z));
+                }
+                toDoor.RequestClassroomChaseOpening();
+                return toRoom.TransformPoint(new Vector3(0, .006f, .94f));
+            }
+
+            return ClearMove(target) ? target : hall.TransformPoint(new Vector3(0, .006f, inHall.z));
+        }
+
+        private Transform RoomAt(Vector3 point, float threshold, out DoorInteractable door)
+        {
+            foreach (var candidate in roomDoors)
+            {
+                Transform room = candidate.transform.parent;
+                Vector3 local = room.InverseTransformPoint(point);
+                if (local.z > threshold && local.z < 7.15f && Mathf.Abs(local.x) < 3.60f)
+                {
+                    door = candidate;
+                    return room;
                 }
             }
-            if (robot.gameObject.activeSelf)
-                robot.Pose(robotPosition, robotHeading, travelTime, 0, .86f,
-                    jamb: bracing && Planar(jamb.position - robotPosition).sqrMagnitude < .86f * .86f ? jamb.position : null,
-                    narrow: routeIndex <= 2 && routeIndex >= 1);
+            door = null;
+            return null;
+        }
+
+        private bool ClearMove(Vector3 goal)
+        {
+            Vector3 delta = Planar(goal - robotPosition);
+            return (SweepCabinet(delta) - delta).sqrMagnitude < .012f;
         }
 
         private Vector3 SweepCabinet(Vector3 step)
@@ -239,8 +453,9 @@ namespace TheLastBell.Cinematics
             if (step.sqrMagnitude <= .000001f) return step;
             float span = step.magnitude;
             Vector3 direction = step / span;
-            Vector3 origin = robotPosition + Vector3.up * .40f;
-            int hits = Physics.SphereCastNonAlloc(origin, .32f, direction, crawlHits, span,
+            Vector3 origin = robotPosition + Vector3.up * .43f;
+            var heading = Quaternion.LookRotation(robotHeading, Vector3.up);
+            int hits = Physics.BoxCastNonAlloc(origin, new Vector3(.47f, .19f, .41f), direction, crawlHits, heading, span,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < hits; i++)
             {
@@ -265,6 +480,8 @@ namespace TheLastBell.Cinematics
         {
             stage = Stage.Locker;
             hidden = true;
+            lockerTime = decisionTime = 0f;
+            passedLocker = false;
             objective.SetFinaleObjective("Saklan. Tıfas uzaklaşana kadar bekle.");
             LockInside();
             Quaternion shut = lockerHinge.localRotation;
@@ -300,14 +517,59 @@ namespace TheLastBell.Cinematics
             interactor.enabled = false;
             actor.AllowMovement = false;
             capsule.enabled = false;
+            previousMode = cameraOwner != null ? cameraOwner.CurrentMode : CameraViewMode.FirstPerson;
             cameraOwner?.SetCameraMode(CameraViewMode.FirstPerson);
+            SetCloseShotSkin(true);
             MobileControlsUI.Instance?.SetLockerControls(true);
+        }
+
+        private void ShowLockerExit()
+        {
+            lockerOverlay = new GameObject("Dolaptan çık", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            var canvas = lockerOverlay.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 15;
+            var scaler = lockerOverlay.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920, 1080);
+            var safe = Screen.safeArea;
+            var button = new GameObject("Çık", typeof(RectTransform), typeof(Image), typeof(Button));
+            var rect = (RectTransform)button.transform;
+            rect.SetParent(canvas.transform, false);
+            rect.anchorMin = rect.anchorMax = new Vector2(safe.xMax / Screen.width, safe.yMin / Screen.height);
+            rect.pivot = new Vector2(1, 0);
+            rect.anchoredPosition = new Vector2(-54, 52);
+            rect.sizeDelta = new Vector2(218, 85);
+            var background = button.GetComponent<Image>();
+            background.color = new Color(.17f, .15f, .12f, .94f);
+            leaveButton = button.GetComponent<Button>();
+            leaveButton.targetGraphic = background;
+            leaveButton.onClick.AddListener(RequestLockerExit);
+            AddCaption(button.transform, "Çık", 34);
+            objective.SetFinaleObjective("Tıfas uzaklaştı. Hazır olduğunda dolaptan çık.");
+        }
+
+        private void RequestLockerExit()
+        {
+            if (stage != Stage.Locker || !lockerSettled || lockerTime < LockerWaitSeconds ||
+                Time.timeScale <= 0f) return;
+            StartCoroutine(LeaveLocker());
+        }
+
+        private void ClearLockerOverlay()
+        {
+            if (lockerOverlay != null) Destroy(lockerOverlay);
+            lockerOverlay = null;
+            leaveButton = null;
         }
 
         private IEnumerator LeaveLocker()
         {
             stage = Stage.Cleared;
+            ClearLockerOverlay();
+            lockerSettled = false;
             robot.gameObject.SetActive(false);
+            MobileControlManager.Instance?.SetInteractionFocus(true);
             score?.Stop();
             yield return new WaitForSeconds(.55f);
             Quaternion wide = Quaternion.Euler(0, -107f, 0);
@@ -326,9 +588,9 @@ namespace TheLastBell.Cinematics
                 yield return null;
             }
             actor.SetStoryPosition(lockerExit.position, lockerExit.rotation);
-            actor.SetCrouch(false);
             lockerHinge.localRotation = Quaternion.identity;
             UnlockInside();
+            MobileControlManager.Instance?.SetInteractionFocus(false);
             HattesProgress.Commit(ClassroomRoute.Finished);
             objective.SetFinaleObjective("Dolaptan çıktın. Derslikler artık sessiz.");
         }
@@ -339,57 +601,121 @@ namespace TheLastBell.Cinematics
             if (session == null) yield break;
             focus = session;
             stage = Stage.Captured;
-            cameraOwner?.SetCameraMode(CameraViewMode.FirstPerson);
+            BeginCloseShot();
+            SetCloseShotSkin(true);
+            Vector3 approach = Planar(actor.transform.position - robotPosition).normalized;
+            if (approach.sqrMagnitude < .1f) approach = robotHeading;
+            Vector3 forward = Planar(actor.transform.forward).normalized;
+            Vector3 firstEye = StartingEye();
             StartPose(fall);
-            Vector3 heading = Planar(actor.transform.position - robotPosition).normalized;
-            if (heading.sqrMagnitude < .1f) heading = robotHeading;
-            Tone(impact, .76f);
-            for (float t = 0f; t < 1.16f; t += Time.deltaTime)
+            float movement = 0f;
+            float advance = 0f;
+            Vector3 lastEye = firstEye;
+            Quaternion lastRotation = Quaternion.LookRotation(forward, Vector3.up);
+            for (float t = 0f; t < 2.38f; t += Time.deltaTime)
             {
-                float u = Mathf.SmoothStep(0, 1, t / .68f);
-                float roll = Mathf.SmoothStep(0, 1, (t - .43f) / .52f);
-                Sample(u);
+                float fallWeight = Ease(t, .08f, .91f);
+                float roll = Ease(t, 1.0f, 1.88f);
+                float slide = .41f * Ease(t, .13f, .72f);
+                actor.MoveForInteraction(forward * (slide - movement), Time.deltaTime);
+                movement = slide;
+                Sample(fallWeight);
                 RollHips(roll);
-                Vector3 eye = Eye(Mathf.Lerp(1.61f, .23f, u));
-                Vector3 threatening = actor.transform.position - heading * Mathf.Lerp(1.18f, .75f, roll);
-                robot.Pose(threatening, heading, t, 0, .96f, catchAmount: roll);
-                Vector3 target = Vector3.Lerp(eye + actor.transform.forward * .28f - Vector3.up * .49f,
-                    robot.Face.position, roll);
-                Quaternion rotation = Quaternion.LookRotation(target - eye, Vector3.up) * Quaternion.Euler(0f, 0f, roll * 172f);
-                cameraOwner?.SetFinaleEyePose(eye, rotation);
+                Vector3 bodyOffset = Planar(actor.transform.position - robotPosition);
+                float reach = Mathf.Clamp(bodyOffset.magnitude - .94f, 0f, .75f);
+                float next = Mathf.Max(advance, reach * Ease(t, .93f, 1.86f));
+                robotPosition += SweepCabinet(approach * (next - advance));
+                advance = next;
+                robotHeading = Vector3.RotateTowards(robotHeading, approach, Time.deltaTime * 4.9f, 0f);
+                robot.Perform(robotPosition, robotHeading, 0f, 84f - 5f * roll, -36f - 16f * roll,
+                    0f, 3f + 15f * roll,
+                    Palm(robotPosition,.44f,.72f,.09f), Palm(robotPosition,-.48f,.67f,.09f), .44f);
+                if (t < .83f && t + Time.deltaTime >= .83f) Tone(impact, .83f);
+                Vector3 grounded = Eye(Mathf.Lerp(1.54f, .24f, fallWeight)) + forward * (.16f + .19f * fallWeight);
+                lastEye = Vector3.Lerp(firstEye, grounded, Ease(t, 0, .32f)) + actor.transform.right * (.10f * Mathf.Sin(roll * Mathf.PI));
+                Vector3 down = Vector3.Lerp(forward, forward * .32f - Vector3.up * .87f, fallWeight);
+                Vector3 facing = Vector3.Slerp(down.normalized, (robot.Face.position - lastEye).normalized, roll);
+                lastRotation = Quaternion.LookRotation(facing, Vector3.up) * Quaternion.Euler(0f, 0f, roll * 164f);
+                SetView(lastEye, lastRotation);
                 yield return null;
             }
-            Tone(voice, .78f);
+
+            Tone(roar, .83f);
+            for (float t = 0f; t < 1.15f; t += Time.deltaTime)
+            {
+                float jaw = Ease(t, .05f, .72f);
+                float pull = Ease(t, .55f, 1.15f);
+                robot.Perform(robotPosition, robotHeading, 0f, 79f, -52f + 12f * pull, 0f, 18f + 31f * jaw,
+                    Palm(robotPosition,.44f,.69f,.09f), Palm(robotPosition,-.48f,.66f,.09f), .55f);
+                Vector3 mouth = robot.Mouth;
+                Vector3 eye = Vector3.Lerp(lastEye, mouth + robot.MouthForward * .035f, pull);
+                Vector3 toward = mouth - robot.MouthForward * .20f - eye;
+                Quaternion framing = Quaternion.LookRotation(toward, Vector3.up) * Quaternion.Euler(0, 0, 164f);
+                SetView(eye, Quaternion.Slerp(lastRotation, framing, Ease(t, 0f, .40f)));
+                yield return null;
+            }
+
             score?.Stop();
             Text line = CreateBlackout();
             line.text = "Sorun değil.";
-            yield return new WaitForSeconds(1.45f);
-            line.text = "";
-            yield return new WaitForSeconds(.37f);
+            yield return new WaitForSeconds(1.25f);
             line.text = "Hadi yeniden başla";
-            yield return new WaitForSeconds(1.60f);
+            yield return new WaitForSeconds(1.1f);
+
+            line.text = "Yükleniyor…";
+            // Leave the blackout in place while the classroom state and camera reset.
+            yield return null;
             actor.SetStoryPosition(checkpoint.position, checkpoint.rotation);
-            ResetEncounter();
+            ResetState(keepBlackout: true, releaseFocus: false);
+            stage = Stage.Captured;
+            yield return new WaitForSeconds(.55f);
+            actor.SetStoryPosition(checkpoint.position, checkpoint.rotation);
+            actor.SetCrouch(false);
+            FinishCloseShot();
+            stage = Stage.Waiting;
+            ClearBlackout();
             objective.SetFinaleObjective("Derslikleri araştır.");
         }
 
         public void ResetEncounter()
         {
             StopAllCoroutines();
+            ResetState(keepBlackout: false);
+        }
+
+        private void ResetState(bool keepBlackout, bool releaseFocus = true)
+        {
             robot.gameObject.SetActive(false);
             robot.ResetStride();
+            CaptureVentRest();
             ventPanel.localRotation = ventRest;
             lockerHinge.localRotation = Quaternion.identity;
+            foreach (var door in roomDoors) door.ResetClassroomPose();
+            if (!keepBlackout) ClearBlackout();
+            ClearLockerOverlay();
+            stage = Stage.Waiting;
+            routeIndex = 0;
+            travelTime = lockerTime = decisionTime = effort = 0f;
+            lockerTest = pursuitTest = passedLocker = false;
+            effects?.Stop();
+            score?.Stop();
+            if (releaseFocus) FinishCloseShot();
+            UnlockInside();
+        }
+
+        private void OnDisable()
+        {
+            StopAllCoroutines();
+            ClearBlackout();
+            ClearLockerOverlay();
+            FinishCloseShot();
+            UnlockInside();
+        }
+
+        private void ClearBlackout()
+        {
             if (blackout != null) Destroy(blackout);
             blackout = null;
-            stage = Stage.Waiting;
-            lockerTest = pursuitTest = false;
-            score?.Stop();
-            cameraOwner?.ClearFinaleEyePose();
-            ReleasePose();
-            if (focus != null && focus.IsOwnedBy(this)) focus.End();
-            focus = null;
-            UnlockInside();
         }
 
         private void UnlockInside()
@@ -398,7 +724,10 @@ namespace TheLastBell.Cinematics
             hidden = false;
             lockerSettled = false;
             cameraOwner?.ClearFinaleEyePose();
+            cameraOwner?.SetCameraMode(previousMode);
+            SetCloseShotSkin(false);
             actor.SetLockerView(false);
+            actor.SetCrouch(false);
             actor.AllowMovement = true;
             capsule.enabled = priorCapsule;
             interactor.enabled = priorInteractor;
@@ -408,10 +737,70 @@ namespace TheLastBell.Cinematics
         private Vector3 Heading(int index) => Planar(crawlRoute[index + 1].position - crawlRoute[index].position).normalized;
         private static Vector3 Planar(Vector3 offset) => Vector3.ProjectOnPlane(offset, Vector3.up);
         private Vector3 Eye(float height) => actor.transform.position + Vector3.up * height;
+
+        private Vector3 StartingEye()
+        {
+            Vector3 nominal = Eye(actor.IsCrouching ? 1.10f : 1.59f);
+            return previousMode == CameraViewMode.FirstPerson && Camera.main != null
+                ? nominal + Vector3.ClampMagnitude(Camera.main.transform.position - nominal, .24f)
+                : nominal;
+        }
+
+        private void BeginCloseShot()
+        {
+            previousMode = cameraOwner != null ? cameraOwner.CurrentMode : CameraViewMode.FirstPerson;
+            cameraOwner?.SetCameraMode(CameraViewMode.FirstPerson);
+            actor.FreezeGazeForInspection = true;
+        }
+
+        private void FinishCloseShot()
+        {
+            ReleasePose();
+            if (focus == null || !focus.IsOwnedBy(this)) return;
+            SetCloseShotSkin(false);
+            cameraOwner?.ClearFinaleEyePose();
+            cameraOwner?.SetCameraMode(previousMode);
+            focus.End();
+            focus = null;
+        }
+
+        private void SetCloseShotSkin(bool suppressed)
+        {
+            if (playerSkin == null || skinSuppressed == suppressed) return;
+            skinSuppressed = suppressed;
+            for (int i = 0; i < playerSkin.Length; i++)
+            {
+                if (playerSkin[i] == null) continue;
+                if (suppressed) initialSkinFlags[i] = playerSkin[i].forceRenderingOff;
+                playerSkin[i].forceRenderingOff = suppressed || initialSkinFlags[i];
+            }
+        }
+
         private void Look(Vector3 eye, Vector3 target)
         {
             if ((target - eye).sqrMagnitude > .0001f)
-                cameraOwner?.SetFinaleEyePose(eye, Quaternion.LookRotation(target - eye, Vector3.up));
+                SetView(eye, Quaternion.LookRotation(target - eye, Vector3.up));
+        }
+
+        private void SetView(Vector3 eye, Quaternion orientation)
+        {
+            Vector3 origin = Eye(Mathf.Max(.21f, eye.y - actor.transform.position.y));
+            Vector3 offset = eye - origin;
+            if (offset.sqrMagnitude > .0004f)
+            {
+                Vector3 direction = offset.normalized;
+                float distance = offset.magnitude;
+                int count = Physics.SphereCastNonAlloc(origin, .065f, direction, viewHits, distance,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < count; i++)
+                {
+                    var hit = viewHits[i];
+                    if (!hit.transform.IsChildOf(actor.transform) && !hit.transform.IsChildOf(robot.transform))
+                        distance = Mathf.Min(distance, Mathf.Max(0f, hit.distance - .025f));
+                }
+                eye = origin + direction * distance;
+            }
+            cameraOwner?.SetFinaleEyePose(eye, orientation);
         }
         private void Tone(AudioClip clip, float gain)
         {
@@ -424,6 +813,9 @@ namespace TheLastBell.Cinematics
             var animator = animation != null ? animation.AnimatorComponent : null;
             if (animator == null || clip == null) return;
             animation.SetCinematicOverride(true);
+            posedAnimator = animator;
+            animationEvents = animator.fireEvents;
+            animator.fireEvents = false;
             graph = PlayableGraph.Create("Derslikler düşüş animasyonu");
             graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
             pose = AnimationClipPlayable.Create(graph, clip);
@@ -437,6 +829,7 @@ namespace TheLastBell.Cinematics
             if (!graph.IsValid()) return;
             pose.SetTime(pose.GetAnimationClip().length * Mathf.Clamp01(normalized) * .999f);
             graph.Evaluate(0f);
+            animation.ApplyCinematicCarryGrips();
         }
 
         private void RollHips(float amount)
@@ -452,6 +845,9 @@ namespace TheLastBell.Cinematics
         private void ReleasePose()
         {
             if (graph.IsValid()) graph.Destroy();
+            if (posedAnimator == null) return;
+            posedAnimator.fireEvents = animationEvents;
+            posedAnimator = null;
             animation?.SetCinematicOverride(false);
         }
 
@@ -468,11 +864,18 @@ namespace TheLastBell.Cinematics
             panel.transform.SetParent(canvas.transform, false);
             Stretch((RectTransform)panel.transform);
             panel.GetComponent<Image>().color = Color.black;
+            return AddCaption(panel.transform, string.Empty, 48);
+        }
+
+        private static Text AddCaption(Transform panel, string label, int fontSize)
+        {
             var text = new GameObject("Yazı", typeof(RectTransform), typeof(Text)).GetComponent<Text>();
-            text.transform.SetParent(panel.transform, false);
+            text.transform.SetParent(panel, false);
             Stretch(text.rectTransform);
             text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            text.fontSize = 48;
+            text.text = label;
+            text.raycastTarget = false;
+            text.fontSize = fontSize;
             text.color = new Color(.78f,.73f,.62f);
             text.alignment = TextAnchor.MiddleCenter;
             return text;

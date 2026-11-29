@@ -1825,6 +1825,25 @@ namespace TheLastBell.Editor
             int lockers = wing.GetComponentsInChildren<Transform>(true)
                 .Count(node => node.name == "Classroom_Student_Locker" || node.name == "Classroom_Hiding_Locker");
             if (lockers != 26) failures.Add("Expected exactly 26 student lockers.");
+            var maintenance = reception.GetComponentsInChildren<Transform>(true)
+                .FirstOrDefault(node => node.name == "Hattes_Maintenance_Archive");
+            if (maintenance != null)
+            {
+                float openingZ = maintenance.localPosition.z;
+                foreach (Transform rail in maintenance.parent)
+                {
+                    if (rail.name != "V121_Impact_Rail" || rail.localPosition.x > 0f) continue;
+                    float halfLength = rail.localScale.z * .5f;
+                    if (Mathf.Abs(openingZ - rail.localPosition.z) < halfLength + .82f)
+                        failures.Add("The wooden impact rail crosses the HATTES maintenance door frame.");
+                }
+                var torchContact = maintenance.GetComponentsInChildren<InteractionTarget>(true)
+                    .FirstOrDefault(target => target.name == "Recovered_Flashlight_Display");
+                if (torchContact == null || Mathf.Abs(torchContact.GuidedBend) > .001f)
+                    failures.Add("The cabinet flashlight must use a standing reach.");
+            }
+            else failures.Add("Missing HATTES maintenance room.");
+
             var route = reception.GetComponent<ClassroomRoute>();
             if (route == null || route.CardDefinition == null || route.CardDefinition.Model == null || route.CardDefinition.Icon == null)
                 failures.Add("Reception has no selectable keycard definition with a physical mesh and icon.");

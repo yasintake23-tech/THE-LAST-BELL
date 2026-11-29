@@ -599,6 +599,19 @@ namespace TheLastBell.Player
             else ApplyGrip(leftCalibration, new HandGripProfile { pose = AuthoredGrip.Relaxed }, 0f, AuthoredGrip.Relaxed);
         }
 
+        internal void ApplyCinematicCarryGrips()
+        {
+            // Keep the real attachments and digit contact while a cinematic owns the arm and body motion.
+            if (!isCinematicOverride || animator == null || !animator.isHuman) return;
+            if (flashlightEquipped && !leftHandHoldingFlashlight && rightCalibration != null)
+                ApplyGrip(rightCalibration, HandGripProfile.Flashlight, 1f, AuthoredGrip.Release);
+            if (leftCalibration == null) return;
+            if (IsHoldingFestek)
+                ApplyGrip(leftCalibration, HandGripProfile.Device, 1f, AuthoredGrip.Relaxed);
+            else if (leftHandHoldingFlashlight)
+                ApplyGrip(leftCalibration, HandGripProfile.Flashlight, 1f, AuthoredGrip.Relaxed);
+        }
+
         public void StepPhysicalArmContacts()
         {
             if (IsFullBodyOverrideActive || isIsolatedPreview) return;

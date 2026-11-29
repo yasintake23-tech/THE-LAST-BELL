@@ -336,6 +336,25 @@ namespace TheLastBell.Interaction
             FinishDoor(open);
         }
 
+        internal void RequestClassroomChaseOpening()
+        {
+            if (!classroomDoor || classroomRouteGate || isAnimating || isLocked || isOpen) return;
+            InitializePose();
+            targetOpen = true;
+            elapsed = 0f;
+            latchPlayed = swingStarted = lockedAttempt = false;
+            isAnimating = true;
+        }
+
+        internal void ResetClassroomPose()
+        {
+            if (!classroomDoor) return;
+            StopAllCoroutines();
+            if (stowingItem && interactionActor != null)
+                interactionActor.GetComponent<PlayerInventory>()?.CancelFocusedStorage();
+            SetOpenImmediate(false);
+        }
+
         public void Configure(Transform left, Transform right, Collider blocker)
         {
             doorLeafLeft = left;
