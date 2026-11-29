@@ -162,6 +162,11 @@ namespace TheLastBell.Interaction
                 return;
             }
 
+            if (dock != null && dock.OpensOnInsertion && !dock.Accepts(item))
+            {
+                interactor.ShowStatusMessage("Bu kilit HATTES yazılımını gerektiriyor.");
+                return;
+            }
             if (!BeginFocus(player, controller)) return;
             carrier = player;
             StartCoroutine(Insert(item, player));
@@ -370,6 +375,13 @@ namespace TheLastBell.Interaction
                 yield break;
             }
             Play(socketInsertClip, 0.85f);
+            if (dock != null && dock.OpensOnInsertion)
+            {
+                socketState = FestekSocketState.Activated;
+                dock.Connected(item);
+                yield return ReleaseAfterLock();
+                yield break;
+            }
             OpenRotationPanel();
         }
 

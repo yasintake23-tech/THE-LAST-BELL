@@ -224,9 +224,19 @@ namespace TheLastBell.Editor
             BuildDetail("Reception_Coffer_Slab", hall, new Vector3(0, 5.52f, 13.02f), new Vector3(28.3f, .31f, 26.2f), concrete, true);
             BuildDetail("Reception_Far_Wall", hall, new Vector3(0, 2.73f, 26.12f), new Vector3(28.3f, 5.48f, .22f), concrete, true);
             Transform administrationPortal = null;
+            Transform classroomPortal = null;
+            var nextRoute = hall.gameObject.AddComponent<ClassroomRoute>();
             foreach (int side in new[] { -1, 1 })
             {
-                if (side < 0) BuildDetail("Reception_Side_Wall", hall, new Vector3(side * 14.11f, 2.73f, 13.02f), new Vector3(.22f, 5.48f, 26.22f), concrete, true);
+                if (side < 0)
+                {
+                    BuildDetail("Classroom_Portal_South_Return",hall,new Vector3(-14.11f,2.73f,6.96f),
+                        new Vector3(.22f,5.48f,14.04f),concrete,true);
+                    BuildDetail("Classroom_Portal_North_Return",hall,new Vector3(-14.11f,2.73f,20.92f),
+                        new Vector3(.22f,5.48f,10.38f),concrete,true);
+                    BuildDetail("Classroom_Portal_Upper_Return",hall,new Vector3(-14.11f,4.58f,14.8f),
+                        new Vector3(.22f,1.79f,1.69f),concrete,true);
+                }
                 BuildDetail("Reception_Entry_Return", hall, new Vector3(side * 7.90f, 2.73f, .02f), new Vector3(12.56f, 5.48f, .24f), concrete, true);
                 for (int bay = 0; bay < 4; bay++)
                 {
@@ -245,10 +255,10 @@ namespace TheLastBell.Editor
                 MountWallProp(hall, "korean_public_payphone_01", new Vector3(side * 13.75f, .76f, 7.5f), side * -90f, .78f, 14f, steel);
                 Louver(hall, new Vector3(side * 13.97f, 3.87f, 21.3f), -side * 90f, 1.36f, .48f, dark, steel);
 
-                Transform portal = CreateGroup(side < 0 ? "West_Future_Clearance" : "East_Future_Clearance", hall).transform;
+                Transform portal = CreateGroup(side < 0 ? "West_Classroom_Portal" : "East_Future_Clearance", hall).transform;
                 portal.localPosition = new Vector3(side * 13.85f, 0, 14.8f);
                 portal.localRotation = Quaternion.Euler(0, side * 90f, 0);
-                if (side < 0) AddReceptionAccess(portal, mats, "BATI BLOĞU");
+                if (side < 0) classroomPortal = portal;
                 else administrationPortal = portal;
             }
             BuildDetail("Reception_Entry_Header", hall, new Vector3(0, 4.34f, 0), new Vector3(3.22f, 2.2f, .24f), concrete, true);
@@ -277,12 +287,19 @@ namespace TheLastBell.Editor
                 new Vector3(-.45f, 1.12f, -.66f), Quaternion.Euler(0, 180, 0), Vector3.one * .76f, true);
             ApplyCabMaterials(console, mats);
             DressFacilityV11(root, cabin, hall, desk);
-            BuildAdministration(hall, administrationPortal, desk, mats, lit, objective);
+            var service = BuildAdministration(hall, administrationPortal, desk, mats, lit, objective, nextRoute);
+            var wing = BuildClassrooms(classroomPortal, mats, lit, objective);
+            Transform reader = MakeCardReader(desk, mats, nextRoute);
+            var click = CreateAudioEmitter(reader, "Electric_Keycard_Reader_Click", Vector3.zero, .75f, 10f, "Interactions");
+            click.clip = FinaleAudio("Finale/Cab_Door_Unlock");
+            if (click.clip == null) click.clip = FinaleAudio("Finale/Cab_Lock_Bolt");
+            nextRoute.Configure(administrationPortal, service.entry, service.hinge, service.audio, wing.lamp.transform,
+                wing.lamp, wing.door, click, wing.chase, objective);
             AddProp(hall, "portable_welding_cart", new Vector3(-11.63f, 0, 21.12f), 20f, 1.38f, true);
             AddProp(hall, "industrial_storage_cart", new Vector3(11.09f, 0, 22.47f), 110f, 1.11f, true);
             AddProp(hall, "metal_tool_chest", new Vector3(10.08f, 0, 24.29f), 0, 1.34f, true);
             FacilitySign(desk, new Vector3(0, .59f, -.99f), 0, "HARPUT / KARŞILAMA", .082f, dark);
-            FacilitySign(hall, new Vector3(-4.39f, 3.33f, .157f), 180, "MERKEZ KARŞILAMA\nİdare   •   Batı Bloku   •   Merkez Blok", .085f, dark);
+            FacilitySign(hall, new Vector3(-4.39f, 3.33f, .157f), 180, "MERKEZ KARŞILAMA\nİdare   •   Derslikler   •   Merkez Blok", .085f, dark);
             FacilitySign(hall, new Vector3(4.70f, 1.70f, .158f), 180, "ZİYARETÇİ TALİMATLARI\nKayıt için karşılama bankosuna başvurun.\nGüvenlik kapıları yetki gerektirir.", .052f, dark);
             for (int row = 0; row < 4; row++)
                 BuildDetail("Reception_Walkway_Marking", hall, new Vector3(-5.4f, .003f, 5.1f + row * 3.4f), new Vector3(.060f, .007f, 1.97f), guide);

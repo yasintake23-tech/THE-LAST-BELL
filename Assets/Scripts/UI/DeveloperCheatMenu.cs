@@ -213,7 +213,7 @@ namespace TheLastBell.UI
             if (stage < 5) return;
             objectives.AdvanceTo(ChapterObjectiveState.ChapterMilestoneComplete, null);
             finale.PrepareElevatorForDeveloper(true);
-            Recover(stage == 8 || stage == 10 || stage == 12);
+            Recover(stage == 8 || stage == 10 || stage >= 12);
             if (stage >= 7)
             {
                 festek?.SetTestClearance(1);
@@ -229,6 +229,14 @@ namespace TheLastBell.UI
                 RefreshTerminals(false);
             }
             if (stage == 12) ChangeSoftware(false);
+            if (stage >= 13)
+            {
+                var route = FindFirstObjectByType<ClassroomRoute>();
+                route?.PrepareForDeveloper(stage);
+            }
+            if (stage == 17)
+                FindFirstObjectByType<ClassroomChase>()?.OfferLockerTest();
+
         }
 
         private void Recover(bool equip)

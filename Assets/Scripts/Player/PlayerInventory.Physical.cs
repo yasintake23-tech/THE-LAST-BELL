@@ -32,6 +32,16 @@ namespace TheLastBell.Player
         public PhysicalItem EquippedItem { get; private set; }
         public bool IsEquipped(IInventoryPhysicalItem item) => EquippedItem != null && ReferenceEquals(EquippedItem.Instance, item);
         public bool IsTransferring => transferring;
+        public bool HasAvailableHattesDevice
+        {
+            get
+            {
+                foreach (var entry in physicalItems)
+                    if (entry.Instance is FestekItem device && device.HasHattesSoftware &&
+                        device.CurrentState != FestekItemState.SeatedInSocket) return true;
+                return false;
+            }
+        }
         public event Action PhysicalItemsChanged;
         public event Action<InventoryItemDefinition> PhysicalItemStored;
 

@@ -1,0 +1,373 @@
+using System;
+using System.Collections.Generic;
+using TheLastBell.Cinematics;
+using TheLastBell.Gameplay;
+using TheLastBell.Interaction;
+using UnityEditor;
+using UnityEngine;
+
+namespace TheLastBell.Editor
+{
+    public static partial class Chapter1EnvironmentBuilder
+    {
+        private const float MaintenanceDoorZ = 11.40f;
+        private const float ClassroomHallHalfWidth = 2.62f;
+        private const float ClassroomBay = 7.40f;
+        private const float ClassroomHallLength = 54.10f;
+        private const int AmbushBay = 5;
+
+        private static (Transform entry, Transform hinge, AudioSource audio) BuildMaintenanceRoom(Transform administration,
+            Dictionary<string, Material> mats, Material tube, ClassroomRoute route)
+        {
+            var room = MakeMarker(administration, "Hattes_Maintenance_Archive", new Vector3(-2.28f,0,MaintenanceDoorZ), -90f);
+            Material wall = mats["Concrete"], steel = mats["PanelSteel"], trim = mats["RustedMetal"], dark = mats["PanelDark"];
+            BuildDetail("Maintenance_Floor",room,new Vector3(0,-.11f,4.16f),new Vector3(7.3f,.22f,8.42f),mats["FloorTiles"],true);
+            BuildDetail("Maintenance_Roof",room,new Vector3(0,3.81f,4.16f),new Vector3(7.55f,.25f,8.45f),wall,true);
+            BuildDetail("Maintenance_Back",room,new Vector3(0,1.85f,8.32f),new Vector3(7.55f,3.72f,.25f),wall,true);
+            foreach (int side in new[] {-1,1})
+            {
+                BuildDetail("Maintenance_Side",room,new Vector3(side*3.66f,1.85f,4.18f),new Vector3(.25f,3.72f,8.45f),wall,true);
+                // Match the corridor wall at the side of the opening.
+                BuildDetail("Maintenance_Front_Return",room,new Vector3(side*2.24f,1.85f,.068f),new Vector3(2.95f,3.72f,.25f),wall,true);
+                BuildDetail("Maintenance_Frame_Jamb",room,new Vector3(side*.755f,1.18f,.019f),new Vector3(.144f,2.36f,.31f),trim,true);
+                for (int bay = 0; bay < 6; bay++)
+                {
+                    var cabinet = MakeMarker(room, "HATTES_Cabinet_" + side + "_" + bay,
+                        new Vector3(side*2.89f,0,1.08f+1.15f*bay), side*90f);
+                    int reward = side == -1 && bay == 2 ? 1 : side == 1 && bay == 4 ? 2 : 0;
+                    BuildHattesArchiveCabinet(cabinet,mats,route,reward);
+                }
+            }
+            BuildDetail("Maintenance_Transom",room,new Vector3(0,3.001f,.04f),new Vector3(1.53f,1.43f,.25f),wall,true);
+            var door = MakeMarker(room,"Maintenance_Door_Hinge",new Vector3(.665f,0,-.026f));
+            BuildDetail("Armored_Maintenance_Leaf",door,new Vector3(-.665f,1.143f,0),new Vector3(1.32f,2.286f,.14f),steel,true);
+            foreach (float y in new[] {.48f,1.77f})
+                BuildDetail("Maintenance_Leaf_Stiffener",door,new Vector3(-.66f,y,-.078f),new Vector3(1.25f,.091f,.055f),trim);
+            SetMoving(door);
+
+            BuildDetail("Monitor_Bench_Deck",room,new Vector3(0,1.02f,7.78f),new Vector3(4.15f,.16f,.91f),steel,true);
+            BuildDetail("Monitor_Top_Shelf",room,new Vector3(0,1.85f,8.02f),new Vector3(4.12f,.095f,.67f),steel,true);
+            foreach (float x in new[]{-1.91f,0,1.91f})
+            {
+                BuildDetail("Monitor_Bench_Strut",room,new Vector3(x,.50f,7.96f),new Vector3(.13f,1.02f,.58f),trim,true);
+                BuildDetail("Monitor_Shelf_Stiffener",room,new Vector3(x,1.51f,8.03f),new Vector3(.071f,.70f,.21f),trim);
+            }
+            for (int row = 0; row < 2; row++)
+            for (int column = 0; column < 4; column++)
+            {
+                var monitor = InstantiateFbx("Assets/Environment/Original/Terminal/Security_Console.fbx", "Inactive_Stacked_Monitor",
+                    room,new Vector3(-1.51f + column*.99f,row==0?1.10f:1.90f,row==0?7.66f:7.87f),
+                    Quaternion.Euler(0f,180f,0f),Vector3.one*.74f,true);
+                ApplyCabMaterials(monitor,mats);
+            }
+            AddPractical(room,new Vector3(-.95f,3.61f,3.0f),tube,dark,true);
+            AddPractical(room,new Vector3(1.12f,3.61f,6.1f),tube,dark,true);
+            FacilitySign(room,new Vector3(0,2.55f,-.133f),0,"HATTES / BAKIM",.090f,dark);
+            var audio = CreateAudioEmitter(room,"Maintenance_Door_Track",new Vector3(0,1.15f,0),.83f,10f,"Interactions");
+            audio.clip = FinaleAudio("SFX_Door_HeavyHingeOpen");
+            return (MakeMarker(room,"Maintenance_Reveal_Focus",new Vector3(0,1.28f,0)), door, audio);
+        }
+
+        private static void BuildHattesArchiveCabinet(Transform cabinet, Dictionary<string, Material> mats, ClassroomRoute route, int reward)
+        {
+            Material steel=mats["PanelSteel"], structure=mats["RustedMetal"], dark=mats["PanelDark"], rubber=mats["CarTrim"];
+            BuildDetail("Cabinet_Armor_Back",cabinet,new Vector3(0,1.11f,.62f),new Vector3(1.02f,2.22f,.10f),steel,true);
+            BuildDetail("Cabinet_Anchored_Plinth",cabinet,new Vector3(0,.09f,.33f),new Vector3(1.04f,.18f,.71f),structure,true);
+            BuildDetail("Cabinet_Armor_Top",cabinet,new Vector3(0,2.16f,.32f),new Vector3(1.04f,.15f,.71f),steel,true);
+            foreach (int side in new[]{-1,1})
+            {
+                BuildDetail("Cabinet_Armor_Side",cabinet,new Vector3(side*.47f,1.11f,.33f),new Vector3(.092f,2.24f,.69f),steel,true);
+                BuildDetail("Cabinet_Return_Lip",cabinet,new Vector3(side*.429f,1.11f,.047f),new Vector3(.041f,2.10f,.079f),structure);
+            }
+            foreach (float y in new[]{.64f,1.32f,1.79f})
+                BuildDetail("Cabinet_Load_Shelf",cabinet,new Vector3(0,y,.34f),new Vector3(.85f,.062f,.55f),structure,true);
+            var leaf = MakeMarker(cabinet,"Captive_Cabinet_Hinge",new Vector3(-.455f,0,-.024f));
+            BuildDetail("Cabinet_Reinforced_Leaf",leaf,new Vector3(.455f,1.13f,0),new Vector3(.91f,2.03f,.09f),dark,true);
+            foreach (float y in new[]{.31f,1.95f})
+            {
+                Pipe(leaf,"Cabinet_Hinge_Pin",new Vector3(-.012f,y-.083f,-.05f),new Vector3(-.012f,y+.083f,-.05f),.037f,structure);
+                BuildDetail("Cabinet_Horizontal_Rib",leaf,new Vector3(.453f,y,-.065f),new Vector3(.88f,.084f,.054f),steel);
+            }
+            BuildDetail("Cabinet_Bolt_Channel",leaf,new Vector3(.821f,1.11f,.057f),new Vector3(.069f,1.98f,.076f),steel);
+            var dock = BuildAccessDock(mats,leaf,"HATTES_Cabinet_Socket",new Vector3(.577f,1.13f,-.115f),.48f,
+                "Feştek’i HATTES kilidine tak.");
+            dock.ConfigureHattesLatch();
+            dock.transform.localRotation=Quaternion.Euler(0,180,0);
+            var stand = leaf.Find("HATTES_Cabinet_Socket_Stand");
+            stand.SetParent(cabinet,false);
+            stand.localPosition=new Vector3(.14f,.005f,-.61f);
+            SetMoving(leaf);
+
+            GameObject sample = null;
+            if (reward != 0)
+            {
+                var item = MakeMarker(cabinet,reward == 1 ? "Recovered_Flashlight_Display" : "Electric_Keycard_Display",new Vector3(0,1.353f,.205f));
+                if (reward == 1)
+                {
+                    Pipe(item,"Torch_Grip",new Vector3(-.087f,.025f,0),new Vector3(.09f,.025f,0),.024f,rubber);
+                    Pipe(item,"Torch_Lens_Rim",new Vector3(.074f,.034f,0),new Vector3(.12f,.034f,0),.035f,steel);
+                }
+                else BuildKeycardModel(item,mats);
+                var trigger = item.gameObject.AddComponent<BoxCollider>();
+                trigger.size = new Vector3(.25f,.18f,.16f);
+                trigger.isTrigger = true;
+                var target = SetRouteContact(item,item,MakeMarker(cabinet,"Reward_Stand",new Vector3(0,.01f,-.34f)),false);
+                var pickup = item.gameObject.AddComponent<ClassroomRoutePickup>();
+                pickup.Configure(route,target,reward == 1 ? ClassroomRoutePickup.ItemKind.Flashlight : ClassroomRoutePickup.ItemKind.Keycard,item);
+                sample = item.gameObject;
+            }
+            var audio = CreateAudioEmitter(cabinet,"Cabinet_Bolt_Audio",new Vector3(.37f,1.17f,-.08f),.75f,5.5f,"Interactions");
+            audio.clip = FinaleAudio("Finale/Cab_Lock_Bolt");
+            cabinet.gameObject.AddComponent<HattesCabinet>().Configure(dock,leaf,audio,sample);
+        }
+
+        private static Transform MakeCardReader(Transform desk, Dictionary<string, Material> mats, ClassroomRoute route)
+        {
+            var reader = MakeMarker(desk,"Reception_Electric_Card_Reader",new Vector3(.72f,1.13f,-.89f));
+            BuildDetail("Card_Reader_Foot",reader,new Vector3(0,.021f,.053f),new Vector3(.17f,.041f,.17f),mats["RustedMetal"]);
+            BuildDetail("Card_Reader_Housing",reader,new Vector3(0,.06f,.063f),new Vector3(.139f,.052f,.144f),mats["PanelSteel"]);
+            BuildDetail("Card_Reader_Throat",reader,new Vector3(0,.062f,-.011f),new Vector3(.095f,.013f,.025f),mats["PanelDark"]);
+            BuildDetail("Card_Reader_Standby_Diode",reader,new Vector3(.054f,.092f,.049f),new Vector3(.008f,.009f,.022f),mats["PanelCopper"]);
+            var mouth = MakeMarker(reader,"Electric_Card_Insertion",new Vector3(0,.062f,-.018f));
+            var stand = MakeMarker(desk,"Electric_Reader_Stand",new Vector3(.68f,.006f,-1.455f));
+            var sample = MakeMarker(reader,"Electric_Keycard_Template",Vector3.zero);
+            BuildKeycardModel(sample,mats);
+            sample.gameObject.SetActive(false);
+            var hit = reader.gameObject.AddComponent<BoxCollider>();
+            hit.center=new Vector3(0,.10f,.025f); hit.size=new Vector3(.28f,.24f,.23f); hit.isTrigger=true;
+            reader.gameObject.AddComponent<ClassroomRoutePickup>().Configure(route,SetRouteContact(reader,mouth,stand),ClassroomRoutePickup.ItemKind.Reader,reader,sample);
+            return reader;
+        }
+
+        private static void BuildKeycardModel(Transform frame, Dictionary<string, Material> mats)
+        {
+            BuildDetail("Electric_Card_Laminate",frame,new Vector3(0,.008f,-.018f),new Vector3(.084f,.004f,.053f),mats["PanelCopper"]);
+            BuildDetail("Electric_Card_Contact_Stripe",frame,new Vector3(-.006f,.011f,-.027f),new Vector3(.050f,.002f,.011f),mats["PanelDark"]);
+            SetMoving(frame);
+        }
+
+        private static InteractionTarget SetRouteContact(Transform owner, Transform hand, Transform stand, bool reader = true)
+        {
+            var target = owner.gameObject.AddComponent<InteractionTarget>();
+            target.Configure(hand,PreferredInteractionHand.Left,"",1.11f,.56f,1);
+            target.ConfigurePhysicalContact(1.65f,.52f,reader ? HandGripProfile.Paper : HandGripProfile.Handle);
+            target.ConfigureApproach(stand,null);
+            return target;
+        }
+
+        private static (DoorInteractable door, Light lamp, ClassroomChase chase) BuildClassrooms(Transform vestibule,
+            Dictionary<string, Material> mats, Material lit, ChapterObjectiveManager objective)
+        {
+            Material concrete=mats["Concrete"], dark=mats["PanelDark"], floor=mats["FloorTiles"], paint=mats["PaintedWood"];
+            var entrance = CreateClassroomDoor("Derslikler",0,0,paint,mats,vestibule);
+            entrance.transform.localRotation=Quaternion.identity;
+            entrance.RequireClassroomCard();
+            BuildWallPair(vestibule,5.48f,3.72f,1.48f,mats);
+            FacilitySign(vestibule,new Vector3(0,2.67f,-.295f),0,"DERSLİKLER",.105f,dark);
+            var lamp = CreateFinaleLight(vestibule,"Derslikler_Access_Light",new Vector3(.84f,2.62f,-.58f),new Color(.55f,1f,.72f),2.1f,6.2f);
+            lamp.enabled = false;
+            BuildDetail("Derslikler_Marked_Access_Fitting",vestibule,new Vector3(.84f,2.63f,-.27f),new Vector3(.20f,.115f,.17f),mats["PanelSteel"]);
+            BuildDetail("Classroom_Hall_Floor",vestibule,new Vector3(0,-.11f,26.92f),new Vector3(5.46f,.22f,54.4f),floor,true);
+            BuildDetail("Classroom_Hall_Roof",vestibule,new Vector3(0,3.83f,27f),new Vector3(5.51f,.24f,54.31f),concrete,true);
+            BuildDetail("Classroom_Hall_Seal",vestibule,new Vector3(0,1.86f,ClassroomHallLength),new Vector3(5.50f,3.72f,.22f),concrete,true);
+
+            Transform ambush = null;
+            DoorInteractable ambushDoor = null;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                for(int bay = 0; bay < 7; bay++)
+                {
+                    float z = 4.90f + bay * ClassroomBay;
+                    if (side < 0 && bay == 6)
+                    {
+                        BuildDetail("Classroom_Hall_End_Solid_Bay",vestibule,new Vector3(side*ClassroomHallHalfWidth,1.86f,z),
+                            new Vector3(.22f,3.72f,ClassroomBay+.025f),concrete,true);
+                        continue;
+                    }
+                    int number = bay == 6 ? 13 : bay * 2 + (side < 0 ? 1 : 2);
+                    var classroom = MakeMarker(vestibule,$"Classroom_Room_{number:00}",new Vector3(side*ClassroomHallHalfWidth,0,z), side*90f);
+                    var door = BuildClassroomRoom(classroom,mats,lit,number,side == 1 && bay == AmbushBay);
+                    if (side == 1 && bay == AmbushBay) { ambush = classroom; ambushDoor = door; }
+                }
+                BuildDetail("Classroom_Hall_Beginning_Return",vestibule,new Vector3(side*ClassroomHallHalfWidth,1.86f,.60f),
+                    new Vector3(.22f,3.72f,1.24f),concrete,true);
+                BuildDetail("Classroom_Hall_End_Return",vestibule,new Vector3(side*ClassroomHallHalfWidth,1.86f,53.55f),
+                    new Vector3(.22f,3.72f,1.20f),concrete,true);
+                Pipe(vestibule,"School_Wall_Surface_Conduit",new Vector3(side*2.46f,3.53f,.28f),new Vector3(side*2.46f,3.53f,53.99f),.061f,mats["RustedMetal"]);
+            }
+            for (int j=0;j<8;j++) AddPractical(vestibule,new Vector3((j%2==0?-.78f:.78f),3.64f,2.2f+6.88f*j),lit,dark,j!=6);
+
+            for (int i=0;i<6;i++)
+            {
+                StudentLocker(vestibule,mats,-1,1.74f+.43f*i);
+                StudentLocker(vestibule,mats,-1,13.61f+.43f*i);
+                StudentLocker(vestibule,mats,1,29.04f+.43f*i);
+            }
+            var hiding = StudentLocker(vestibule,mats,-1,35.76f,true);
+            foreach (var spot in new (int side,float z)[]{(1,8.2f),(-1,17.7f),(1,22.65f),(-1,24.18f),(1,37.08f),(-1,45.40f),(-1,48.85f)})
+                StudentLocker(vestibule,mats,spot.side,spot.z);
+            var chase = BuildClassroomChase(vestibule,ambush,ambushDoor,hiding,mats,lit,objective);
+            return (entrance,lamp,chase);
+        }
+
+        private static DoorInteractable BuildClassroomRoom(Transform room, Dictionary<string, Material> mats, Material tube, int number,
+            bool unusual)
+        {
+            Material shell=mats["Plaster"], wall=mats["Concrete"], dark=mats["PanelDark"];
+            var door = CreateClassroomDoor($"Derslik{number:00}",0,0,mats["PaintedWood"],mats,room);
+            door.transform.localRotation = Quaternion.identity;
+            BuildWallPair(room,ClassroomBay+.025f,3.72f,1.48f,mats);
+            BuildDetail("Classroom_Tile_Slab",room,new Vector3(0,-.11f,3.56f),new Vector3(7.42f,.22f,7.32f),mats["FloorTiles"],true);
+            if (unusual)
+            {
+                foreach (int side in new[]{-1,1})
+                    BuildDetail("Ambush_Hatch_Ceiling_Return",room,new Vector3(side*2.404f,3.83f,4.27f),
+                        new Vector3(2.661f,.24f,2.35f),wall,true);
+                BuildDetail("Ambush_Ceiling_Doorway_Section",room,new Vector3(0,3.83f,1.505f),
+                    new Vector3(7.46f,.24f,3.2f),wall,true);
+                BuildDetail("Ambush_Ceiling_Back_Section",room,new Vector3(0,3.83f,6.335f),
+                    new Vector3(7.46f,.24f,1.78f),wall,true);
+            }
+            else BuildDetail("Classroom_Ceiling_Slab",room,new Vector3(0,3.83f,3.56f),new Vector3(7.46f,.24f,7.35f),wall,true);
+            BuildDetail("Classroom_Teaching_Wall",room,new Vector3(0,1.86f,7.15f),new Vector3(7.46f,3.72f,.24f),shell,true);
+            foreach(int side in new[]{-1,1})
+                BuildDetail("Classroom_Depth_Wall",room,new Vector3(side*3.66f,1.86f,3.56f),new Vector3(.15f,3.72f,7.27f),shell,true);
+            FacilitySign(room,new Vector3(0,2.70f,-.170f),0,$"DERSLİK {number:00}",.061f,dark);
+            BuildDetail("Classroom_Chalkboard_Frame",room,new Vector3(-.39f,1.99f,7.01f),new Vector3(2.66f,1.14f,.09f),mats["DarkWood"]);
+            BuildDetail("Classroom_Chalkboard",room,new Vector3(-.39f,1.99f,6.953f),new Vector3(2.50f,1.02f,.04f),dark);
+            foreach(int side in new[]{-1,1})
+            for(int j=0;j<4;j++)
+            {
+                float x = side * (1.91f + (j%2)*.31f);
+                float z = 1.56f+j*1.23f;
+                ExistingProp(room,"SchoolDesk_01","Classroom_Student_Desk",new Vector3(x,0,z),0,1.06f,true);
+                ExistingProp(room,"SchoolChair_01","Classroom_Student_Chair",new Vector3(x,.003f,z-.50f),0,.86f,true);
+            }
+            ExistingProp(room,"WoodenTable_01","Classroom_Teacher_Desk",new Vector3(2.11f,0,6.21f),180,1.44f,true);
+            AddPractical(room,new Vector3(-1.75f,3.59f,3.52f),tube,dark,!unusual);
+            AddPractical(room,new Vector3(1.73f,3.59f,4.46f),tube,dark,true);
+            return door;
+        }
+
+        private static void BuildWallPair(Transform frame,float span,float height,float opening,Dictionary<string,Material> mats)
+        {
+            foreach (int side in new[]{-1,1})
+                BuildDetail("Classroom_Framed_Wall_Return",frame,new Vector3(side*(span+opening)*.25f,height*.50f,.022f),
+                    new Vector3((span-opening)*.50f,height,.25f),mats["Concrete"],true);
+            BuildDetail("Classroom_Joined_Lintel",frame,new Vector3(0,(height+2.22f)*.5f,.022f),
+                new Vector3(opening,height-2.22f,.25f),mats["Concrete"],true);
+        }
+
+        private static (Transform inside, Transform hinge, Transform outside) StudentLocker(Transform corridor,
+            Dictionary<string,Material> mats,int side,float z,bool hiding=false)
+        {
+            var shell = MakeMarker(corridor,hiding ? "Classroom_Hiding_Locker" : "Classroom_Student_Locker",
+                new Vector3(side*2.02f,0,z),side*90f);
+            float width = hiding ? .75f : .405f;
+            float depth = hiding ? .57f : .44f;
+            Material steel=mats["PanelSteel"], edge=mats["RustedMetal"], dark=mats["PanelDark"];
+            BuildDetail("Locker_Sheet_Back",shell,new Vector3(0,.99f,depth),new Vector3(width,1.98f,.051f),edge,true);
+            BuildDetail("Locker_Top",shell,new Vector3(0,1.978f,depth*.5f),new Vector3(width,.044f,depth),steel,true);
+            BuildDetail("Locker_Recessed_Base",shell,new Vector3(0,.075f,depth*.5f),new Vector3(width,.15f,depth),steel,true);
+            foreach(int sign in new[]{-1,1})
+                BuildDetail("Locker_Standing_Side",shell,new Vector3(sign*width*.482f,.99f,depth*.5f),new Vector3(.037f,1.98f,depth),steel,true);
+            var hinge = MakeMarker(shell,"Locker_Swing_Pivot",new Vector3(width*.48f,0,-.025f));
+            float cx=-width*.48f;
+            BuildDetail("Locker_Door_Upper",hinge,new Vector3(cx,1.771f,0),new Vector3(width*.93f,.410f,.044f),steel,true);
+            BuildDetail("Locker_Door_Lower",hinge,new Vector3(cx,.502f,0),new Vector3(width*.93f,.99f,.044f),steel,true);
+            foreach(int sign in new[]{-1,1})
+                BuildDetail("Locker_Door_Stile",hinge,new Vector3(cx+sign*width*.395f,1.286f,0),new Vector3(width*.13f,.60f,.044f),steel,true);
+            for(int l=0;l<8;l++)
+                BuildDetail("Locker_Louvre",hinge,new Vector3(cx,1.035f+l*.072f,0),new Vector3(width*.674f,.032f,.062f),hiding ? dark : steel,true);
+            BuildDetail("Locker_Latch",hinge,new Vector3(cx-width*.36f,.90f,-.035f),new Vector3(.07f,.16f,.057f),edge);
+            if (!hiding) return default;
+            SetMoving(hinge);
+            FacilitySign(shell,new Vector3(0,2.15f,-.085f),0,"SAKLAN",.078f,dark);
+            CreateFinaleLight(shell,"Locker_Guidance_Amber",new Vector3(0,2.01f,-.28f),new Color(.98f,.55f,.20f),.88f,3.3f);
+            var inside=MakeMarker(shell,"Locker_Look_Anchor",new Vector3(0,.147f,.38f),180);
+            var outside=MakeMarker(shell,"Locker_Entry_Anchor",new Vector3(0,.012f,-.77f),180);
+            return (inside,hinge,outside);
+        }
+
+        private static ClassroomChase BuildClassroomChase(Transform corridor, Transform room, DoorInteractable door,
+            (Transform inside, Transform hinge, Transform outside) hiding, Dictionary<string,Material> mats, Material lit, ChapterObjectiveManager objectives)
+        {
+            var grilleBasis=MakeMarker(room,"Ambush_Ceiling_Duct",new Vector3(0,3.61f,4.32f));
+            foreach (int side in new[]{-1,1})
+            {
+                BuildDetail("Ambush_Grate_Rim_Long",grilleBasis,new Vector3(side*1.065f,.08f,-.05f),new Vector3(.15f,.15f,2.47f),mats["PanelDark"]);
+                BuildDetail("Ambush_Grate_Rim_Short",grilleBasis,new Vector3(0,.08f,side*1.16f-.05f),new Vector3(2.11f,.15f,.14f),mats["PanelDark"]);
+                BuildDetail("Ambush_Duct_Inside_Wall",grilleBasis,new Vector3(side*1.08f,.92f,-.05f),new Vector3(.16f,1.8f,2.47f),mats["PanelDark"]);
+                BuildDetail("Ambush_Duct_Inside_End",grilleBasis,new Vector3(0,.92f,side*1.18f-.05f),new Vector3(2.11f,1.8f,.14f),mats["PanelDark"]);
+            }
+            BuildDetail("Ambush_Duct_Occluding_Top",grilleBasis,new Vector3(0,2.1f,-.05f),new Vector3(2.3f,.20f,2.43f),mats["PanelDark"]);
+            var grille=MakeMarker(grilleBasis,"Ambush_Vent_Grille_Hinge",new Vector3(0,-.057f,-1.14f));
+            for(int slat=0;slat<14;slat++)
+                BuildDetail("Ambush_Grate_Slat",grille,new Vector3(0,0,.157f*slat),new Vector3(2.05f,.058f,.081f),mats["RustedMetal"]);
+            SetMoving(grille);
+            var controller=MakeMarker(corridor,"Classroom_Chase_Director",Vector3.zero);
+            var actor=MakeMarker(controller,"Tifas_Crawl_Mechanical_Base",Vector3.zero);
+            var prefab=AssetDatabase.LoadAssetAtPath<GameObject>(MascotAssets + "Tifas_Mascot.fbx");
+            var model=(GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            model.transform.SetParent(actor,false);
+            var render=model.GetComponentInChildren<SkinnedMeshRenderer>();
+            render.sharedMaterial=CreateCustomPbrMat("Mascot_Original_Casing",MascotAssets+"Mascot_Albedo.png",MascotAssets+"Mascot_MetallicSmoothness.png",null,Color.white,.29f);
+            render.sharedMaterial.SetFloat("_GlossMapScale",.95f);
+            render.quality=SkinQuality.Bone4;
+            render.updateWhenOffscreen=false;
+            Bounds cullBounds = render.localBounds;
+            cullBounds.Expand(cullBounds.size.y * .7f);
+            render.localBounds = cullBounds;
+            model.transform.localScale*=2.15f/Mathf.Max(.01f,render.bounds.size.y);
+            var motor=CreateAudioEmitter(actor,"Tifas_Crawl_Plant_and_Metal",Vector3.zero,.75f,13f,"Interactions");
+            var robot=actor.gameObject.AddComponent<TifasCrawl>();
+            var fa=new Transform[15]; var fb=new Transform[15];
+            for(int i=0;i<15;i++) { fa[i]=FindDeep(model.transform,$"bone_{10+i}"); fb[i]=FindDeep(model.transform,$"bone_{29+i}"); }
+            robot.Configure(model.transform,FindDeep(model.transform,"MascotHead"),FindDeep(model.transform,"MascotJaw"),
+                FindDeep(model.transform,"UpperA"),FindDeep(model.transform,"ElbowA"),FindDeep(model.transform,"WristA"),
+                FindDeep(model.transform,"UpperB"),FindDeep(model.transform,"ElbowB"),FindDeep(model.transform,"WristB"),
+                fa,fb,new Vector3(-.1758f,-.5000f,-.1649f),new Vector3(.1758f,-.2032f,.1496f),
+                motor,FinaleAudio("Finale/Cab_Lock_Bolt"));
+            if (!robot.IsConfigured) throw new InvalidOperationException("Tıfas crawl arm, head or hand rig is missing.");
+            actor.gameObject.SetActive(false);
+
+            float bay = 4.90f + ClassroomBay*AmbushBay;
+            var track=new[]
+            {
+                MakeMarker(room,"Chase_Track_Landing",new Vector3(0,.006f,4.18f)),
+                MakeMarker(room,"Chase_Track_PreBrace",new Vector3(0,.006f,1.10f)),
+                MakeMarker(corridor,"Chase_Track_Doorway",new Vector3(2.42f,.006f,bay)),
+                MakeMarker(corridor,"Chase_Track_Clear_Jamb",new Vector3(1.38f,.006f,bay-.22f)),
+                MakeMarker(corridor,"Chase_Track_Corridor_Turn",new Vector3(.56f,.006f,bay-2.14f)),
+                MakeMarker(corridor,"Chase_Track_Pass_Locker",new Vector3(.50f,.006f,29.4f))
+            };
+            var brace=MakeMarker(room,"Tifas_Physical_Jamb_Contact",new Vector3(.585f,.62f,.035f));
+            var alert=MakeMarker(room,"Ambush_Floor_Trigger",new Vector3(0,0,1.60f));
+            var checkpoint=MakeMarker(corridor,"Classrooms_Retry_Checkpoint",new Vector3(0,.018f,1.51f));
+            var music=CreateAudioEmitter(controller,"Classrooms_Chase_Score",Vector3.zero,.80f,5f,"Music");
+            music.spatialBlend=0;
+            music.clip=FinaleAudio("Finale/Shaft_Orchestral_Tension");
+            music.volume=.57f;
+            music.loop=true;
+            var result=controller.gameObject.AddComponent<ClassroomChase>();
+            var scream=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Chapter2/Tifas_Chase_Stinger.wav");
+            result.Configure(robot,alert,grille,brace,hiding.inside,hiding.hinge,hiding.outside,checkpoint,track,door,
+                HumanoidMotion("Fall_Forward_V2"),HumanoidMotion("Get_Up_V2"),motor,music,
+                FinaleAudio("Finale/Cab_Motor_Fault"),scream,FinaleAudio("Finale/Collapse_Impact"),objectives);
+            return result;
+        }
+
+        private static Transform MakeMarker(Transform parent,string name,Vector3 position,float yaw=0f)
+        {
+            var marker=CreateGroup(name,parent).transform;
+            marker.SetLocalPositionAndRotation(position,Quaternion.Euler(0,yaw,0));
+            return marker;
+        }
+
+        private static void SetMoving(Transform group)
+        {
+            foreach (var local in group.GetComponentsInChildren<Transform>(true))
+                GameObjectUtility.SetStaticEditorFlags(local.gameObject,0);
+        }
+    }
+}

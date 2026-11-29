@@ -61,6 +61,8 @@ namespace TheLastBell.Interaction
 
         public InteractionTarget DoorInteractionTarget => interactionTarget;
         public bool IsOpen => isOpen;
+        [SerializeField] private bool classroomRouteGate;
+        public void RequireClassroomCard() => classroomRouteGate = true;
         public bool IsPermanentlyLocked => isLocked && string.IsNullOrEmpty(requiredKeyId);
         public event System.Action<bool> OnDoorStateChanged;
 
@@ -139,6 +141,7 @@ namespace TheLastBell.Interaction
         public string GetInteractionPrompt()
         {
             if (isAnimating) return "";
+            if (classroomRouteGate) return isOpen ? "Derslikler kapısını kapat" : "Derslikler kapısını aç";
             if (isLocked) return "[E] - Kapı kolunu dene";
             return isOpen ? "[E] - Kapıyı Kapat" : "[E] - Kapıyı Aç";
         }
@@ -147,6 +150,11 @@ namespace TheLastBell.Interaction
 
         public void Interact(PlayerInteractor interactor)
         {
+            if (classroomRouteGate && !TheLastBell.Gameplay.HattesProgress.Has(TheLastBell.Gameplay.ClassroomRoute.CardUsed))
+            {
+                interactor?.ShowStatusMessage("Derslik kapısı elektrik kartı bekliyor.");
+                return;
+            }
             if (!isActiveAndEnabled || isAnimating || (doorLeafLeft == null && doorLeafRight == null)) return;
 
             lockedAttempt = false;

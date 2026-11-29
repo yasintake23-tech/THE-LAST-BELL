@@ -1,0 +1,186 @@
+using UnityEngine;
+
+namespace TheLastBell.Cinematics
+{
+    public sealed class TifasCrawl : MonoBehaviour
+    {
+        [SerializeField] private Transform model, head, jaw;
+        [SerializeField] private Transform upperA, elbowA, handA, upperB, elbowB, handB;
+        [SerializeField] private Transform[] fingersA, fingersB;
+        [SerializeField] private Vector3 cabinetMin, cabinetMax;
+        [SerializeField] private AudioSource metal;
+        [SerializeField] private AudioClip plantSound;
+        private Quaternion[] rests;
+        private Quaternion[] fingerRestsA, fingerRestsB;
+        private Vector3[] fingerAxesA, fingerAxesB;
+        private Transform[] joints;
+        private readonly RaycastHit[] handHits = new RaycastHit[10];
+        private readonly Vector3[] plants = new Vector3[2];
+        private readonly int[] steps = { int.MinValue, int.MinValue };
+        private float previousTime;
+
+        public Transform Face => head;
+        public bool IsConfigured => model != null && head != null && jaw != null && upperA != null && elbowA != null &&
+            handA != null && upperB != null && elbowB != null && handB != null &&
+            fingersA?.Length == 15 && fingersB?.Length == 15;
+
+        public void Configure(Transform skeleton, Transform look, Transform lowerJaw, Transform a0, Transform a1, Transform a2,
+            Transform b0, Transform b1, Transform b2, Transform[] aFingers, Transform[] bFingers,
+            Vector3 min, Vector3 max, AudioSource contactAudio, AudioClip contactClip)
+        {
+            model = skeleton;
+            head = look;
+            jaw = lowerJaw;
+            upperA = a0; elbowA = a1; handA = a2;
+            upperB = b0; elbowB = b1; handB = b2;
+            fingersA = aFingers; fingersB = bFingers;
+            cabinetMin = min;
+            cabinetMax = max;
+            metal = contactAudio;
+            plantSound = contactClip;
+        }
+
+        private void Awake()
+        {
+            joints = new[] { head, jaw, upperA, elbowA, handA, upperB, elbowB, handB };
+            rests = new Quaternion[joints.Length];
+            for (int i = 0; i < joints.Length; i++) rests[i] = joints[i].localRotation;
+            CalibrateFingers(fingersA, handA, out fingerRestsA, out fingerAxesA);
+            CalibrateFingers(fingersB, handB, out fingerRestsB, out fingerAxesB);
+        }
+
+        private static void CalibrateFingers(Transform[] bones, Transform wrist, out Quaternion[] rest, out Vector3[] axes)
+        {
+            rest = new Quaternion[bones.Length];
+            axes = new Vector3[bones.Length];
+            Vector3 palm = (bones[3].position + bones[6].position + bones[9].position + bones[12].position) * .25f;
+            for (int index = 0; index < bones.Length; index++)
+            {
+                Transform bone = bones[index];
+                rest[index] = bone.localRotation;
+                Vector3 segment = index % 3 != 2 ? bones[index + 1].position - bone.position :
+                    bone.position - bones[index - 1].position;
+                Vector3 flex = Vector3.Cross(segment, palm - wrist.position + wrist.up * .10f);
+                axes[index] = bone.InverseTransformDirection(flex.normalized);
+            }
+        }
+
+        public void ResetStride()
+        {
+            steps[0] = steps[1] = int.MinValue;
+            previousTime = 0f;
+        }
+
+        public void Pose(Vector3 floor, Vector3 forward, float time, float height, float activity, Vector3? jamb = null,
+            float catchAmount = 0f, bool narrow = false)
+        {
+            Vector3 heading = Vector3.ProjectOnPlane(forward, Vector3.up).normalized;
+            if (heading.sqrMagnitude < .5f) heading = transform.forward;
+            Quaternion aim = Quaternion.LookRotation(heading, Vector3.up);
+            float tilt = Mathf.Lerp(84f + Mathf.Sin(time * 9f) * 1.4f * activity, 66f, catchAmount);
+            transform.SetPositionAndRotation(floor, aim * Quaternion.Euler(tilt, 0, 0));
+            for (int index = 0; index < joints.Length; index++) joints[index].localRotation = rests[index];
+            float bottom = float.PositiveInfinity;
+            for (int index = 0; index < 8; index++)
+            {
+                Vector3 corner = new((index & 1) == 0 ? cabinetMin.x : cabinetMax.x,
+                    (index & 2) == 0 ? cabinetMin.y : cabinetMax.y, (index & 4) == 0 ? cabinetMin.z : cabinetMax.z);
+                bottom = Mathf.Min(bottom, model.TransformPoint(corner).y);
+            }
+            transform.position += Vector3.up * (floor.y - bottom + .018f + height);
+            Quaternion raised = Quaternion.AngleAxis(-43f - catchAmount * 12f, aim * Vector3.right);
+            head.rotation = raised * head.rotation;
+            Quaternion jawMotion = Quaternion.AngleAxis((Mathf.Sin(time * 20f) * 6f + 8f) * activity + catchAmount * 13f, aim * Vector3.right);
+            jaw.rotation = jawMotion * jaw.rotation;
+
+            if (height > .23f)
+            {
+                previousTime = time;
+                return;
+            }
+            float trackWidth = narrow ? .235f : .42f;
+            PlaceArm(0, upperA, elbowA, handA, fingersA, fingerRestsA, fingerAxesA, floor, aim, trackWidth, time, activity, null);
+            PlaceArm(1, upperB, elbowB, handB, fingersB, fingerRestsB, fingerAxesB, floor, aim, -trackWidth, time, activity, jamb);
+            previousTime = time;
+        }
+
+        private void PlaceArm(int index, Transform upper, Transform elbow, Transform wrist, Transform[] fingers,
+            Quaternion[] fingerRest, Vector3[] fingerAxes, Vector3 floor, Quaternion aim, float side,
+            float clock, float activity, Vector3? jamb)
+        {
+            float phase = clock * 2.38f + index * .5f;
+            int stride = Mathf.FloorToInt(phase);
+            float fraction = phase - stride;
+            Vector3 rest = floor + aim * new Vector3(side, .068f, .72f);
+            if (steps[index] != stride || clock < previousTime)
+            {
+                if (steps[index] != int.MinValue && activity > .2f && metal != null && plantSound != null)
+                {
+                    metal.pitch = index == 0 ? .84f : .91f;
+                    metal.PlayOneShot(plantSound, .23f);
+                }
+                steps[index] = stride;
+                plants[index] = rest + aim * new Vector3(0, 0, .18f);
+            }
+            Vector3 point = plants[index];
+            if (fraction > .59f)
+            {
+                float swing = Mathf.InverseLerp(.59f, 1f, fraction);
+                point = Vector3.Lerp(point, rest + aim * new Vector3(0f, 0f, .18f), swing);
+                point.y += Mathf.Sin(swing * Mathf.PI) * .15f;
+            }
+            point = Vector3.Lerp(rest, point, Mathf.Clamp01(activity));
+            if (jamb.HasValue) point = jamb.Value;
+
+            Vector3 pole = aim * new Vector3(Mathf.Sign(side) * .22f, .83f, -.36f);
+            point = KeepHandInReachVolume(upper.position, point, jamb.HasValue);
+            SolveArm(upper, elbow, wrist, point, pole, aim, jamb.HasValue);
+            for (int i = 0; i < fingers.Length; i++)
+            {
+                float flex = jamb.HasValue ? (i % 3 == 0 ? 44f : 32f) : 16f;
+                fingers[i].localRotation = fingerRest[i] * Quaternion.AngleAxis(flex, fingerAxes[i]);
+            }
+        }
+
+        private Vector3 KeepHandInReachVolume(Vector3 shoulder, Vector3 palm, bool brace)
+        {
+            Vector3 offset = palm - shoulder;
+            if (offset.sqrMagnitude < .003f) return palm;
+            float clearance = offset.magnitude;
+            Vector3 direction = offset / clearance;
+            int count = Physics.SphereCastNonAlloc(shoulder, .045f, direction, handHits, clearance,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                RaycastHit hit = handHits[i];
+                if (hit.transform.IsChildOf(transform) || hit.collider is CharacterController) continue;
+                clearance = Mathf.Min(clearance, Mathf.Max(0, hit.distance - (brace ? .004f : .016f)));
+            }
+            return shoulder + direction * clearance;
+        }
+
+        private static void SolveArm(Transform shoulder, Transform elbow, Transform wrist, Vector3 palm, Vector3 pole, Quaternion frame, bool brace)
+        {
+            Vector3 desiredPalmDirection = frame * Vector3.forward;
+            Vector3 handGoal = palm - desiredPalmDirection * .070f + Vector3.up * .028f;
+            Vector3 start = shoulder.position;
+            float upperLength = Vector3.Distance(start, elbow.position);
+            float lowerLength = Vector3.Distance(elbow.position, wrist.position);
+            Vector3 delta = handGoal - start;
+            if (delta.sqrMagnitude < 1e-6f || upperLength < .01f || lowerLength < .01f) return;
+            Vector3 axis = delta.normalized;
+            float distance = Mathf.Clamp(delta.magnitude, Mathf.Abs(upperLength - lowerLength) + .012f, upperLength + lowerLength - .015f);
+            float along = (upperLength * upperLength + distance * distance - lowerLength * lowerLength) / (2f * distance);
+            float across = Mathf.Sqrt(Mathf.Max(0, upperLength * upperLength - along * along));
+            Vector3 bend = Vector3.ProjectOnPlane(pole, axis).normalized;
+            Vector3 joint = start + axis * along + bend * across;
+            shoulder.rotation = Quaternion.FromToRotation(elbow.position - start, joint - start) * shoulder.rotation;
+            elbow.rotation = Quaternion.FromToRotation(wrist.position - elbow.position, start + axis * distance - elbow.position) * elbow.rotation;
+            Vector3 bindPalmDirection = ((wrist.GetChild(0).position - wrist.position).normalized +
+                (wrist.GetChild(wrist.childCount - 1).position - wrist.position).normalized).normalized;
+            if (brace) desiredPalmDirection = (desiredPalmDirection + Vector3.up * .35f).normalized;
+            wrist.rotation = Quaternion.RotateTowards(wrist.rotation,
+                Quaternion.FromToRotation(bindPalmDirection, desiredPalmDirection) * wrist.rotation, 88f);
+        }
+    }
+}

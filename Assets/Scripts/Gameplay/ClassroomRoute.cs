@@ -1,0 +1,170 @@
+using System.Collections;
+using TheLastBell.Cinematics;
+using TheLastBell.Interaction;
+using TheLastBell.Player;
+using UnityEngine;
+
+namespace TheLastBell.Gameplay
+{
+    public sealed class ClassroomRoute : MonoBehaviour
+    {
+        public const string Revealed = "MaintenanceRevealed";
+        public const string Torch = "MaintenanceTorch";
+        public const string Card = "MaintenanceCard";
+        public const string CardUsed = "ClassroomsPowered";
+        public const string Finished = "ClassroomsTifasCleared";
+        [SerializeField] private Transform administration, serviceEntry, spotlight, serviceHinge;
+        [SerializeField] private Light authorizedLight;
+        [SerializeField] private DoorInteractable classroomDoor;
+        [SerializeField] private ClassroomChase chase;
+        [SerializeField] private AudioSource serviceDoorAudio, readerAudio;
+        [SerializeField] private ChapterObjectiveManager objective;
+        private FirstPersonController actor;
+        private bool revealing;
+        private bool torchRestored;
+        private string shown;
+
+        public bool OwnsObjective => HattesProgress.Has(Revealed);
+        public bool HasTorch => HattesProgress.Has(Torch);
+        public bool HasKeycard => HattesProgress.Has(Card) && !AccessGranted;
+        public bool AccessGranted => HattesProgress.Has(CardUsed);
+
+        public void Configure(Transform route, Transform entry, Transform pivot, AudioSource gateAudio,
+            Transform schoolLight, Light lamp, DoorInteractable door, AudioSource cardAudio,
+            ClassroomChase sequence, ChapterObjectiveManager objectives)
+        {
+            administration = route;
+            serviceEntry = entry;
+            serviceHinge = pivot;
+            serviceDoorAudio = gateAudio;
+            spotlight = schoolLight;
+            authorizedLight = lamp;
+            classroomDoor = door;
+            readerAudio = cardAudio;
+            chase = sequence;
+            objective = objectives;
+        }
+
+        private void Start()
+        {
+            if (OwnsObjective) serviceHinge.localRotation = Quaternion.Euler(0, 102f, 0);
+            authorizedLight.enabled = AccessGranted;
+            if (AccessGranted) classroomDoor.SetOpenImmediate(true);
+        }
+
+        private void Update()
+        {
+            if (Time.timeScale <= 0f) return;
+            if (actor == null) actor = FindFirstObjectByType<FirstPersonController>();
+            if (actor == null || !FacilityLift.ReceptionEnteredThisSession) return;
+            if (HasTorch && !torchRestored)
+            {
+                var torch = FindFirstObjectByType<FlashlightPhysicalItem>(FindObjectsInactive.Include);
+                if (torch != null) { torch.RestoreFromServiceCabinet(); torchRestored = true; }
+            }
+
+            if (!OwnsObjective)
+            {
+                Vector3 position = administration.InverseTransformPoint(actor.transform.position);
+                var inventory = actor.GetComponent<PlayerInventory>();
+                bool returning = Vector3.Dot(actor.transform.forward, -administration.forward) > .16f;
+                if (!revealing && returning && position.z > 9.7f && position.z < 13.75f && Mathf.Abs(position.x) < 2.1f &&
+                    HattesProgress.Has(HattesProgress.Software) && inventory != null && inventory.HasAvailableHattesDevice)
+                {
+                    var focus = InteractionFocus.Begin(actor.gameObject, serviceEntry, this);
+                    if (focus != null) StartCoroutine(Reveal(focus));
+                }
+                return;
+            }
+
+            if (chase.OwnsObjective) return;
+            string next = !HasTorch && !HasKeycard && !AccessGranted ? "Açılan odaya gir. Feneri ve elektrik kartını bul."
+                : !HasTorch ? "Bakım dolabındaki feneri al."
+                : !AccessGranted && !HasKeycard ? "Elektrik kartını bul."
+                : !AccessGranted ? "Resepsiyona dön. Elektrik kartını okut."
+                : !classroomDoor.IsOpen ? "Derslikler kapısını aç." : "Derslikleri araştır.";
+            SetObjective(next);
+        }
+
+        private IEnumerator Reveal(InteractionFocus focus)
+        {
+            revealing = true;
+            HattesProgress.Commit(Revealed);
+            SetObjective("Açılan odaya gir.");
+            actor.GetComponentInChildren<ProtagonistAnimationController>()?.TriggerImpactFlinch();
+            if (serviceDoorAudio != null) serviceDoorAudio.Play();
+            Quaternion origin = serviceHinge.localRotation;
+            Vector3 retreat = administration.forward * .56f;
+            float walked = 0f;
+            for (float t = 0f; t < 1.35f; t += Time.deltaTime)
+            {
+                float fraction = Mathf.SmoothStep(0, 1, t / 1.05f);
+                float step = (fraction - walked);
+                if (step > 0f) actor.MoveForInteraction(retreat * step, Time.deltaTime);
+                walked = fraction;
+                serviceHinge.localRotation = Quaternion.Slerp(origin, Quaternion.Euler(0, 102f, 0), fraction);
+                yield return null;
+            }
+            serviceHinge.localRotation = Quaternion.Euler(0, 102f, 0);
+            focus.End();
+            revealing = false;
+        }
+
+        public void CollectCard() => HattesProgress.Commit(Card);
+
+        public void CollectTorch()
+        {
+            HattesProgress.Commit(Torch);
+            var torch = FindFirstObjectByType<FlashlightPhysicalItem>(FindObjectsInactive.Include);
+            if (torch != null) { torch.RestoreFromServiceCabinet(); torchRestored = true; }
+        }
+
+        public void UseCard()
+        {
+            if (!HasKeycard || AccessGranted) return;
+            HattesProgress.Commit(CardUsed);
+            authorizedLight.enabled = true;
+            if (readerAudio != null) readerAudio.Play();
+            SetObjective("Derslikler kapısını aç.");
+            if (actor != null)
+            {
+                var focus = InteractionFocus.Begin(actor.gameObject, spotlight, this, reserveHeading: true);
+                if (focus != null)
+                {
+                    focus.AlignOnce(spotlight.position);
+                    StartCoroutine(HoldLook(focus));
+                }
+            }
+        }
+
+        private static IEnumerator HoldLook(InteractionFocus focus)
+        {
+            yield return new WaitForSeconds(3f);
+            focus.End();
+        }
+
+        private void SetObjective(string text)
+        {
+            if (shown == text) return;
+            shown = text;
+            objective?.SetFinaleObjective(text);
+        }
+
+        internal void PrepareForDeveloper(int stage)
+        {
+            if (!DeveloperTestSession.Active) return;
+            HattesProgress.SetForTest(HattesProgress.Software, true);
+            HattesProgress.SetForTest(Revealed, true);
+            HattesProgress.SetForTest(Torch, stage >= 14);
+            torchRestored = false;
+            HattesProgress.SetForTest(Card, stage >= 14);
+            HattesProgress.SetForTest(CardUsed, stage >= 15);
+            HattesProgress.SetForTest(Finished, false);
+            serviceHinge.localRotation = Quaternion.Euler(0, 102f, 0);
+            authorizedLight.enabled = AccessGranted;
+            classroomDoor.SetOpenImmediate(AccessGranted);
+            chase.ResetEncounter();
+            shown = null;
+        }
+    }
+}

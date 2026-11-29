@@ -166,7 +166,11 @@ namespace TheLastBell.Player
 
         internal void RelocateForDeveloper(Vector3 position, Quaternion rotation)
         {
-            if (!TheLastBell.Gameplay.DeveloperTestSession.Active) return;
+            if (TheLastBell.Gameplay.DeveloperTestSession.Active) SetStoryPosition(position, rotation);
+        }
+
+        internal void SetStoryPosition(Vector3 position, Quaternion rotation)
+        {
             controller.enabled = false;
             transform.SetPositionAndRotation(position, rotation);
             controller.enabled = true;
@@ -363,6 +367,15 @@ namespace TheLastBell.Player
             }
         }
 
+        private bool lockerView;
+        private float lockerYaw;
+
+        internal void SetLockerView(bool active, float heading = 0)
+        {
+            lockerView = active;
+            lockerYaw = heading;
+        }
+
         private void HandleLook(float dt)
         {
             if (turnAnimCooldown > 0f) turnAnimCooldown = Mathf.Max(0f, turnAnimCooldown - dt);
@@ -405,6 +418,16 @@ namespace TheLastBell.Player
             // Hareket halindeyken veya büyük yatay dönüşlerde gövde yönelimini yumuşakça hizala
             GetCombinedMoveInput(out float h, out float v);
             bool hasMoveInput = AllowMovement && (h * h + v * v) > 0.01f;
+            if (lockerView)
+            {
+                float tilt = Mathf.Clamp(cameraPitch, -32f, 49f);
+                float swing = Mathf.Clamp(Mathf.DeltaAngle(lockerYaw, desiredLookYaw), -43f, 43f);
+                desiredLookYaw = lockerYaw + swing;
+                cameraPitch = tilt;
+                if (cameraHolder != null) cameraHolder.localRotation = Quaternion.Euler(tilt, swing, 0f);
+                return;
+            }
+
             float relYaw = Mathf.DeltaAngle(transform.eulerAngles.y, desiredLookYaw);
 
             if (hasMoveInput || scriptedGazeActive)

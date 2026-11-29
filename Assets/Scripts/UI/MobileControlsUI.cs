@@ -249,6 +249,8 @@ namespace TheLastBell.UI
         private void Update()
         {
             UpdateReportHint();
+            if (lockerLookOnly && actionButton != null && actionButton.gameObject.activeSelf)
+                SetLockerControls(true);
             if (!DeveloperCheatMenu.IsOpen && Input.GetKeyDown(KeyCode.Escape))
             {
                 if (PlayerHUD.Instance == null || !PlayerHUD.Instance.IsReadingNote)
@@ -318,7 +320,7 @@ namespace TheLastBell.UI
         #region Görünür & Hızlı Tepkili 360° Sanal Joystick Olayları
         public void OnPointerDown(PointerEventData eventData)
         {
-            if (Time.timeScale <= 0.001f || isPaused) return;
+            if (Time.timeScale <= 0.001f || isPaused || lockerLookOnly) return;
             if (movePointerId != int.MinValue) return;
             float refWidth = eventData.pressEventCamera != null ? eventData.pressEventCamera.pixelWidth : Screen.width;
             if (eventData.position.x > refWidth * 0.55f) return;
@@ -650,6 +652,19 @@ namespace TheLastBell.UI
             ReportTutorial.Highlight(pauseButton, pending && !isPaused);
             ReportTutorial.Highlight(tutorialBagButton, pending && isPaused);
             if (reportBagHint != null) reportBagHint.gameObject.SetActive(pending && isPaused);
+        }
+
+        private bool lockerLookOnly;
+
+        internal void SetLockerControls(bool lookOnly)
+        {
+            lockerLookOnly = lookOnly;
+            ResetAllTouchInput();
+            if (joystickBackground != null) joystickBackground.gameObject.SetActive(!lookOnly);
+            if (sprintButton != null) sprintButton.gameObject.SetActive(!lookOnly);
+            if (crouchButton != null) crouchButton.gameObject.SetActive(!lookOnly);
+            if (flashlightButton != null) flashlightButton.gameObject.SetActive(!lookOnly);
+            if (actionButton != null) actionButton.gameObject.SetActive(!lookOnly);
         }
 
         internal bool IsPaused => isPaused;

@@ -1584,9 +1584,10 @@ namespace TheLastBell.Editor
             if (facility.GetComponentsInChildren<TextMesh>(true).Length != 0)
                 failures.Add("Facility signs must use printed, depth-tested geometry.");
             var doors = reception.GetComponentsInChildren<SecurityAccessDoor>(true);
-            if (doors.Length != 3 || doors.Count(door => door.IsAdministration && !door.NarrativeLocked) != 1 ||
-                doors.Count(door => !door.IsAdministration && door.NarrativeLocked) != 2 || Array.Exists(doors, door => door.IsOpen))
-                failures.Add("Reception must have one gated administration portal and two story-locked exits.");
+            if (doors.Length != 2 || doors.Count(door => door.IsAdministration && !door.NarrativeLocked) != 1 ||
+                doors.Count(door => !door.IsAdministration && door.NarrativeLocked) != 1 || Array.Exists(doors, door => door.IsOpen))
+                failures.Add("Reception must retain the gated administration portal and the locked central exit.");
+            VerifyClassroomWing(reception, failures);
             var v12 = facility.GetComponentsInChildren<Transform>(true)
                 .Where(node => node.name.StartsWith("V12_Prop_", StringComparison.Ordinal)).ToArray();
             if (v12.Select(node => node.name).Distinct().Count() < 25 ||
@@ -1630,6 +1631,17 @@ namespace TheLastBell.Editor
                         Physics.CheckSphere(ground + Vector3.up * .35f, .28f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                         failures.Add($"The corridor route loses its floor or clearance near metre {distance}.");
                 }
+                Transform school = reception.Find("West_Classroom_Portal");
+                if (school != null)
+                {
+                    for (float z = 1.5f; z < 53f; z += 1.25f)
+                    {
+                        Vector3 origin = school.TransformPoint(new Vector3(0,.75f,z));
+                        if (!Physics.Raycast(origin,Vector3.down,.82f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore) ||
+                            Physics.CheckSphere(origin,.31f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+                            failures.Add($"Classroom corridor has a floor or collision break near {z:F2} m.");
+                    }
+                }
                 if (camera != null && SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)
                 {
                     Vector3 oldPosition = camera.transform.position;
@@ -1648,6 +1660,16 @@ namespace TheLastBell.Editor
                             CaptureFacilityView(camera, route, new Vector3(0,1.66f,2.1f), new Vector3(0,1.61f,23f), "V12_Administration", log);
                         if (conference != null)
                             CaptureFacilityView(camera, conference, new Vector3(.4f,2.03f,3.5f), new Vector3(-.85f,2.98f,29f), "V12_Conference", log);
+                        var maintenance = route != null ? route.Find("Hattes_Maintenance_Archive") : null;
+                        if (maintenance != null)
+                            CaptureFacilityView(camera,maintenance,new Vector3(.1f,1.62f,.98f),new Vector3(0,1.54f,6.7f),"Maintenance",log);
+                        if (school != null)
+                        {
+                            CaptureFacilityView(camera,school,new Vector3(0,1.62f,2.7f),new Vector3(0,1.62f,36f),"Classroom_Corridor",log);
+                            var ambush = school.Find("Classroom_Room_12");
+                            if (ambush != null)
+                                CaptureFacilityView(camera,ambush,new Vector3(.12f,1.57f,1.39f),new Vector3(0,2.72f,4.32f),"Vent_Classroom",log);
+                        }
                     }
                     finally { camera.transform.SetPositionAndRotation(oldPosition, oldRotation); }
                 }
@@ -1734,13 +1756,42 @@ namespace TheLastBell.Editor
                 failures.Add("The electrical lever hand contact does not follow the centre and long axis of the actual grip bar.");
         }
 
+        private static void VerifyClassroomWing(Transform reception, List<string> failures)
+        {
+            var wing = reception.Find("West_Classroom_Portal");
+            if (wing == null || wing.GetComponentInChildren<ClassroomChase>(true)?.IsConfigured != true)
+            {
+                failures.Add("Missing classroom entrance, Tıfas rig, fallback poses or chase track.");
+                return;
+            }
+            var rooms = wing.GetComponentsInChildren<Transform>(true)
+                .Where(node => node.name.StartsWith("Classroom_Room_", StringComparison.Ordinal)).ToArray();
+            if (rooms.Length != 13) failures.Add("Expected thirteen classroom interiors.");
+            foreach (var room in rooms)
+            {
+                var names = room.GetComponentsInChildren<Transform>(true).Select(node => node.name).ToArray();
+                if (names.Count(name => name == "Classroom_Student_Desk") != 8 ||
+                    names.Count(name => name == "Classroom_Student_Chair") != 8 ||
+                    names.Count(name => name == "Classroom_Teacher_Desk") != 1 ||
+                    room.GetComponentsInChildren<DoorInteractable>(true).Length != 1)
+                    failures.Add(room.name + " has incorrect furniture or door configuration.");
+            }
+            int lockers = wing.GetComponentsInChildren<Transform>(true)
+                .Count(node => node.name == "Classroom_Student_Locker" || node.name == "Classroom_Hiding_Locker");
+            if (lockers != 26) failures.Add("Expected exactly 26 student lockers.");
+            var latches = reception.GetComponentsInChildren<FestekDockEndpoint>(true).Where(dock => dock.OpensOnInsertion).ToArray();
+            if (latches.Length != 12 || latches.Any(latch => latch.transform.parent?.name != "Captive_Cabinet_Hinge" ||
+                    !latch.Socket.InsertionAnchor.IsChildOf(latch.transform)))
+                failures.Add("A HATTES socket/seat does not follow its twelve physical cabinet leaves.");
+        }
+
         private static void VerifyDeveloperConfiguration(StringBuilder log, List<string> failures)
         {
             var anchors = UnityEngine.Object.FindObjectsByType<DeveloperDestination>(FindObjectsInactive.Include);
-            if (DeveloperTestSession.MenuEnabled && (anchors.Length != 13 || anchors.Select(a => a.Stage).Distinct().Count() != 13))
-                failures.Add("Expected 13 explicitly placed developer destinations.");
+            if (DeveloperTestSession.MenuEnabled && (anchors.Length != 18 || anchors.Select(a => a.Stage).Distinct().Count() != 18))
+                failures.Add("Expected 18 explicitly placed developer destinations.");
             var sockets = UnityEngine.Object.FindObjectsByType<FestekSocketInteractable>(FindObjectsInactive.Include);
-            if (sockets.Length != 9) failures.Add("Expected nine authored Feştek sockets.");
+            if (sockets.Length != 20) failures.Add("Expected twenty authored Feştek sockets.");
             foreach (var socket in sockets)
             {
                 VerifySocketAxis(socket, failures);

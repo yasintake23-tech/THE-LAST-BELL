@@ -10,6 +10,9 @@ namespace TheLastBell.Interaction
         [SerializeField] private SecurityAccessDoor door;
         [SerializeField] private AudioSource speaker;
         [SerializeField] private string insertPrompt;
+        [SerializeField] private bool hattesLatch;
+        public bool OpensOnInsertion => hattesLatch;
+        public void ConfigureHattesLatch() => hattesLatch = true;
         public event System.Action<FestekItem> OnAuthorized;
         public FestekSocketInteractable Socket => socket;
         public FestekItem Item => socket != null ? socket.SeatedFestek : null;
@@ -25,7 +28,8 @@ namespace TheLastBell.Interaction
             body.ConfigureDock(this);
         }
 
-        public bool Accepts(FestekItem item) => item != null && (door == null || door.Accepts(item));
+        public bool Accepts(FestekItem item) => item != null && (!hattesLatch || TheLastBell.Gameplay.HattesProgress.CanAccessHattes(item)) &&
+            (door == null || door.Accepts(item));
 
         public void Connected(FestekItem item)
         {

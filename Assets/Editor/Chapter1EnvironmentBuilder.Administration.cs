@@ -9,8 +9,8 @@ namespace TheLastBell.Editor
 {
     public static partial class Chapter1EnvironmentBuilder
     {
-        private static void BuildAdministration(Transform reception, Transform portal, Transform desk,
-            Dictionary<string, Material> mats, Material lit, ChapterObjectiveManager objective)
+        private static (Transform entry, Transform hinge, AudioSource audio) BuildAdministration(Transform reception, Transform portal, Transform desk,
+            Dictionary<string, Material> mats, Material lit, ChapterObjectiveManager objective, ClassroomRoute route)
         {
             Material concrete = mats["Concrete"];
             Material metal = mats["PanelSteel"];
@@ -45,14 +45,23 @@ namespace TheLastBell.Editor
             operation.SetActive(false);
             var computer = MakeHattesTerminal(desk,new Vector3(-.46f,1.12f,-.72f),null,objective, FindDeep(desk, "Reception_Offline_Monitor"));
             computer.ConfigureSystems(operation,door,authorization.gameObject,portal);
+            computer.SetFollowingRoute(route);
             FacilitySign(desk,new Vector3(-.46f,.82f,-.956f),0,"MERKEZİ KONTROL SİSTEMİ",.025f,dark);
 
             BuildDetail("Administration_Passage_Slab",portal,new Vector3(0,-.13f,12.075f),new Vector3(4.81f,.26f,23.90f),mats["FloorTiles"],true);
             BuildDetail("Administration_Ceiling",portal,new Vector3(0,3.82f,11.99f),new Vector3(4.87f,.22f,24.05f),concrete,true);
             for (int side = -1; side <= 1; side += 2)
             {
-                BuildDetail("Administration_Solid_Return",portal,new Vector3(side*2.39f,1.85f,11.99f),
-                    new Vector3(.22f,3.7f,24.10f),concrete,true);
+                if (side > 0)
+                    BuildDetail("Administration_Solid_Return",portal,new Vector3(2.39f,1.85f,11.99f),
+                        new Vector3(.22f,3.7f,24.10f),concrete,true);
+                else
+                {
+                    BuildDetail("Administration_Maintenance_Room_Before",portal,new Vector3(-2.39f,1.85f,5.29f),
+                        new Vector3(.22f,3.7f,10.64f),concrete,true);
+                    BuildDetail("Administration_Maintenance_Room_After",portal,new Vector3(-2.39f,1.85f,18.12f),
+                        new Vector3(.22f,3.7f,11.86f),concrete,true);
+                }
                 Pipe(portal,"Administration_Shielded_Service",new Vector3(side*2.13f,3.44f,.29f),
                     new Vector3(side*2.13f,3.44f,23.83f),.063f,mats["RustedMetal"]);
                 BuildDetail("Administration_Cable_Tray",portal,new Vector3(side*1.70f,3.5f,12f),
@@ -60,6 +69,7 @@ namespace TheLastBell.Editor
                 string[] rooms = side < 0 ? new[]{"İDARE 01","ARŞİV","PERSONEL"} : new[]{"İDARE 02","KAYIT","SERVİS"};
                 for (int bay = 0; bay < rooms.Length; bay++)
                 {
+                    if (side < 0 && bay == 1) continue;
                     var sealedDoor = CreateGroup("Administration_Sealed_Office",portal).transform;
                     sealedDoor.SetLocalPositionAndRotation(new Vector3(side*2.23f,0,4.8f+bay*6.6f),
                         Quaternion.Euler(0,side*90,0));
@@ -83,6 +93,7 @@ namespace TheLastBell.Editor
             CreateFinaleLight(portal,"Emergency_Navigation",new Vector3(1.4f,2.7f,22.3f),new Color(.91f,.44f,.29f),.51f,7f);
             DressAdministrationV121(portal, mats);
             computer.ConfigureWorkshop(BuildConferenceV12(portal,mats,lit,objective));
+            return BuildMaintenanceRoom(portal,mats,lit,route);
         }
 
         private static void PassageDoor(Transform boundary,float width,float height,Dictionary<string, Material> mats,string label)

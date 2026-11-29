@@ -394,8 +394,12 @@ namespace TheLastBell.Interaction
             SecurityTerminalAudio.Play(audioSource, wrong ? SecurityTerminalAudio.Cue.Reject : SecurityTerminalAudio.Cue.Round, .48f);
         }
 
+        [SerializeField] private ClassroomRoute nextRoute;
+        public void SetFollowingRoute(ClassroomRoute route) => nextRoute = route;
+
         private void UpdateObjective()
         {
+            if (nextRoute != null && nextRoute.OwnsObjective) return;
             if (player == null || IsUpgrade || administrationRoute == null ||
                 !FacilityLift.ReceptionEnteredThisSession) return;
             Vector3 local = administrationRoute.InverseTransformPoint(player.position);

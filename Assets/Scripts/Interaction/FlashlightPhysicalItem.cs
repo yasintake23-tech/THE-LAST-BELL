@@ -67,10 +67,16 @@ namespace TheLastBell.Interaction
                 gameObject.SetActive(false);
                 return;
             }
+            RestoreFromServiceCabinet();
+        }
+
+        internal void RestoreFromServiceCabinet()
+        {
             lost = false;
             lostImpact = null;
             gameObject.SetActive(true);
             if (flashlightController != null) flashlightController.enabled = true;
+            TheLastBell.UI.MobileControlManager.Instance?.SetFlashlightAvailable(true);
             PickupAndReattach(true);
         }
 

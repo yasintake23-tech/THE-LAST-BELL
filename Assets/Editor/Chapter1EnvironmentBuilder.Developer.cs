@@ -32,6 +32,14 @@ namespace TheLastBell.Editor
             At(10, "İdareci Koridoru", admin, new Vector3(0,.025f,3.5f));
             At(11, "Konferans Salonu", conference, new Vector3(0,.025f,3.6f));
             At(12, "Feştek Güncelleme Odası", workshop, new Vector3(0,.025f,4.43f));
+            Transform maintenance = FindDeep(admin,"Hattes_Maintenance_Archive");
+            Transform classrooms = FindDeep(hall,"West_Classroom_Portal");
+            Transform ambush = FindDeep(classrooms,"Classroom_Room_12");
+            At(13, "HATTES Bakım Odası", maintenance, new Vector3(0,.025f,2.10f));
+            At(14, "Resepsiyon Kart Okuyucusu", hall, new Vector3(.70f,.025f,9.43f));
+            At(15, "Derslikler Koridoru", classrooms, new Vector3(0,.025f,1.51f));
+            At(16, "Tıfas Takibi Başlangıcı", ambush, new Vector3(0,.025f,1.15f));
+            At(17, "Öğrenci Saklanma Dolabı", classrooms, new Vector3(-1.19f,.025f,35.76f),-90);
 
             void At(int index, string label, Transform frame, Vector3 local, float yaw = 0f)
             {
