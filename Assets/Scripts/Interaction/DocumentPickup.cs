@@ -14,6 +14,17 @@ namespace TheLastBell.Interaction
         private PhysicalContact contact;
         private Vector3 restPosition;
         private Quaternion restRotation;
+        private Renderer paper;
+        private MaterialPropertyBlock pulse;
+
+        private void Update()
+        {
+            if (paper == null || contact != null) return;
+            float glow = FacilityLift.ReceptionEnteredThisSession ? .015f + .09f * (.5f + .5f * Mathf.Sin(Time.time * 2.8f)) : 0f;
+            pulse ??= new MaterialPropertyBlock();
+            pulse.SetColor("_EmissionColor", new Color(.8f,.59f,.28f) * glow);
+            paper.SetPropertyBlock(pulse);
+        }
         public CollectedDocument Document => document;
 
         public void Configure(CollectedDocument data, InteractionTarget reach, Transform paper, AudioSource sound)
@@ -23,13 +34,14 @@ namespace TheLastBell.Interaction
 
         private void Awake()
         {
+            paper = page.GetComponent<Renderer>();
             restPosition = page.localPosition;
             restRotation = page.localRotation;
             if (document.IsCollected) gameObject.SetActive(false);
         }
 
         public string GetInteractionPrompt() => "Raporu al";
-        public bool CanInteract() => contact == null && !document.IsCollected;
+        public bool CanInteract() => contact == null && !document.IsCollected && FacilityLift.ReceptionEnteredThisSession;
 
         public void Interact(PlayerInteractor interactor)
         {
@@ -64,6 +76,7 @@ namespace TheLastBell.Interaction
             }
 
             contact.BeginExecution();
+            paper?.SetPropertyBlock(null);
             if (rustle != null) rustle.Play();
             Vector3 start = wrist.position;
             Quaternion rotation = wrist.rotation;

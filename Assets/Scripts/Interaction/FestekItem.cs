@@ -58,6 +58,13 @@ namespace TheLastBell.Interaction
         public Transform GripPoint => gripPoint;
         [SerializeField, Min(0)] private int securityLevel;
         public int SecurityLevel => securityLevel;
+        public bool HasHattesSoftware => HattesProgress.Has(HattesProgress.Software);
+        internal bool InstallHattesSoftware()
+        {
+            if (HasHattesSoftware) return false;
+            HattesProgress.Commit(HattesProgress.Software);
+            return true;
+        }
         public void GrantSecurityLevel(int level) => securityLevel = Mathf.Max(securityLevel, level);
         public Transform InsertionAlignPoint => insertionAlignPoint;
         public Transform TipReference => tipReference;

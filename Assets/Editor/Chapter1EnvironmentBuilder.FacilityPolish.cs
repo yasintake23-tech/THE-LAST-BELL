@@ -107,6 +107,8 @@ namespace TheLastBell.Editor
             page.transform.localScale = new Vector3(.210f, .292f, 1f);
             var paper = CreateSimpleStandardMat("Reception_Printed_Report", Color.white, 0, .15f);
             paper.mainTexture = data.page;
+            paper.EnableKeyword("_EMISSION");
+            paper.SetColor("_EmissionColor", Color.black);
             EditorUtility.SetDirty(paper);
             page.GetComponent<Renderer>().sharedMaterial = paper;
 

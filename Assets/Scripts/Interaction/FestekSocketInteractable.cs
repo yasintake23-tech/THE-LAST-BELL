@@ -77,6 +77,16 @@ namespace TheLastBell.Interaction
 
         public void ConfigureDock(FestekDockEndpoint endpoint) => dock = endpoint;
 
+        [SerializeField] private bool approachAtMouth;
+        [SerializeField] private bool checkMeasuredSeat;
+        public void UseMouthForApproach(bool requireSeatProof = false)
+        {
+            approachAtMouth = true;
+            checkMeasuredSeat = requireSeatProof;
+            if (approachProfile != null && socketMouth != null)
+                approachProfile.Configure(socketMouth, PreferredInteractionHand.Left, "Feştek", 1.24f, .60f, .96f);
+        }
+
         public void ConfigureMouth(Transform mouth) => socketMouth = mouth;
 
         public void ConfigureInventoryItem(InventoryItemDefinition definition) => inventoryItem = definition;
@@ -177,13 +187,14 @@ namespace TheLastBell.Interaction
                 player.GetComponent<PlayerInteractor>()?.ShowStatusMessage(PhysicalContact.ObstructionMessage);
                 yield break;
             }
-            var approach = new InteractionApproach(player, approachProfile, insertionTransform, focus);
+            Transform reach = approachAtMouth && socketMouth != null ? socketMouth : insertionTransform;
+            var approach = new InteractionApproach(player, approachProfile, reach, focus);
             while (!approach.Arrived && !approach.Blocked)
             {
                 approach.Step(Time.deltaTime);
                 yield return null;
             }
-            approachReached = approach.Arrived && InteractionApproach.HasClearReach(player, approachProfile, insertionTransform);
+            approachReached = approach.Arrived && InteractionApproach.HasClearReach(player, approachProfile, reach);
             if (approachReached)
             {
                 focus.AlignOnce(insertionTransform.position);
@@ -349,8 +360,26 @@ namespace TheLastBell.Interaction
             PoseHand(end, aligned);
             insertionInProgress = null;
             Seat(item, player);
+            if (checkMeasuredSeat && !HasMeasuredSeat(item))
+            {
+                item.AttachToLeftHand(player);
+                seatedFestek = null;
+                socketState = FestekSocketState.Empty;
+                player.GetComponent<PlayerInteractor>()?.ShowStatusMessage("Feştek yuvasına oturmadı.");
+                ReleaseFocus();
+                yield break;
+            }
             Play(socketInsertClip, 0.85f);
             OpenRotationPanel();
+        }
+
+        private bool HasMeasuredSeat(FestekItem item)
+        {
+            if (item.InsertionAlignPoint == null || item.TipReference == null || socketMouth == null) return false;
+            Vector3 tipFromMouth = item.TipReference.position - socketMouth.position;
+            return Vector3.Distance(item.InsertionAlignPoint.position, insertionTransform.position) <= .005f &&
+                Vector3.Dot(tipFromMouth, socketMouth.forward) > .005f &&
+                Vector3.ProjectOnPlane(tipFromMouth, socketMouth.forward).sqrMagnitude <= .000036f;
         }
 
         private void Seat(FestekItem item, GameObject player)

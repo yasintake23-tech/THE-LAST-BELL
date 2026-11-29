@@ -24,6 +24,13 @@ namespace TheLastBell.Interaction
         [SerializeField] private Transform cabin;
         [SerializeField] private BoxCollider containment;
         private Phase phase;
+        [SerializeField] private BoxCollider receptionInterlock;
+        private CharacterController body;
+        private bool closingReception;
+        public static bool ReceptionEnteredThisSession { get; private set; }
+        public void ConfigureReceptionInterlock(BoxCollider gate) => receptionInterlock = gate;
+        public static bool IsClearOfThreshold(float center, float extent, float plane) =>
+            extent > 0f && center - extent >= plane + .34f;
         private PhysicalContact press;
         private FestekItem energizedWith;
         private PlayerInventory inventory;
@@ -50,6 +57,7 @@ namespace TheLastBell.Interaction
 
         private void Awake()
         {
+            ReceptionEnteredThisSession = false;
             buttonRest = button.localPosition;
             entryOpen = new[] { inLeaves[0].localPosition, inLeaves[1].localPosition };
             exitClosed = new[] { outLeaves[0].localPosition, outLeaves[1].localPosition };
@@ -74,9 +82,34 @@ namespace TheLastBell.Interaction
         private void Update()
         {
             if (player == null) player = FindFirstObjectByType<FirstPersonController>();
-            if (player == null || access == null || !access.IsOpen) return;
+            if (player == null || access == null) return;
             if (inventory == null) inventory = player.GetComponent<PlayerInventory>();
-            if (Suspended) return;
+            if (Suspended || ReceptionEnteredThisSession || closingReception) return;
+            if (receptionInterlock != null && (phase == Phase.Arrived || HattesProgress.Has("FreightSealed")))
+            {
+                if (body == null) body = player.GetComponent<CharacterController>();
+                if (body != null && body.enabled)
+                {
+                    Bounds volume = body.bounds;
+                    Vector3 direction = cabin.forward;
+                    float footprint = Vector3.Dot(volume.extents, new Vector3(Mathf.Abs(direction.x), Mathf.Abs(direction.y), Mathf.Abs(direction.z)));
+                    float center = Vector3.Dot(volume.center - cabin.position, direction);
+                    Vector3 local = cabin.InverseTransformPoint(volume.center);
+                    bool restoredReception = phase != Phase.Arrived && local.z > 3f && local.z < 29f &&
+                        Mathf.Abs(local.x) < 14f && Mathf.Abs(local.y) < 4f;
+                    if ((phase == Phase.Arrived || restoredReception) && IsClearOfThreshold(center, footprint, 3.09f))
+                    {
+                        if (restoredReception)
+                        {
+                            ReceptionEnteredThisSession = true;
+                            receptionInterlock.enabled = true;
+                        }
+                        else StartCoroutine(SealReception());
+                        return;
+                    }
+                }
+            }
+            if (!access.IsOpen) return;
             if (phase == Phase.Approach && InCabin(player.transform.position, 0f)) phase = Phase.AwaitPower;
             if (phase == Phase.Powered && power.Item == null && energizedWith != null &&
                 energizedWith.CurrentState == FestekItemState.Stored && inventory != null && !inventory.IsEquipped(energizedWith))
@@ -117,7 +150,7 @@ namespace TheLastBell.Interaction
         }
 
         public string GetInteractionPrompt() => "[E] - Kırmızı düğmeye bas";
-        public bool CanInteract() => press == null && (int)phase < (int)Phase.Closing;
+        public bool CanInteract() => !ReceptionEnteredThisSession && press == null && (int)phase < (int)Phase.Closing;
         public void Interact(PlayerInteractor interactor)
         {
             if (!CanInteract() || interactor == null) return;
@@ -218,6 +251,21 @@ namespace TheLastBell.Interaction
             Play(latch, .54f);
             yield return Slide(outLeaves, exitClosed, 2.6f, 1f);
             phase = Phase.Arrived;
+        }
+
+        private IEnumerator SealReception()
+        {
+            closingReception = true;
+            // The whole capsule has cleared the threshold. The interlock prevents a sprint
+            // back into the swept volume before the solid panels meet.
+            receptionInterlock.enabled = true;
+            if (rails != null) rails.PlayOneShot(rails.clip, .32f);
+            Play(latch, .38f);
+            var open = new[] { outLeaves[0].localPosition, outLeaves[1].localPosition };
+            yield return Slide(outLeaves, open, 2.1f, -1f);
+            Play(stop, .63f);
+            HattesProgress.Commit("FreightSealed");
+            ReceptionEnteredThisSession = true;
         }
 
         private IEnumerator Slide(Transform[] leaves, Vector3[] from, float duration, float sign)

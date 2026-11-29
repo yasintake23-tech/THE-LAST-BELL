@@ -13,8 +13,11 @@ captions = [
     'HARPUT  /  TEKNİK SERVİS', 'YETKİSİZ GİRİLMEZ', 'SERVİS GÜZERGÂHI',
     'YÜK ASANSÖRÜ  •  AZAMİ 3200 KG', 'YARDIMCI BESLEME', 'HAREKET',
     'HARPUT / KARŞILAMA', 'BATI BLOĞU', 'DOĞU BLOĞU', 'MERKEZ BLOK',
-    'MERKEZ KARŞILAMA\nDoğu Bloku   •   Batı Bloku   •   Merkez Blok',
+    'MERKEZ KARŞILAMA\nİdare   •   Batı Bloku   •   Merkez Blok',
     'ZİYARETÇİ TALİMATLARI\nKayıt için karşılama bankosuna başvurun.\nGüvenlik kapıları yetki gerektirir.',
+    'İDARECİ KAPISI', 'KONFERANS SALONU', 'TEKNİK BAKIM', 'İDARE / RESEPSİYON',
+    'MERKEZİ KONTROL SİSTEMİ', 'FEŞTEK GÜNCELLEMESİ', 'HARPUT / KONFERANS',
+    'İDARE 01', 'İDARE 02', 'ARŞİV', 'KAYIT', 'PERSONEL', 'SERVİS',
     '—', *(f'−{i}' for i in range(1, 7)),
     *(f'{i:02}{side}' for i in range(2, 12) for side in 'AB'),
 ]

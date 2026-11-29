@@ -45,7 +45,7 @@ namespace TheLastBell.UI
         private void ShowList()
         {
             Clear();
-            Label(content, "Belgeler", new(0, .81f), new(1, 1), 23);
+            Label(content, ReportTutorial.Pending ? "Belgeler  /  Rapor 1: Resepsiyon’u aç." : "Belgeler", new(0, .81f), new(1, 1), 23);
             var documents = Resources.LoadAll<CollectedDocument>("Documents");
             Array.Sort(documents, (a, b) => string.CompareOrdinal(a.id, b.id));
             var mask = Panel(content, "Belge listesi", new(0, 0), new(1, .79f));
@@ -63,7 +63,8 @@ namespace TheLastBell.UI
                 row.offsetMax = new Vector2(-12, -count * 84);
                 var thumb = Panel(row, "Önizleme", new(.018f, .12f), new(.10f, .88f)).gameObject.AddComponent<RawImage>();
                 thumb.texture = data.page;
-                Button(row, data.title, new(.13f, .06f), new(1f, .94f), () => Read(data));
+                var entry = Button(row, data.title, new(.13f, .06f), new(1f, .94f), () => Read(data));
+                if (data.id == CollectedDocument.ReceptionId) ReportTutorial.Highlight(entry, ReportTutorial.Pending);
                 count++;
             }
             rows.sizeDelta = new Vector2(0, count * 84);
@@ -75,6 +76,8 @@ namespace TheLastBell.UI
 
         private void Read(CollectedDocument data)
         {
+            if (data.id == CollectedDocument.ReceptionId && ReportTutorial.Pending)
+                HattesProgress.Commit(HattesProgress.Tutorial);
             Clear();
             Button(content, "GERİ", new(0, .84f), new(.17f, 1), ShowList);
             var printed = Panel(content, data.title, new(.21f, 0), new(.98f, 1)).gameObject.AddComponent<RawImage>();
@@ -123,7 +126,7 @@ namespace TheLastBell.UI
             label.raycastTarget = false;
         }
 
-        private static void Button(Transform host, string text, Vector2 min, Vector2 max, Action action)
+        private static Button Button(Transform host, string text, Vector2 min, Vector2 max, Action action)
         {
             var panel = Panel(host, text, min, max).gameObject;
             var image = panel.AddComponent<Image>();
@@ -132,6 +135,7 @@ namespace TheLastBell.UI
             button.targetGraphic = image;
             button.onClick.AddListener(() => action());
             Label(panel.transform, text, new(.09f, 0), new(.97f, 1), 19);
+            return button;
         }
     }
 }

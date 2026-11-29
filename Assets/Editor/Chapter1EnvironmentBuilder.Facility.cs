@@ -121,10 +121,13 @@ namespace TheLastBell.Editor
             var power = BuildAccessDock(mats, cabin, "Freight_Power_Dock", new Vector3(3.22f, 1.32f, -1.48f), .68f,
                 "Feştek’i asansörün güç yuvasına tak.");
             Transform machine = power.transform;
+            power.Socket.UseMouthForApproach(requireSeatProof: true);
+            var freightMouth = power.Socket.SocketMouth;
+            power.Socket.InsertionAnchor.position = freightMouth.position + freightMouth.forward * .026f;
             Transform stand = FindDeep(cabin, "Freight_Power_Dock_Stand");
             // +Z is the front of the imported socket. Point it toward the cabin's centre.
             machine.localRotation = Quaternion.Euler(0, -90f, 0);
-            stand.localPosition = new Vector3(2.50f, .01f, -1.48f);
+            stand.localPosition = new Vector3(2.37f, .01f, -1.48f);
             AddProp(cabin, "metal_tool_chest", new Vector3(-2.93f, 0, -1.76f), 85f, 1.03f, true);
             MountWallProp(cabin, "korean_fire_extinguisher_01", new Vector3(3.28f, .58f, 1.57f), -90f, .55f, 3.45f, steel);
             FacilitySign(cabin, new Vector3(3.416f, 1.90f, -1.48f), 90f, "YARDIMCI BESLEME", .055f, edge);
@@ -156,7 +159,11 @@ namespace TheLastBell.Editor
             controller.Configure(access, power, reach, cap.transform, entry, exit, floors, new[] { amberA, amberB }, motor, rails,
                 FinaleAudio("Finale/Cab_Door_Shut"), AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Chapter2/Freight_Motor.wav"),
                 FinaleAudio("Finale/Cab_Lock_Bolt"), show, objective, cabin, containment);
-            BuildReception(root, cabin, liftZ + 3.04f, mats, lit, guide, stain, crack);
+            var receptionInterlock = CabinCollider(cabin, "Reception_Closing_Interlock",
+                new Vector3(0, 1.60f, 3.067f), new Vector3(3.24f,3.20f,.12f));
+            receptionInterlock.enabled = false;
+            controller.ConfigureReceptionInterlock(receptionInterlock);
+            BuildReception(root, cabin, liftZ + 3.04f, mats, lit, guide, stain, crack, objective);
             foreach (var renderer in cabin.GetComponentsInChildren<Renderer>(true))
                 GameObjectUtility.SetStaticEditorFlags(renderer.gameObject,
                     GameObjectUtility.GetStaticEditorFlags(renderer.gameObject) & ~StaticEditorFlags.BatchingStatic);
@@ -170,6 +177,13 @@ namespace TheLastBell.Editor
             {
                 BuildDetail("Freight_Pocket_Wall", cabin, new Vector3(side * 2.56f, 1.60f, z), new Vector3(1.94f, 3.2f, .24f), steel, true);
                 BuildDetail("Freight_Guide_Post", cabin, new Vector3(side * 1.58f, 1.57f, z + .17f), new Vector3(.105f, 3.14f, .14f), mats["RustedMetal"]);
+                // Two stepped returns overlap the outer leaf edge in projection while
+                // staying in front of the moving panel's depth plane.
+                float inboard = entrance ? 1f : -1f;
+                BuildDetail("Freight_Pocket_Solid_Return", cabin, new Vector3(side*1.61f,1.59f,z - inboard*.12f),
+                    new Vector3(.22f,3.18f,.13f), steel, true);
+                BuildDetail("Freight_Jamb_Rebate", cabin, new Vector3(side*1.57f,1.56f,z - inboard*.20f),
+                    new Vector3(.12f,3.12f,.045f), mats["PanelDark"]);
                 var leaf = CreateGroup(entrance ? "Shaft_Entry_Leaf" : "Reception_Exit_Leaf", cabin).transform;
                 leaf.localPosition = new Vector3(side * (entrance ? 2.48f : .78f), 0, z + (entrance ? .19f : -.19f));
                 BuildDetail("Sealed_Heavy_Panel", leaf, new Vector3(0, 1.56f, 0), new Vector3(1.56f, 3.12f, .13f), mats["PanelDark"], true);
@@ -186,7 +200,7 @@ namespace TheLastBell.Editor
         }
 
         private static void BuildReception(Transform root, Transform cabin, float z, Dictionary<string, Material> mats,
-            Material lit, Material guide, Material stain, Material crack)
+            Material lit, Material guide, Material stain, Material crack, ChapterObjectiveManager objective)
         {
             Transform hall = CreateGroup("Central_Reception", root).transform;
             hall.localPosition = new Vector3(0, 0, z);
@@ -197,9 +211,10 @@ namespace TheLastBell.Editor
                         new Vector3(5.6f, .22f, 5.2f), mats["FloorTiles"], true);
             BuildDetail("Reception_Coffer_Slab", hall, new Vector3(0, 5.52f, 13.02f), new Vector3(28.3f, .31f, 26.2f), concrete, true);
             BuildDetail("Reception_Far_Wall", hall, new Vector3(0, 2.73f, 26.12f), new Vector3(28.3f, 5.48f, .22f), concrete, true);
+            Transform administrationPortal = null;
             foreach (int side in new[] { -1, 1 })
             {
-                BuildDetail("Reception_Side_Wall", hall, new Vector3(side * 14.11f, 2.73f, 13.02f), new Vector3(.22f, 5.48f, 26.22f), concrete, true);
+                if (side < 0) BuildDetail("Reception_Side_Wall", hall, new Vector3(side * 14.11f, 2.73f, 13.02f), new Vector3(.22f, 5.48f, 26.22f), concrete, true);
                 BuildDetail("Reception_Entry_Return", hall, new Vector3(side * 7.90f, 2.73f, .02f), new Vector3(12.56f, 5.48f, .24f), concrete, true);
                 for (int bay = 0; bay < 4; bay++)
                 {
@@ -221,7 +236,8 @@ namespace TheLastBell.Editor
                 Transform portal = CreateGroup(side < 0 ? "West_Future_Clearance" : "East_Future_Clearance", hall).transform;
                 portal.localPosition = new Vector3(side * 13.85f, 0, 14.8f);
                 portal.localRotation = Quaternion.Euler(0, side * 90f, 0);
-                AddReceptionAccess(portal, mats, side < 0 ? "BATI BLOĞU" : "DOĞU BLOĞU");
+                if (side < 0) AddReceptionAccess(portal, mats, "BATI BLOĞU");
+                else administrationPortal = portal;
             }
             BuildDetail("Reception_Entry_Header", hall, new Vector3(0, 4.34f, 0), new Vector3(3.22f, 2.2f, .24f), concrete, true);
             Transform main = CreateGroup("North_Future_Clearance", hall).transform;
@@ -249,11 +265,12 @@ namespace TheLastBell.Editor
                 new Vector3(-.45f, 1.12f, -.66f), Quaternion.Euler(0, 180, 0), Vector3.one * .76f, true);
             ApplyCabMaterials(console, mats);
             DressFacilityV11(root, cabin, hall, desk);
+            BuildAdministration(hall, administrationPortal, desk, mats, lit, objective);
             AddProp(hall, "portable_welding_cart", new Vector3(-11.63f, 0, 21.12f), 20f, 1.38f, true);
             AddProp(hall, "industrial_storage_cart", new Vector3(11.09f, 0, 22.47f), 110f, 1.11f, true);
             AddProp(hall, "metal_tool_chest", new Vector3(10.08f, 0, 24.29f), 0, 1.34f, true);
             FacilitySign(desk, new Vector3(0, .59f, -.99f), 0, "HARPUT / KARŞILAMA", .082f, dark);
-            FacilitySign(hall, new Vector3(-4.39f, 3.33f, .157f), 180, "MERKEZ KARŞILAMA\nDoğu Bloku   •   Batı Bloku   •   Merkez Blok", .085f, dark);
+            FacilitySign(hall, new Vector3(-4.39f, 3.33f, .157f), 180, "MERKEZ KARŞILAMA\nİdare   •   Batı Bloku   •   Merkez Blok", .085f, dark);
             FacilitySign(hall, new Vector3(4.70f, 1.70f, .158f), 180, "ZİYARETÇİ TALİMATLARI\nKayıt için karşılama bankosuna başvurun.\nGüvenlik kapıları yetki gerektirir.", .052f, dark);
             for (int row = 0; row < 4; row++)
                 BuildDetail("Reception_Walkway_Marking", hall, new Vector3(-5.4f, .003f, 5.1f + row * 3.4f), new Vector3(.060f, .007f, 1.97f), guide);

@@ -1541,6 +1541,31 @@ namespace TheLastBell.Editor
                 failures.Add("Underground facility, physical lift or Generic mascot reference is incomplete.");
                 return;
             }
+            if (FacilityLift.IsClearOfThreshold(3.48f, .32f, 3.09f) ||
+                !FacilityLift.IsClearOfThreshold(3.77f, .32f, 3.09f))
+                failures.Add("The freight interlock did not account for the full controller footprint.");
+            for (int seed = 0; seed < 32; seed++)
+            {
+                var cycle = new FestekUpgradeRound(seed);
+                var palette = new HashSet<int>();
+                for (int round = 0; round < FestekUpgradeRound.Required; round++)
+                {
+                    int expected = cycle.Target;
+                    palette.Add(expected);
+                    cycle.Move((((expected + 1) % 4) + .5f) / 4f);
+                    if (cycle.Tick(cycle.Duration, true) != FestekUpgradeRound.Outcome.Running || cycle.Age != 0f ||
+                        cycle.Tick(cycle.Duration, false) != FestekUpgradeRound.Outcome.Wrong || cycle.Successes != round)
+                        failures.Add("HATTES pause or wrong-match handling changed progression.");
+                    cycle.Next();
+                    cycle.Move((expected + .5f) / 4f);
+                    var completion = cycle.Tick(cycle.Duration, false);
+                    if (completion != (round == 9 ? FestekUpgradeRound.Outcome.Complete : FestekUpgradeRound.Outcome.Correct))
+                        failures.Add("HATTES tenth-round completion or color zone math failed.");
+                    cycle.Next();
+                }
+                if (!cycle.Complete || palette.Count != 4 || cycle.Tick(10f, false) != FestekUpgradeRound.Outcome.Running)
+                    failures.Add("HATTES color distribution or one-time completion failed.");
+            }
             var decoration = facility.GetComponentsInChildren<Transform>(true)
                 .Where(node => node.name.StartsWith("V11_Prop_", StringComparison.Ordinal)).ToArray();
             if (decoration.Length != 49 || decoration.Select(node => node.name).Distinct().Count() != 27)
@@ -1557,8 +1582,17 @@ namespace TheLastBell.Editor
             if (facility.GetComponentsInChildren<TextMesh>(true).Length != 0)
                 failures.Add("Facility signs must use printed, depth-tested geometry.");
             var doors = reception.GetComponentsInChildren<SecurityAccessDoor>(true);
-            if (doors.Length != 3 || Array.Exists(doors, door => !door.NarrativeLocked || door.IsOpen))
-                failures.Add("One of the three reception portals is missing or not story-locked.");
+            if (doors.Length != 3 || doors.Count(door => door.IsAdministration && !door.NarrativeLocked) != 1 ||
+                doors.Count(door => !door.IsAdministration && door.NarrativeLocked) != 2 || Array.Exists(doors, door => door.IsOpen))
+                failures.Add("Reception must have one gated administration portal and two story-locked exits.");
+            var v12 = facility.GetComponentsInChildren<Transform>(true)
+                .Where(node => node.name.StartsWith("V12_Prop_", StringComparison.Ordinal)).ToArray();
+            if (v12.Select(node => node.name).Distinct().Count() < 25 ||
+                facility.GetComponentsInChildren<HattesTerminal>(true).Length != 2)
+                failures.Add("HATTES route needs two terminals and at least 25 distinct prop types.");
+            foreach (var node in v12)
+                if (node.GetComponentsInChildren<MeshRenderer>(true).Any(r => r.sharedMaterials.Any(m => m == null || m.mainTexture == null)))
+                    failures.Add("Missing surface in HATTES route: " + node.name);
             foreach (var dock in facility.GetComponentsInChildren<FestekSocketInteractable>(true))
             {
                 VerifySocketAxis(dock, failures);
@@ -1606,6 +1640,12 @@ namespace TheLastBell.Editor
                         CaptureFacilityView(camera, cabin, new Vector3(.25f, 1.57f, -2.21f), new Vector3(-.78f,1.38f,.66f), "Freight_Mascot", log);
                         CaptureFacilityView(camera, reception, new Vector3(-.95f, 1.67f, 2.5f), new Vector3(0,2.12f,13f), "Reception", log);
                         CaptureFacilityView(camera, reception, new Vector3(1.4f, 1.85f, 8.3f), new Vector3(-.7f,1.10f,11.6f), "Reception_Desk", log);
+                        var route = reception.Find("East_Future_Clearance");
+                        var conference = route != null ? route.Find("ChapterII_Conference_Hall") : null;
+                        if (route != null)
+                            CaptureFacilityView(camera, route, new Vector3(0,1.66f,2.1f), new Vector3(0,1.61f,23f), "V12_Administration", log);
+                        if (conference != null)
+                            CaptureFacilityView(camera, conference, new Vector3(.4f,2.03f,3.5f), new Vector3(-.85f,2.98f,29f), "V12_Conference", log);
                     }
                     finally { camera.transform.SetPositionAndRotation(oldPosition, oldRotation); }
                 }

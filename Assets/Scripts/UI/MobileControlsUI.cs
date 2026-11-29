@@ -243,6 +243,7 @@ namespace TheLastBell.UI
 
         private void Update()
         {
+            UpdateReportHint();
             if (Input.GetKeyDown(KeyCode.Escape))
             {
                 if (PlayerHUD.Instance == null || !PlayerHUD.Instance.IsReadingNote)
@@ -623,6 +624,28 @@ namespace TheLastBell.UI
 
         #region Duraklatma (Pause) & Hassasiyet Menüsü
         private DocumentBag documentBag;
+        private Button tutorialBagButton;
+        private TextMeshProUGUI reportHint, reportBagHint;
+        private bool hintShown;
+
+        private void UpdateReportHint()
+        {
+            bool pending = ReportTutorial.Pending;
+            if (pending && !hintShown && pauseButton != null)
+            {
+                var canvas = GetComponentInParent<Canvas>();
+                if (canvas == null) return;
+                reportHint = CreateOverlayText(canvas.transform, "Belge yardımı",
+                    "Topladığın belgeleri çantandan okuyabilirsin.\nDuraklatma menüsünü aç.", 21,
+                    new Vector2(0,-156), new Vector2(680,67), new Color(.98f,.84f,.62f));
+                reportHint.raycastTarget = false;
+                hintShown = true;
+            }
+            if (reportHint != null) reportHint.gameObject.SetActive(pending && !isPaused);
+            ReportTutorial.Highlight(pauseButton, pending && !isPaused);
+            ReportTutorial.Highlight(tutorialBagButton, pending && isPaused);
+            if (reportBagHint != null) reportBagHint.gameObject.SetActive(pending && isPaused);
+        }
 
         public void TogglePause()
         {
@@ -746,6 +769,11 @@ namespace TheLastBell.UI
             menuBtn.onClick.AddListener(ReturnToMainMenu);
             var bagButton = CreateOverlayButton(card.transform, "Bag", "Çanta", new Vector2(0f, -201f),
                 new Vector2(280f, 44f), new Color(.18f, .23f, .20f, .95f));
+            tutorialBagButton = bagButton;
+            reportBagHint = CreateOverlayText(card.transform, "Çanta yardımı", "Çanta bölümünü aç.", 15,
+                new Vector2(0,-228), new Vector2(300,24), new Color(.98f,.84f,.62f));
+            reportBagHint.raycastTarget = false;
+            reportBagHint.gameObject.SetActive(ReportTutorial.Pending);
             bagButton.onClick.AddListener(() =>
             {
                 if (!isPaused) return;

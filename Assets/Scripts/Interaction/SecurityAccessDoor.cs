@@ -1,4 +1,5 @@
 using System.Collections;
+using TheLastBell.Gameplay;
 using UnityEngine;
 
 namespace TheLastBell.Interaction
@@ -14,6 +15,17 @@ namespace TheLastBell.Interaction
         [SerializeField] private AudioClip unlock;
         [SerializeField] private AudioClip travel;
         private bool authorized;
+        [SerializeField] private bool administration;
+        public bool IsAdministration => administration;
+        public void ConfigureAdministration() => administration = true;
+        private void Start()
+        {
+            if (!administration || !HattesProgress.Has(HattesProgress.Administration)) return;
+            authorized = true;
+            leaf.localPosition = openPosition.localPosition;
+            IsOpen = true;
+        }
+
         public bool NarrativeLocked => narrativeLocked;
         public bool Authorized => authorized;
         public bool IsOpen { get; private set; }
@@ -35,7 +47,7 @@ namespace TheLastBell.Interaction
         public static bool GrantsAccess(int itemLevel, int required, bool storyLock) =>
             !storyLock && itemLevel >= required;
 
-        public bool Accepts(FestekItem item) => item != null && GrantsAccess(item.SecurityLevel, requiredLevel, narrativeLocked);
+        public bool Accepts(FestekItem item) => item != null && GrantsAccess(item.SecurityLevel, requiredLevel, narrativeLocked || (administration && !HattesProgress.Has(HattesProgress.Started)));
 
         public void Authorize(FestekItem item)
         {
@@ -71,6 +83,7 @@ namespace TheLastBell.Interaction
             }
             leaf.localPosition = openPosition.localPosition;
             IsOpen = true;
+            if (administration) HattesProgress.Commit(HattesProgress.Administration);
         }
     }
 }

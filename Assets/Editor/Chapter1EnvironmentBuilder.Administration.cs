@@ -1,0 +1,273 @@
+using System;
+using System.Collections.Generic;
+using TheLastBell.Gameplay;
+using TheLastBell.Interaction;
+using UnityEditor;
+using UnityEngine;
+
+namespace TheLastBell.Editor
+{
+    public static partial class Chapter1EnvironmentBuilder
+    {
+        private static void BuildAdministration(Transform reception, Transform portal, Transform desk,
+            Dictionary<string, Material> mats, Material lit, ChapterObjectiveManager objective)
+        {
+            Material concrete = mats["Concrete"];
+            Material metal = mats["PanelSteel"];
+            Material dark = mats["PanelDark"];
+            BuildDetail("Administration_Wall_South_Return", reception, new Vector3(14.11f,2.73f,6.63f),
+                new Vector3(.22f,5.48f,13.50f),concrete,true);
+            BuildDetail("Administration_Wall_North_Return", reception, new Vector3(14.11f,2.73f,21.17f),
+                new Vector3(.22f,5.48f,9.84f),concrete,true);
+            BuildDetail("Administration_Entrance_Header", reception, new Vector3(14.11f,4.29f,14.8f),
+                new Vector3(.22f,2.35f,2.95f),concrete,true);
+            Transform leaf = BuildSealedPortal(portal,mats,"İDARECİ KAPISI",2.90f,3.12f,true);
+            var pocket = CreateGroup("Administration_Leaf_Travel", portal).transform;
+            pocket.localPosition = new Vector3(-3.02f,0,0);
+            var lockAudio = CreateAudioEmitter(portal,"Administration_Lock",new Vector3(.7f,1.29f,-.18f),.9f,9f,"Interactions");
+            var door = portal.gameObject.AddComponent<SecurityAccessDoor>();
+            door.Configure(1,false,leaf,pocket,null,lockAudio,FinaleAudio("Finale/Cab_Lock_Bolt"),FinaleAudio("SFX_Door_HeavyHingeOpen"));
+            door.ConfigureAdministration();
+            var authorization = BuildAccessDock(mats,portal,"Administration_Authorization",new Vector3(1.88f,1.27f,-.20f),.63f,
+                "Feştek’i İdareci kapısının yuvasına tak.",door);
+            authorization.transform.localRotation = Quaternion.Euler(0,180,0);
+            FindDeep(portal,"Administration_Authorization_Stand").localPosition = new Vector3(1.88f,.01f,-.94f);
+            authorization.gameObject.SetActive(false);
+
+            var operation = CreateGroup("Administration_Switched_Lighting",portal);
+            for (int axis = 0; axis < 4; axis++)
+                CreateFinaleLight(operation.transform,"Administration_Corridor_Operational",
+                    new Vector3(.48f,3.36f,3.0f + axis * 5.85f),new Color(.84f,.88f,.76f),1.3f,7.5f);
+            for (int i = 0; i < 4; i++)
+                CreateFinaleLight(operation.transform,"Reception_Operational",
+                    portal.InverseTransformPoint(reception.TransformPoint(new Vector3(i % 2 == 0 ? -5f : 5f,4.72f,i < 2 ? 7f : 19f))),
+                    new Color(.95f,.87f,.65f),1.24f,12f);
+            operation.SetActive(false);
+            var computer = MakeHattesTerminal(desk,new Vector3(-.46f,1.12f,-.72f),null,objective);
+            computer.ConfigureSystems(operation,door,authorization.gameObject,portal);
+            FacilitySign(desk,new Vector3(-.46f,1.49f,-.837f),0,"MERKEZİ KONTROL SİSTEMİ",.025f,dark);
+
+            BuildDetail("Administration_Passage_Slab",portal,new Vector3(0,-.13f,12.075f),new Vector3(4.81f,.26f,23.90f),mats["FloorTiles"],true);
+            BuildDetail("Administration_Ceiling",portal,new Vector3(0,3.82f,11.99f),new Vector3(4.87f,.22f,24.05f),concrete,true);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                BuildDetail("Administration_Solid_Return",portal,new Vector3(side*2.39f,1.85f,11.99f),
+                    new Vector3(.22f,3.7f,24.10f),concrete,true);
+                Pipe(portal,"Administration_Shielded_Service",new Vector3(side*2.13f,3.44f,.29f),
+                    new Vector3(side*2.13f,3.44f,23.83f),.063f,mats["RustedMetal"]);
+                BuildDetail("Administration_Cable_Tray",portal,new Vector3(side*1.70f,3.5f,12f),
+                    new Vector3(.29f,.15f,23.8f),metal);
+                string[] rooms = side < 0 ? new[]{"İDARE 01","ARŞİV","PERSONEL"} : new[]{"İDARE 02","KAYIT","SERVİS"};
+                for (int bay = 0; bay < rooms.Length; bay++)
+                {
+                    var sealedDoor = CreateGroup("Administration_Sealed_Office",portal).transform;
+                    sealedDoor.SetLocalPositionAndRotation(new Vector3(side*2.23f,0,4.8f+bay*6.6f),
+                        Quaternion.Euler(0,side*90,0));
+                    BuildSealedPortal(sealedDoor,mats,rooms[bay],1.18f,2.27f);
+                }
+            }
+            DecorV12(portal,"security_camera_02",-2.10f,2.87f,1.98f,.39f,32,wall:2.28f);
+            DecorV12(portal,"korean_fire_extinguisher_01",2.08f,.63f,3.01f,.54f,-90,wall:2.28f);
+            DecorV12(portal,"metal_toolbox",-2f,0,7.02f,.47f,19);
+            DecorV12(portal,"utility_box_01",-1.97f,0,8.13f,.58f,0);
+            DecorV12(portal,"power_box_01",2.04f,1.38f,6.16f,.60f,-90,wall:2.28f);
+            DecorV12(portal,"metal_trash_can",1.92f,0,9.2f,.57f,-14,true);
+            DecorV12(portal,"industrial_storage_cart",-1.79f,0,13.55f,.86f,90,true);
+            DecorV12(portal,"cardboard_box_01",-1.98f,0,14.29f,.45f,-6);
+            DecorV12(portal,"drawer_cabinet",1.99f,0,16.4f,1.09f,-90,true);
+            DecorV12(portal,"medical_box",-2.08f,1.2f,20.7f,.38f,90,wall:2.28f);
+            DecorV12(portal,"wall_clock",2.12f,2.21f,21.7f,.35f,-90,wall:2.28f);
+            DecorV12(portal,"portable_welding_cart",1.87f,0,22.58f,.86f,-90,true);
+            FacilitySign(portal,new Vector3(0,2.72f,.44f),0,"İDARE / RESEPSİYON",.071f,dark);
+            AddPolishAmbience(portal,new Vector3(-2f,3f,12f),"Facility_Airflow",.17f,15f);
+            CreateFinaleLight(portal,"Emergency_Navigation",new Vector3(1.4f,2.7f,22.3f),new Color(.91f,.44f,.29f),.51f,7f);
+            computer.ConfigureWorkshop(BuildConferenceV12(portal,mats,lit,objective));
+        }
+
+        private static void PassageDoor(Transform boundary,float width,float height,Dictionary<string, Material> mats,string label)
+        {
+            Material concrete=mats["Concrete"];
+            const float opening=1.25f;
+            var motion=CreateClassroomDoor(label,0,0,mats["PaintedWood"],mats,boundary);
+            motion.transform.localRotation=Quaternion.identity;
+            foreach (int side in new[] {-1,1})
+                BuildDetail("Passage_Wall_Return",boundary,new Vector3(side*(width+opening)*.25f,height*.5f,0),
+                    new Vector3((width-opening)*.5f,height,.22f),concrete,true);
+            BuildDetail("Passage_Lintel_Mass",boundary,new Vector3(0,(height+2.24f)*.5f,0),
+                new Vector3(opening,height-2.24f,.21f),concrete,true);
+            FacilitySign(boundary,new Vector3(0,2.63f,-.14f),0,label,.083f,mats["PanelDark"]);
+        }
+
+        private static HattesTerminal BuildConferenceV12(Transform portal,Dictionary<string, Material> mats,Material lit,ChapterObjectiveManager objective)
+        {
+            var hall = CreateGroup("ChapterII_Conference_Hall",portal).transform;
+            hall.localPosition = Vector3.forward * 24f;
+            var rear = CreateGroup("Conference_Entry_Boundary",hall).transform;
+            PassageDoor(rear,28,8.1f,mats,"KONFERANS SALONU");
+            Material shell=mats["Concrete"], dark=mats["PanelDark"], steel=mats["PanelSteel"];
+            for (int section = 0; section < 5; section++)
+            {
+                float z=3.4f+section*6.8f;
+                BuildDetail("Conference_Floor_Bay",hall,new Vector3(0,-.10f,z),new Vector3(28.2f,.20f,6.8f),mats["FloorTiles"],true);
+                BuildDetail("Conference_Roof_Bay",hall,new Vector3(0,8.23f,z),new Vector3(28.2f,.28f,6.8f),shell,true);
+                foreach (int side in new[] {-1,1})
+                {
+                    BuildDetail("Conference_Long_Wall",hall,new Vector3(side*14.01f,4.04f,z),
+                        new Vector3(.22f,8.10f,6.8f),shell,true);
+                    BuildDetail("Ventilation_Trunk",hall,new Vector3(side*10.4f,7.26f,z),new Vector3(1.38f,.48f,6.8f),steel);
+                    Pipe(hall,"Conference_Cable_Conduit",new Vector3(side*12.7f,6.85f,z-3.4f),
+                        new Vector3(side*12.7f,6.85f,z+3.4f),.072f,mats["RustedMetal"]);
+                    for (int rib=0; rib<4; rib++)
+                        BuildDetail("Angled_Acoustic_Baffle",hall,new Vector3(side*13.82f,3.78f,z-2.46f+rib*1.64f),
+                            new Vector3(.23f,3.29f,1.51f),section%2==0?mats["DarkWood"]:dark);
+                    AddPractical(hall,new Vector3(side*5.91f,7.65f,z),lit,dark,section!=2 || side>0);
+                }
+            }
+            var chairs = ExistingProp(hall,"SchoolChair_01","Conference_Seat_Reference",new Vector3(-9.72f,0,6.4f),0,.91f,true);
+            if (chairs == null) throw new InvalidOperationException("Missing conference chair.");
+            for (int row=0; row<10; row++)
+            for (int column=0; column<14; column++)
+            {
+                if (row==0 && column==0) continue;
+                var copy = UnityEngine.Object.Instantiate(chairs,hall.transform,false);
+                copy.name="Conference_Seat";
+                float x = column<7 ? -9.72f+column*1.16f : 2.76f+(column-7)*1.16f;
+                copy.transform.localPosition = chairs.transform.localPosition + new Vector3(x+9.72f,0,row*1.55f);
+            }
+            BuildDetail("Presentation_Stage",hall,new Vector3(-1.44f,.29f,28.38f),
+                new Vector3(17.50f,.58f,7.12f),mats["DarkWood"],true);
+            for(int step=0;step<3;step++)
+            {
+                float rise=.145f*(step+1);
+                BuildDetail("Stage_Stair",hall,new Vector3(-6.8f,rise*.5f,24.1f+step*.29f),
+                    new Vector3(2.7f,rise,.30f),mats["DarkWood"],true);
+            }
+            BuildDetail("Presentation_Projection_Frame",hall,new Vector3(-1.44f,4.31f,32.67f),
+                new Vector3(9.45f,4.62f,.164f),dark);
+            BuildDetail("Projection_Cloth",hall,new Vector3(-1.44f,4.32f,32.56f),
+                new Vector3(9.1f,4.29f,.055f),mats["CoursePaper"]);
+            FacilitySign(hall,new Vector3(-1.44f,6.92f,32.53f),0,"HARPUT / KONFERANS",.104f,dark);
+            DecorV12(hall,"painted_wooden_cabinet",-4.58f,.58f,27.36f,1.19f,0,true);
+            DecorV12(hall,"vintage_radio_transceiver",-3.8f,.58f,28.73f,.37f,0);
+            BuildDetail("Lectern_Tapered_Base",hall,new Vector3(-3.02f,.64f,27.62f),
+                new Vector3(.64f,.12f,.47f),steel,true);
+            BuildDetail("Lectern_Front_Enclosure",hall,new Vector3(-3.02f,1.18f,27.72f),
+                new Vector3(.51f,1.16f,.12f),mats["DarkWood"],true);
+            var plate = BuildDetail("Lectern_Angled_Reading_Surface",hall,new Vector3(-3.02f,1.78f,27.61f),
+                new Vector3(.66f,.095f,.49f),mats["DarkWood"]);
+            plate.transform.localRotation = Quaternion.Euler(-12,0,0);
+            Pipe(hall,"Lectern_Microphone_Gooseneck",new Vector3(-2.83f,1.83f,27.76f),
+                new Vector3(-2.83f,2.12f,27.63f),.013f,steel);
+            Pipe(hall,"Lectern_Microphone_Capsule",new Vector3(-2.83f,2.12f,27.63f),
+                new Vector3(-2.83f,2.14f,27.54f),.025f,dark);
+            foreach(float side in new[]{-1f,1f})
+            {
+                BuildDetail("Conference_Column_Speaker",hall,new Vector3(side*9.85f,4.81f,31.08f),
+                    new Vector3(.74f,1.98f,.48f),dark);
+                Louver(hall,new Vector3(side*9.85f,4.81f,30.82f),0,.64f,1.86f,dark,steel);
+                CreateFinaleLight(hall,"Stage_Warm_Wash",new Vector3(side*5.6f,6.12f,25.3f),
+                    new Color(.96f,.79f,.61f),1.06f,9f);
+            }
+            DecorV12(hall,"classic_laptop",4.82f,.58f,28.33f,.40f,0);
+            DecorV12(hall,"painted_wooden_bench",-11.75f,0,4.54f,1.80f,90,true);
+            DecorV12(hall,"binder_notebook",-11.37f,0,12.13f,.29f,22);
+            DecorV12(hall,"book_encyclopedia_set_01",11.37f,0,18.93f,.38f,-20);
+            DecorV12(hall,"plastic_bottle_gallon",12.42f,0,22.21f,.45f,37);
+            DecorV12(hall,"wooden_bucket_01",-12.16f,0,20.28f,.35f,14);
+            DecorV12(hall,"multi_cleaner_bottle",-12.21f,0,20.97f,.26f,34);
+            DecorV12(hall,"metal_stool_02",5.55f,.58f,29.35f,.59f,26,true);
+            DecorV12(hall,"korean_public_payphone_01",13.71f,1.03f,3.31f,.58f,-90,wall:13.9f);
+            DecorV12(hall,"industrial_wall_lamp",-13.72f,3.95f,24.54f,.50f,90,wall:13.9f);
+            DecorV12(hall,"wooden_bookshelf_worn",12.09f,0,29.48f,1.64f,-9,true);
+            AddLocalizedCreak(hall,new Vector3(10,7.1f,23));
+            AddPolishAmbience(hall,new Vector3(-11,6.3f,14),"Facility_Airflow",.18f,23);
+            var reverb=CreateGroup("Conference_Stone_Reverb",hall).AddComponent<AudioReverbZone>();
+            reverb.transform.localPosition=new Vector3(0,3,17);
+            reverb.reverbPreset=AudioReverbPreset.Stoneroom; reverb.minDistance=8; reverb.maxDistance=20;
+            var wing=CreateGroup("Conference_Stage_Wing",hall).transform;
+            wing.localPosition=new Vector3(10.7f,0,34);
+            PassageDoor(wing,4.3f,8.1f,mats,"TEKNİK BAKIM");
+            BuildDetail("Conference_Back_Wall_Stage",hall,new Vector3(-2.72f,4.04f,34),
+                new Vector3(22.56f,8.1f,.22f),shell,true);
+            BuildDetail("Conference_Back_Wall_East_Return",hall,new Vector3(13.47f,4.04f,34),
+                new Vector3(1.25f,8.1f,.22f),shell,true);
+            return BuildHattesWorkshop(wing,mats,lit,objective);
+        }
+
+        private static HattesTerminal BuildHattesWorkshop(Transform wing,Dictionary<string, Material> mats,Material lit, ChapterObjectiveManager objective)
+        {
+            var room = CreateGroup("ChapterII_Hattes_Workshop",wing).transform;
+            Material shell=mats["Concrete"], dark=mats["PanelDark"], steel=mats["PanelSteel"];
+            BuildDetail("Technical_Room_Floor",room,new Vector3(0,-.11f,3.91f),new Vector3(4.32f,.22f,7.82f),mats["FloorTiles"],true);
+            BuildDetail("Technical_Room_Soffit",room,new Vector3(0,3.67f,3.91f),new Vector3(4.45f,.27f,7.94f),shell,true);
+            BuildDetail("Technical_Room_Back_Wall",room,new Vector3(0,1.79f,7.82f),new Vector3(4.44f,3.58f,.23f),shell,true);
+            foreach(int side in new[] {-1,1})
+            {
+                BuildDetail("Technical_Room_Side_Wall",room,new Vector3(side*2.19f,1.79f,3.91f),
+                    new Vector3(.21f,3.58f,7.95f),shell,true);
+                Pipe(room,"Workshop_Overhead_Service",new Vector3(side*1.84f,3.33f,.1f),
+                    new Vector3(side*1.84f,3.33f,7.73f),.058f,steel);
+            }
+            AddPractical(room,new Vector3(-.7f,3.47f,2.8f),lit,dark,true);
+            AddPractical(room,new Vector3(.63f,3.47f,6.4f),lit,dark,true);
+            var bench = DecorV12(room,"metal_office_desk",0,0,6.8f,2.00f,180,true);
+            Bounds benchBounds = BoundsIn(bench.transform);
+            float top = room.InverseTransformPoint(bench.transform.TransformPoint(new Vector3(0,benchBounds.max.y,0))).y;
+            DecorV12(room,"painted_wooden_shelves",-1.67f,0,2.88f,1.66f,90,true);
+            DecorV12(room,"adjustable_wrench",-.79f,top,6.71f,.21f,43);
+            DecorV12(room,"measuring_tape_01",.84f,top,6.66f,.12f,13);
+            DecorV12(room,"clipboard",-.75f,top,6.92f,.29f,-29);
+            DecorV12(room,"office_notepads",.71f,top,7.0f,.27f,13);
+            DecorV12(room,"power_box_01",1.97f,1.42f,2.39f,.57f,-90,wall:2.08f);
+            DecorV12(room,"metal_tool_chest",1.56f,0,4.23f,.92f,-90,true);
+            DecorV12(room,"painted_wooden_chair_01",-1.55f,0,4.94f,.76f,35,true);
+            DecorV12(room,"desk_lamp_arm_01",-.91f,top,7.08f,.41f,21);
+            var terminalModel=InstantiateFbx("Assets/Environment/Original/Terminal/Security_Console.fbx","Hattes_Upgrade_Monitor",
+                room,new Vector3(-.28f,top,6.88f),Quaternion.Euler(0,180,0),Vector3.one*.76f,true);
+            ApplyCabMaterials(terminalModel,mats);
+            var socket=BuildAccessDock(mats,room,"Hattes_Upgrade_Dock",new Vector3(.67f,top+.10f,6.48f),.56f,
+                "Feştek’i güncelleme yuvasına tak.");
+            socket.transform.localRotation=Quaternion.Euler(0,180,0);
+            socket.Socket.UseMouthForApproach();
+            FindDeep(room,"Hattes_Upgrade_Dock_Stand").localPosition=new Vector3(.74f,.005f,5.70f);
+            AddTerminalCable(room,dark,new Vector3(.68f,1.05f,6.62f),new Vector3(.65f,.98f,6.9f),
+                new Vector3(.25f,.95f,7.05f),new Vector3(-.15f,1.01f,7.04f));
+            var terminal = MakeHattesTerminal(room,new Vector3(-.28f,top,6.88f),socket,objective);
+            FacilitySign(room,new Vector3(0,2.14f,7.67f),0,"FEŞTEK GÜNCELLEMESİ",.082f,dark);
+            return terminal;
+        }
+
+        private static HattesTerminal MakeHattesTerminal(Transform parent,Vector3 at,FestekDockEndpoint dock,ChapterObjectiveManager objective)
+        {
+            var station=CreateGroup(dock==null?"Reception_Central_Control":"Hattes_Technical_Console",parent).transform;
+            station.localPosition=at;
+            var target=CreateGroup("Keyboard_Physical_Contact",station).transform;
+            target.SetLocalPositionAndRotation(new Vector3(.01f,.046f,-.19f),Quaternion.Euler(-28,180,0));
+            var stand=CreateGroup("Computer_Safe_Stand",station).transform;
+            stand.localPosition=new Vector3(.14f,-at.y+.006f,-.71f);
+            var glass=CreateGroup("Monitor_Camera_Target",station).transform;
+            glass.localPosition=new Vector3(0,.37f,-.13f);
+            var hit=station.gameObject.AddComponent<BoxCollider>();
+            hit.center=new Vector3(0,.24f,-.14f); hit.size=new Vector3(.68f,.46f,.27f); hit.isTrigger=true;
+            var reach=station.gameObject.AddComponent<InteractionTarget>();
+            reach.Configure(target,PreferredInteractionHand.Right,"",.86f,.56f,1f);
+            reach.ConfigurePhysicalContact(2f,.51f,HandGripProfile.Button);
+            reach.ConfigureApproach(stand,null);
+            var speaker=CreateAudioEmitter(station,"Terminal_Relay",new Vector3(0,.22f,.08f),1,6,"Interactions");
+            var terminal=station.gameObject.AddComponent<HattesTerminal>();
+            terminal.Configure(reach,glass,speaker,
+                AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Environment/Original/Terminal/Festek_Projection.png"),dock,objective);
+            return terminal;
+        }
+
+        private static GameObject DecorV12(Transform parent,string id,float x,float y,float z,float span,float yaw,
+            bool solid=false,float wall=0)
+        {
+            int child=parent.childCount;
+            Decor(parent,id,x,y,z,span,yaw,solid,wall);
+            var prop = parent.GetChild(child).gameObject;
+            prop.name="V12_Prop_"+id;
+            return prop;
+        }
+    }
+}
