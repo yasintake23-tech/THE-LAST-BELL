@@ -622,6 +622,8 @@ namespace TheLastBell.UI
         #endregion
 
         #region Duraklatma (Pause) & Hassasiyet Menüsü
+        private DocumentBag documentBag;
+
         public void TogglePause()
         {
             SetPaused(!isPaused);
@@ -639,6 +641,7 @@ namespace TheLastBell.UI
             }
             else
             {
+                if (documentBag != null) documentBag.gameObject.SetActive(false);
                 if (pauseOverlayRoot != null) pauseOverlayRoot.SetActive(false);
                 Time.timeScale = 1f;
             }
@@ -741,6 +744,19 @@ namespace TheLastBell.UI
             // Ana Menü Butonu
             Button menuBtn = CreateOverlayButton(card.transform, "MenuBtn", "ANA MENÜ", new Vector2(0f, -148f), new Vector2(280f, 44f), new Color(0.26f, 0.11f, 0.11f, 0.92f));
             menuBtn.onClick.AddListener(ReturnToMainMenu);
+            var bagButton = CreateOverlayButton(card.transform, "Bag", "Çanta", new Vector2(0f, -201f),
+                new Vector2(280f, 44f), new Color(.18f, .23f, .20f, .95f));
+            bagButton.onClick.AddListener(() =>
+            {
+                if (!isPaused) return;
+                if (documentBag == null)
+                {
+                    var panel = new GameObject("Document_Bag", typeof(RectTransform));
+                    panel.transform.SetParent(pauseOverlayRoot.transform, false);
+                    documentBag = panel.AddComponent<DocumentBag>();
+                }
+                documentBag.Open();
+            });
         }
 
         private TextMeshProUGUI CreateOverlayText(Transform parent, string name, string text, int fontSize, Vector2 pos, Vector2 size, Color color)

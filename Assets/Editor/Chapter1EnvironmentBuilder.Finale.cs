@@ -141,6 +141,9 @@ namespace TheLastBell.Editor
             liftSocket.ConfigureMouth(mouth);
             liftSocket.ConfigureElevatorSocket();
 
+            foreach (Renderer renderer in threshold.GetComponentsInChildren<Renderer>(true))
+                GameObjectUtility.SetStaticEditorFlags(renderer.gameObject, GameObjectUtility.GetStaticEditorFlags(renderer.gameObject)
+                    & ~StaticEditorFlags.BatchingStatic);
             var gas = BuildElevatorGas(threshold);
             var dragging = BuildDraggingCorridor(mats, root, out Transform dragStart);
             var room = BuildAwakeningArea(mats, root, objectives, voices, out Transform awakening, out var terminal);
@@ -168,6 +171,7 @@ namespace TheLastBell.Editor
                     FinaleAudio("Finale/Shaft_Orchestral_Tension"), FinaleAudio("Finale/Drag_Textile_Concrete"), FinaleAudio("Amb_Interior_RoomTone")
                 });
             director.ConfigureSecurityTerminal(terminal);
+            director.ConfigureRailLoad(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Chapter2/Lift_Rail_Load.wav"));
             director.ConfigureAtmosphere(dragging, practical, emergency, alarmEmitter, FinaleAudio("Finale/Cab_Recorded_Warning"),
                 FinaleAudio("Finale/Cab_Lock_Bolt"), FinaleAudio("Finale/Cab_Motor_Fault"));
             if (!director.AssetsReady)

@@ -465,9 +465,9 @@ namespace TheLastBell.Player
             InitializeIfNeeded();
             var hand = side == PreferredInteractionHand.Right ? rightCalibration : leftCalibration;
             if (hand == null) return;
-            if (profile.pose == AuthoredGrip.Button)
+            if (profile.pose == AuthoredGrip.Button || profile.pose == AuthoredGrip.Paper)
             {
-                Quaternion pointing = Quaternion.LookRotation(-point.forward, -transform.root.up) *
+                Quaternion pointing = Quaternion.LookRotation(-point.forward, profile.pose == AuthoredGrip.Paper ? -point.up : -transform.root.up) *
                     Quaternion.Inverse(Quaternion.LookRotation(hand.along, hand.inward));
                 SetPhysicalWrist(side, point.position - pointing * hand.indexTip, pointing, profile, weight);
                 return;
@@ -493,7 +493,7 @@ namespace TheLastBell.Player
             var hand = side == PreferredInteractionHand.Right ? rightCalibration : leftCalibration;
             WristContact contact = side == PreferredInteractionHand.Right ? rightContact : leftContact;
             if (hand == null) return float.PositiveInfinity;
-            Vector3 offset = contact.grip.pose == AuthoredGrip.Button ? hand.indexTip : CylinderOffset(hand, contact.grip);
+            Vector3 offset = (contact.grip.pose == AuthoredGrip.Button || contact.grip.pose == AuthoredGrip.Paper) ? hand.indexTip : CylinderOffset(hand, contact.grip);
             return Vector3.Distance(hand.wrist.position + hand.wrist.rotation * offset, centre);
         }
 

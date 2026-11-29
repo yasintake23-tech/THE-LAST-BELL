@@ -15,9 +15,9 @@ namespace TheLastBell.Interaction
         [SerializeField] private Transform button;
         [SerializeField] private Transform[] inLeaves;
         [SerializeField] private Transform[] outLeaves;
-        [SerializeField] private TextMesh indicator;
+        [SerializeField] private FacilityFloorIndicator indicator;
         [SerializeField] private Light[] emergency;
-        [SerializeField] private AudioSource machinery;
+        [SerializeField] private AudioSource machinery, rails;
         [SerializeField] private AudioClip latch, drive, stop;
         [SerializeField] private FacilityMascot mascot;
         [SerializeField] private ChapterObjectiveManager objective;
@@ -39,13 +39,13 @@ namespace TheLastBell.Interaction
         private Vector3 buttonRest;
 
         public void Configure(SecurityAccessDoor entry, FestekDockEndpoint supply, InteractionTarget contact,
-            Transform cap, Transform[] entryPanels, Transform[] exitPanels, TextMesh floors, Light[] signals,
-            AudioSource motor, AudioClip bolt, AudioClip running, AudioClip arrival, FacilityMascot show,
+            Transform cap, Transform[] entryPanels, Transform[] exitPanels, FacilityFloorIndicator floors, Light[] signals,
+            AudioSource motor, AudioSource railSource, AudioClip bolt, AudioClip running, AudioClip arrival, FacilityMascot show,
             ChapterObjectiveManager objectives, Transform cab, BoxCollider safety)
         {
             access = entry; power = supply; contactTarget = contact; button = cap;
             inLeaves = entryPanels; outLeaves = exitPanels; indicator = floors; emergency = signals;
-            machinery = motor; latch = bolt; drive = running; stop = arrival; mascot = show; objective = objectives; cabin = cab; containment = safety;
+            machinery = motor; rails = railSource; latch = bolt; drive = running; stop = arrival; mascot = show; objective = objectives; cabin = cab; containment = safety;
         }
 
         private void Awake()
@@ -67,7 +67,7 @@ namespace TheLastBell.Interaction
             if ((int)phase >= (int)Phase.Powered) return;
             energizedWith = item;
             phase = Phase.Powered;
-            SetFloor("−1");
+            indicator.SetFloor(1);
             Play(latch, 0.64f);
         }
 
@@ -105,7 +105,8 @@ namespace TheLastBell.Interaction
             if (wasSuspended == pause) return;
             wasSuspended = pause;
             mascot.SetPaused(pause);
-            if (pause) machinery.Pause(); else machinery.UnPause();
+            if (pause) { machinery.Pause(); rails?.Pause(); }
+            else { machinery.UnPause(); rails?.UnPause(); }
         }
 
         private bool InCabin(Vector3 position, float margin)
@@ -175,6 +176,10 @@ namespace TheLastBell.Interaction
             machinery.loop = true;
             machinery.volume = 0f;
             if (drive != null) machinery.Play();
+            if (rails != null) { rails.volume = 0f; rails.Play(); }
+            Vector3 parked = cabin.localPosition;
+            Vector3 displacement = Vector3.zero;
+            float travelTime = 0f;
             yield return Delay(.70f);
             mascot.Begin(player.transform);
             while (!mascot.Finished)
@@ -182,24 +187,33 @@ namespace TheLastBell.Interaction
                 if (!Suspended)
                 {
                     float fraction = mascot.Progress;
+                    travelTime += Time.deltaTime;
+                    Vector3 offset = ElevatorMotion.Offset(travelTime, fraction, false);
+                    cabin.localPosition = parked + offset;
+                    player.transform.position += cabin.parent.TransformVector(offset - displacement);
+                    displacement = offset;
+                    if (rails != null) rails.volume = ElevatorMotion.Envelope(fraction) * .23f;
                     machinery.volume = Mathf.Lerp(.13f, .32f, Mathf.Clamp01(fraction * 8f)) *
                         Mathf.Lerp(1f, .4f, Mathf.InverseLerp(.90f, 1f, fraction));
                     machinery.pitch = Mathf.Lerp(.81f, 1.04f, Mathf.Clamp01(fraction * 7f)) -
                         Mathf.InverseLerp(.93f, 1f, fraction) * .23f;
                     playerCamera?.SetFreightVibration(Mathf.Clamp01(fraction * 15f) * (1f - Mathf.InverseLerp(.89f, 1f, fraction)));
-                    SetFloor($"−{Mathf.Clamp(1 + Mathf.FloorToInt(fraction * 5f), 1, 6)}");
+                    indicator.SetFloor(Mathf.Clamp(1 + Mathf.FloorToInt(fraction * 5f), 1, 6));
                     for (int i = 0; i < emergency.Length; i++)
                         emergency[i].intensity = .36f + .12f * Mathf.Sin(fraction * (180f + 16f * i));
                 }
                 yield return null;
             }
+            cabin.localPosition = parked;
+            player.transform.position -= cabin.parent.TransformVector(displacement);
+            rails?.Stop();
             phase = Phase.Stopping;
             playerCamera?.SetFreightVibration(0f);
             machinery.Stop();
             machinery.pitch = 1f;
             machinery.volume = 1f;
             Play(stop, .80f);
-            SetFloor("−6");
+            indicator.SetFloor(6);
             yield return Delay(1.6f);
             Play(latch, .54f);
             yield return Slide(outLeaves, exitClosed, 2.6f, 1f);
@@ -228,11 +242,6 @@ namespace TheLastBell.Interaction
                 if (!Suspended) duration -= Time.deltaTime;
                 yield return null;
             }
-        }
-
-        private void SetFloor(string floor)
-        {
-            if (indicator.text != floor) indicator.text = floor;
         }
 
         private void Play(AudioClip clip, float volume)

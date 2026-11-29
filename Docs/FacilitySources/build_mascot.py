@@ -83,7 +83,7 @@ for key,name in mapping.items():
 
 bpy.context.view_layer.objects.active=skin
 mod=skin.modifiers.new("Mobile LOD0", "DECIMATE")
-mod.ratio=.199
+mod.ratio=.60
 bpy.ops.object.modifier_apply(modifier=mod.name)
 # The collapse modifier blends neighbouring weights around cut edges.
 # Reassert the rigid base on the optimized skin, including the mechanical seam.
@@ -100,23 +100,7 @@ rigid.add(fixed_indices, 1.0, 'REPLACE')
 skin.data.calc_loop_triangles()
 print("PRODUCTION",len(skin.data.loop_triangles),len(arm.data.bones), {k:len(v) for k,v in regions.items()})
 
-for mat in skin.data.materials:
-    shader=next(n for n in mat.node_tree.nodes if n.type=='BSDF_PRINCIPLED')
-    for link in shader.inputs["Base Color"].links:
-        if link.from_node.type=='TEX_IMAGE':
-            image=link.from_node.image
-            image.filepath_raw=str(destination / "Mascot_Albedo.png")
-            image.file_format='PNG'
-            if image.size[0]>2048: image.scale(2048,2048)
-            image.save()
-    for link in shader.inputs["Normal"].links:
-        node=link.from_node
-        if node.type=="NORMAL_MAP" and node.inputs["Color"].links:
-            image=node.inputs["Color"].links[0].from_node.image
-            image.filepath_raw=str(destination / "Mascot_Normal.png")
-            image.file_format='PNG'
-            if image.size[0]>2048: image.scale(2048,2048)
-            image.save()
+# Run extract_mascot_textures.py to decode the original embedded textures.
 
 bpy.ops.object.select_all(action='DESELECT')
 skin.select_set(True)

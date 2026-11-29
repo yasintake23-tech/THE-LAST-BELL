@@ -111,7 +111,7 @@ namespace TheLastBell.Editor
                     {
                         bool isNormal = low.Contains("_nor_gl") || low.Contains("normalgl") || low.Contains("_normal");
                         bool isLinearMask = low.Contains("_metalsmooth") || low.Contains("_ao") || low.Contains("ambientocclusion") || low.Contains("_arm_") || low.Contains("roughness") || low.Contains("metalness") || low.Contains("metallicsmoothness");
-                        bool isHero2K = low.Contains("plaster007") || low.Contains("television_02") || low.Contains("festek_albedo") || low.Contains("harputsign") || low.Contains("mascot_albedo");
+                        bool isHero2K = low.Contains("plaster007") || low.Contains("television_02") || low.Contains("festek_albedo") || low.Contains("harputsign") || low.Contains("mascot_");
 
                         bool dirty = false;
                         var expectedType = isNormal ? TextureImporterType.NormalMap : TextureImporterType.Default;
@@ -148,9 +148,9 @@ namespace TheLastBell.Editor
                             mi.importAnimation = false;
                             dirty = true;
                         }
-                        if (mi.meshCompression != ModelImporterMeshCompression.Low)
+                        if (mi.meshCompression != (path == MascotAssets + "Tifas_Mascot.fbx" ? ModelImporterMeshCompression.Off : ModelImporterMeshCompression.Low))
                         {
-                            mi.meshCompression = ModelImporterMeshCompression.Low;
+                            mi.meshCompression = path == MascotAssets + "Tifas_Mascot.fbx" ? ModelImporterMeshCompression.Off : ModelImporterMeshCompression.Low;
                             dirty = true;
                         }
                         if (dirty) mi.SaveAndReimport();
@@ -676,6 +676,12 @@ namespace TheLastBell.Editor
 
             // 4G. Dış Rüzgar ve İç Mekan Oda Sesi (Spatial 3D Ambience)
             BuildSpatialAudioZones(audioGroup.transform);
+            var torchBody = GameObject.Find("Flashlight_Mesh")?.GetComponent<Renderer>();
+            if (torchBody != null)
+            {
+                var alloy = CreateSimpleStandardMat("Flashlight_Anodized_Graphite", new Color(.13f, .145f, .15f), .32f, .37f);
+                torchBody.sharedMaterial = alloy;
+            }
             WireFootstepAudio();
             var flashlight = UnityEngine.Object.FindAnyObjectByType<FlashlightController>(FindObjectsInactive.Include);
             if (flashlight != null)

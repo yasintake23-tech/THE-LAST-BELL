@@ -38,3 +38,20 @@ The flashlight and Feştek fits use the actual AvatarBody finger weights and bin
 [Blender preview of both sides of both grasps](../validation/chapter2-physical-grasp-blender.jpg)
 
 Fitting checked sampled surface clearance, rather than skinned collision during gameplay. A small residual intersection remains in the conservative outer profile at the flashlight little finger. Unity and Android wrist and sleeve clearance still needs runtime visual confirmation.
+
+## V1.1 revisions
+
+V1.1 places **49 additional decor objects of 27 types**, plus the physical reception report. Blender model bounds were used to verify the new object footprints and make sure they clear the corridor walking lane. The new downloads below are [Poly Haven CC0 1.0](https://polyhaven.com/license), with diffuse maps and available packed metal, roughness, occlusion, and normal maps. The existing V1.0 models were also wired to the available maps.
+
+- [Classic Laptop](https://polyhaven.com/a/classic_laptop), [Vintage Radio Transceiver](https://polyhaven.com/a/vintage_radio_transceiver), [Power Box 01](https://polyhaven.com/a/power_box_01), [Metal Toolbox](https://polyhaven.com/a/metal_toolbox).
+- [Adjustable Wrench](https://polyhaven.com/a/adjustable_wrench), [Measuring Tape 01](https://polyhaven.com/a/measuring_tape_01), [Medical Box](https://polyhaven.com/a/medical_box), [Multi Cleaner Bottle](https://polyhaven.com/a/multi_cleaner_bottle).
+- [Wooden Bucket 01](https://polyhaven.com/a/wooden_bucket_01), [Metal Stool 02](https://polyhaven.com/a/metal_stool_02), [Plastic Bottle Gallon](https://polyhaven.com/a/plastic_bottle_gallon), [Utility Box 01](https://polyhaven.com/a/utility_box_01), [Painted Wooden Shelves](https://polyhaven.com/a/painted_wooden_shelves).
+
+Tıfas now has **232,227 triangles, 48 bones and 30 finger joints**, compared with the 77,022-triangle V1.0 mesh. Both source-derived maps retain their native 2048×2048 resolution. The albedo is now an actual PNG. The old exporter left WebP bytes in a file named `Mascot_Albedo.png`, which could leave Unity's Standard material without a usable color texture. The original GLB contains a base color and metallic–roughness texture and no normal map. The Unity mask preserves roughness and metallic variation with a toned-down metallic response for the fabric. The cabinet's 78,404 rigid vertices stayed in place during the offline lift test.
+
+The old free-standing TextMesh labels used Font material settings, incorrect facing on some wall normals, and mismatched font scale versus the physical plaques. The new signs use one-sided opaque Standard meshes. All 39 signs and floor frames use rasterized original artwork with [DejaVu fonts](https://dejavu-fonts.github.io/License.html). The report uses the player's exact text and an original paper layout. The added elevator, ambience and paper audio was synthesized for the project. Existing mechanical sample licenses still apply.
+
+- [V1.1 Tıfas FBX in Blender](../validation/chapter2-v11-mascot.jpg)
+- [Printed signage artwork](../validation/chapter2-v11-signs.jpg)
+
+Unity rendering and Android performance were unavailable locally. The capture and validation hooks run in Unity whenever a graphics device is available. Blender renders show the restored model and sample poses. They do not validate a complete real-time performance.

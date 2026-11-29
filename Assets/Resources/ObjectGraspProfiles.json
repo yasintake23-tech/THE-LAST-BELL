@@ -4,7 +4,7 @@
       "hand": "Right",
       "kind": "Flashlight",
       "axialAnchor": 0.017,
-      "palmPad": 0.025,
+      "palmPad": 0.02565,
       "radius": 0.0225,
       "sweep": 25,
       "cant": 18,
@@ -23,7 +23,7 @@
         15.11,
         19.038,
         38.553,
-        7.75
+        4.75
       ],
       "spread": [
         6.13,
@@ -89,7 +89,7 @@
       "hand": "Left",
       "kind": "Flashlight",
       "axialAnchor": 0.017,
-      "palmPad": 0.025,
+      "palmPad": 0.02565,
       "radius": 0.0225,
       "sweep": 25,
       "cant": 18,
@@ -108,7 +108,7 @@
         15.07,
         19.037,
         38.554,
-        7.75
+        4.75
       ],
       "spread": [
         6.14,

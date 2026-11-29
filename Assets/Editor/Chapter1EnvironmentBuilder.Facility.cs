@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using TheLastBell.Gameplay;
 using TheLastBell.Interaction;
 using UnityEditor;
@@ -67,7 +70,7 @@ namespace TheLastBell.Editor
                 if (bay % 4 == 3)
                     AddProp(root, "drawer_cabinet", new Vector3(1.99f, 0, z + 2.12f), -90f, 1.34f, true);
                 if (bay % 3 == 2)
-                    FacilitySign(root, new Vector3(-2.328f, 2.42f, z + 1.95f), 90f,
+                    FacilitySign(root, new Vector3(-2.328f, 2.42f, z + 1.95f), -90f,
                         bay % 2 == 0 ? "YETKİSİZ GİRİLMEZ" : "SERVİS GÜZERGÂHI", .049f, edge);
                 FloorMark(root, new Vector3(bay % 2 == 0 ? -1.40f : 1.33f, .004f, z + .92f), new Vector2(1.6f, .91f), 34f * bay, stain);
                 if (bay % 3 == 1)
@@ -80,6 +83,9 @@ namespace TheLastBell.Editor
             AddFacilityAmbience(root, new Vector3(1.9f, 2.67f, 39f), "SFX_Fluorescent_HumLoop", .11f, 14f);
             AddFacilityAmbience(root, new Vector3(-1.9f, 2.67f, 58f), "Amb_Interior_RoomTone", .16f, 18f);
 
+            AddPolishAmbience(root, new Vector3(2f, 2.85f, 25f), "Facility_Airflow", .18f, 18f);
+            AddPolishAmbience(root, new Vector3(-2f, 3.20f, 52f), "Facility_Electrical", .13f, 16f);
+            AddLocalizedCreak(root, new Vector3(-2.14f, 2.8f, 44f));
             foreach (int sign in new[] { -1, 1 })
                 BuildDetail("Threshold_Concrete_Shoulder", root, new Vector3(sign * 1.52f, 1.85f, .10f),
                     new Vector3(1.78f, 3.70f, .30f), shell, true);
@@ -104,8 +110,13 @@ namespace TheLastBell.Editor
             var exit = BuildFreightPortal(cabin, 2.98f, false, mats);
             var containment = CabinCollider(cabin, "Freight_Closing_Safety", new Vector3(0, 1.53f, -2.77f), new Vector3(3.21f, 3.06f, .12f));
             containment.enabled = false;
-            FacilitySign(cabin, new Vector3(0, 3.34f, -3.15f), 0, "YÜK ASANSÖRÜ  •  AZAMİ 3200 kg", .092f, edge);
-            var floors = FacilitySign(cabin, new Vector3(0, 3.29f, 2.74f), 0, "—", .22f, edge);
+            FacilitySign(cabin, new Vector3(0, 3.34f, -3.15f), 0, "YÜK ASANSÖRÜ  •  AZAMİ 3200 KG", .092f, edge);
+            var display = FacilitySign(cabin, new Vector3(0, 3.29f, 2.74f), 0, "—", .22f, edge, true);
+            var floors = display.gameObject.AddComponent<FacilityFloorIndicator>();
+            var frames = new Texture2D[7];
+            frames[0] = SignTexture("—");
+            for (int floor = 1; floor < frames.Length; floor++) frames[floor] = SignTexture($"−{floor}");
+            floors.Configure(display, frames);
 
             var power = BuildAccessDock(mats, cabin, "Freight_Power_Dock", new Vector3(3.22f, 1.32f, -1.48f), .68f,
                 "Feştek’i asansörün güç yuvasına tak.");
@@ -116,7 +127,7 @@ namespace TheLastBell.Editor
             stand.localPosition = new Vector3(2.50f, .01f, -1.48f);
             AddProp(cabin, "metal_tool_chest", new Vector3(-2.93f, 0, -1.76f), 85f, 1.03f, true);
             MountWallProp(cabin, "korean_fire_extinguisher_01", new Vector3(3.28f, .58f, 1.57f), -90f, .55f, 3.45f, steel);
-            FacilitySign(cabin, new Vector3(3.416f, 1.90f, -1.48f), -90f, "YARDIMCI BESLEME", .055f, edge);
+            FacilitySign(cabin, new Vector3(3.416f, 1.90f, -1.48f), 90f, "YARDIMCI BESLEME", .055f, edge);
             var buttonMount = CreateGroup("Freight_Start_Panel", cabin).transform;
             buttonMount.localPosition = new Vector3(2.30f, 1.23f, 2.72f);
             BuildDetail("Cast_Start_Plate", buttonMount, Vector3.zero, new Vector3(.27f, .34f, .12f), steel);
@@ -134,11 +145,21 @@ namespace TheLastBell.Editor
             var amberB = CreateFinaleLight(cabin, "Cabin_Emergency_B", new Vector3(-2.9f, 2.99f, 2.20f), new Color(.93f, .49f, .19f), .34f, 4.5f);
             var motor = CreateAudioEmitter(cabin, "Freight_Shaft_Motor", new Vector3(0, 3.35f, .85f), 1.8f, 13f, "Environment");
             var show = BuildFacilityMascot(cabin, voices);
+            CreateFinaleLight(cabin, "Tifas_Warm_Key", new Vector3(-1.31f, 2.85f, -1.24f),
+                new Color(1f, .87f, .68f), .78f, 4.5f);
+            CreateFinaleLight(cabin, "Tifas_Neutral_Fill", new Vector3(1.61f, 2.48f, .12f),
+                new Color(.74f, .82f, .88f), .38f, 4.2f);
+            var rails = CreateAudioEmitter(cabin, "Rail_Load", new Vector3(-3.03f, .7f, 1.4f), 2f, 9f, "Environment");
+            rails.clip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Chapter2/Lift_Rail_Load.wav");
+            rails.loop = true;
             var controller = buttonMount.gameObject.AddComponent<FacilityLift>();
-            controller.Configure(access, power, reach, cap.transform, entry, exit, floors, new[] { amberA, amberB }, motor,
+            controller.Configure(access, power, reach, cap.transform, entry, exit, floors, new[] { amberA, amberB }, motor, rails,
                 FinaleAudio("Finale/Cab_Door_Shut"), AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Chapter2/Freight_Motor.wav"),
                 FinaleAudio("Finale/Cab_Lock_Bolt"), show, objective, cabin, containment);
-            BuildReception(root, liftZ + 3.04f, mats, lit, guide, stain, crack);
+            BuildReception(root, cabin, liftZ + 3.04f, mats, lit, guide, stain, crack);
+            foreach (var renderer in cabin.GetComponentsInChildren<Renderer>(true))
+                GameObjectUtility.SetStaticEditorFlags(renderer.gameObject,
+                    GameObjectUtility.GetStaticEditorFlags(renderer.gameObject) & ~StaticEditorFlags.BatchingStatic);
         }
 
         private static Transform[] BuildFreightPortal(Transform cabin, float z, bool entrance, Dictionary<string, Material> mats)
@@ -164,7 +185,7 @@ namespace TheLastBell.Editor
             return panels;
         }
 
-        private static void BuildReception(Transform root, float z, Dictionary<string, Material> mats,
+        private static void BuildReception(Transform root, Transform cabin, float z, Dictionary<string, Material> mats,
             Material lit, Material guide, Material stain, Material crack)
         {
             Transform hall = CreateGroup("Central_Reception", root).transform;
@@ -227,14 +248,23 @@ namespace TheLastBell.Editor
             var console = InstantiateFbx("Assets/Environment/Original/Terminal/Security_Console.fbx", "Reception_Offline_Monitor", desk,
                 new Vector3(-.45f, 1.12f, -.66f), Quaternion.Euler(0, 180, 0), Vector3.one * .76f, true);
             ApplyCabMaterials(console, mats);
+            DressFacilityV11(root, cabin, hall, desk);
             AddProp(hall, "portable_welding_cart", new Vector3(-11.63f, 0, 21.12f), 20f, 1.38f, true);
             AddProp(hall, "industrial_storage_cart", new Vector3(11.09f, 0, 22.47f), 110f, 1.11f, true);
             AddProp(hall, "metal_tool_chest", new Vector3(10.08f, 0, 24.29f), 0, 1.34f, true);
-            FacilitySign(desk, new Vector3(0, .59f, -.99f), 0, "HARPUT  /  KARŞILAMA", .082f, dark);
+            FacilitySign(desk, new Vector3(0, .59f, -.99f), 0, "HARPUT / KARŞILAMA", .082f, dark);
             FacilitySign(hall, new Vector3(-4.39f, 3.33f, .157f), 180, "MERKEZ KARŞILAMA\nDoğu Bloku   •   Batı Bloku   •   Merkez Blok", .085f, dark);
             FacilitySign(hall, new Vector3(4.70f, 1.70f, .158f), 180, "ZİYARETÇİ TALİMATLARI\nKayıt için karşılama bankosuna başvurun.\nGüvenlik kapıları yetki gerektirir.", .052f, dark);
             for (int row = 0; row < 4; row++)
                 BuildDetail("Reception_Walkway_Marking", hall, new Vector3(-5.4f, .003f, 5.1f + row * 3.4f), new Vector3(.060f, .007f, 1.97f), guide);
+            AddPolishAmbience(hall, new Vector3(-8f, 3.87f, 19f), "Facility_Airflow", .18f, 24f);
+            AddPolishAmbience(hall, new Vector3(10f, 4.05f, 6f), "Facility_Electrical", .12f, 17f);
+            AddLocalizedCreak(hall, new Vector3(12.82f, 3.08f, 21.4f));
+            var reverb = CreateGroup("Reception_Reverb", hall).AddComponent<AudioReverbZone>();
+            reverb.transform.localPosition = new Vector3(0, 2f, 13f);
+            reverb.reverbPreset = AudioReverbPreset.StoneRoom;
+            reverb.minDistance = 7f;
+            reverb.maxDistance = 15f;
             AddFacilityAmbience(hall, new Vector3(6.18f, 4.6f, 19f), "Amb_Interior_RoomTone", .14f, 22f);
             FloorMark(hall, new Vector3(-7.2f, .004f, 15.2f), new Vector2(3.1f, 2.10f), 37f, stain);
             FloorMark(hall, new Vector3(8.4f, .004f, 6.7f), new Vector2(2.5f, 1.6f), -13f, stain);
@@ -276,6 +306,22 @@ namespace TheLastBell.Editor
                 foreach (Transform moving in leaf.GetComponentsInChildren<Transform>())
                     GameObjectUtility.SetStaticEditorFlags(moving.gameObject, 0);
             return leaf;
+        }
+
+        private static void AddLocalizedCreak(Transform parent, Vector3 at)
+        {
+            var emitter = CreateAudioEmitter(parent, "Structural_Creak", at, 1.8f, 12f, "Environment");
+            var detail = emitter.gameObject.AddComponent<FacilityAmbientDetail>();
+            detail.Configure(emitter, new[] { FinaleAudio("Finale/Cab_Motor_Fault"), FinaleAudio("Finale/Lock_Rattle") });
+        }
+
+        private static void AddPolishAmbience(Transform parent, Vector3 at, string asset, float gain, float range)
+        {
+            var source = CreateAudioEmitter(parent, asset, at, 1f, range, "Ambience");
+            source.clip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Chapter2/" + asset + ".wav");
+            source.loop = true;
+            source.playOnAwake = true;
+            source.volume = gain;
         }
 
         private static void AddFacilityAmbience(Transform parent, Vector3 at, string clip, float volume, float distance)
@@ -349,23 +395,39 @@ namespace TheLastBell.Editor
             }
         }
 
-        private static TextMesh FacilitySign(Transform parent, Vector3 at, float yaw, string caption, float size, Material backing)
+        private static Texture2D SignTexture(string caption)
         {
-            var root = CreateGroup("Mounted_Enamel_Plate", parent).transform;
-            root.localPosition = at; root.localRotation = Quaternion.Euler(0, yaw, 0);
-            string[] lines = caption.Split('\n');
-            int width = 0;
-            foreach (var line in lines) width = Mathf.Max(width, line.Length);
-            BuildDetail("Enamel_Plaque", root, new Vector3(0, 0, .017f), new Vector3(width * size * .69f + .09f, size * (lines.Length * 1.23f + .55f), .022f), backing);
-            var text = CreateGroup("Turkish_Lettering", root).AddComponent<TextMesh>();
-            text.transform.localPosition = Vector3.back * .003f;
-            text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            text.GetComponent<MeshRenderer>().sharedMaterial = text.font.material;
-            text.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-            text.anchor = TextAnchor.MiddleCenter; text.alignment = TextAlignment.Center;
-            text.fontSize = 60; text.characterSize = size * 1.55f; text.color = new Color(.84f, .84f, .72f);
-            text.text = caption;
-            return text;
+            using var hash = SHA256.Create();
+            string key = BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(caption)))
+                .Replace("-", "").Substring(0, 16).ToLowerInvariant();
+            return AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Environment/Original/Facility/Signs/" + key + ".png")
+                ?? throw new InvalidOperationException("Missing printed sign: " + caption);
+        }
+
+        private static Renderer FacilitySign(Transform parent, Vector3 at, float yaw, string caption, float size,
+            Material backing, bool dynamic = false)
+        {
+            Transform root = CreateGroup("Mounted_Enamel_Plate", parent).transform;
+            root.SetLocalPositionAndRotation(at, Quaternion.Euler(0, yaw, 0));
+            Texture2D ink = SignTexture(caption);
+            float height = size * (caption.Count(c => c == '\n') + 1) * 1.75f;
+            float width = dynamic ? .58f : Mathf.Min(3.35f, height * ink.width / ink.height);
+            if (!dynamic) height = width * ink.height / ink.width;
+            BuildDetail("Enamel_Plaque", root, new Vector3(0, 0, .014f),
+                new Vector3(width + .018f, height + .018f, .022f), backing);
+            var face = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            face.name = "Printed_Enamel";
+            DestroyImmediateIfPresent(face.GetComponent<Collider>());
+            face.transform.SetParent(root, false);
+            face.transform.localPosition = Vector3.back * .001f;
+            face.transform.localScale = new Vector3(width, height, 1f);
+            var material = CreateSimpleStandardMat("Print_" + ink.name, Color.white, .02f, .22f);
+            material.mainTexture = ink;
+            EditorUtility.SetDirty(material);
+            var renderer = face.GetComponent<Renderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            return renderer;
         }
 
         private static void FacilityMount(Transform parent, Vector3 center, float wall, Material steel)
@@ -382,43 +444,66 @@ namespace TheLastBell.Editor
             FacilityMount(parent, at + Vector3.up * (span * .47f), wall, steel);
         }
 
-        private static void AddProp(Transform parent, string id, Vector3 at, float yaw, float targetSpan, bool solid)
+        private static GameObject AddProp(Transform parent, string id, Vector3 at, float yaw, float targetSpan, bool solid)
         {
             string folder = FacilityProps + id + "/";
             var model = PlaceFacilityModel(folder + id + ".fbx", id, parent, at, yaw, targetSpan, solid);
-            if (model == null) return;
-            var diffuse = Directory.GetFiles(folder, "*_diff_1k.*", SearchOption.TopDirectoryOnly);
-            var surfaces = new Material[diffuse.Length];
-            for (int i = 0; i < diffuse.Length; i++)
+            if (model == null) return null;
+            ApplyFacilityFinish(model, id, folder);
+            return model;
+        }
+
+        private static void ApplyFacilityFinish(GameObject model, string id, string folder)
+        {
+            string[] sources = Directory.GetFiles(folder).Select(path => path.Replace('\\','/')).OrderBy(path => path).ToArray();
+            var diffuse = sources.Where(path => path.Contains("_diff_") && !path.EndsWith(".meta", StringComparison.Ordinal)).ToArray();
+            if (diffuse.Length == 0) throw new InvalidOperationException("Missing albedo: " + id);
+            string MatchMap(string prefix, string marker) => sources.FirstOrDefault(path =>
+                Path.GetFileName(path).StartsWith(prefix + marker, StringComparison.OrdinalIgnoreCase) &&
+                !path.EndsWith(".meta", StringComparison.Ordinal));
+            var finishes = new Dictionary<string, Material>();
+            Material Finish(string path)
             {
-                string path = diffuse[i].Replace('\\', '/');
-                surfaces[i] = CreateCustomPbrMat(Path.GetFileNameWithoutExtension(path), path, null, null, Color.white, .29f);
+                if (finishes.TryGetValue(path, out var found)) return found;
+                string stem = Path.GetFileName(path).Split(new[] {"_diff_"}, StringSplitOptions.None)[0];
+                var finish = CreateCustomPbrMat("Facility_" + stem, path, MatchMap(stem, "_MetalSmooth"),
+                    MatchMap(stem, "_nor_gl"), Color.white, .25f);
+                var aoPath = MatchMap(stem, "_AO");
+                if (aoPath != null) finish.SetTexture("_OcclusionMap", AssetDatabase.LoadAssetAtPath<Texture2D>(aoPath));
+                EditorUtility.SetDirty(finish);
+                finishes.Add(path, finish);
+                return finish;
             }
-            foreach (var render in model.GetComponentsInChildren<MeshRenderer>())
+            foreach (var renderer in model.GetComponentsInChildren<MeshRenderer>())
             {
-                var items = render.sharedMaterials;
-                for (int slot = 0; slot < items.Length; slot++)
+                var slots = renderer.sharedMaterials;
+                for (int i = 0; i < slots.Length; i++)
                 {
-                    if (surfaces.Length == 0) continue;
-                    int match = 0;
-                    string original = (items[slot] != null ? items[slot].name : render.name).ToLowerInvariant();
-                    for (int i = 0; i < diffuse.Length; i++)
+                    string source = (slots[i] != null ? slots[i].name + " " : "") + renderer.name;
+                    string best = diffuse.FirstOrDefault(path => Path.GetFileName(path).StartsWith(id + "_diff_", StringComparison.OrdinalIgnoreCase)) ?? diffuse[0];
+                    int matched = 0;
+                    foreach (string path in diffuse)
                     {
-                        string name = Path.GetFileNameWithoutExtension(diffuse[i]).Replace("_diff_1k", "");
-                        string part = name.StartsWith(id + "_", StringComparison.Ordinal) ? name.Substring(id.Length + 1) : name;
-                        if (original.Contains(part.ToLowerInvariant())) { match = i; break; }
+                        string stem = Path.GetFileName(path).Split(new[] {"_diff_"}, StringSplitOptions.None)[0];
+                        string part = stem.StartsWith(id + "_", StringComparison.OrdinalIgnoreCase) ? stem.Substring(id.Length + 1) : "";
+                        if (part.Length > matched && source.IndexOf(part, StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            matched = part.Length;
+                            best = path;
+                        }
                     }
-                    items[slot] = surfaces[match];
+                    slots[i] = Finish(best);
                 }
-                render.sharedMaterials = items;
+                renderer.sharedMaterials = slots;
             }
         }
 
-        private static void ExistingProp(Transform parent, string id, string name, Vector3 at, float yaw, float span)
+        private static GameObject ExistingProp(Transform parent, string id, string name, Vector3 at, float yaw, float span, bool solid = false)
         {
             string prefix = "Assets/Environment/External/Models/" + id + "/" + id;
-            var model = PlaceFacilityModel(prefix + ".fbx", name, parent, at, yaw, span, false);
-            if (model != null) AssignPolyHavenMats(model, CreatePolyHavenMaterial(id, false), null);
+            var model = PlaceFacilityModel(prefix + ".fbx", name, parent, at, yaw, span, solid);
+            if (model != null) ApplyFacilityFinish(model, id, Path.GetDirectoryName(prefix));
+            return model;
         }
 
         private static GameObject PlaceFacilityModel(string path, string name, Transform parent, Vector3 at, float yaw, float span, bool solid)
@@ -451,22 +536,25 @@ namespace TheLastBell.Editor
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(MascotAssets + "Tifas_Mascot.fbx");
             if (prefab == null) throw new InvalidOperationException("The user-supplied mascot production FBX is missing.");
             Transform baseStand = CreateGroup("Tifas_Service_Stage", cabin).transform;
-            baseStand.localPosition = new Vector3(-1.59f, 0, 1.39f);
+            baseStand.localPosition = new Vector3(-.78f, 0, .66f);
             baseStand.localRotation = Quaternion.Euler(0, 180, 0);
             var model = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
             model.transform.SetParent(baseStand, false);
             var render = model.GetComponentInChildren<SkinnedMeshRenderer>();
             if (render == null) throw new InvalidOperationException("Tıfas has no production skin.");
             var bounds = render.bounds;
-            float scale = 2.18f / Mathf.Max(bounds.size.y, .001f);
+            float scale = 2.65f / Mathf.Max(bounds.size.y, .001f);
             model.transform.localScale *= scale;
             baseStand.position += Vector3.up * (cabin.position.y - render.bounds.min.y);
             var material = CreateCustomPbrMat("Mascot_Original_Casing", MascotAssets + "Mascot_Albedo.png", MascotAssets + "Mascot_MetallicSmoothness.png", null, Color.white, .29f);
+            if (material.mainTexture == null || material.GetTexture("_MetallicGlossMap") == null)
+                throw new InvalidOperationException("Tıfas texture import failed.");
+            material.SetFloat("_GlossMapScale", .95f);
             render.sharedMaterial = material;
             render.quality = SkinQuality.Bone4;
             var collider = baseStand.gameObject.AddComponent<BoxCollider>();
-            collider.size = new Vector3(.87f, .65f, .65f);
-            collider.center = baseStand.InverseTransformPoint(cabin.TransformPoint(new Vector3(-1.59f, .32f, 1.39f)));
+            collider.size = new Vector3(1.06f, .80f, .79f);
+            collider.center = baseStand.InverseTransformPoint(cabin.TransformPoint(new Vector3(-.78f, .40f, .66f)));
             var speaker = CreateAudioEmitter(baseStand, "Tifas_Internal_Driver", collider.center + Vector3.up * .63f, 2.25f, 11.8f, "Dialogue");
             speaker.clip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Chapter2/Rabbit_Welcome.mp3");
             if (speaker.clip == null) throw new InvalidOperationException("The original welcome song is missing.");

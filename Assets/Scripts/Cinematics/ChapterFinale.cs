@@ -42,6 +42,10 @@ namespace TheLastBell.Cinematics
         private InteractionFocus trapFocus;
         private ProtagonistAnimationController animation;
         private CameraModeController cameraMode;
+        [SerializeField] private AudioClip railLoad;
+        private Vector3? descentRest;
+
+        public void ConfigureRailLoad(AudioClip clip) => railLoad = clip;
         private CharacterProceduralController procedural;
         private CharacterController capsule;
         private PlayerInventory inventory;
@@ -144,6 +148,8 @@ namespace TheLastBell.Cinematics
             if (dialogue != null) dialogue.Completed -= DialogueComplete;
             if (socket != null) socket.ElevatorLocked -= StartTrap;
             StopAllCoroutines();
+            if (descentRest.HasValue) elevatorThreshold.localPosition = descentRest.Value;
+            descentRest = null;
             if (!trapRunning) return;
             socket?.ReleaseFocus();
             ReleaseActor();
@@ -343,7 +349,23 @@ namespace TheLastBell.Cinematics
             emergencyLight.intensity = 0.40f;
             Play(cabinSound, descent, 0.89f);
             Play(music, score, 0.35f);
-            for (float t = 0f; t < DescentDuration; t += Delta) yield return null;
+            Vector3 stopped = elevatorThreshold.localPosition;
+            descentRest = stopped;
+            Play(cabinSound, railLoad, .34f);
+            Vector3 hang = player.transform.position;
+            Quaternion view = Camera.main != null ? Camera.main.transform.rotation : player.transform.rotation;
+            Play(bodySound, malfunction, .28f);
+            for (float t = 0f; t < DescentDuration; t += Delta)
+            {
+                Vector3 swing = ElevatorMotion.Offset(t, t / DescentDuration, true);
+                elevatorThreshold.localPosition = stopped + swing;
+                player.transform.position = hang + elevatorThreshold.parent.TransformVector(swing);
+                SetEyeCamera(view * Quaternion.Euler(swing.y * 26f, 0f, -swing.x * 32f), 0f, .39f);
+                yield return null;
+            }
+            elevatorThreshold.localPosition = stopped;
+            descentRest = null;
+            player.transform.position = hang;
 
             alarmSource.Stop();
             draggingCorridor.SetActive(true);

@@ -1541,6 +1541,21 @@ namespace TheLastBell.Editor
                 failures.Add("Underground facility, physical lift or Generic mascot reference is incomplete.");
                 return;
             }
+            var decoration = facility.GetComponentsInChildren<Transform>(true)
+                .Where(node => node.name.StartsWith("V11_Prop_", StringComparison.Ordinal)).ToArray();
+            if (decoration.Length != 49 || decoration.Select(node => node.name).Distinct().Count() != 27)
+                failures.Add("V1.1 facility decor must contain 49 added props of 27 types.");
+            foreach (var prop in decoration)
+                if (prop.GetComponentsInChildren<MeshRenderer>(true).Any(renderer =>
+                    renderer.sharedMaterials.Any(mat => mat == null || mat.mainTexture == null)))
+                    failures.Add("A V1.1 model has an untextured material: " + prop.name);
+            var report = reception.GetComponentInChildren<DocumentPickup>(true)?.Document;
+            if (report == null || report.id != CollectedDocument.ReceptionId || report.page == null ||
+                report.title != CollectedDocument.ReceptionTitle || report.body != CollectedDocument.ReceptionBody ||
+                report.author != CollectedDocument.ReceptionAuthor)
+                failures.Add("Missing reception report or its exact Turkish text.");
+            if (facility.GetComponentsInChildren<TextMesh>(true).Length != 0)
+                failures.Add("Facility signs must use printed, depth-tested geometry.");
             var doors = reception.GetComponentsInChildren<SecurityAccessDoor>(true);
             if (doors.Length != 3 || Array.Exists(doors, door => !door.NarrativeLocked || door.IsOpen))
                 failures.Add("One of the three reception portals is missing or not story-locked.");
@@ -1550,9 +1565,12 @@ namespace TheLastBell.Editor
                 if (dock.IsElevatorSocket) failures.Add("A new facility dock uses the old non-removable trap socket.");
             }
             var bones = show.GetComponentInChildren<SkinnedMeshRenderer>(true);
-            if (bones == null || bones.sharedMesh == null || bones.sharedMesh.GetIndexCount(0) / 3 > 80000 ||
+            if (bones == null || bones.sharedMesh == null || bones.sharedMesh.GetIndexCount(0) / 3 > 250000 ||
                 Array.Exists(bones.bones, bone => bone == null))
                 failures.Add("The mascot skin is missing bind references or exceeds the mobile mesh budget.");
+            if (bones != null && (bones.sharedMaterial == null || bones.sharedMaterial.mainTexture == null ||
+                bones.sharedMaterial.GetTexture("_MetallicGlossMap") == null))
+                failures.Add("The restored mascot is missing one of the decoded texture maps.");
             if (Mathf.Abs(show.SongDuration - 62.64f) > 0.15f || show.Timeline.Length != 16)
                 failures.Add("The production show must use the complete original song and its sixteen cues.");
             float previous = 0f;
@@ -1585,7 +1603,7 @@ namespace TheLastBell.Editor
                     {
                         CaptureFacilityView(camera, facility, new Vector3(0, 1.63f, 1.20f), new Vector3(0,1.40f,32f), "Corridor", log);
                         CaptureFacilityView(camera, facility, new Vector3(-1.3f, 1.67f, 64f), new Vector3(0,1.9f,69.2f), "Freight_Entrance", log);
-                        CaptureFacilityView(camera, cabin, new Vector3(.25f, 1.57f, -2.21f), new Vector3(-1.45f,1.23f,1.3f), "Freight_Mascot", log);
+                        CaptureFacilityView(camera, cabin, new Vector3(.25f, 1.57f, -2.21f), new Vector3(-.78f,1.38f,.66f), "Freight_Mascot", log);
                         CaptureFacilityView(camera, reception, new Vector3(-.95f, 1.67f, 2.5f), new Vector3(0,2.12f,13f), "Reception", log);
                         CaptureFacilityView(camera, reception, new Vector3(1.4f, 1.85f, 8.3f), new Vector3(-.7f,1.10f,11.6f), "Reception_Desk", log);
                     }
