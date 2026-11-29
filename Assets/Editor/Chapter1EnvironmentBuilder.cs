@@ -116,6 +116,8 @@ namespace TheLastBell.Editor
                         bool dirty = false;
                         var expectedType = isNormal ? TextureImporterType.NormalMap : TextureImporterType.Default;
                         if (ti.textureType != expectedType) { ti.textureType = expectedType; dirty = true; }
+                        if (ti.textureShape != TextureImporterShape.Texture2D) { ti.textureShape = TextureImporterShape.Texture2D; dirty = true; }
+                        if (ti.vtOnly) { ti.vtOnly = false; dirty = true; }
                         if (!isNormal && ti.sRGBTexture == isLinearMask) { ti.sRGBTexture = !isLinearMask; dirty = true; }
 
                         int targetMax = isHero2K ? 2048 : 1024;
@@ -525,18 +527,68 @@ namespace TheLastBell.Editor
             return mat;
         }
 
+        // Preserve original artwork and linear data if a legacy importer produces no Texture2D.
+        private static Texture2D LoadEnvironmentTexture(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return null;
+            path = path.Replace('\\', '/');
+            var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (texture != null || !File.Exists(path)) return texture;
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
+            texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (texture != null) return texture;
+            string ext = Path.GetExtension(path).ToLowerInvariant();
+            if (ext != ".png" && ext != ".jpg" && ext != ".jpeg") return null;
+            string low = path.ToLowerInvariant();
+            bool normal = low.Contains("_nor_gl") || low.Contains("normalgl") || low.Contains("_normal");
+            bool linear = normal || low.Contains("_metalsmooth") || low.Contains("_ao") ||
+                low.Contains("ambientocclusion") || low.Contains("_arm_") || low.Contains("roughness") ||
+                low.Contains("metalness") || low.Contains("metallicsmoothness");
+            string folder = MAT_DIR + "/RecoveredTextures";
+            Directory.CreateDirectory(folder);
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            string guid = AssetDatabase.AssetPathToGUID(path);
+            if (string.IsNullOrEmpty(guid)) throw new InvalidOperationException("Texture GUID missing: " + path);
+            string recovered = folder + "/" + guid + ".asset";
+            texture = AssetDatabase.LoadAssetAtPath<Texture2D>(recovered);
+            if (texture != null) return texture;
+            texture = new Texture2D(2, 2, TextureFormat.RGBA32, true, linear);
+            if (!ImageConversion.LoadImage(texture, File.ReadAllBytes(path), false))
+            {
+                UnityEngine.Object.DestroyImmediate(texture);
+                throw new InvalidOperationException("Invalid source texture: " + path);
+            }
+            // Standard shader expects packed normal-map channels on mobile.
+            if (normal)
+            {
+                var pixels = texture.GetPixels32();
+                for (int p = 0; p < pixels.Length; p++)
+                {
+                    var px = pixels[p];
+                    pixels[p] = new Color32(255, px.g, 255, px.r);
+                }
+                texture.SetPixels32(pixels);
+            }
+            texture.name = Path.GetFileNameWithoutExtension(path);
+            texture.Apply(true, false);
+            AssetDatabase.CreateAsset(texture, recovered);
+            EditorUtility.SetDirty(texture);
+            Debug.LogWarning("Recovered environment texture: " + path);
+            return texture;
+        }
+
         private static Material CreateCustomPbrMat(string mName, string albedoPath, string metalSmoothPath, string normalPath, Color tint, float fallbackSmooth)
         {
             Material mat = LoadOrCreateStandardMat($"{MAT_DIR}/{mName}.mat");
             mat.color = tint;
             if (!string.IsNullOrEmpty(albedoPath))
             {
-                var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(albedoPath);
+                var tex = LoadEnvironmentTexture(albedoPath);
                 if (tex != null) mat.SetTexture("_MainTex", tex);
             }
             if (!string.IsNullOrEmpty(metalSmoothPath))
             {
-                var ms = AssetDatabase.LoadAssetAtPath<Texture2D>(metalSmoothPath);
+                var ms = LoadEnvironmentTexture(metalSmoothPath);
                 if (ms != null)
                 {
                     mat.SetTexture("_MetallicGlossMap", ms);
@@ -550,7 +602,7 @@ namespace TheLastBell.Editor
             }
             if (!string.IsNullOrEmpty(normalPath))
             {
-                var nrm = AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath);
+                var nrm = LoadEnvironmentTexture(normalPath);
                 if (nrm != null)
                 {
                     mat.SetTexture("_BumpMap", nrm);
