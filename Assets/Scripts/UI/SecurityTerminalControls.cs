@@ -10,6 +10,11 @@ namespace TheLastBell.UI
     {
         public static SecurityTerminalControls Create(FestekSecurityTerminal terminal)
         {
+            return Create(terminal.Navigate, terminal.Confirm, terminal.Exit);
+        }
+
+        public static SecurityTerminalControls Create(Action<int> navigate, Action confirm, Action exitAction)
+        {
             var overlay = new GameObject("Terminal_Controls", typeof(RectTransform), typeof(Canvas),
                 typeof(CanvasScaler), typeof(GraphicRaycaster), typeof(SecurityTerminalControls));
             var canvas = overlay.GetComponent<Canvas>();
@@ -24,12 +29,12 @@ namespace TheLastBell.UI
             safe.gameObject.AddComponent<SafeAreaFitter>();
             var group = Rect("Yön denetimleri", safe, new Vector2(-149f, 140f), new Vector2(212f, 207f));
             group.anchorMin = group.anchorMax = new Vector2(1f, 0f);
-            MakeButton(group, "Yukarı", "↑", new Vector2(0, 69), new Vector2(65, 61), () => terminal.Navigate(-1));
-            MakeButton(group, "Aşağı", "↓", new Vector2(0, -69), new Vector2(65, 61), () => terminal.Navigate(1));
-            MakeButton(group, "Sol", "←", new Vector2(-73, 0), new Vector2(63, 61), () => terminal.Navigate(-1));
-            MakeButton(group, "Sağ", "→", new Vector2(73, 0), new Vector2(63, 61), () => terminal.Navigate(1));
-            MakeButton(group, "Onayla", "BAS", Vector2.zero, new Vector2(71, 66), terminal.Confirm);
-            var exit = MakeButton(safe, "Terminal_Exit", "Çıkış", new Vector2(-111, -58), new Vector2(120, 49), terminal.Exit);
+            MakeButton(group, "Yukarı", "↑", new Vector2(0, 69), new Vector2(65, 61), () => navigate(-1));
+            MakeButton(group, "Aşağı", "↓", new Vector2(0, -69), new Vector2(65, 61), () => navigate(1));
+            MakeButton(group, "Sol", "←", new Vector2(-73, 0), new Vector2(63, 61), () => navigate(-1));
+            MakeButton(group, "Sağ", "→", new Vector2(73, 0), new Vector2(63, 61), () => navigate(1));
+            MakeButton(group, "Onayla", "BAS", Vector2.zero, new Vector2(71, 66), confirm);
+            var exit = MakeButton(safe, "Terminal_Exit", "Çıkış", new Vector2(-111, -58), new Vector2(120, 49), exitAction);
             exit.anchorMin = exit.anchorMax = Vector2.one;
             return overlay.GetComponent<SecurityTerminalControls>();
         }

@@ -240,7 +240,7 @@ namespace TheLastBell.Editor
             AddTerminalCable(room,dark,new Vector3(.62f,top+.10f,front+.033f),new Vector3(.65f,top+.018f,front+.13f),
                 new Vector3(.35f,top+.018f,6.94f),new Vector3(-.12f,top+.06f,6.98f));
             var terminal = MakeHattesTerminal(room,new Vector3(-.28f,top,front-.018f),socket,objective,terminalModel.transform);
-            FindDeep(terminal.transform, "Monitor_Camera_Target").localPosition = new Vector3(0,.37f,6.75f-front);
+            // Glass position is calibrated from the same FBX as the original security terminal.
             FacilitySign(room,new Vector3(0,2.14f,7.67f),0,"FEŞTEK GÜNCELLEMESİ",.082f,dark);
             DressWorkshopV121(room, top, front, mats);
             return terminal;
@@ -255,10 +255,10 @@ namespace TheLastBell.Editor
             var stand=CreateGroup("Computer_Safe_Stand",station).transform;
             stand.localPosition=new Vector3(.14f,-at.y+.006f,-.83f);
             var glass=CreateGroup("Monitor_Camera_Target",station).transform;
-            glass.localPosition=new Vector3(0,.37f,-.13f);
-            glass.localRotation=Quaternion.Euler(0,0,0);
+            glass.position = housing.TransformPoint(new Vector3(0,.402f,.225f));
+            glass.rotation = housing.rotation * Quaternion.Euler(0,180,0);
             var hit=station.gameObject.AddComponent<BoxCollider>();
-            hit.center=new Vector3(0,.24f,-.12f); hit.size=new Vector3(.56f,.45f,.24f); hit.isTrigger=true;
+            hit.center=station.InverseTransformPoint(glass.position); hit.size=new Vector3(.59f,.37f,.08f); hit.isTrigger=true;
             var reach=station.gameObject.AddComponent<InteractionTarget>();
             reach.Configure(glass,PreferredInteractionHand.Either,"",1f,0f,1f);
             reach.ConfigurePhysicalContact(2.15f,.83f,HandGripProfile.Device);

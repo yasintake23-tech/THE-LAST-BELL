@@ -134,7 +134,7 @@ namespace TheLastBell.Editor
             var show = BuildFacilityMascot(cabin, voices);
             var box = show.GetComponent<BoxCollider>();
             var buttonMount = CreateGroup("Freight_Start_Panel", show.transform).transform;
-            buttonMount.localPosition = box.center + new Vector3(.34f, box.size.y * .5f + .065f, box.size.z * .30f);
+            buttonMount.localPosition = box.center + new Vector3(.34f, box.size.y * .5f + .065f, box.size.z * .49f);
             buttonMount.localRotation = Quaternion.Euler(90,0,0);
             BuildDetail("Cast_Start_Plate", buttonMount, Vector3.zero, new Vector3(.27f, .34f, .12f), steel);
             var cap = Pipe(buttonMount, "Red_Start_Cap", new Vector3(0, 0, -.12f), new Vector3(0, 0, -.054f), .072f, red);
@@ -143,9 +143,14 @@ namespace TheLastBell.Editor
             point.rotation = buttonMount.rotation * Quaternion.Euler(0, 180, 0);
             var reach = buttonMount.gameObject.AddComponent<InteractionTarget>();
             reach.Configure(point, PreferredInteractionHand.Left, "", .88f, .54f, 1f);
-            reach.ConfigurePhysicalContact(2.15f, .45f, HandGripProfile.Button);
+            reach.ConfigurePhysicalContact(2.15f, .65f, HandGripProfile.Button);
+            reach.ConfigureContactHousing(show.transform);
+            var buttonStand = CreateGroup("Freight_Button_Stand", cabin).transform;
+            buttonStand.position = point.position + show.transform.forward * .62f;
+            buttonStand.localPosition = new Vector3(buttonStand.localPosition.x, .01f, buttonStand.localPosition.z);
+            reach.ConfigureApproach(buttonStand, null);
             var prompt = buttonMount.gameObject.AddComponent<BoxCollider>();
-            prompt.size = new Vector3(.37f, .42f, .29f); prompt.isTrigger = true;
+            prompt.center = new Vector3(0,0,-.12f); prompt.size = new Vector3(.37f, .42f, .34f); prompt.isTrigger = true;
             FacilitySign(show.transform, box.center + new Vector3(.34f, box.size.y * .5f - .12f, box.size.z * .5f + .012f), 180, "HAREKET", .045f, edge);
             var amberA = CreateFinaleLight(cabin, "Cabin_Emergency_A", new Vector3(2.9f, 2.99f, -2.20f), new Color(.93f, .49f, .19f), .36f, 4.5f);
             var amberB = CreateFinaleLight(cabin, "Cabin_Emergency_B", new Vector3(-2.9f, 2.99f, 2.20f), new Color(.93f, .49f, .19f), .34f, 4.5f);

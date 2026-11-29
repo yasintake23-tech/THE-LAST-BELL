@@ -25,6 +25,7 @@ namespace TheLastBell.Interaction
         private Vector3 restingPosition;
         private Quaternion restingRotation;
         private Canvas terminalCanvas;
+        private SecurityTerminalControls controls;
         private RectTransform panel;
         private RectTransform arena;
         private RectTransform token;
@@ -142,18 +143,25 @@ namespace TheLastBell.Interaction
             cameraOwner.SetFinaleEyePose(framedPosition, framed);
             panel = Rect(screen, new(.5f,.5f), new(.5f,.5f), "HATTES_Display");
             panel.sizeDelta = new Vector2(960,600);
-            panel.localScale = Vector3.one * .0008f;
+            panel.localScale = Vector3.one * .000608f;
             terminalCanvas = panel.gameObject.AddComponent<Canvas>();
             terminalCanvas.renderMode = RenderMode.WorldSpace;
             terminalCanvas.worldCamera = cam;
             panel.gameObject.AddComponent<GraphicRaycaster>();
             var background = panel.gameObject.AddComponent<Image>();
-            background.color = new Color(.025f, .043f, .051f, .985f);
+            background.color = new Color(.025f,.069f,.055f,1f);
+            for (int i=1;i<28;i++)
+            {
+                var line = Rect(panel,new Vector2(0,i/28f),new Vector2(1,i/28f),"Scanline");
+                line.sizeDelta = new Vector2(0,1.2f);
+                var ink = line.gameObject.AddComponent<Image>();
+                ink.color = new Color(.29f,.53f,.37f,.11f); ink.raycastTarget=false;
+            }
             RectTransform safe = Rect(panel, Vector2.zero, Vector2.one, "Güvenli alan");
             // World-space monitor uses its own fixed aspect ratio.
             headline = Label(safe, IsUpgrade ? "TEKNİK BAKIM / FEŞTEK" : "HARPUT YERALTI TESİSİ\nMERKEZİ KONTROL SİSTEMİ",
-                new(.07f,.79f), new(.78f,.97f), 27);
-            Button(safe, "ÇIKIŞ", new(.79f,.84f), new(.96f,.94f), Close);
+                new(.07f,.79f), new(.93f,.97f), 34);
+            controls = SecurityTerminalControls.Create(Navigate, Confirm, Close);
             status = Label(safe, "", new(.09f,.035f), new(.91f,.16f), 20);
             arena = Rect(safe, new(.11f,.18f), new(.89f,.74f), "İşlem alanı");
             ShowAction();
@@ -176,6 +184,18 @@ namespace TheLastBell.Interaction
             if (IsUpgrade && rounds != null) { ShowGame(); return; }
             Button(arena, IsUpgrade ? "FEŞTEK GÜNCELLEMESİ" : "SİSTEMİ BAŞLAT",
                 new(.24f,.38f), new(.76f,.63f), BeginAction);
+        }
+
+        private void Navigate(int direction)
+        {
+            if (panel == null || rounds == null || rounds.Complete || token == null) return;
+            rounds.Move(Mathf.Clamp01(rounds.Horizontal + direction * .25f));
+        }
+
+        private void Confirm()
+        {
+            if (panel == null || token != null || startup >= 0f || (IsUpgrade && HattesProgress.Has(HattesProgress.Software))) return;
+            BeginAction();
         }
 
         private void BeginAction()
@@ -337,6 +357,8 @@ namespace TheLastBell.Interaction
             focus?.End();
             focus = null;
             terminalCanvas = null;
+            if (controls != null) { controls.gameObject.SetActive(false); Destroy(controls.gameObject); }
+            controls = null;
         }
 
         private void OnDisable() { StopAllCoroutines(); Close(); }
@@ -373,7 +395,7 @@ namespace TheLastBell.Interaction
         private static void Button(Transform parent, string message, Vector2 min, Vector2 max, UnityEngine.Events.UnityAction action)
         {
             var item = Rect(parent,min,max,message).gameObject;
-            var skin = item.AddComponent<Image>(); skin.color = new Color(.14f,.32f,.33f);
+            var skin = item.AddComponent<Image>(); skin.color = new Color(.085f,.16f,.13f,.95f);
             var button = item.AddComponent<Button>(); button.targetGraphic = skin; button.onClick.AddListener(action);
             Label(item.transform,message,Vector2.zero,Vector2.one,22);
         }
