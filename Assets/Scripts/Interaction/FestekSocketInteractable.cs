@@ -367,8 +367,8 @@ namespace TheLastBell.Interaction
             var item = releasing != null ? releasing : insertionInProgress != null ? insertionInProgress : seatedFestek;
             if (item == null) return;
             Transform part = item.transform;
-            Vector3 grip = item.GripPoint != null ? part.InverseTransformPoint(item.GripPoint.position) : Vector3.zero;
-            Vector3 center = itemPosition + itemRotation * Vector3.Scale(grip, part.lossyScale);
+            Vector3 localGripPoint = item.GripPoint != null ? part.InverseTransformPoint(item.GripPoint.position) : Vector3.zero;
+            Vector3 center = itemPosition + itemRotation * Vector3.Scale(localGripPoint, part.lossyScale);
             DeviceGripAction action = removing || socketState == FestekSocketState.Withdrawing || IsActivated
                 ? DeviceGripAction.Withdraw : socketState == FestekSocketState.Activating ? DeviceGripAction.Turn :
                     elevatorSocket ? DeviceGripAction.ElevatorSeat : DeviceGripAction.ElectricalSeat;
@@ -377,8 +377,8 @@ namespace TheLastBell.Interaction
             // The socket carries the load while the fingers briefly clear the barrel.
             // A closed grasp always follows the same barrel and pivot.
             center -= hold * Vector3.up * (0.027f * opening);
-            var grip = HandGripProfile.ForDevice(action).Close(1f - 0.89f * opening);
-            animation.PoseLeftHandForDevice(center, hold, weight, grip);
+            HandGripProfile gripProfile = HandGripProfile.ForDevice(action).Close(1f - 0.89f * opening);
+            animation.PoseLeftHandForDevice(center, hold, weight, gripProfile);
         }
 
         private void LateUpdate()
