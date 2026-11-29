@@ -512,6 +512,30 @@ namespace TheLastBell.Interaction
                     PoseHand(device.position, device.rotation);
                     yield return null;
                 }
+
+                device.localPosition = seated - Vector3.forward * 0.14f;
+                if (animation != null)
+                {
+                    Vector3 from = device.position;
+                    Quaternion fromRotation = device.rotation;
+                    Vector3 gripOffset = seatedFestek.GripPoint != null
+                        ? Quaternion.Inverse(fromRotation) * (seatedFestek.GripPoint.position - from) : Vector3.zero;
+                    animation.GetFestekCarryPose(out Vector3 carry, out Quaternion carryRotation);
+                    Vector3 end = carry - carryRotation * gripOffset;
+                    const float recover = 0.34f;
+                    for (float elapsed = 0f; elapsed < recover; elapsed += Time.deltaTime)
+                    {
+                        float blend = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / recover));
+                        Vector3 position = Vector3.Lerp(from, end, blend);
+                        Quaternion rotation = Quaternion.Slerp(fromRotation, carryRotation, blend);
+                        device.SetPositionAndRotation(position, rotation);
+                        PoseHand(position, rotation);
+                        yield return null;
+                    }
+                    device.SetPositionAndRotation(end, carryRotation);
+                    PoseHand(end, carryRotation);
+                    yield return null;
+                }
             }
             CompleteWithdrawal();
         }

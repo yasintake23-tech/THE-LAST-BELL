@@ -16,14 +16,22 @@ namespace TheLastBell.Interaction
         public Vector3 elbowOffset;
         [Min(0f)] public float objectRadius;
 
-        public static HandGripProfile Handle => Make(AuthoredGrip.DoorPull, new Vector3(0.38f, 0.98f, 0.06f), 0.016f);
-        public static HandGripProfile DoorLever => Make(AuthoredGrip.DoorLever, new Vector3(0.36f, 0.98f, 0.12f), 0.015f);
-        public static HandGripProfile Lever => Make(AuthoredGrip.Switch, new Vector3(0.32f, 0.98f, 0.17f), 0.020f);
-        public static HandGripProfile Flashlight => Make(AuthoredGrip.Flashlight, new Vector3(0.37f, 0.95f, 0.09f), 0.0225f);
-        public static HandGripProfile Device => Make(AuthoredGrip.Carry, new Vector3(0.34f, 0.94f, 0.12f), 0.023f);
+        public float gripAheadOfKnuckles;
+        public float palmPad;
+        public float frontBias;
 
-        private static HandGripProfile Make(AuthoredGrip pose, Vector3 elbow, float radius) =>
-            new HandGripProfile { pose = pose, closure = 1f, elbowOffset = elbow, objectRadius = radius };
+        public static HandGripProfile Handle => Make(AuthoredGrip.DoorPull, new Vector3(0.38f, 0.98f, 0.06f), 0.012f, 0.019f, 0.013f, 0.53f);
+        public static HandGripProfile DoorLever => Make(AuthoredGrip.DoorLever, new Vector3(0.36f, 0.98f, 0.12f), 0.014f, 0.019f, 0.013f, 0.62f);
+        public static HandGripProfile Lever => Make(AuthoredGrip.Switch, new Vector3(0.32f, 0.98f, 0.17f), 0.020f, 0.021f, 0.012f, 1f);
+        public static HandGripProfile Flashlight => Make(AuthoredGrip.Flashlight, new Vector3(0.37f, 0.95f, 0.09f), 0.0225f, 0.023f, 0.013f, 0f);
+        public static HandGripProfile Device => Make(AuthoredGrip.Carry, new Vector3(0.34f, 0.94f, 0.12f), 0.017f, 0.024f, 0.015f, 0f);
+
+        private static HandGripProfile Make(AuthoredGrip pose, Vector3 elbow, float radius, float ahead, float pad, float front) =>
+            new HandGripProfile
+            {
+                pose = pose, closure = 1f, elbowOffset = elbow, objectRadius = radius,
+                gripAheadOfKnuckles = ahead, palmPad = pad, frontBias = front
+            };
 
         public static HandGripProfile ForDevice(DeviceGripAction action)
         {
@@ -161,8 +169,16 @@ namespace TheLastBell.Interaction
             float duration = heldDevice != null ? 0.82f : Mathf.Max(0.50f, profile.ReachDuration);
             float progress = Mathf.Clamp01(phaseTime / duration);
             float extension = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.08f, 0.79f, progress));
-            float closure = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.60f, 0.98f, progress));
-            Pose(extension, closure);
+            float closure = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.70f, 1f, progress));
+            if (heldDevice == null)
+            {
+                // Read the previous evaluated IK pose before letting the fingers close.
+                bool touching = phaseTime > duration * 0.7f && animation.GripDistance(hand, point.position) <= 0.050f;
+                if (!touching && phaseTime < duration + 0.22f) closure = 0f;
+                Pose(extension, closure);
+                if (closure < 0.99f && phaseTime < duration + 0.30f) return;
+            }
+            else Pose(extension, closure);
             if (heldDevice != null) animation.SetLowReach(PickupWeight.Evaluate(progress));
             if (progress < 1f) return;
 
@@ -190,7 +206,7 @@ namespace TheLastBell.Interaction
             else
             {
                 animation.SetPhysicalContact(hand, point, grip, weight);
-                touched = animation.IsPalmNear(hand, point.position, 0.11f);
+                touched = animation.GripDistance(hand, point.position) <= 0.050f;
             }
             focus.ReportContact(weight, touched);
         }

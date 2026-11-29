@@ -158,19 +158,23 @@ namespace TheLastBell.Player
         {
             public string id;
             public float[] joints;
+            public float[] spread;
         }
 
         [Serializable]
         private sealed class GripPoseLibrary { public GripPoseData[] poses; }
-        private static float[][] authoredGrips;
+        private static GripPoseData[] authoredGrips;
 
         private sealed class HandCalibration
         {
             public Transform wrist;
-            public Vector3 palmInWristMetres;
-            public Quaternion gripFrameInWrist;
-            public Vector3 cylinderCentre;
+            public Vector3 knuckles;
+            public Vector3 along;
+            public Vector3 inward;
             public Quaternion cylinderFrame;
+            public Vector3[] spreadAxes;
+            public Quaternion[] blendedDigits;
+            public bool wasPosed;
             public Transform[] digits;
             public Quaternion[] bindRotations;
             public Vector3[] bendAxes;
@@ -279,10 +283,6 @@ namespace TheLastBell.Player
                     LeftHandFestekSocket.SetParent(leftHand, false);
                 }
             }
-            leftCalibration ??= CalibrateHand(true);
-            rightCalibration ??= CalibrateHand(false);
-            ApplyCylinderMount(rightHandAttachSocket, rightCalibration, 0.0305f, true);
-            ApplyCylinderMount(LeftHandFestekSocket, leftCalibration, 0.026f, true);
             if (leftHand != null && leftHandFlashlightSocket == null)
             {
                 Transform existingLeft = leftHand.Find("LeftHand_Flashlight_Socket");
@@ -299,57 +299,102 @@ namespace TheLastBell.Player
                     leftHandFlashlightSocket = lsock.transform;
                 }
             }
+
+            var bindPose = new System.Collections.Generic.Dictionary<Transform, Matrix4x4>();
+            var skins = GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            // The body is weighted to the fingers. A clothing renderer can omit these joints.
+            var body = Array.Find(skins, skin => skin.name.StartsWith("AvatarBody", StringComparison.Ordinal));
+            if (body != null) CollectBindPose(body, bindPose);
+            foreach (var skin in skins)
+                if (skin != body) CollectBindPose(skin, bindPose);
+            leftCalibration = CalibrateHand(true, bindPose);
+            rightCalibration = CalibrateHand(false, bindPose);
+            ApplyCylinderMount(rightHandAttachSocket, rightCalibration, HandGripProfile.Flashlight);
+            ApplyCylinderMount(leftHandFlashlightSocket, leftCalibration, HandGripProfile.Flashlight);
+            ApplyCylinderMount(LeftHandFestekSocket, leftCalibration, HandGripProfile.Device);
+            ApplyCylinderMount(rightHandFestekSocket, rightCalibration, HandGripProfile.Device);
         }
 
-        private static void ApplyCylinderMount(Transform socket, HandCalibration hand, float radiusAndSpacing, bool reverseRoll)
+        // The bind matrices are in renderer space. Relative products recover the rig even if
+        // the first evaluated pose is already crouched or has curled fingers.
+        private static void CollectBindPose(SkinnedMeshRenderer skin, System.Collections.Generic.Dictionary<Transform, Matrix4x4> rest)
+        {
+            if (skin.sharedMesh == null) return;
+            var bones = skin.bones;
+            var poses = skin.sharedMesh.bindposes;
+            for (int i = 0; i < bones.Length && i < poses.Length; i++)
+                if (bones[i] != null && !rest.ContainsKey(bones[i])) rest.Add(bones[i], poses[i]);
+        }
+
+        private static void ApplyCylinderMount(Transform socket, HandCalibration hand, HandGripProfile profile)
         {
             if (socket == null || hand == null) return;
-            socket.localPosition = hand.wrist.InverseTransformPoint(hand.cylinderCentre +
-                hand.wrist.rotation * (hand.gripFrameInWrist * Vector3.forward) * radiusAndSpacing);
-            socket.localRotation = hand.cylinderFrame * (reverseRoll ? Quaternion.AngleAxis(180f, Vector3.forward) : Quaternion.identity);
+            Vector3 center = CylinderOffset(hand, profile);
+            socket.localPosition = socket.parent.InverseTransformVector(socket.parent.rotation * center);
+            socket.localRotation = hand.cylinderFrame;
         }
 
-        private HandCalibration CalibrateHand(bool left)
-        {
-            var wrist = animator.GetBoneTransform(left ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
-            var index = animator.GetBoneTransform(left ? HumanBodyBones.LeftIndexProximal : HumanBodyBones.RightIndexProximal);
-            var middle = animator.GetBoneTransform(left ? HumanBodyBones.LeftMiddleProximal : HumanBodyBones.RightMiddleProximal);
-            var little = animator.GetBoneTransform(left ? HumanBodyBones.LeftLittleProximal : HumanBodyBones.RightLittleProximal);
-            var thumbTip = animator.GetBoneTransform(left ? HumanBodyBones.LeftThumbDistal : HumanBodyBones.RightThumbDistal);
-            if (wrist == null || index == null || middle == null || little == null || thumbTip == null) return null;
+        private static Vector3 CylinderOffset(HandCalibration hand, HandGripProfile profile) =>
+            hand.knuckles + hand.along * profile.gripAheadOfKnuckles + hand.inward * (profile.objectRadius + profile.palmPad);
 
-            Vector3 knuckles = (index.position + little.position) * 0.5f;
-            Vector3 along = (middle.position - wrist.position).normalized;
-            Vector3 across = (index.position - little.position).normalized;
+        private HandCalibration CalibrateHand(bool left, System.Collections.Generic.Dictionary<Transform, Matrix4x4> rest)
+        {
+            Transform wrist = animator.GetBoneTransform(left ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
+            int first = (int)(left ? HumanBodyBones.LeftThumbProximal : HumanBodyBones.RightThumbProximal);
+            var digits = new Transform[15];
+            for (int i = 0; i < digits.Length; i++)
+                digits[i] = animator.GetBoneTransform((HumanBodyBones)(first + i));
+
+            if (wrist == null || !rest.TryGetValue(wrist, out Matrix4x4 wristBind)) return null;
+            var inWrist = new Matrix4x4[15];
+            for (int i = 0; i < digits.Length; i++)
+            {
+                if (digits[i] == null) return null;
+                if (!rest.TryGetValue(digits[i], out Matrix4x4 bind)) return null;
+                inWrist[i] = wristBind * bind.inverse;
+            }
+
+            Vector3 Point(int i) => Vector3.Scale(inWrist[i].MultiplyPoint3x4(Vector3.zero), wrist.lossyScale);
+            Vector3 along = Point(6).normalized;
+            Vector3 across = Vector3.ProjectOnPlane(Point(3) - Point(12), along).normalized;
             Vector3 inward = Vector3.Cross(along, across).normalized;
-            if (Vector3.Dot(inward, thumbTip.position - wrist.position) < 0f) inward = -inward;
+            if (Vector3.Dot(inward, Point(2)) < 0f) inward = -inward;
+            Vector3 knuckles = (Point(3) + Point(12)) * 0.5f;
             var hand = new HandCalibration
             {
-                wrist = wrist,
-                palmInWristMetres = Quaternion.Inverse(wrist.rotation) * (knuckles - along * 0.027f - wrist.position),
-                cylinderCentre = knuckles - along * 0.027f,
-                gripFrameInWrist = Quaternion.Inverse(wrist.rotation) * Quaternion.LookRotation(inward, along),
-                cylinderFrame = Quaternion.Inverse(wrist.rotation) * Quaternion.LookRotation(across, inward),
-                digits = new Transform[15], bindRotations = new Quaternion[15], bendAxes = new Vector3[15]
+                wrist = wrist, knuckles = knuckles, along = along, inward = inward,
+                cylinderFrame = Quaternion.LookRotation(across, inward),
+                digits = digits, bindRotations = new Quaternion[15], bendAxes = new Vector3[15],
+                spreadAxes = new Vector3[15], blendedDigits = new Quaternion[15]
             };
 
-            int first = (int)(left ? HumanBodyBones.LeftThumbProximal : HumanBodyBones.RightThumbProximal);
-            for (int i = 0; i < hand.digits.Length; i++)
+            for (int i = 0; i < digits.Length; i++)
             {
-                Transform joint = animator.GetBoneTransform((HumanBodyBones)(first + i));
-                if (joint == null) continue;
-                hand.digits[i] = joint;
-                hand.bindRotations[i] = joint.localRotation;
-                Transform next = i % 3 == 2
-                    ? joint.childCount > 0 ? joint.GetChild(0) : null
-                    : animator.GetBoneTransform((HumanBodyBones)(first + i + 1));
-                Vector3 segment = next != null ? next.position - joint.position : joint.position - joint.parent.position;
-                Vector3 flexionDirection = i < 3 ? knuckles + inward * 0.024f - joint.position : inward;
-                Vector3 axis = Vector3.Cross(segment, flexionDirection);
-                if (axis.sqrMagnitude > 0.000000001f)
-                    hand.bendAxes[i] = joint.InverseTransformDirection(axis.normalized);
+                Transform joint = digits[i];
+                hand.bindRotations[i] = rest.TryGetValue(joint.parent, out Matrix4x4 parentBind)
+                    ? (parentBind * rest[joint].inverse).rotation : joint.localRotation;
+                Vector3 position = Point(i);
+                Vector3 segment = i % 3 == 2 ? position - Point(i - 1) : Point(i + 1) - position;
+                Vector3 target = i < 3 ? knuckles + along * 0.022f + inward * 0.034f - position : inward;
+                Quaternion fromWrist = Quaternion.Inverse(inWrist[i].rotation);
+                hand.bendAxes[i] = fromWrist * Vector3.Cross(segment, target).normalized;
+                hand.spreadAxes[i] = fromWrist * Vector3.Cross(segment, across).normalized;
             }
             return hand;
+        }
+
+        public bool HasGripCalibration => leftCalibration != null && rightCalibration != null;
+
+        public void GetFestekCarryPose(out Vector3 center, out Quaternion orientation)
+        {
+            Transform actor = transform.root;
+            bool crouched = animator.GetBool(HashIsCrouching);
+            var player = actor.GetComponent<FirstPersonController>();
+            float elevation = player != null ? player.DesiredLookDirection.y : 0f;
+            center = actor.TransformPoint(new Vector3(-0.28f, (crouched ? 0.97f : 1.43f) + elevation * 0.20f, 0.46f));
+            Vector3 axis = (actor.forward * 0.79f + actor.up * 0.59f - actor.right * 0.10f).normalized;
+            Vector3 palm = Vector3.ProjectOnPlane(actor.right * 0.77f + actor.up * 0.37f, axis);
+            orientation = Quaternion.LookRotation(axis, palm);
         }
 
         public bool OwnsUpperBodyContact => leftContact.weight > 0.001f || rightContact.weight > 0.001f;
@@ -363,17 +408,28 @@ namespace TheLastBell.Player
             InitializeIfNeeded();
             var hand = side == PreferredInteractionHand.Right ? rightCalibration : leftCalibration;
             if (hand == null) return;
-            // The anchor's X axis is the straight section of the bar. Approach over it with an open hand.
+            // X is the physical long axis of the handle. Select the grip orientation from
+            // the accessible side, using the shoulders for a vertical bar.
             Vector3 tangent = point.right;
-            Vector3 exposed = Vector3.ProjectOnPlane(point.forward, tangent).normalized;
-            Vector3 top = Vector3.ProjectOnPlane(point.up, tangent).normalized;
-            float frontBias = profile.pose == AuthoredGrip.Switch ? 0.48f : 0.36f;
-            Vector3 outward = (top + exposed * frontBias).normalized;
-            Vector3 along = Vector3.ProjectOnPlane(-exposed, outward).normalized;
-            Quaternion gripFrame = Quaternion.LookRotation(-outward, along);
-            Quaternion rotation = gripFrame * Quaternion.Inverse(hand.gripFrameInWrist);
-            Vector3 contact = point.position + outward * (Mathf.Max(0.005f, profile.objectRadius - 0.004f));
-            SetPhysicalWrist(side, contact - rotation * hand.palmInWristMetres, rotation, profile, weight);
+            Vector3 outside = point.forward;
+            Vector3 top = profile.pose == AuthoredGrip.Switch ? Vector3.zero : Vector3.ProjectOnPlane(point.up, tangent);
+            Vector3 outward = (top + outside * profile.frontBias).normalized;
+            Vector3 fingers = Vector3.ProjectOnPlane(-outside, outward);
+            if (fingers.sqrMagnitude < 0.01f)
+                fingers = side == PreferredInteractionHand.Right ? -transform.root.right : transform.root.right;
+            Quaternion positive = Quaternion.LookRotation(tangent, -outward) * Quaternion.Inverse(hand.cylinderFrame);
+            Quaternion negative = Quaternion.LookRotation(-tangent, -outward) * Quaternion.Inverse(hand.cylinderFrame);
+            Quaternion rotation = Vector3.Dot(positive * hand.along, fingers) >= Vector3.Dot(negative * hand.along, fingers)
+                ? positive : negative;
+            SetPhysicalWrist(side, point.position - rotation * CylinderOffset(hand, profile), rotation, profile, weight);
+        }
+
+        public float GripDistance(PreferredInteractionHand side, Vector3 centre)
+        {
+            var hand = side == PreferredInteractionHand.Right ? rightCalibration : leftCalibration;
+            WristContact contact = side == PreferredInteractionHand.Right ? rightContact : leftContact;
+            return hand == null ? float.PositiveInfinity :
+                Vector3.Distance(hand.wrist.position + hand.wrist.rotation * CylinderOffset(hand, contact.grip), centre);
         }
 
         public void SetPhysicalWrist(PreferredInteractionHand side, Vector3 position, Quaternion rotation,
@@ -395,30 +451,23 @@ namespace TheLastBell.Player
             SetPhysicalWrist(PreferredInteractionHand.Left, gripCentre - rotation * offset, rotation, profile ?? HandGripProfile.Device, weight);
         }
 
-        public bool IsPalmNear(PreferredInteractionHand side, Vector3 position, float tolerance)
-        {
-            var hand = side == PreferredInteractionHand.Right ? rightCalibration : leftCalibration;
-            return hand != null && hand.wrist != null &&
-                Vector3.Distance(hand.wrist.position + hand.wrist.rotation * hand.palmInWristMetres, position) <= tolerance;
-        }
-
         public void ClearPhysicalContact(PreferredInteractionHand side)
         {
             if (side == PreferredInteractionHand.Right) rightContact = default;
             else leftContact = default;
         }
 
-        private static float[][] LoadGripPoses()
+        private static GripPoseData[] LoadGripPoses()
         {
-            var poses = new float[Enum.GetValues(typeof(AuthoredGrip)).Length][];
+            var poses = new GripPoseData[Enum.GetValues(typeof(AuthoredGrip)).Length];
             TextAsset asset = Resources.Load<TextAsset>("Chapter1HandPoses");
             if (asset == null) return poses;
             var library = JsonUtility.FromJson<GripPoseLibrary>(asset.text);
             if (library?.poses == null) return poses;
             foreach (var entry in library.poses)
-                if (entry != null && entry.joints?.Length == 15 && Enum.TryParse(entry.id, out AuthoredGrip pose) &&
+                if (entry != null && entry.joints?.Length == 15 && entry.spread?.Length == 5 && Enum.TryParse(entry.id, out AuthoredGrip pose) &&
                     (int)pose >= 0 && (int)pose < poses.Length)
-                    poses[(int)pose] = entry.joints;
+                    poses[(int)pose] = entry;
             return poses;
         }
 
@@ -426,24 +475,38 @@ namespace TheLastBell.Player
         {
             if (hand == null || hand.wrist == null) return;
             authoredGrips ??= LoadGripPoses();
-            float[] closed = authoredGrips[(int)grip.pose];
-            float[] open = authoredGrips[(int)opening];
+            GripPoseData closed = authoredGrips[(int)grip.pose];
+            GripPoseData open = authoredGrips[(int)opening];
             if (closed == null || open == null) return;
             float progress = Mathf.Clamp01(grip.closure * weight);
+            float blend = 1f - Mathf.Exp(-32f * Time.deltaTime);
             for (int i = 0; i < hand.digits.Length; i++)
             {
                 Transform joint = hand.digits[i];
-                if (joint == null || hand.bendAxes[i].sqrMagnitude < 0.5f) continue;
-                float limit = i < 3 ? 38f : i % 3 == 1 ? 78f : i % 3 == 0 ? 62f : 40f;
-                float bend = Mathf.Clamp(Mathf.Lerp(open[i], closed[i], progress), 0f, limit);
-                joint.localRotation = hand.bindRotations[i] * Quaternion.AngleAxis(bend, hand.bendAxes[i]);
+                float limit = i < 3 ? 48f : i % 3 == 1 ? 88f : i % 3 == 0 ? 72f : 50f;
+                int finger = i / 3;
+                float spread = i % 3 == 0
+                    ? Mathf.Lerp(open.spread?[finger] ?? 0f, closed.spread?[finger] ?? 0f, progress)
+                    : 0f;
+                float bend = Mathf.Clamp(Mathf.Lerp(open.joints[i], closed.joints[i], progress), 0f, limit);
+                Quaternion target = hand.bindRotations[i] * Quaternion.AngleAxis(spread, hand.spreadAxes[i]) *
+                    Quaternion.AngleAxis(bend, hand.bendAxes[i]);
+                Quaternion previous = hand.wasPosed ? hand.blendedDigits[i] : joint.localRotation;
+                hand.blendedDigits[i] = Quaternion.Slerp(previous, target, blend);
+                joint.localRotation = hand.blendedDigits[i];
             }
+            hand.wasPosed = true;
         }
 
         // Animator and arm IK finish before these authored finger poses are applied. No other layer writes them afterward.
         private void LateUpdate()
         {
-            if (isIsolatedPreview || IsFullBodyOverrideActive || animator == null || !animator.isHuman) return;
+            if (isIsolatedPreview || IsFullBodyOverrideActive || animator == null || !animator.isHuman)
+            {
+                if (leftCalibration != null) leftCalibration.wasPosed = false;
+                if (rightCalibration != null) rightCalibration.wasPosed = false;
+                return;
+            }
             if (rightContact.weight > 0.001f) ApplyGrip(rightCalibration, rightContact.grip, 1f, AuthoredGrip.Open);
             else if (flashlightEquipped && !leftHandHoldingFlashlight)
                 ApplyGrip(rightCalibration, HandGripProfile.Flashlight, flashlightGripWeight, AuthoredGrip.Release);
@@ -922,18 +985,13 @@ namespace TheLastBell.Player
                 {
                     var actor = transform.root;
                     bool crouched = animator.GetBool(HashIsCrouching);
-                    var player = actor.GetComponent<FirstPersonController>();
-                    float lookElevation = player != null ? player.DesiredLookDirection.y : 0f;
-                    Vector3 carry = actor.TransformPoint(new Vector3(-0.28f, (crouched ? 0.97f : 1.43f) + lookElevation * 0.20f, 0.46f));
+                    GetFestekCarryPose(out Vector3 carry, out Quaternion itemRotation);
                     animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, 0.92f);
                     SetStableElbowHint(AvatarIKHint.LeftElbow, false, carry,
                         actor.TransformPoint(new Vector3(-0.43f, crouched ? 0.72f : 1.0f, 0.12f)), 0.78f);
                     if (LeftHandFestekSocket != null)
                     {
                         Transform leftWrist = LeftHandFestekSocket.parent;
-                        Vector3 barrelDirection = (actor.forward * 0.79f + actor.up * 0.59f - actor.right * 0.10f).normalized;
-                        Vector3 gripUp = Vector3.ProjectOnPlane(actor.right * 0.55f + actor.up * 0.45f, barrelDirection);
-                        Quaternion itemRotation = Quaternion.LookRotation(barrelDirection, gripUp);
                         Quaternion wristRotation = itemRotation * Quaternion.Inverse(LeftHandFestekSocket.localRotation);
                         Vector3 fromWrist = Quaternion.Inverse(leftWrist.rotation) * (LeftHandFestekSocket.position - leftWrist.position);
                         animator.SetIKPosition(AvatarIKGoal.LeftHand, carry - wristRotation * fromWrist);

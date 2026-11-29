@@ -69,9 +69,13 @@ namespace TheLastBell.Interaction
             {
                 if (!leverHandTarget.IsChildOf(mainLeverPivot)) leverHandTarget.SetParent(mainLeverPivot, true);
                 var bar = FindDeepChild(mainLeverPivot, "Main_Lever_GripBar")?.GetComponent<Renderer>();
-                if (bar != null) leverHandTarget.position = bar.bounds.center;
-                // This cabinet faces the room along wrapper +Z. The grip frame follows the lever after calibration.
-                leverHandTarget.rotation = Quaternion.LookRotation(transform.forward, transform.up);
+                if (bar != null)
+                {
+                    Vector3 tangent = GripAxis(bar.localBounds.size, bar.transform);
+                    Vector3 exposed = Vector3.ProjectOnPlane(transform.forward, tangent).normalized;
+                    leverHandTarget.SetPositionAndRotation(bar.transform.TransformPoint(bar.localBounds.center),
+                        Quaternion.LookRotation(exposed, Vector3.Cross(exposed, tangent)));
+                }
             }
             if (mainLeverPivot != null)
             {
@@ -86,7 +90,16 @@ namespace TheLastBell.Interaction
             }
             leverInteractionTarget.Configure(leverHandTarget != null ? leverHandTarget : transform, PreferredInteractionHand.Left, "PanelLeverPull", 0.90f, 0.25f, 0.78f);
             leverInteractionTarget.ConfigureApproach(null, null, posture: RequiredInteractionPosture.Standing);
-            leverInteractionTarget.ConfigurePhysicalContact(2.18f, 0.52f, HandGripProfile.Lever);
+            leverInteractionTarget.ConfigurePhysicalContact(2.18f, 0.46f, HandGripProfile.Lever);
+        }
+
+        public static Vector3 GripAxis(Vector3 size, Transform mesh)
+        {
+            Vector3 x = mesh.TransformVector(Vector3.right * size.x);
+            Vector3 y = mesh.TransformVector(Vector3.up * size.y);
+            Vector3 z = mesh.TransformVector(Vector3.forward * size.z);
+            Vector3 longest = x.sqrMagnitude > y.sqrMagnitude ? x : y;
+            return (longest.sqrMagnitude > z.sqrMagnitude ? longest : z).normalized;
         }
 
         public string GetInteractionPrompt()

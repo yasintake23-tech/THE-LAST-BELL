@@ -569,7 +569,7 @@ namespace TheLastBell.Player
                     upright = Vector3.ProjectOnPlane(playerController.transform.up, axis);
                 if (upright.sqrMagnitude < 0.04f) upright = inward;
                 // Independent forearm roll. The lateral bias cannot cancel the upright basis.
-                Vector3 vertical = upright.normalized + Vector3.ClampMagnitude(inward, 1f) * 0.32f;
+                Vector3 vertical = upright.normalized * 0.69f + Vector3.ClampMagnitude(inward, 1f) * 0.78f;
                 facing = Quaternion.LookRotation(beam, vertical) * Quaternion.Inverse(wristToOptics);
                 Vector3 correction = target - (grip + facing * gripToLens);
                 if (Vector3.Dot(correction, cameraForward) >= 0.10f) beam = correction;

@@ -26,7 +26,10 @@ namespace TheLastBell.Interaction
             Vector3 foot = actor.transform.position;
             Vector3 offset = grip.position - foot;
             bool low = target.RequiredPosture == RequiredInteractionPosture.Crouching;
-            float limit = Mathf.Max(target.ContactDistance + 0.14f, low ? 0.63f : 0.60f);
+            bool mechanism = target.HasMechanismGrip;
+            float limit = mechanism && target.StandAnchor == null
+                ? target.ContactDistance + 0.065f
+                : Mathf.Max(target.ContactDistance + 0.14f, low ? 0.63f : 0.60f);
             if (Flat(offset).sqrMagnitude > limit * limit || offset.y < -0.27f || offset.y > (low ? 0.58f : 2.1f)) return false;
             return ClearLine(foot + Vector3.up * Mathf.Clamp(offset.y, 0.28f, 1.45f), grip.position, actor.transform, target.transform);
         }

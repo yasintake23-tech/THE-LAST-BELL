@@ -1045,12 +1045,13 @@ namespace TheLastBell.Editor
             BuildDetail("Corridor_Noticeboard", parent, new Vector3(-1.80f, 1.72f, 3.65f), new Vector3(0.07f, 1.02f, 1.52f), wood);
             PlaceWallPoster("Noticeboard_Course_Notice", parent, new Vector3(-1.75f, 1.76f, 3.55f), 90f,
                 mats["CoursePoster"], new Vector2(0.60f, 0.80f));
-            for (int i = 0; i < 4; i++)
+            // The corridor-side face of the wall is x=1.85. Keep cable trunking on
+            // solid spans so neither a strip nor an outlet remains in a doorway.
+            foreach (float z in new[] { 2.50f, 10.70f, 17.00f })
             {
-                float z = 2.5f + i * 4.1f;
-                BuildDetail("Corridor_Wall_CableTrunk", parent, new Vector3(1.80f, 0.17f, z),
+                BuildDetail("Corridor_Wall_CableTrunk", parent, new Vector3(1.835f, 0.17f, z),
                     new Vector3(0.05f, 0.07f, 1.55f), steel);
-                BuildDetail("Corridor_Wall_Outlet", parent, new Vector3(1.77f, 0.33f, z + 0.36f),
+                BuildDetail("Corridor_Wall_Outlet", parent, new Vector3(1.832f, 0.33f, z + 0.36f),
                     new Vector3(0.045f, 0.095f, 0.15f), mats["CarInterior"]);
             }
 
@@ -1059,14 +1060,6 @@ namespace TheLastBell.Editor
                 var sheet = BuildDetail("Discarded_Handout", parent, new Vector3(-1.29f + (i % 3) * 0.18f, 0.012f, 4.84f + i * 1.57f),
                     new Vector3(0.20f, 0.007f, 0.27f), paper);
                 sheet.transform.localRotation = Quaternion.Euler(0f, 31f * i, 0f);
-            }
-
-            for (int i = 0; i < 6; i++)
-            {
-                var book = BuildDetail("C101_Shelf_Coursebook", parent,
-                    new Vector3(-8.99f + i * 0.067f, 0.80f, 3.02f), new Vector3(0.045f, 0.19f + 0.015f * (i % 3), 0.14f),
-                    mats[i % 3 == 0 ? "PanelRed" : i % 3 == 1 ? "CarPaint" : "DarkWood"]);
-                book.transform.localRotation = Quaternion.Euler(0, 0, i == 5 ? -12f : 2f);
             }
 
             PlaceWallPoster("C102_Revision_Poster", parent, new Vector3(-7.9f, 1.65f, 10.68f), 0f,
@@ -1153,6 +1146,12 @@ namespace TheLastBell.Editor
                 "C101_Unplugged_Desk_Lamp", parent, new Vector3(-6.79f, 0.726f, 3.98f),
                 Quaternion.Euler(0f, 17f, 0f), Vector3.one * 0.72f, true);
             AssignPolyHavenMats(lamp, mats["desk_lamp_arm_01"], null);
+            var teacherDesk = GameObject.Find("C101_TeacherOfficeDesk")?.transform;
+            if (teacherDesk != null)
+            {
+                SetPropOnFurniture(notebooks.transform, teacherDesk);
+                SetPropOnFurniture(lamp.transform, teacherDesk);
+            }
 
             var bins = InstantiateFbx("Assets/Environment/External/Models/metal_trash_can/metal_trash_can.fbx",
                 "C102_Rusted_Wastebin", parent, new Vector3(-8.98f, 0f, 15.76f), Quaternion.identity, Vector3.one * 0.66f, true);
@@ -1181,6 +1180,7 @@ namespace TheLastBell.Editor
                 "C101_Reference_Books", parent, new Vector3(-6.05f, 0.725f, 3.50f), Quaternion.Euler(0f, 174f, 0f),
                 Vector3.one * 0.68f, true);
             AssignCourseMaterialSlots(books, "book_encyclopedia_set_01", "_cover", "_paper");
+            if (teacherDesk != null) SetPropOnFurniture(books.transform, teacherDesk);
             foreach (var placement in new[] { new Vector3(-8.7f, 0.002f, 12.05f), new Vector3(8.32f, 0.002f, 16.7f) })
             {
                 var chair = InstantiateFbx(modelDir + "painted_wooden_chair_01/painted_wooden_chair_01.fbx",
@@ -1770,9 +1770,9 @@ namespace TheLastBell.Editor
                 AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Chapter1/SFX_TV_StaticLoop.wav"));
 
             // Görsel Hikaye Anlatımı: Panodan -> Feştek Yuvasına -> Sağdaki Televizyona uzanan çelik kablo boruları!
-            CreateConduitSegment("Conduit_Panel_To_Socket", puzzleParent, new Vector3(4.75f, 2.22f, 9.31f), new Vector3(1.85f, 0.038f, 0.038f), mats["RustedMetal"]);
-            CreateConduitSegment("Conduit_Socket_Drop", puzzleParent, new Vector3(5.71f, 1.95f, 9.31f), new Vector3(0.038f, 0.58f, 0.038f), mats["RustedMetal"]);
-            CreateConduitSegment("Conduit_Socket_To_TV_Horiz", puzzleParent, new Vector3(6.62f, 1.42f, 9.31f), new Vector3(1.90f, 0.035f, 0.035f), mats["RustedMetal"]);
+            CreateConduitSegment("Conduit_Panel_To_Socket", puzzleParent, new Vector3(4.75f, 2.22f, 9.339f), new Vector3(1.85f, 0.038f, 0.038f), mats["RustedMetal"]);
+            CreateConduitSegment("Conduit_Socket_Drop", puzzleParent, new Vector3(5.71f, 1.95f, 9.339f), new Vector3(0.038f, 0.58f, 0.038f), mats["RustedMetal"]);
+            CreateConduitSegment("Conduit_Socket_To_TV_Horiz", puzzleParent, new Vector3(6.62f, 1.42f, 9.339f), new Vector3(1.90f, 0.035f, 0.035f), mats["RustedMetal"]);
             CreateConduitSegment("Conduit_Socket_To_TV_Drop", puzzleParent, new Vector3(7.55f, 1.32f, 9.12f), new Vector3(0.032f, 0.032f, 0.42f), mats["RustedMetal"]);
 
             // =========================================================================

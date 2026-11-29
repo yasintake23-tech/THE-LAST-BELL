@@ -133,7 +133,7 @@ namespace TheLastBell.Interaction
             interactionTarget.ConfigureApproach(null, null, back);
             interactionTarget.Configure(handle, PreferredInteractionHand.Left, "DoorOpen", 2.0f, 0.38f, 0.65f);
             var grip = classroomDoor ? HandGripProfile.DoorLever : HandGripProfile.Handle;
-            interactionTarget.ConfigurePhysicalContact(2.38f, 0.51f, grip);
+            interactionTarget.ConfigurePhysicalContact(2.38f, 0.44f, grip);
         }
 
         public string GetInteractionPrompt()

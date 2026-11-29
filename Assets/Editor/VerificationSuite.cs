@@ -225,6 +225,9 @@ namespace TheLastBell.Editor
             if (procCtrl == null) failures.Add("CharacterProceduralController missing on Player_Protagonist.");
             if (camMode == null) failures.Add("CameraModeController missing on Player_Protagonist.");
 
+            animCtrl?.InitializeIfNeeded();
+            if (animCtrl != null) VerifyGripMounts(anim, animCtrl, failures);
+
             // Validate ALL 52 clips (29 V2 + 23 V1) in AnimationLibraryRegistry
             int validClips = 0;
             int v2Count = 0;
@@ -1522,6 +1525,46 @@ namespace TheLastBell.Editor
                     Mathf.Abs(Vector3.Dot(a, axis)) > 0.015f || Mathf.Abs(Vector3.Dot(b, axis)) > 0.015f)
                     failures.Add("An authored hint crossing the arm axis made the pole invalid or flip.");
             }
+        }
+
+        private static void VerifyGripMounts(Animator actor, ProtagonistAnimationController animation, List<string> failures)
+        {
+            if (!animation.HasGripCalibration)
+            {
+                failures.Add("The actual Humanoid skin did not supply both wrist and finger bind poses.");
+                return;
+            }
+
+            foreach (bool left in new[] { false, true })
+            {
+                Transform mount = left ? animation.LeftHandFestekSocket : animation.RightHandSocket;
+                Transform wrist = actor.GetBoneTransform(left ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
+                Transform index = actor.GetBoneTransform(left ? HumanBodyBones.LeftIndexProximal : HumanBodyBones.RightIndexProximal);
+                Transform middle = actor.GetBoneTransform(left ? HumanBodyBones.LeftMiddleProximal : HumanBodyBones.RightMiddleProximal);
+                Transform little = actor.GetBoneTransform(left ? HumanBodyBones.LeftLittleProximal : HumanBodyBones.RightLittleProximal);
+                Transform thumb = actor.GetBoneTransform(left ? HumanBodyBones.LeftThumbDistal : HumanBodyBones.RightThumbDistal);
+                if (mount == null || mount.parent != wrist || index == null || middle == null || little == null || thumb == null)
+                {
+                    failures.Add($"Incorrect hand or missing anatomy for {(left ? "Feştek" : "flashlight")} mount.");
+                    continue;
+                }
+
+                Vector3 along = (middle.position - wrist.position).normalized;
+                Vector3 across = Vector3.ProjectOnPlane(index.position - little.position, along).normalized;
+                Vector3 inward = Vector3.Cross(along, across).normalized;
+                if (Vector3.Dot(inward, thumb.position - wrist.position) < 0f) inward = -inward;
+                Vector3 offset = mount.position - (index.position + little.position) * 0.5f;
+                float depth = Vector3.Dot(inward, offset);
+                if (Vector3.Dot(mount.forward, across) < 0.85f || Vector3.Dot(mount.up, inward) < 0.85f ||
+                    depth < 0.020f || depth > 0.052f || Vector3.Dot(along, offset) < 0.010f)
+                    failures.Add($"Mount at {mount.name} points away from the thumb or places the cylinder outside the palm.");
+            }
+
+            var lever = GameObject.Find("Lever_Hand_Target")?.transform;
+            var bar = GameObject.Find("Main_Lever_GripBar")?.GetComponent<Renderer>();
+            if (lever == null || bar == null || Vector3.Distance(lever.position, bar.transform.TransformPoint(bar.localBounds.center)) > 0.004f ||
+                Mathf.Abs(Vector3.Dot(lever.right, ElectricalPanelInteractable.GripAxis(bar.localBounds.size, bar.transform))) < 0.99f)
+                failures.Add("The electrical lever hand contact does not follow the centre and long axis of the actual grip bar.");
         }
 
         private static void VerifySocketAxis(FestekSocketInteractable socket, List<string> failures)
