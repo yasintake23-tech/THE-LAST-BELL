@@ -17,9 +17,31 @@ namespace TheLastBell.Gameplay
         [SerializeField] private Light authorizedLight;
         [SerializeField] private DoorInteractable classroomDoor;
         [SerializeField] private ClassroomChase chase;
+        [SerializeField] private GameObject classroomSector;
         [SerializeField] private AudioSource serviceDoorAudio, readerAudio;
         [SerializeField] private ChapterObjectiveManager objective;
+        [SerializeField] private InventoryItemDefinition cardDefinition;
+        [SerializeField] private Material[] cardSurfaces;
         private FirstPersonController actor;
+        private PlayerInventory actorInventory;
+        private bool syncedCard;
+        public InventoryItemDefinition CardDefinition => cardDefinition;
+
+        public void ConfigureKeycard(InventoryItemDefinition definition, Material[] surfaces)
+        {
+            cardDefinition = definition;
+            cardSurfaces = surfaces;
+        }
+
+        public ElectricKeycard CreateCardVisual(Transform parent)
+        {
+            var model = Instantiate(cardDefinition.Model, parent, false);
+            model.name = "Elektrik_Karti";
+            foreach (var part in model.GetComponentsInChildren<MeshRenderer>(true))
+                part.sharedMaterial = cardSurfaces[part.name.Contains("Face") ? 0 : part.name.Contains("Chip") ? 2 :
+                    part.name.Contains("Stripe") ? 3 : 1];
+            return model.AddComponent<ElectricKeycard>();
+        }
         private bool revealing;
         private bool torchRestored;
         private string shown;
@@ -31,7 +53,7 @@ namespace TheLastBell.Gameplay
 
         public void Configure(Transform route, Transform entry, Transform pivot, AudioSource gateAudio,
             Transform schoolLight, Light lamp, DoorInteractable door, AudioSource cardAudio,
-            ClassroomChase sequence, ChapterObjectiveManager objectives)
+            ClassroomChase sequence, ChapterObjectiveManager objectives, GameObject sector)
         {
             administration = route;
             serviceEntry = entry;
@@ -42,6 +64,7 @@ namespace TheLastBell.Gameplay
             classroomDoor = door;
             readerAudio = cardAudio;
             chase = sequence;
+            classroomSector = sector;
             objective = objectives;
         }
 
@@ -49,6 +72,7 @@ namespace TheLastBell.Gameplay
         {
             if (OwnsObjective) serviceHinge.localRotation = Quaternion.Euler(0, 102f, 0);
             authorizedLight.enabled = AccessGranted;
+            classroomSector.SetActive(AccessGranted);
             if (AccessGranted) classroomDoor.SetOpenImmediate(true);
         }
 
@@ -57,6 +81,12 @@ namespace TheLastBell.Gameplay
             if (Time.timeScale <= 0f) return;
             if (actor == null) actor = FindFirstObjectByType<FirstPersonController>();
             if (actor == null || !FacilityLift.ReceptionEnteredThisSession) return;
+            if (actorInventory == null) actorInventory = actor.GetComponent<PlayerInventory>();
+            if (!syncedCard && actorInventory != null)
+            {
+                SyncCard(actorInventory);
+                syncedCard = true;
+            }
             if (HasTorch && !torchRestored)
             {
                 var torch = FindFirstObjectByType<FlashlightPhysicalItem>(FindObjectsInactive.Include);
@@ -81,7 +111,7 @@ namespace TheLastBell.Gameplay
             string next = !HasTorch && !HasKeycard && !AccessGranted ? "Açılan odaya gir. Feneri ve elektrik kartını bul."
                 : !HasTorch ? "Bakım dolabındaki feneri al."
                 : !AccessGranted && !HasKeycard ? "Elektrik kartını bul."
-                : !AccessGranted ? "Resepsiyona dön. Elektrik kartını okut."
+                : !AccessGranted ? "Resepsiyona dön. Elektrik Kartı’nı envanterden seç ve okut."
                 : !classroomDoor.IsOpen ? "Derslikler kapısını aç." : "Derslikleri araştır.";
             SetObjective(next);
         }
@@ -110,7 +140,28 @@ namespace TheLastBell.Gameplay
             revealing = false;
         }
 
-        public void CollectCard() => HattesProgress.Commit(Card);
+        public bool CollectCard(ElectricKeycard card, PlayerInventory inventory)
+        {
+            if (card == null || inventory == null || HasKeycard || AccessGranted) return false;
+            bool added = inventory.CanCollectEquipped(cardDefinition, card)
+                ? card.TryEquip(inventory.gameObject) && inventory.TryCollectEquipped(cardDefinition, card)
+                : inventory.TryCollectStored(cardDefinition, card);
+            if (added) HattesProgress.Commit(Card);
+            return added;
+        }
+
+        private void SyncCard(PlayerInventory inventory)
+        {
+            var existing = inventory.FindElectricKeycard();
+            if (!HasKeycard)
+            {
+                if (existing != null) existing.Consume(inventory);
+                return;
+            }
+            if (existing != null || cardDefinition == null) return;
+            var restored = CreateCardVisual(transform);
+            if (!inventory.TryCollectStored(cardDefinition, restored)) Destroy(restored.gameObject);
+        }
 
         public void CollectTorch()
         {
@@ -123,6 +174,7 @@ namespace TheLastBell.Gameplay
         {
             if (!HasKeycard || AccessGranted) return;
             HattesProgress.Commit(CardUsed);
+            classroomSector.SetActive(true);
             authorizedLight.enabled = true;
             if (readerAudio != null) readerAudio.Play();
             SetObjective("Derslikler kapısını aç.");
@@ -157,13 +209,16 @@ namespace TheLastBell.Gameplay
             HattesProgress.SetForTest(Revealed, true);
             HattesProgress.SetForTest(Torch, stage >= 14);
             torchRestored = false;
+            syncedCard = false;
             HattesProgress.SetForTest(Card, stage >= 14);
             HattesProgress.SetForTest(CardUsed, stage >= 15);
             HattesProgress.SetForTest(Finished, false);
             serviceHinge.localRotation = Quaternion.Euler(0, 102f, 0);
             authorizedLight.enabled = AccessGranted;
+            classroomSector.SetActive(AccessGranted);
             classroomDoor.SetOpenImmediate(AccessGranted);
             chase.ResetEncounter();
+            if (stage == 16) chase.OfferPursuitTest();
             shown = null;
         }
     }

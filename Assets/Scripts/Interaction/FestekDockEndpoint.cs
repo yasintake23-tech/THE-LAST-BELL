@@ -11,6 +11,10 @@ namespace TheLastBell.Interaction
         [SerializeField] private AudioSource speaker;
         [SerializeField] private string insertPrompt;
         [SerializeField] private bool hattesLatch;
+        [SerializeField] private bool retainDevice;
+        public void RetainDeviceForUpgrade() => retainDevice = true;
+        public bool RetainsDevice => retainDevice;
+        public void ConfirmContact() => SecurityTerminalAudio.Play(speaker, SecurityTerminalAudio.Cue.Connect);
         public bool OpensOnInsertion => hattesLatch;
         public void ConfigureHattesLatch() => hattesLatch = true;
         public event System.Action<FestekItem> OnAuthorized;
@@ -33,7 +37,7 @@ namespace TheLastBell.Interaction
 
         public void Connected(FestekItem item)
         {
-            SecurityTerminalAudio.Play(speaker, SecurityTerminalAudio.Cue.Connect);
+            if (!hattesLatch) ConfirmContact();
             if (door != null) door.Authorize(item);
             OnAuthorized?.Invoke(item);
         }

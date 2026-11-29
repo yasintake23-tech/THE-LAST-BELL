@@ -144,7 +144,7 @@ namespace TheLastBell.Interaction
                     interactor.ShowStatusMessage("Feştek’i çıkarmak için sol elin boş olmalı.");
                     return;
                 }
-                if ((inventoryItem != null || dock != null) && BeginFocus(player, controller)) StartCoroutine(RemovePoweredDevice(player, inventory));
+                if ((inventoryItem != null || dock != null) && BeginFocus(player, controller)) StartCoroutine(RemovePoweredDevice(player, inventory, cabinet: dock != null && dock.OpensOnInsertion));
                 return;
             }
 
@@ -226,15 +226,18 @@ namespace TheLastBell.Interaction
             else ReleaseFocus();
         }
 
-        private IEnumerator RemovePoweredDevice(GameObject player, PlayerInventory inventory)
+        private IEnumerator RemovePoweredDevice(GameObject player, PlayerInventory inventory, bool alreadyAtSocket = false, bool cabinet = false)
         {
             removing = true;
-            yield return ApproachSocket(player);
-            if (!approachReached)
+            if (!alreadyAtSocket)
             {
-                removing = false;
-                ReleaseFocus();
-                yield break;
+                yield return ApproachSocket(player);
+                if (!approachReached)
+                {
+                    removing = false;
+                    ReleaseFocus();
+                    yield break;
+                }
             }
             Transform device = seatedFestek.transform;
             Vector3 seatedPosition = device.localPosition;
@@ -290,6 +293,22 @@ namespace TheLastBell.Interaction
                 player.GetComponent<PlayerInteractor>()?.ShowStatusMessage("Feştek sol ele geri alınamadı.");
             }
             removing = false;
+            if (cabinet && seatedFestek == null)
+            {
+                Vector3 outward = Vector3.ProjectOnPlane(-insertionTransform.forward, Vector3.up).normalized;
+                var movement = player.GetComponent<FirstPersonController>();
+                float distance = Vector3.Dot(player.transform.position - insertionTransform.position, outward);
+                float retreat = Mathf.Clamp(1.12f - distance, .35f, .95f);
+                float covered = 0f;
+                for (float t = 0f; movement != null && t < .56f; t += Time.deltaTime)
+                {
+                    float step = retreat * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t + Time.deltaTime) / .56f));
+                    movement.MoveForInteraction(outward * (step - covered), Time.deltaTime);
+                    covered = step;
+                    yield return null;
+                }
+                dock.Connected(removed);
+            }
             ReleaseFocus();
         }
 
@@ -378,8 +397,9 @@ namespace TheLastBell.Interaction
             if (dock != null && dock.OpensOnInsertion)
             {
                 socketState = FestekSocketState.Activated;
-                dock.Connected(item);
-                yield return ReleaseAfterLock();
+                dock.ConfirmContact();
+                yield return new WaitForSeconds(.18f);
+                yield return RemovePoweredDevice(player, player.GetComponent<PlayerInventory>(), alreadyAtSocket: true, cabinet: true);
                 yield break;
             }
             OpenRotationPanel();
@@ -501,7 +521,11 @@ namespace TheLastBell.Interaction
                 dock.Connected(seatedFestek);
                 if (rotationPanel != null) Destroy(rotationPanel);
                 rotationPanel = null;
-                if (Application.isPlaying) StartCoroutine(ReleaseAfterLock());
+                if (Application.isPlaying)
+                {
+                    if (dock.RetainsDevice) StartCoroutine(ReleaseAfterLock());
+                    else StartCoroutine(ReturnAfterActivation());
+                }
                 else ReleaseFocus();
                 return;
             }
@@ -518,7 +542,7 @@ namespace TheLastBell.Interaction
                 powerManager?.BeginPowerRestorationSequence();
                 if (rotationPanel != null) Destroy(rotationPanel);
                 rotationPanel = null;
-                StartCoroutine(ReleaseAfterLock());
+                StartCoroutine(ReturnAfterActivation());
             }
             else powerManager?.ExecuteImmediateForTest();
         }
@@ -686,6 +710,14 @@ namespace TheLastBell.Interaction
             }
             if (seatedFestek.AttachToLeftHand(carrier)) seatedFestek = null;
             if (animation != null) animation.ClearPhysicalContact(PreferredInteractionHand.Left);
+        }
+
+        private IEnumerator ReturnAfterActivation()
+        {
+            yield return new WaitForSeconds(.16f);
+            if (carrier != null && seatedFestek != null)
+                yield return RemovePoweredDevice(carrier, carrier.GetComponent<PlayerInventory>(), alreadyAtSocket: true);
+            else ReleaseFocus();
         }
 
         private IEnumerator ReleaseAfterLock()

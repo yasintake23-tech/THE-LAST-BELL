@@ -1,4 +1,5 @@
 using System.Collections;
+using TheLastBell.Player;
 using UnityEngine;
 
 namespace TheLastBell.Interaction
@@ -32,13 +33,21 @@ namespace TheLastBell.Interaction
             StartCoroutine(Open());
         }
 
+        private bool HasSwingClearance(Vector3 feet)
+        {
+            Vector3 local = transform.InverseTransformPoint(feet);
+            return Mathf.Abs(local.y) > 1f || Mathf.Abs(local.x) > 1.20f || local.z <= -1.06f || local.z > .40f;
+        }
+
         private IEnumerator Open()
         {
-            // Give the protagonist time to clear the socket before the leaf moves.
-            yield return new WaitForSeconds(.36f);
+            // When a wall limits the automatic step, the already-unlocked door waits for the swing path.
+            var actor = FindAnyObjectByType<FirstPersonController>();
+            while (actor != null && !HasSwingClearance(actor.transform.position))
+                yield return null;
             if (mechanism != null) mechanism.Play();
             Quaternion rest = hinge.localRotation;
-            Quaternion opened = rest * Quaternion.Euler(0, 103f, 0);
+            Quaternion opened = rest * Quaternion.Euler(0, 82f, 0);
             for (float t = 0; t < .84f; t += Time.deltaTime)
             {
                 hinge.localRotation = Quaternion.Slerp(rest, opened, Mathf.SmoothStep(0, 1, t / .84f));

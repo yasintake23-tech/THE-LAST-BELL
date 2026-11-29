@@ -728,6 +728,11 @@ namespace TheLastBell.Editor
 
             // 4G. Dış Rüzgar ve İç Mekan Oda Sesi (Spatial 3D Ambience)
             BuildSpatialAudioZones(audioGroup.transform);
+            sysGroup.GetComponent<ChapterFinale>().ConfigurePreviousArea(new[]
+            {
+                extGroup, intGroup, puzzleGroup, audioGroup, GameObject.Find("--- ENVIRONMENT ---"),
+                GameObject.Find("School_Courtyard"), GameObject.Find("RefProbe_Courtyard"), GameObject.Find("RefProbe_Interior")
+            });
             var torchBody = GameObject.Find("Flashlight_Mesh")?.GetComponent<Renderer>();
             if (torchBody != null)
             {
@@ -738,6 +743,7 @@ namespace TheLastBell.Editor
             var flashlight = UnityEngine.Object.FindAnyObjectByType<FlashlightController>(FindObjectsInactive.Include);
             if (flashlight != null)
             {
+                ReplaceFlashlightVisual(flashlight);
                 var clicks = flashlight.GetComponent<AudioSource>() ?? flashlight.gameObject.AddComponent<AudioSource>();
                 ConfigureSpatialAudioSource(clicks, 0.45f, 6f, "Interactions");
                 flashlight.ConfigureToggleAudio(clicks, FinaleAudio("Finale/Torch_Click_On"), FinaleAudio("Finale/Torch_Click_Off"));
@@ -2167,6 +2173,7 @@ namespace TheLastBell.Editor
             "clipboard" => 0.3366f,
             "wall_clock" => 0.3205f,
             "Festek_Device" => 0.2182f,
+            "Service_Flashlight" => .2390f,
             _ => 0f
         };
 

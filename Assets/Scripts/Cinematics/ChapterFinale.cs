@@ -35,6 +35,21 @@ namespace TheLastBell.Cinematics
         [SerializeField] private AnimationClip fallClip, getUpClip;
         [SerializeField] private AudioSource cabinSound, bodySound, music;
         [SerializeField] private AudioClip slam, hiss, distress, torchImpact, collapse, descent, score, dragging, roomTone;
+        [SerializeField] private GameObject[] previousArea;
+        public void ConfigurePreviousArea(GameObject[] groups) => previousArea = groups;
+
+        private void SetPreviousArea(bool active)
+        {
+            if (previousArea == null) return;
+            foreach (var group in previousArea)
+                if (group != null) group.SetActive(active);
+        }
+
+        internal void RevealPreviousAreaForDeveloper()
+        {
+            if (DeveloperTestSession.Active) SetPreviousArea(true);
+        }
+
         private Phase phase;
         private Vector3 leftClosed, rightClosed;
         private bool trapRunning, backgrounded;
@@ -215,6 +230,7 @@ namespace TheLastBell.Cinematics
             if (chapterTwo)
             {
                 phase = Phase.ChapterTwo;
+                SetPreviousArea(false);
                 awakeningRoom.SetActive(true);
                 draggingCorridor.SetActive(false);
                 securityTerminal.BeginChapter(player.gameObject);
@@ -222,6 +238,7 @@ namespace TheLastBell.Cinematics
                 return;
             }
             StopAllCoroutines();
+            elevatorThreshold.gameObject.SetActive(true);
             phase = Phase.Interior;
             thresholdBlocker.enabled = false;
             leftDoor.localPosition = leftClosed + Vector3.left * 1.05f;
@@ -282,6 +299,7 @@ namespace TheLastBell.Cinematics
                 yield return null;
             }
             if (!locked) Play(cabinSound, lockingBolt, 0.72f);
+            SetPreviousArea(false);
             yield return socket.RecoverElevatorItem();
             if (inventory != null) yield return inventory.StoreEquippedForCinematic();
 
@@ -390,6 +408,8 @@ namespace TheLastBell.Cinematics
             alarmSource.Stop();
             draggingCorridor.SetActive(true);
             MoveActor(dragStart.position, dragStart.rotation, false);
+            elevatorThreshold.gameObject.SetActive(false);
+            if (torch != null) torch.gameObject.SetActive(false);
             StartPose(getUpClip);
             SampleLyingPose(1f);
             Play(bodySound, dragging, 0.83f);

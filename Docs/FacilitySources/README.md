@@ -79,3 +79,11 @@ The corridor is approximately 54 m long, with 13 physical classroom doors and in
 The crawl uses a separate instance of the existing 48-bone rig, planted palms, two-bone arm solving, per-finger joint axes, a doorway brace and an explicit rigid case support. [Blender contact preview](../validation/chapter2-tifas-classroom-contact.jpg) shows the production model in two replicated poses. Nine floor phases and one jamb pose were sampled offline. The Unity verification suite checks scene references and quantities and has capture hooks for the new areas. The Android gameplay, deformed-mesh contacts during all transitions, and frame rate require on-device validation.
 
 The five new internal destinations cover maintenance, the reader, the classroom corridor, the start of the pursuit and the locker. The retry sequence restores the checkpoint inside the classroom entrance and keeps Feştek, torch and used-card progression.
+
+## Physical Feştek handback, card and staged sectors
+
+Power and door sockets return the same Feştek to the left hand after authorized rotation. The security and software upgrade terminals retain it for manual extraction. Cabinet latches first acknowledge insertion, then withdraw the device and step the player outside the swing envelope before opening. The electric card is an inventory item with its own hand and pocket poses. The reader consumes the equipped model and updates the existing access flag.
+
+The electric card, its printed text and icon, and the three-group service flashlight were produced for this project. No external model or texture license was added. The print uses the project's existing DejaVu font license. The original pickup and interaction grip banks and torch optics are reused. [Blender prop preview](../validation/chapter2-electric-card-and-torch.jpg) shows the imported production meshes.
+
+The school, freight corridor, reception and classroom interior are independently activated at progression boundaries inside the existing Unity scene. Inactive sectors stop participating in rendering, collision, audio and script updates. The referenced assets remain part of the same loaded Unity scene. Device profiling and Unity Play Mode are needed to measure the performance improvement and verify the animated contacts.

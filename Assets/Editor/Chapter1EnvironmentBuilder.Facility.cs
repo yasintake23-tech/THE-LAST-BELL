@@ -36,61 +36,62 @@ namespace TheLastBell.Editor
             Material stain = FloorWear("Service_Stain", new Color(.31f, .22f, .12f, .53f));
             Material crack = FloorWear("Floor_Crack", new Color(.16f, .13f, .12f, .67f));
 
+            Transform service = CreateGroup("ChapterII_Service_Corridor",root).transform;
             for (int bay = 0; bay < 11; bay++)
             {
                 float z = 3.1227f + bay * 6.2454f;
-                BuildDetail("Service_Concrete_Floor", root, new Vector3(0, -.11f, z), new Vector3(4.98f, .22f, 6.2454f), pavement, true);
-                BuildDetail("Utility_Ceiling_Slab", root, new Vector3(0, 3.86f, z), new Vector3(4.98f, .26f, 6.28f), shell, true);
-                BuildDetail("Expansion_Joint", root, new Vector3(0, .003f, z - 3.04f), new Vector3(4.66f, .006f, .024f), edge);
+                BuildDetail("Service_Concrete_Floor", service, new Vector3(0, -.11f, z), new Vector3(4.98f, .22f, 6.2454f), pavement, true);
+                BuildDetail("Utility_Ceiling_Slab", service, new Vector3(0, 3.86f, z), new Vector3(4.98f, .26f, 6.28f), shell, true);
+                BuildDetail("Expansion_Joint", service, new Vector3(0, .003f, z - 3.04f), new Vector3(4.66f, .006f, .024f), edge);
                 foreach (int side in new[] { -1, 1 })
                 {
-                    BuildDetail("Concrete_Wall_Bay", root, new Vector3(side * 2.46f, 1.85f, z), new Vector3(.24f, 3.73f, 6.28f), shell, true);
-                    BuildDetail("Wall_Reinforcement", root, new Vector3(side * 2.27f, 1.86f, z - 2.96f), new Vector3(.12f, 3.72f, .27f), steel);
-                    BuildDetail("Flush_Cable_Tray", root, new Vector3(side * 2.20f, 3.35f, z), new Vector3(.34f, .12f, 6.28f), edge);
-                    Pipe(root, "Water_Main", new Vector3(side * 2.13f, 3.57f, z - 3.14f), new Vector3(side * 2.13f, 3.57f, z + 3.14f), .062f, mats["RustedMetal"]);
-                    Pipe(root, "Electrical_Conduit", new Vector3(side * 2.24f, 3.05f, z - 3.14f), new Vector3(side * 2.24f, 3.05f, z + 3.14f), .022f, steel);
-                    BuildDetail("Aged_Floor_Guide", root, new Vector3(side * 1.51f, .003f, z), new Vector3(.037f, .007f, 5.82f), guide);
+                    BuildDetail("Concrete_Wall_Bay", service, new Vector3(side * 2.46f, 1.85f, z), new Vector3(.24f, 3.73f, 6.28f), shell, true);
+                    BuildDetail("Wall_Reinforcement", service, new Vector3(side * 2.27f, 1.86f, z - 2.96f), new Vector3(.12f, 3.72f, .27f), steel);
+                    BuildDetail("Flush_Cable_Tray", service, new Vector3(side * 2.20f, 3.35f, z), new Vector3(.34f, .12f, 6.28f), edge);
+                    Pipe(service, "Water_Main", new Vector3(side * 2.13f, 3.57f, z - 3.14f), new Vector3(side * 2.13f, 3.57f, z + 3.14f), .062f, mats["RustedMetal"]);
+                    Pipe(service, "Electrical_Conduit", new Vector3(side * 2.24f, 3.05f, z - 3.14f), new Vector3(side * 2.24f, 3.05f, z + 3.14f), .022f, steel);
+                    BuildDetail("Aged_Floor_Guide", service, new Vector3(side * 1.51f, .003f, z), new Vector3(.037f, .007f, 5.82f), guide);
                     if (bay < 10)
                     {
-                        Transform recess = CreateGroup($"Sealed_Bay_{bay + 1:00}_{side}", root).transform;
+                        Transform recess = CreateGroup($"Sealed_Bay_{bay + 1:00}_{side}", service).transform;
                         recess.localPosition = new Vector3(side * 2.265f, 0, z + side * .49f);
                         recess.localRotation = Quaternion.Euler(0, side * 90f, 0);
                         BuildSealedPortal(recess, mats, $"{bay + 2:00}{(side < 0 ? "A" : "B")}", 1.23f, 2.18f);
                     }
                 }
-                AddPractical(root, new Vector3((bay % 2 == 0 ? -.72f : .72f), 3.69f, z), lit, edge, bay != 7);
+                AddPractical(service, new Vector3((bay % 2 == 0 ? -.72f : .72f), 3.69f, z), lit, edge, bay != 7);
                 if (bay % 2 == 0)
-                    MountWallProp(root, "security_camera_02", new Vector3(-2.12f, 3.03f, z - 2.2f), 34f + bay * 6f, .38f, 2.34f, steel);
+                    MountWallProp(service, "security_camera_02", new Vector3(-2.12f, 3.03f, z - 2.2f), 34f + bay * 6f, .38f, 2.34f, steel);
                 if (bay % 3 == 0)
-                    MountWallProp(root, "korean_fire_extinguisher_01", new Vector3(2.20f, .64f, z + 2.41f), -90f, .56f, 2.34f, steel);
+                    MountWallProp(service, "korean_fire_extinguisher_01", new Vector3(2.20f, .64f, z + 2.41f), -90f, .56f, 2.34f, steel);
                 if (bay % 3 == 1)
-                    AddProp(root, "industrial_storage_cart", new Vector3(1.85f, 0, z + 2.22f), 92f, .99f, true);
+                    AddProp(service, "industrial_storage_cart", new Vector3(1.85f, 0, z + 2.22f), 92f, .99f, true);
                 if (bay % 4 == 2)
-                    AddProp(root, "metal_tool_chest", new Vector3(-1.97f, 0, z - 2.05f), 90f, 1.10f, true);
+                    AddProp(service, "metal_tool_chest", new Vector3(-1.97f, 0, z - 2.05f), 90f, 1.10f, true);
                 if (bay % 4 == 3)
-                    AddProp(root, "drawer_cabinet", new Vector3(1.99f, 0, z + 2.12f), -90f, 1.34f, true);
+                    AddProp(service, "drawer_cabinet", new Vector3(1.99f, 0, z + 2.12f), -90f, 1.34f, true);
                 if (bay % 3 == 2)
-                    FacilitySign(root, new Vector3(-2.328f, 2.42f, z + 1.95f), -90f,
+                    FacilitySign(service, new Vector3(-2.328f, 2.42f, z + 1.95f), -90f,
                         bay % 2 == 0 ? "YETKİSİZ GİRİLMEZ" : "SERVİS GÜZERGÂHI", .049f, edge);
-                FloorMark(root, new Vector3(bay % 2 == 0 ? -1.40f : 1.33f, .004f, z + .92f), new Vector2(1.6f, .91f), 34f * bay, stain);
+                FloorMark(service, new Vector3(bay % 2 == 0 ? -1.40f : 1.33f, .004f, z + .92f), new Vector2(1.6f, .91f), 34f * bay, stain);
                 if (bay % 3 == 1)
-                    FloorMark(root, new Vector3(.38f, .005f, z - 1.13f), new Vector2(1.94f, 1.02f), 51f * bay, crack);
+                    FloorMark(service, new Vector3(.38f, .005f, z - 1.13f), new Vector2(1.94f, 1.02f), 51f * bay, crack);
                 if (bay % 2 == 1)
-                    Louver(root, new Vector3(2.316f, 2.82f, z - 1.9f), -90f, .54f, .25f, edge, steel);
+                    Louver(service, new Vector3(2.316f, 2.82f, z - 1.9f), -90f, .54f, .25f, edge, steel);
             }
 
-            AddFacilityAmbience(root, new Vector3(-1.9f, 2.67f, 12f), "Amb_Interior_RoomTone", .18f, 17f);
-            AddFacilityAmbience(root, new Vector3(1.9f, 2.67f, 39f), "SFX_Fluorescent_HumLoop", .11f, 14f);
-            AddFacilityAmbience(root, new Vector3(-1.9f, 2.67f, 58f), "Amb_Interior_RoomTone", .16f, 18f);
+            AddFacilityAmbience(service, new Vector3(-1.9f, 2.67f, 12f), "Amb_Interior_RoomTone", .18f, 17f);
+            AddFacilityAmbience(service, new Vector3(1.9f, 2.67f, 39f), "SFX_Fluorescent_HumLoop", .11f, 14f);
+            AddFacilityAmbience(service, new Vector3(-1.9f, 2.67f, 58f), "Amb_Interior_RoomTone", .16f, 18f);
 
-            AddPolishAmbience(root, new Vector3(2f, 2.85f, 25f), "Facility_Airflow", .18f, 18f);
-            AddPolishAmbience(root, new Vector3(-2f, 3.20f, 52f), "Facility_Electrical", .13f, 16f);
-            AddLocalizedCreak(root, new Vector3(-2.14f, 2.8f, 44f));
+            AddPolishAmbience(service, new Vector3(2f, 2.85f, 25f), "Facility_Airflow", .18f, 18f);
+            AddPolishAmbience(service, new Vector3(-2f, 3.20f, 52f), "Facility_Electrical", .13f, 16f);
+            AddLocalizedCreak(service, new Vector3(-2.14f, 2.8f, 44f));
             foreach (int sign in new[] { -1, 1 })
-                BuildDetail("Threshold_Concrete_Shoulder", root, new Vector3(sign * 1.52f, 1.85f, .10f),
+                BuildDetail("Threshold_Concrete_Shoulder", service, new Vector3(sign * 1.52f, 1.85f, .10f),
                     new Vector3(1.78f, 3.70f, .30f), shell, true);
-            BuildDetail("Threshold_Header", root, new Vector3(0, 3.10f, .10f), new Vector3(1.28f, 1.20f, .28f), shell, true);
-            FacilitySign(root, new Vector3(0, 2.78f, .32f), 180f, "HARPUT  /  TEKNİK SERVİS", .073f, edge);
+            BuildDetail("Threshold_Header", service, new Vector3(0, 3.10f, .10f), new Vector3(1.28f, 1.20f, .28f), shell, true);
+            FacilitySign(service, new Vector3(0, 2.78f, .32f), 180f, "HARPUT  /  TEKNİK SERVİS", .073f, edge);
 
             const float liftZ = 71.74f;
             Transform cabin = CreateGroup("Freight_Cabin", root).transform;
@@ -142,15 +143,16 @@ namespace TheLastBell.Editor
             point.position = buttonMount.TransformPoint(new Vector3(0, 0, -.121f));
             point.rotation = buttonMount.rotation * Quaternion.Euler(0, 180, 0);
             var reach = buttonMount.gameObject.AddComponent<InteractionTarget>();
-            reach.Configure(point, PreferredInteractionHand.Left, "", .88f, .54f, 1f);
+            reach.Configure(point, PreferredInteractionHand.Right, "", .88f, .54f, 1f);
             reach.ConfigurePhysicalContact(2.15f, .65f, HandGripProfile.Button);
             reach.ConfigureContactHousing(show.transform);
+            reach.ConfigureGuidedTouch(.53f);
             var buttonStand = CreateGroup("Freight_Button_Stand", cabin).transform;
             buttonStand.position = point.position + show.transform.forward * .62f;
             buttonStand.localPosition = new Vector3(buttonStand.localPosition.x, .01f, buttonStand.localPosition.z);
             reach.ConfigureApproach(buttonStand, null);
             var prompt = buttonMount.gameObject.AddComponent<BoxCollider>();
-            prompt.center = new Vector3(0,0,-.12f); prompt.size = new Vector3(.37f, .42f, .34f); prompt.isTrigger = true;
+            prompt.center = new Vector3(0,0,-.19f); prompt.size = new Vector3(.45f, .51f, .48f); prompt.isTrigger = true;
             FacilitySign(show.transform, box.center + new Vector3(.34f, box.size.y * .5f - .12f, box.size.z * .5f + .012f), 180, "HAREKET", .045f, edge);
             var amberA = CreateFinaleLight(cabin, "Cabin_Emergency_A", new Vector3(2.9f, 2.99f, -2.20f), new Color(.93f, .49f, .19f), .36f, 4.5f);
             var amberB = CreateFinaleLight(cabin, "Cabin_Emergency_B", new Vector3(-2.9f, 2.99f, 2.20f), new Color(.93f, .49f, .19f), .34f, 4.5f);
@@ -170,7 +172,11 @@ namespace TheLastBell.Editor
                 new Vector3(0, 1.60f, 3.067f), new Vector3(3.24f,3.20f,.12f));
             receptionInterlock.enabled = false;
             controller.ConfigureReceptionInterlock(receptionInterlock);
-            BuildReception(root, cabin, liftZ + 3.04f, mats, lit, guide, stain, crack, objective);
+            var reception = BuildReception(root, cabin, liftZ + 3.04f, mats, lit, guide, stain, crack, objective);
+            controller.ConfigureSectors(service.gameObject,reception.gameObject);
+            access.ConfigureFollowingSector(root.gameObject);
+            reception.gameObject.SetActive(false);
+            root.gameObject.SetActive(false);
             foreach (var renderer in cabin.GetComponentsInChildren<Renderer>(true))
                 GameObjectUtility.SetStaticEditorFlags(renderer.gameObject,
                     GameObjectUtility.GetStaticEditorFlags(renderer.gameObject) & ~StaticEditorFlags.BatchingStatic);
@@ -211,7 +217,7 @@ namespace TheLastBell.Editor
             return panels;
         }
 
-        private static void BuildReception(Transform root, Transform cabin, float z, Dictionary<string, Material> mats,
+        private static Transform BuildReception(Transform root, Transform cabin, float z, Dictionary<string, Material> mats,
             Material lit, Material guide, Material stain, Material crack, ChapterObjectiveManager objective)
         {
             Transform hall = CreateGroup("Central_Reception", root).transform;
@@ -226,6 +232,7 @@ namespace TheLastBell.Editor
             Transform administrationPortal = null;
             Transform classroomPortal = null;
             var nextRoute = hall.gameObject.AddComponent<ClassroomRoute>();
+            nextRoute.ConfigureKeycard(BuildElectricCardDefinition(), BuildElectricCardSurfaces());
             foreach (int side in new[] { -1, 1 })
             {
                 if (side < 0)
@@ -294,7 +301,7 @@ namespace TheLastBell.Editor
             click.clip = FinaleAudio("Finale/Cab_Door_Unlock");
             if (click.clip == null) click.clip = FinaleAudio("Finale/Cab_Lock_Bolt");
             nextRoute.Configure(administrationPortal, service.entry, service.hinge, service.audio, wing.lamp.transform,
-                wing.lamp, wing.door, click, wing.chase, objective);
+                wing.lamp, wing.door, click, wing.chase, objective, wing.sector);
             AddProp(hall, "portable_welding_cart", new Vector3(-11.63f, 0, 21.12f), 20f, 1.38f, true);
             AddProp(hall, "industrial_storage_cart", new Vector3(11.09f, 0, 22.47f), 110f, 1.11f, true);
             AddProp(hall, "metal_tool_chest", new Vector3(10.08f, 0, 24.29f), 0, 1.34f, true);
@@ -316,6 +323,7 @@ namespace TheLastBell.Editor
             FloorMark(hall, new Vector3(8.4f, .004f, 6.7f), new Vector2(2.5f, 1.6f), -13f, stain);
             FloorMark(hall, new Vector3(4.65f, .005f, 19.18f), new Vector2(3.4f, 2f), 12f, crack);
             CreateFinaleLight(hall, "Reception_Amber_Desk_Fill", new Vector3(0, 3.31f, 11.4f), new Color(.97f, .79f, .55f), 1.3f, 9f);
+            return hall;
         }
 
         private static void AddReceptionAccess(Transform portal, Dictionary<string, Material> mats, string name)

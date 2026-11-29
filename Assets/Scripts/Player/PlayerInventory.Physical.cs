@@ -61,6 +61,24 @@ namespace TheLastBell.Player
             return true;
         }
 
+        internal ElectricKeycard FindElectricKeycard()
+        {
+            foreach (var entry in physicalItems)
+                if (entry.Instance is ElectricKeycard card) return card;
+            return null;
+        }
+
+        internal bool TryCollectStored(InventoryItemDefinition definition, IInventoryPhysicalItem item)
+        {
+            if (definition == null || item == null || physicalItems.Exists(entry =>
+                entry.Definition.ItemId == definition.ItemId || ReferenceEquals(entry.Instance, item))) return false;
+            item.StoreAt(GetPocket());
+            physicalItems.Add(new PhysicalItem(definition, item));
+            PhysicalItemsChanged?.Invoke();
+            OnItemCollected?.Invoke(definition.DisplayName);
+            return true;
+        }
+
         public void ReleasePhysicalItem(IInventoryPhysicalItem item)
         {
             if (item == null) return;

@@ -147,8 +147,7 @@ namespace TheLastBell.Editor
                 "Feştek tip did not enter along the opening before the UI appeared.");
             TurnMobileDial(UnityEngine.Object.FindAnyObjectByType<FestekRotationControl>(), socket, facility);
             yield return Until(() => facility.IsPowerRestored && player.AllowMovement, 9f, "Facility power restoration");
-            yield return TapWhenOffered(input, socket);
-            yield return Until(() => !socket.SeatedFestek && inventory.IsEquipped(item) && player.AllowMovement, 9f, "Powered withdrawal");
+            yield return Until(() => !socket.SeatedFestek && inventory.IsEquipped(item) && player.AllowMovement, 9f, "Automatic powered withdrawal");
             Require(inventory.PhysicalItems.Count == 1, "Withdrawal created a second item.");
             var pocketButton = GameObject.Find("Inventory_Open")?.GetComponent<Button>();
             Require(pocketButton != null && pocketButton.IsInteractable(), "Inventory button missing.");
@@ -262,8 +261,7 @@ namespace TheLastBell.Editor
             yield return Until(() => UnityEngine.Object.FindAnyObjectByType<FestekRotationControl>() != null, 9f, "Upgraded door insertion");
             TurnSecurityDial(UnityEngine.Object.FindAnyObjectByType<FestekRotationControl>());
             yield return Until(() => door.IsOpen && player.AllowMovement, 8f, "Authorize and open Level 1 door");
-            yield return TapWhenOffered(input, doorSocket);
-            yield return Until(() => doorSocket.SeatedFestek == null && player.AllowMovement, 7f, "Retrieve after authorization");
+            yield return Until(() => doorSocket.SeatedFestek == null && player.AllowMovement, 7f, "Automatic return after authorization");
             Require(door.IsOpen && item.SecurityLevel == 1 && inventory.PhysicalItems.Count == 1 &&
                 ReferenceEquals(inventory.EquippedItem?.Definition, inventory.PhysicalItems[0].Definition) &&
                 inventory.IsEquipped(item), "Authorization changed ownership, clearance or item identity.");
@@ -278,6 +276,8 @@ namespace TheLastBell.Editor
             DeveloperTestSession.Write("ChapterII.V12.HattesSoftware", false);
             var socket = UnityEngine.Object.FindObjectsByType<FestekSocketInteractable>(FindObjectsInactive.Include)
                 .Single(candidate => candidate.name == "Hattes_Upgrade_Dock");
+            for (Transform current = socket.transform; current != null; current = current.parent)
+                if (!current.gameObject.activeSelf) current.gameObject.SetActive(true);
             var terminal = socket.transform.parent.Find("Hattes_Technical_Console").GetComponent<HattesTerminal>();
             var dock = socket.GetComponent<FestekDockEndpoint>();
             try

@@ -242,6 +242,7 @@ namespace TheLastBell.Editor
             ApplyCabMaterials(terminalModel,mats);
             var socket=BuildAccessDock(mats,room,"Hattes_Upgrade_Dock",new Vector3(.62f,top+.13f,front-.06f),.56f,
                 "Feştek’i güncelleme yuvasına tak.");
+            socket.RetainDeviceForUpgrade();
             socket.transform.localRotation=Quaternion.Euler(0,180,0);
             FindDeep(room,"Hattes_Upgrade_Dock_Stand").localPosition = new Vector3(.62f,.005f,front-.41f);
             BuildDetail("Upgrade_Dock_Bolted_Saddle", room, new Vector3(.62f,top-.12f,front-.012f),

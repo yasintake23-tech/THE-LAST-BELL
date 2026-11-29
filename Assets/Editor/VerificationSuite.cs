@@ -1620,7 +1620,16 @@ namespace TheLastBell.Editor
             }
 
             bool initial = room.gameObject.activeSelf;
+            var schoolSector = reception.Find("West_Classroom_Portal/Classroom_Interior");
+            bool facilityWasActive = facility.gameObject.activeSelf;
+            bool receptionWasActive = reception.gameObject.activeSelf;
+            bool schoolWasActive = schoolSector != null && schoolSector.gameObject.activeSelf;
+            if (facilityWasActive || receptionWasActive || schoolWasActive)
+                failures.Add("Generated downstream sectors must initialize asleep.");
             room.gameObject.SetActive(true);
+            facility.gameObject.SetActive(true);
+            reception.gameObject.SetActive(true);
+            if (schoolSector != null) schoolSector.gameObject.SetActive(true);
             Physics.SyncTransforms();
             try
             {
@@ -1666,7 +1675,7 @@ namespace TheLastBell.Editor
                         if (school != null)
                         {
                             CaptureFacilityView(camera,school,new Vector3(0,1.62f,2.7f),new Vector3(0,1.62f,36f),"Classroom_Corridor",log);
-                            var ambush = school.Find("Classroom_Room_12");
+                            var ambush = school.Find("Classroom_Interior/Classroom_Room_12");
                             if (ambush != null)
                                 CaptureFacilityView(camera,ambush,new Vector3(.12f,1.57f,1.39f),new Vector3(0,2.72f,4.32f),"Vent_Classroom",log);
                         }
@@ -1674,7 +1683,13 @@ namespace TheLastBell.Editor
                     finally { camera.transform.SetPositionAndRotation(oldPosition, oldRotation); }
                 }
             }
-            finally { room.gameObject.SetActive(initial); }
+            finally
+            {
+                if (schoolSector != null) schoolSector.gameObject.SetActive(schoolWasActive);
+                reception.gameObject.SetActive(receptionWasActive);
+                facility.gameObject.SetActive(facilityWasActive);
+                room.gameObject.SetActive(initial);
+            }
             log.AppendLine("  Underground corridor, freight controls, Generic mascot and reception locks checked (EditMode).");
         }
 
@@ -1779,6 +1794,9 @@ namespace TheLastBell.Editor
             int lockers = wing.GetComponentsInChildren<Transform>(true)
                 .Count(node => node.name == "Classroom_Student_Locker" || node.name == "Classroom_Hiding_Locker");
             if (lockers != 26) failures.Add("Expected exactly 26 student lockers.");
+            var route = reception.GetComponent<ClassroomRoute>();
+            if (route == null || route.CardDefinition == null || route.CardDefinition.Model == null || route.CardDefinition.Icon == null)
+                failures.Add("Reception has no selectable keycard definition with a physical mesh and icon.");
             var latches = reception.GetComponentsInChildren<FestekDockEndpoint>(true).Where(dock => dock.OpensOnInsertion).ToArray();
             if (latches.Length != 12 || latches.Any(latch => latch.transform.parent?.name != "Captive_Cabinet_Hinge" ||
                     !latch.Socket.InsertionAnchor.IsChildOf(latch.transform)))
@@ -1792,6 +1810,10 @@ namespace TheLastBell.Editor
                 failures.Add("Expected 18 explicitly placed developer destinations.");
             var sockets = UnityEngine.Object.FindObjectsByType<FestekSocketInteractable>(FindObjectsInactive.Include);
             if (sockets.Length != 20) failures.Add("Expected twenty authored Feştek sockets.");
+            var keep = UnityEngine.Object.FindObjectsByType<FestekDockEndpoint>(FindObjectsInactive.Include)
+                .Where(endpoint => endpoint.RetainsDevice).Select(endpoint => endpoint.name).ToArray();
+            if (keep.Length != 2 || !keep.Contains("Workbench_Feştek_Dock") || !keep.Contains("Hattes_Upgrade_Dock"))
+                failures.Add("Only the two upgrade terminals may retain Feştek after use.");
             foreach (var socket in sockets)
             {
                 VerifySocketAxis(socket, failures);

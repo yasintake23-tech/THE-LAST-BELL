@@ -33,9 +33,13 @@ namespace TheLastBell.Interaction
             extent > 0f && center - extent >= plane + .34f;
         private PhysicalContact press;
         private FestekItem energizedWith;
-        private PlayerInventory inventory;
+        [SerializeField] private GameObject serviceSector, receptionSector;
+        public void ConfigureSectors(GameObject service, GameObject reception)
+        {
+            serviceSector = service;
+            receptionSector = reception;
+        }
         private FirstPersonController player;
-        private bool stored;
         private bool suspended;
         private bool wasSuspended;
         private string shown;
@@ -82,6 +86,7 @@ namespace TheLastBell.Interaction
             machinery.Stop();
             rails?.Stop();
             access.SetOpenForDeveloper(true);
+            SetDownstreamSector(arrived);
             for (int i = 0; i < inLeaves.Length; i++)
             {
                 float side = i == 0 ? -1f : 1f;
@@ -93,7 +98,6 @@ namespace TheLastBell.Interaction
             closingReception = false;
             ReceptionEnteredThisSession = arrived;
             HattesProgress.SetForTest("FreightSealed", arrived);
-            stored = false;
             energizedWith = null;
             button.localPosition = buttonRest;
             phase = arrived ? Phase.Arrived : Phase.AwaitPower;
@@ -114,7 +118,6 @@ namespace TheLastBell.Interaction
         {
             if (player == null) player = FindFirstObjectByType<FirstPersonController>();
             if (player == null || access == null) return;
-            if (inventory == null) inventory = player.GetComponent<PlayerInventory>();
             if (Suspended || ReceptionEnteredThisSession || closingReception) return;
             if (receptionInterlock != null && (phase == Phase.Arrived || HattesProgress.Has("FreightSealed")))
             {
@@ -142,16 +145,13 @@ namespace TheLastBell.Interaction
             }
             if (!access.IsOpen) return;
             if (phase == Phase.Approach && InCabin(player.transform.position, 0f)) phase = Phase.AwaitPower;
-            if (phase == Phase.Powered && power.Item == null && energizedWith != null &&
-                energizedWith.CurrentState == FestekItemState.Stored && inventory != null && !inventory.IsEquipped(energizedWith))
-                stored = true;
 
             string message = phase switch
             {
                 Phase.Approach => cabin.InverseTransformPoint(player.transform.position).z < -55f ?
                     "Koridoru keşfet." : "Yük asansörüne ulaş.",
                 Phase.AwaitPower => power.Item == null ? "Asansörün elektriğini geri getir." : "Feştek’i çevir.",
-                Phase.Powered => power.Item != null ? "Feştek’i çıkar." : stored ? "Kırmızı düğmeye bas." : "Feştek’i cebine koy.",
+                Phase.Powered => power.Item != null ? "Feştek eline dönüyor." : "Kırmızı düğmeye bas.",
                 Phase.Arrived => "Karşılama salonunu keşfet.",
                 _ => "Asansörün varmasını bekle."
             };
@@ -185,10 +185,9 @@ namespace TheLastBell.Interaction
         public void Interact(PlayerInteractor interactor)
         {
             if (!CanInteract() || interactor == null) return;
-            if (phase != Phase.Powered || !stored || energizedWith == null ||
-                energizedWith.CurrentState != FestekItemState.Stored)
+            if (phase != Phase.Powered || energizedWith == null || power.Item != null)
             {
-                interactor.ShowStatusMessage(phase == Phase.Powered ? "Önce Feştek’i çıkar ve cebine koy." : "Asansörde elektrik yok.");
+                interactor.ShowStatusMessage(phase == Phase.Powered ? "Feştek eline dönüyor." : "Asansörde elektrik yok.");
                 return;
             }
             press = PhysicalContact.TryBegin(interactor.gameObject, contactTarget, this);
@@ -220,6 +219,15 @@ namespace TheLastBell.Interaction
             }
             else interactor.ShowStatusMessage(PhysicalContact.ObstructionMessage);
             button.localPosition = buttonRest;
+            if (start)
+            {
+                for (float t = 0f; t < .24f; t += Time.deltaTime)
+                {
+                    press.FadeContact(1f - Mathf.SmoothStep(0f,1f,t / .24f));
+                    press.RefreshGrip();
+                    yield return null;
+                }
+            }
             press.End();
             press = null;
             if (start)
@@ -231,10 +239,17 @@ namespace TheLastBell.Interaction
             }
         }
 
+        private void SetDownstreamSector(bool downstream)
+        {
+            if (serviceSector != null) serviceSector.SetActive(!downstream);
+            if (receptionSector != null) receptionSector.SetActive(downstream);
+        }
+
         private IEnumerator Travel()
         {
             Play(latch, .88f);
             yield return Slide(inLeaves, entryOpen, 2.02f, -1f);
+            SetDownstreamSector(true);
             phase = Phase.Descending;
             machinery.clip = drive;
             machinery.loop = true;

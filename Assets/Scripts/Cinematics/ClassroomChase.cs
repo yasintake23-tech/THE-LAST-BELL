@@ -41,6 +41,7 @@ namespace TheLastBell.Cinematics
         private bool hidden;
         private bool lockerSettled;
         private bool lockerTest;
+        private bool pursuitTest;
         private readonly RaycastHit[] crawlHits = new RaycastHit[16];
         private bool IsNearLocker => Planar(actor.transform.position - lockerExit.position).sqrMagnitude < .82f * .82f;
         public bool OwnsObjective => stage != Stage.Waiting;
@@ -91,11 +92,17 @@ namespace TheLastBell.Cinematics
                 return;
             }
             if (stage == Stage.Cleared) return;
-            if (stage == Stage.Waiting && HattesProgress.Has(ClassroomRoute.CardUsed) &&
-                Vector3.Distance(actor.transform.position, encounter.position) < 1.24f)
+            Vector3 inRoom = encounter.parent.InverseTransformPoint(actor.transform.position);
+            bool crossedDoorway = inRoom.z >= .55f && inRoom.z <= 5.3f && Mathf.Abs(inRoom.x) < 2.93f && Mathf.Abs(inRoom.y) < 1.25f;
+            if (stage == Stage.Waiting && crossedDoorway &&
+                (pursuitTest || HattesProgress.Has(ClassroomRoute.CardUsed)))
             {
                 focus = InteractionFocus.Begin(actor.gameObject, encounter, this, steerGaze: false);
-                if (focus != null) StartCoroutine(Ambush());
+                if (focus != null)
+                {
+                    pursuitTest = false;
+                    StartCoroutine(Ambush());
+                }
                 return;
             }
             if (stage != Stage.Pursuit && stage != Stage.Locker) return;
@@ -244,6 +251,11 @@ namespace TheLastBell.Cinematics
             return direction * span;
         }
 
+        internal void OfferPursuitTest()
+        {
+            if (DeveloperTestSession.Active) pursuitTest = true;
+        }
+
         internal void OfferLockerTest()
         {
             if (DeveloperTestSession.Active) lockerTest = true;
@@ -371,7 +383,7 @@ namespace TheLastBell.Cinematics
             if (blackout != null) Destroy(blackout);
             blackout = null;
             stage = Stage.Waiting;
-            lockerTest = false;
+            lockerTest = pursuitTest = false;
             score?.Stop();
             cameraOwner?.ClearFinaleEyePose();
             ReleasePose();

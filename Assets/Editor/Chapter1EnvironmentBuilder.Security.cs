@@ -55,6 +55,7 @@ namespace TheLastBell.Editor
             BuildUndergroundFacility(mats, room, door, objective, voices);
             var dock = BuildAccessDock(mats, room, "Workbench_Feştek_Dock", new Vector3(-0.34f, 0.95f, -1.67f), 0.52f,
                 "Feştek’i terminale yerleştir.");
+            dock.RetainDeviceForUpgrade();
             var speaker = CreateAudioEmitter(room, "Terminal_Physical_Speaker", screen.localPosition, 0.94f, 4.5f, "Interactions");
             var motor = CreateAudioEmitter(room, "Terminal_Cooling_Fan", new Vector3(-1.2f, 0.97f, -2.22f), 0.85f, 3.5f, "Environment");
             motor.clip = FinaleAudio("Amb_Interior_RoomTone");

@@ -11,17 +11,17 @@ namespace TheLastBell.Interaction
         [SerializeField] private ClassroomRoute route;
         [SerializeField] private InteractionTarget target;
         [SerializeField] private Transform itemVisual;
-        [SerializeField] private Transform cardSample;
+        [SerializeField] private Transform readerSlot;
         [SerializeField] private ItemKind kind;
         private bool reserved;
 
-        public void Configure(ClassroomRoute progression, InteractionTarget reach, ItemKind action, Transform model, Transform card = null)
+        public void Configure(ClassroomRoute progression, InteractionTarget reach, ItemKind action, Transform model, Transform slot = null)
         {
             route = progression;
             target = reach;
             kind = action;
             itemVisual = model;
-            cardSample = card;
+            readerSlot = slot;
         }
 
         public string GetInteractionPrompt() => kind switch
@@ -35,7 +35,7 @@ namespace TheLastBell.Interaction
         {
             ItemKind.Flashlight => !route.HasTorch,
             ItemKind.Keycard => !route.HasKeycard && !route.AccessGranted,
-            _ => route.HasTorch && route.HasKeycard && !route.AccessGranted
+            _ => route.HasKeycard && !route.AccessGranted
         });
 
         public void Interact(PlayerInteractor interactor)
@@ -43,22 +43,30 @@ namespace TheLastBell.Interaction
             if (!CanInteract() || interactor == null) return;
             var pose = interactor.GetComponentInChildren<ProtagonistAnimationController>();
             var inventory = interactor.GetComponent<PlayerInventory>();
-            if (pose == null || pose.AnimatorComponent == null || (inventory != null && inventory.IsTransferring)) return;
-            if (inventory != null && inventory.EquippedItem != null)
+            if (pose == null || pose.AnimatorComponent == null || inventory == null || inventory.IsTransferring) return;
+
+            var card = inventory.EquippedItem?.Instance as ElectricKeycard;
+            if (kind == ItemKind.Reader && card == null)
             {
-                interactor.ShowStatusMessage("Sol elini boşaltmak için Feştek’i cebine koy.");
+                interactor.ShowStatusMessage("Envanteri aç ve Elektrik Kartı’nı eline al.");
                 return;
             }
-            var wrist = pose.AnimatorComponent.GetBoneTransform(HumanBodyBones.LeftHand);
-            if (wrist == null) return;
-            var contact = PhysicalContact.TryBegin(interactor.gameObject, target, this);
+            bool flashlight = kind == ItemKind.Flashlight;
+            var hand = pose.AnimatorComponent.GetBoneTransform(flashlight ? HumanBodyBones.RightHand : HumanBodyBones.LeftHand);
+            if (hand == null) return;
+            var contact = PhysicalContact.TryBegin(interactor.gameObject, target, this, allowOccupiedHand: true);
             if (contact == null) return;
             reserved = true;
-            StartCoroutine(Use(contact, wrist));
+            StartCoroutine(Use(contact, hand, pose, inventory, card, interactor));
         }
 
-        private IEnumerator Use(PhysicalContact contact, Transform hand)
+        private IEnumerator Use(PhysicalContact contact, Transform hand, ProtagonistAnimationController pose,
+            PlayerInventory inventory, ElectricKeycard card, PlayerInteractor interactor)
         {
+            if (kind == ItemKind.Keycard && inventory.EquippedItem != null &&
+                !(inventory.EquippedItem.Instance is FestekItem { CurrentState: FestekItemState.SeatedInSocket }))
+                yield return inventory.StoreEquippedForInteraction();
+
             while (!contact.Ready && !contact.Failed)
             {
                 contact.Step(Time.deltaTime);
@@ -67,6 +75,7 @@ namespace TheLastBell.Interaction
             if (!contact.Ready)
             {
                 contact.End();
+                interactor.ShowStatusMessage(PhysicalContact.ObstructionMessage);
                 reserved = false;
                 yield break;
             }
@@ -74,37 +83,64 @@ namespace TheLastBell.Interaction
             contact.BeginExecution();
             if (kind == ItemKind.Reader)
             {
-                Transform card = Instantiate(cardSample, hand, false);
-                card.gameObject.SetActive(true);
-                Vector3 from = hand.position;
-                Quaternion rotation = target.HandTarget.rotation;
-                Vector3 mouth = target.HandTarget.position;
-                for (float t = 0; t < .46f; t += Time.deltaTime)
-                {
-                    float u = Mathf.SmoothStep(0, 1, t / .46f);
-                    card.SetPositionAndRotation(Vector3.Lerp(from, mouth + target.HandTarget.forward * .048f, u), rotation);
-                    contact.RefreshGrip();
-                    yield return null;
-                }
-                Destroy(card.gameObject);
+                yield return ReadCard(contact, card, inventory);
                 contact.End();
                 route.UseCard();
             }
-            else
+            else if (kind == ItemKind.Flashlight)
             {
                 itemVisual.SetParent(hand, true);
-                Vector3 offset = itemVisual.localPosition;
+                var torchGrip = pose.RightHandSocket;
                 for (float t = 0; t < .30f; t += Time.deltaTime)
                 {
-                    itemVisual.localPosition = Vector3.Lerp(offset, Vector3.zero, Mathf.SmoothStep(0, 1, t / .30f));
+                    contact.FadeContact(1f - Mathf.Clamp01(t / .30f));
+                    contact.RefreshGrip();
                     yield return null;
                 }
+                if (torchGrip != null) itemVisual.SetPositionAndRotation(torchGrip.position, torchGrip.rotation);
                 contact.End();
-                if (kind == ItemKind.Flashlight) route.CollectTorch();
-                else route.CollectCard();
+                route.CollectTorch();
                 itemVisual.gameObject.SetActive(false);
+                gameObject.SetActive(false);
+            }
+            else
+            {
+                var item = itemVisual.GetComponent<ElectricKeycard>();
+                contact.Recover();
+                if (route.CollectCard(item, inventory) && inventory.IsEquipped(item))
+                    yield return inventory.StoreEquippedForInteraction();
+                contact.End();
+                if (route.HasKeycard) gameObject.SetActive(false);
             }
             reserved = false;
+        }
+
+        private IEnumerator ReadCard(PhysicalContact contact, ElectricKeycard card, PlayerInventory inventory)
+        {
+            Transform model = card.transform;
+            Vector3 from = model.position;
+            Quaternion initial = model.rotation;
+            Transform pinch = target.HandTarget;
+            Vector3 pinchRest = pinch.localPosition;
+            Vector3 pinchStart = pinch.position;
+            // Slide the same card from the thumb toward the throat along the slot axis.
+            for (float t = 0f; t < .48f; t += Time.deltaTime)
+            {
+                float u = Mathf.SmoothStep(0, 1, t / .48f);
+                model.SetPositionAndRotation(Vector3.Lerp(from, readerSlot.position + readerSlot.forward * .015f, u),
+                    Quaternion.Slerp(initial, readerSlot.rotation, Mathf.Clamp01(u * 1.4f)));
+                pinch.position = Vector3.Lerp(pinchStart, readerSlot.position - readerSlot.forward * .018f, u);
+                contact.RefreshGrip();
+                yield return null;
+            }
+            card.Consume(inventory);
+            for (float t = 0f; t < .21f; t += Time.deltaTime)
+            {
+                contact.FadeContact(1f - Mathf.SmoothStep(0f,1f,t / .21f));
+                contact.RefreshGrip();
+                yield return null;
+            }
+            pinch.localPosition = pinchRest;
         }
     }
 }

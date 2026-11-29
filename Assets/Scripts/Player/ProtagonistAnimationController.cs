@@ -210,6 +210,9 @@ namespace TheLastBell.Player
 
         public Transform LeftHandFestekSocket { get; private set; }
         public bool IsHoldingFestek { get; set; }
+        public bool IsHoldingElectricCard { get; set; }
+        public Quaternion CardMountRotation => leftCalibration != null
+            ? Quaternion.LookRotation(leftCalibration.along, -leftCalibration.inward) : Quaternion.identity;
         public bool IsPosingFestek { get; set; }
         public Transform LeftHandFlashlightSocket => leftHandFlashlightSocket;
 
@@ -590,6 +593,7 @@ namespace TheLastBell.Player
             else ApplyGrip(rightCalibration, new HandGripProfile { pose = AuthoredGrip.Relaxed }, 0f, AuthoredGrip.Relaxed);
 
             if (leftContact.weight > 0.001f) ApplyGrip(leftCalibration, leftContact.grip, 1f, AuthoredGrip.Open);
+            else if (IsHoldingElectricCard) ApplyGrip(leftCalibration, HandGripProfile.Paper, 1f, AuthoredGrip.Relaxed);
             else if (IsHoldingFestek) ApplyGrip(leftCalibration, HandGripProfile.Device, 1f, AuthoredGrip.Relaxed);
             else if (leftHandHoldingFlashlight) ApplyGrip(leftCalibration, HandGripProfile.Flashlight, 1f, AuthoredGrip.Relaxed);
             else ApplyGrip(leftCalibration, new HandGripProfile { pose = AuthoredGrip.Relaxed }, 0f, AuthoredGrip.Relaxed);
@@ -743,7 +747,7 @@ namespace TheLastBell.Player
 
             float targetUpper = fullOverride ? 0f : (fearLevel > 0.05f ? fearLevel : 0f);
             float targetRight = (!fullOverride && (flashlightEquipped || rightHandHoldingCustomItem || rightContact.weight > 0.01f || dynamicRightHandIkWeight > 0.01f)) ? 1f : 0f;
-            float targetLeft = (!fullOverride && (leftArmTimer > 0f || leftContact.weight > 0.01f || leftHandHoldingFlashlight || IsHoldingFestek || IsPosingFestek || leftHandAimIkWeight > 0.01f)) ? 1f : 0f;
+            float targetLeft = (!fullOverride && (leftArmTimer > 0f || leftContact.weight > 0.01f || leftHandHoldingFlashlight || IsHoldingFestek || IsHoldingElectricCard || IsPosingFestek || leftHandAimIkWeight > 0.01f)) ? 1f : 0f;
             float targetHead = (!fullOverride && (headLookTimer > 0f || lookTargetOverride != null)) ? 1f : 0f;
             float targetAdd = (!fullOverride && fearLevel > 0.1f) ? Mathf.Clamp01(fearLevel * 0.45f) : 0f;
             float targetFull = fullOverride ? 1f : 0f;
@@ -1160,6 +1164,20 @@ namespace TheLastBell.Player
                         animator.SetIKRotation(AvatarIKGoal.LeftHand, wristRotation);
                     }
                     else animator.SetIKPosition(AvatarIKGoal.LeftHand, carry);
+                }
+                else if (IsHoldingElectricCard && leftCalibration != null)
+                {
+                    var actor = transform.root;
+                    bool crouched = animator.GetBool(HashIsCrouching);
+                    Vector3 position = actor.TransformPoint(new Vector3(-.255f, crouched ? .98f : 1.25f, .405f));
+                    Quaternion wrist = Quaternion.LookRotation(actor.forward + actor.up * .32f, -actor.up) *
+                        Quaternion.Inverse(Quaternion.LookRotation(leftCalibration.along, leftCalibration.inward));
+                    animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, .87f);
+                    animator.SetIKPosition(AvatarIKGoal.LeftHand, position);
+                    animator.SetIKRotationWeight(AvatarIKGoal.LeftHand, .81f);
+                    animator.SetIKRotation(AvatarIKGoal.LeftHand, wrist);
+                    SetStableElbowHint(AvatarIKHint.LeftElbow, false, position,
+                        actor.TransformPoint(new Vector3(-.43f, crouched ? .73f : .97f, .10f)), .73f);
                 }
                 else if (leftHandAimIkWeight > 0.01f)
                 {

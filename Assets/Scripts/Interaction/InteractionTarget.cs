@@ -59,6 +59,16 @@ namespace TheLastBell.Interaction
         public float ContactDistance => Mathf.Max(0.36f, contactDistance);
         public float ApproachSpeed => Mathf.Max(0.3f, approachSpeed);
         public float ApproachTimeout => Mathf.Max(0.4f, approachTimeout);
+        [SerializeField, Range(0f,1f)] private float guidedBend;
+        [SerializeField] private bool guidedTouch;
+        public float GuidedBend => guidedBend;
+        public bool GuidedTouch => guidedTouch;
+        public void ConfigureGuidedTouch(float bend)
+        {
+            guidedBend = Mathf.Clamp01(bend);
+            guidedTouch = true;
+        }
+
         public float ReachDuration => Mathf.Max(0.25f, reachDuration);
 
         public void ConfigurePhysicalContact(float startRange, float closeRange, HandGripProfile profile)

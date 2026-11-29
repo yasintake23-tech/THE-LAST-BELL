@@ -70,7 +70,7 @@ namespace TheLastBell.Editor
 
         private static void BuildHattesArchiveCabinet(Transform cabinet, Dictionary<string, Material> mats, ClassroomRoute route, int reward)
         {
-            Material steel=mats["PanelSteel"], structure=mats["RustedMetal"], dark=mats["PanelDark"], rubber=mats["CarTrim"];
+            Material steel=mats["PanelSteel"], structure=mats["RustedMetal"], dark=mats["PanelDark"];
             BuildDetail("Cabinet_Armor_Back",cabinet,new Vector3(0,1.11f,.62f),new Vector3(1.02f,2.22f,.10f),steel,true);
             BuildDetail("Cabinet_Anchored_Plinth",cabinet,new Vector3(0,.09f,.33f),new Vector3(1.04f,.18f,.71f),structure,true);
             BuildDetail("Cabinet_Armor_Top",cabinet,new Vector3(0,2.16f,.32f),new Vector3(1.04f,.15f,.71f),steel,true);
@@ -102,18 +102,25 @@ namespace TheLastBell.Editor
             if (reward != 0)
             {
                 var item = MakeMarker(cabinet,reward == 1 ? "Recovered_Flashlight_Display" : "Electric_Keycard_Display",new Vector3(0,1.353f,.205f));
+                Transform model;
                 if (reward == 1)
                 {
-                    Pipe(item,"Torch_Grip",new Vector3(-.087f,.025f,0),new Vector3(.09f,.025f,0),.024f,rubber);
-                    Pipe(item,"Torch_Lens_Rim",new Vector3(.074f,.034f,0),new Vector3(.12f,.034f,0),.035f,steel);
+                    model = MakeMarker(item,"Torch_Recovery_Model",new Vector3(0,.025f,0),90);
+                    BuildServiceFlashlight(model);
                 }
-                else BuildKeycardModel(item,mats);
+                else
+                {
+                    model = route.CreateCardVisual(item).transform;
+                    model.localPosition = new Vector3(0,.003f,0);
+                }
                 var trigger = item.gameObject.AddComponent<BoxCollider>();
-                trigger.size = new Vector3(.25f,.18f,.16f);
+                trigger.size = new Vector3(.25f,.22f,.22f);
                 trigger.isTrigger = true;
-                var target = SetRouteContact(item,item,MakeMarker(cabinet,"Reward_Stand",new Vector3(0,.01f,-.34f)),false);
+                var grip = MakeMarker(item,"Recovery_Finger_Contact",new Vector3(0,.031f,-.009f));
+                var target = SetRouteContact(item,grip,MakeMarker(cabinet,"Reward_Stand",new Vector3(0,.01f,-.38f)),
+                    flashlight: reward == 1);
                 var pickup = item.gameObject.AddComponent<ClassroomRoutePickup>();
-                pickup.Configure(route,target,reward == 1 ? ClassroomRoutePickup.ItemKind.Flashlight : ClassroomRoutePickup.ItemKind.Keycard,item);
+                pickup.Configure(route,target,reward == 1 ? ClassroomRoutePickup.ItemKind.Flashlight : ClassroomRoutePickup.ItemKind.Keycard,model);
                 sample = item.gameObject;
             }
             var audio = CreateAudioEmitter(cabinet,"Cabinet_Bolt_Audio",new Vector3(.37f,1.17f,-.08f),.75f,5.5f,"Interactions");
@@ -125,37 +132,32 @@ namespace TheLastBell.Editor
         {
             var reader = MakeMarker(desk,"Reception_Electric_Card_Reader",new Vector3(.72f,1.13f,-.89f));
             BuildDetail("Card_Reader_Foot",reader,new Vector3(0,.021f,.053f),new Vector3(.17f,.041f,.17f),mats["RustedMetal"]);
-            BuildDetail("Card_Reader_Housing",reader,new Vector3(0,.06f,.063f),new Vector3(.139f,.052f,.144f),mats["PanelSteel"]);
-            BuildDetail("Card_Reader_Throat",reader,new Vector3(0,.062f,-.011f),new Vector3(.095f,.013f,.025f),mats["PanelDark"]);
+            BuildDetail("Card_Reader_Housing",reader,new Vector3(0,.063f,.083f),new Vector3(.139f,.067f,.128f),mats["PanelSteel"]);
+            foreach (float y in new[]{.044f,.083f})
+                BuildDetail("Card_Reader_Slot_Lip",reader,new Vector3(0,y,-.003f),new Vector3(.139f,.025f,.046f),mats["PanelSteel"]);
+            BuildDetail("Card_Reader_Slot_Dark_Interior",reader,new Vector3(0,.063f,.017f),new Vector3(.090f,.014f,.008f),mats["PanelDark"]);
             BuildDetail("Card_Reader_Standby_Diode",reader,new Vector3(.054f,.092f,.049f),new Vector3(.008f,.009f,.022f),mats["PanelCopper"]);
-            var mouth = MakeMarker(reader,"Electric_Card_Insertion",new Vector3(0,.062f,-.018f));
-            var stand = MakeMarker(desk,"Electric_Reader_Stand",new Vector3(.68f,.006f,-1.455f));
-            var sample = MakeMarker(reader,"Electric_Keycard_Template",Vector3.zero);
-            BuildKeycardModel(sample,mats);
-            sample.gameObject.SetActive(false);
+            var mouth = MakeMarker(reader,"Electric_Card_Insertion",new Vector3(0,.063f,-.024f));
+            var hand = MakeMarker(reader,"Card_Pinch_Contact",new Vector3(0,.067f,-.074f),180);
+            var stand = MakeMarker(desk,"Electric_Reader_Stand",new Vector3(.70f,.006f,-1.44f));
             var hit = reader.gameObject.AddComponent<BoxCollider>();
-            hit.center=new Vector3(0,.10f,.025f); hit.size=new Vector3(.28f,.24f,.23f); hit.isTrigger=true;
-            reader.gameObject.AddComponent<ClassroomRoutePickup>().Configure(route,SetRouteContact(reader,mouth,stand),ClassroomRoutePickup.ItemKind.Reader,reader,sample);
+            hit.center=new Vector3(0,.14f,-.095f); hit.size=new Vector3(.34f,.33f,.29f); hit.isTrigger=true;
+            reader.gameObject.AddComponent<ClassroomRoutePickup>().Configure(route,SetRouteContact(reader,hand,stand),
+                ClassroomRoutePickup.ItemKind.Reader,null,mouth);
             return reader;
         }
 
-        private static void BuildKeycardModel(Transform frame, Dictionary<string, Material> mats)
-        {
-            BuildDetail("Electric_Card_Laminate",frame,new Vector3(0,.008f,-.018f),new Vector3(.084f,.004f,.053f),mats["PanelCopper"]);
-            BuildDetail("Electric_Card_Contact_Stripe",frame,new Vector3(-.006f,.011f,-.027f),new Vector3(.050f,.002f,.011f),mats["PanelDark"]);
-            SetMoving(frame);
-        }
-
-        private static InteractionTarget SetRouteContact(Transform owner, Transform hand, Transform stand, bool reader = true)
+        private static InteractionTarget SetRouteContact(Transform owner, Transform hand, Transform stand, bool flashlight = false)
         {
             var target = owner.gameObject.AddComponent<InteractionTarget>();
-            target.Configure(hand,PreferredInteractionHand.Left,"",1.11f,.56f,1);
-            target.ConfigurePhysicalContact(1.65f,.52f,reader ? HandGripProfile.Paper : HandGripProfile.Handle);
+            target.Configure(hand,flashlight ? PreferredInteractionHand.Right : PreferredInteractionHand.Left,"",1.11f,.56f,1);
+            target.ConfigurePhysicalContact(1.85f,.56f,flashlight ? HandGripProfile.Flashlight : HandGripProfile.Paper);
             target.ConfigureApproach(stand,null);
+            target.ConfigureGuidedTouch(.21f);
             return target;
         }
 
-        private static (DoorInteractable door, Light lamp, ClassroomChase chase) BuildClassrooms(Transform vestibule,
+        private static (DoorInteractable door, Light lamp, ClassroomChase chase, GameObject sector) BuildClassrooms(Transform vestibule,
             Dictionary<string, Material> mats, Material lit, ChapterObjectiveManager objective)
         {
             Material concrete=mats["Concrete"], dark=mats["PanelDark"], floor=mats["FloorTiles"], paint=mats["PaintedWood"];
@@ -163,10 +165,12 @@ namespace TheLastBell.Editor
             entrance.transform.localRotation=Quaternion.identity;
             entrance.RequireClassroomCard();
             BuildWallPair(vestibule,5.48f,3.72f,1.48f,mats);
-            FacilitySign(vestibule,new Vector3(0,2.67f,-.295f),0,"DERSLİKLER",.105f,dark);
+            FacilitySign(vestibule,new Vector3(0,2.67f,-.335f),0,"DERSLİKLER",.098f,dark);
             var lamp = CreateFinaleLight(vestibule,"Derslikler_Access_Light",new Vector3(.84f,2.62f,-.58f),new Color(.55f,1f,.72f),2.1f,6.2f);
             lamp.enabled = false;
             BuildDetail("Derslikler_Marked_Access_Fitting",vestibule,new Vector3(.84f,2.63f,-.27f),new Vector3(.20f,.115f,.17f),mats["PanelSteel"]);
+            Transform sector = MakeMarker(vestibule,"Classroom_Interior",Vector3.zero);
+            vestibule = sector;
             BuildDetail("Classroom_Hall_Floor",vestibule,new Vector3(0,-.11f,26.92f),new Vector3(5.46f,.22f,54.4f),floor,true);
             BuildDetail("Classroom_Hall_Roof",vestibule,new Vector3(0,3.83f,27f),new Vector3(5.51f,.24f,54.31f),concrete,true);
             BuildDetail("Classroom_Hall_Seal",vestibule,new Vector3(0,1.86f,ClassroomHallLength),new Vector3(5.50f,3.72f,.22f),concrete,true);
@@ -207,7 +211,8 @@ namespace TheLastBell.Editor
             foreach (var spot in new (int side,float z)[]{(1,8.2f),(-1,17.7f),(1,22.65f),(-1,24.18f),(1,37.08f),(-1,45.40f),(-1,48.85f)})
                 StudentLocker(vestibule,mats,spot.side,spot.z);
             var chase = BuildClassroomChase(vestibule,ambush,ambushDoor,hiding,mats,lit,objective);
-            return (entrance,lamp,chase);
+            sector.gameObject.SetActive(false);
+            return (entrance,lamp,chase,sector.gameObject);
         }
 
         private static DoorInteractable BuildClassroomRoom(Transform room, Dictionary<string, Material> mats, Material tube, int number,

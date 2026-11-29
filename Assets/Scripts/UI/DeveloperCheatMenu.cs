@@ -198,6 +198,7 @@ namespace TheLastBell.UI
                 SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
                 return;
             }
+            if (stage < 5) finale.RevealPreviousAreaForDeveloper();
             if (stage >= 3 && FacilityPowerManager.Instance != null && !FacilityPowerManager.Instance.IsPowerRestored)
                 FacilityPowerManager.Instance.ExecuteImmediateForTest();
             if (stage >= 2 && stage <= 4 && !objectives.IsMilestoneComplete)

@@ -26,6 +26,8 @@ namespace TheLastBell.UI
         private Button equip;
         private Image icon;
         private int selectedIndex;
+        private readonly Button[] selectionSlots = new Button[2];
+        private readonly Text[] selectionLabels = new Text[2];
         private static readonly Color PanelColor = new Color(0.035f, 0.046f, 0.050f, 0.95f);
         private static readonly Color ButtonColor = new Color(0.14f, 0.17f, 0.16f, 0.97f);
         private static readonly Color TextColor = new Color(0.94f, 0.88f, 0.76f);
@@ -46,7 +48,7 @@ namespace TheLastBell.UI
             font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             MakeButton("Inventory_Open", transform, new Vector2(0f, 0f), new Vector2(167f, 54f),
                 "Envanter", Toggle, out toggleLabel);
-            menu = Rect("Inventory_Contents", transform, new Vector2(0f, -67f), new Vector2(300f, 223f));
+            menu = Rect("Inventory_Contents", transform, new Vector2(0f, -67f), new Vector2(300f, 272f));
             contents = menu.gameObject;
             contents.AddComponent<Image>().color = PanelColor;
             menuFade = contents.AddComponent<CanvasGroup>();
@@ -68,6 +70,15 @@ namespace TheLastBell.UI
                 "›", () => Cycle(1), out _).gameObject;
             equip = MakeButton("Toggle_Equipment", menu, new Vector2(79f, -150f), new Vector2(142f, 52f),
                 "Eline al", EquipSelected, out equipLabel);
+            for (int i = 0; i < selectionSlots.Length; i++)
+            {
+                int slot = i;
+                selectionSlots[i] = MakeButton("Inventory_Quick_Slot_" + i, menu, new Vector2(16f + 135f * i, -212f),
+                    new Vector2(129f, 45f), "", () => SelectSlot(slot), out selectionLabels[i]);
+                selectionLabels[i].resizeTextForBestFit = true;
+                selectionLabels[i].resizeTextMinSize = 13;
+                selectionLabels[i].resizeTextMaxSize = 18;
+            }
             inventory.PhysicalItemsChanged += Refresh;
             if (objectives != null) objectives.OnObjectiveChanged += OnObjectiveChanged;
             contents.SetActive(false);
@@ -124,10 +135,18 @@ namespace TheLastBell.UI
             Refresh();
         }
 
+        private void SelectSlot(int index)
+        {
+            if (index >= inventory.PhysicalItems.Count) return;
+            selectedIndex = index;
+            Refresh();
+        }
+
         private void EquipSelected()
         {
-            if (selectedIndex < inventory.PhysicalItems.Count)
-                inventory.ToggleEquipment(inventory.PhysicalItems[selectedIndex]);
+            if (selectedIndex >= inventory.PhysicalItems.Count) return;
+            inventory.ToggleEquipment(inventory.PhysicalItems[selectedIndex]);
+            SetOpen(false);
         }
 
         private void Refresh()
@@ -151,8 +170,15 @@ namespace TheLastBell.UI
             equip.interactable = !inventory.IsTransferring;
             equipLabel.text = docked ? "Yuvada" : inHand ? "Cebe koy" : "Eline al";
             if (docked) equip.interactable = false;
-            previous.SetActive(count > 1);
-            next.SetActive(count > 1);
+            previous.SetActive(count > 2);
+            next.SetActive(count > 2);
+            for (int i = 0; i < selectionSlots.Length; i++)
+            {
+                selectionSlots[i].gameObject.SetActive(count > i);
+                if (count <= i) continue;
+                selectionLabels[i].text = inventory.PhysicalItems[i].Definition.DisplayName;
+                selectionSlots[i].image.color = selectedIndex == i ? new Color(.30f,.37f,.29f) : ButtonColor;
+            }
         }
 
         private Button MakeButton(string name, Transform parent, Vector2 position, Vector2 size, string title,

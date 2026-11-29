@@ -184,8 +184,13 @@ namespace TheLastBell.Interaction
                 if (!touching && phaseTime < duration + 0.22f) closure = 0f;
                 if (button && !touching && phaseTime >= duration + 0.30f)
                 {
-                    Fail("Parmak teması kurulamadı");
-                    return;
+                    if (!profile.GuidedTouch || !InteractionApproach.HasClearReach(player, profile, point, report: true))
+                    {
+                        Fail("Parmak teması kurulamadı");
+                        return;
+                    }
+                    touching = true;
+                    closure = 1f;
                 }
                 Pose(extension, closure);
                 if ((button && !touching) || (closure < 0.99f && phaseTime < duration + 0.30f)) return;
@@ -217,6 +222,8 @@ namespace TheLastBell.Interaction
             }
             else
             {
+                if (profile.GuidedBend > 0f)
+                    animation.SetLowReach(profile.GuidedBend * weight);
                 animation.SetPhysicalContact(hand, point, grip, weight);
                 touched = animation.GripDistance(hand, point.position) <= 0.050f;
             }
@@ -244,7 +251,7 @@ namespace TheLastBell.Interaction
         {
             if (!Failed) SetPhase(PhysicalContactPhase.Recover);
             animation.ClearPhysicalContact(hand);
-            if (heldDevice != null) animation.SetLowReach(0f);
+            if (heldDevice != null || profile.GuidedBend > 0f) animation.SetLowReach(0f);
             if (movement != null && movement.IsCrouching != wasCrouching &&
                 profile.RequiredPosture != RequiredInteractionPosture.Any)
                 movement.SetCrouch(wasCrouching);

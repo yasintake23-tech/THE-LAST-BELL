@@ -14,6 +14,8 @@ namespace TheLastBell.Interaction
         [SerializeField] private AudioSource motor;
         [SerializeField] private AudioClip unlock;
         [SerializeField] private AudioClip travel;
+        [SerializeField] private GameObject followingSector;
+        public void ConfigureFollowingSector(GameObject sector) => followingSector = sector;
         private bool authorized;
         private Vector3 closedPosition;
 
@@ -28,6 +30,7 @@ namespace TheLastBell.Interaction
             StopAllCoroutines();
             authorized = IsOpen = open;
             leaf.localPosition = open ? openPosition.localPosition : closedPosition;
+            if (followingSector != null) followingSector.SetActive(open);
             if (administration) HattesProgress.SetForTest(HattesProgress.Administration, open);
         }
 
@@ -69,6 +72,7 @@ namespace TheLastBell.Interaction
         {
             if (authorized || !Accepts(item)) return;
             authorized = true;
+            if (followingSector != null) followingSector.SetActive(true);
             StartCoroutine(Open());
         }
 

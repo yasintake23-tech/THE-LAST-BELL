@@ -599,7 +599,7 @@ namespace TheLastBell.Player
             float side = right ? 1f : -1f;
             local.x = side * Mathf.Clamp(local.x * side, 0.17f, 0.31f);
             local.z = Mathf.Clamp(local.z, 0.22f, 0.62f);
-            Vector3 grip = body.TransformPoint(local);
+            Vector3 grip = KeepTorchClearOfDoorway(camera.transform.position, body.TransformPoint(local));
 
             SolveTorchWrist(mount, grip, target, ray.direction, camera.transform.up, out Vector3 at, out Quaternion facing);
             animController.PoseRenderedFlashlightArm(right, at, facing);
@@ -609,6 +609,24 @@ namespace TheLastBell.Player
                 SolveTorchWrist(mount, mount.position, target, ray.direction, camera.transform.up, out at, out facing);
                 animController.PoseRenderedFlashlightArm(right, at, facing);
             }
+        }
+
+        private Vector3 KeepTorchClearOfDoorway(Vector3 eye, Vector3 grip)
+        {
+            Vector3 span = grip - eye;
+            float distance = span.magnitude;
+            if (distance < .06f) return grip;
+            Vector3 direction = span / distance;
+            int hits = Physics.SphereCastNonAlloc(eye, .052f, direction, aimHits, distance + .15f,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            float clearance = distance;
+            for (int i = 0; i < hits; i++)
+            {
+                var hit = aimHits[i];
+                if (hit.collider == null || hit.transform.IsChildOf(playerController.transform)) continue;
+                clearance = Mathf.Min(clearance, Mathf.Max(.14f, hit.distance - .14f));
+            }
+            return eye + direction * clearance;
         }
 
         public static Vector3 ResolveOpticalDirection(Vector3 lens, Vector3 target, Vector3 viewDirection)

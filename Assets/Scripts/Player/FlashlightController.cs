@@ -85,12 +85,14 @@ namespace TheLastBell.Player
 
             flashlightLight.type = LightType.Spot;
             flashlightLight.renderMode = LightRenderMode.ForcePixel;
-            flashlightLight.range = 26f;
+            flashlightLight.range = Application.isMobilePlatform ? 21f : 26f;
             flashlightLight.spotAngle = 45f;
             flashlightLight.innerSpotAngle = 15f;
             flashlightLight.intensity = baseIntensity;
             flashlightLight.shadows = LightShadows.Soft;
-            flashlightLight.shadowResolution = UnityEngine.Rendering.LightShadowResolution.High;
+            flashlightLight.shadowResolution = Application.isMobilePlatform
+                ? UnityEngine.Rendering.LightShadowResolution.Medium
+                : UnityEngine.Rendering.LightShadowResolution.High;
             flashlightLight.shadowBias = 0.015f;
             flashlightLight.shadowNormalBias = 0.15f;
             flashlightLight.shadowNearPlane = 0.12f;
