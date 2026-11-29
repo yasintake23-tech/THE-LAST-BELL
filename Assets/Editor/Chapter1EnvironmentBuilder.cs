@@ -72,7 +72,7 @@ namespace TheLastBell.Editor
         #region 1. Importer Optimization (Mobile ASTC, NormalMaps, Skybox Cubemap, 3D Audio)
         private static void ConfigureEnvironmentAssetImporters()
         {
-            string[] searchRoots = { "Assets/Environment", "Assets/Audio/Chapter1" };
+            string[] searchRoots = { "Assets/Environment", "Assets/Audio/Chapter1", "Assets/Audio/Chapter2" };
             string[] guids = AssetDatabase.FindAssets("", searchRoots);
 
             foreach (string guid in guids)
@@ -110,8 +110,8 @@ namespace TheLastBell.Editor
                     if (ti != null)
                     {
                         bool isNormal = low.Contains("_nor_gl") || low.Contains("normalgl") || low.Contains("_normal");
-                        bool isLinearMask = low.Contains("_metalsmooth") || low.Contains("_ao") || low.Contains("ambientocclusion") || low.Contains("_arm_") || low.Contains("roughness") || low.Contains("metalness");
-                        bool isHero2K = low.Contains("plaster007") || low.Contains("television_02") || low.Contains("festek_albedo") || low.Contains("harputsign");
+                        bool isLinearMask = low.Contains("_metalsmooth") || low.Contains("_ao") || low.Contains("ambientocclusion") || low.Contains("_arm_") || low.Contains("roughness") || low.Contains("metalness") || low.Contains("metallicsmoothness");
+                        bool isHero2K = low.Contains("plaster007") || low.Contains("television_02") || low.Contains("festek_albedo") || low.Contains("harputsign") || low.Contains("mascot_albedo");
 
                         bool dirty = false;
                         var expectedType = isNormal ? TextureImporterType.NormalMap : TextureImporterType.Default;
@@ -140,9 +140,11 @@ namespace TheLastBell.Editor
                     if (mi != null)
                     {
                         bool dirty = false;
-                        if (mi.animationType != ModelImporterAnimationType.None)
+                        var rig = path == MascotAssets + "Tifas_Mascot.fbx"
+                            ? ModelImporterAnimationType.Generic : ModelImporterAnimationType.None;
+                        if (mi.animationType != rig || mi.importAnimation)
                         {
-                            mi.animationType = ModelImporterAnimationType.None;
+                            mi.animationType = rig;
                             mi.importAnimation = false;
                             dirty = true;
                         }

@@ -165,6 +165,20 @@ namespace TheLastBell.Player
         private sealed class GripPoseLibrary { public GripPoseData[] poses; }
         private static GripPoseData[] authoredGrips;
 
+        [Serializable]
+        private sealed class ObjectGrasp
+        {
+            public string hand;
+            public string kind;
+            public float axialAnchor, palmPad, radius, sweep, cant, opposition;
+            public float[] joints, spread, jointSplay, axialTwist;
+            public Vector3[] fingertips;
+        }
+
+        [Serializable]
+        private sealed class ObjectGraspLibrary { public ObjectGrasp[] items; }
+        private static ObjectGrasp[] objectGrasps;
+
         private sealed class HandCalibration
         {
             public Transform wrist;
@@ -172,6 +186,10 @@ namespace TheLastBell.Player
             public Transform forearm;
             public Vector3 knuckles;
             public Vector3 along;
+            public Vector3 across;
+            public Vector3[] twistAxes;
+            public ObjectGrasp flashlight, festek;
+            public Vector3 indexTip;
             public Vector3 inward;
             public Quaternion cylinderFrame;
             public Vector3[] spreadAxes;
@@ -333,11 +351,39 @@ namespace TheLastBell.Player
             if (socket == null || hand == null) return;
             Vector3 center = CylinderOffset(hand, profile);
             socket.localPosition = socket.parent.InverseTransformVector(socket.parent.rotation * center);
-            socket.localRotation = hand.cylinderFrame;
+            ObjectGrasp shape = GetObjectGrasp(hand, profile);
+            if (shape == null) socket.localRotation = hand.cylinderFrame;
+            else
+            {
+                Vector3 axis = hand.across + hand.along * Mathf.Tan(shape.sweep * Mathf.Deg2Rad) +
+                    hand.inward * Mathf.Tan(shape.cant * Mathf.Deg2Rad);
+                socket.localRotation = Quaternion.LookRotation(axis, Vector3.ProjectOnPlane(hand.inward, axis));
+            }
         }
 
-        private static Vector3 CylinderOffset(HandCalibration hand, HandGripProfile profile) =>
-            hand.knuckles + hand.along * profile.gripAheadOfKnuckles + hand.inward * (profile.objectRadius + profile.palmPad);
+        private static ObjectGrasp GetObjectGrasp(HandCalibration hand, HandGripProfile profile) =>
+            profile.surface == GraspSurface.Flashlight ? hand.flashlight :
+            profile.surface == GraspSurface.Festek ? hand.festek : null;
+
+        private static Vector3 CylinderOffset(HandCalibration hand, HandGripProfile profile)
+        {
+            ObjectGrasp shape = GetObjectGrasp(hand, profile);
+            float anchor = shape != null ? shape.axialAnchor : profile.gripAheadOfKnuckles;
+            float depth = shape != null ? shape.radius + shape.palmPad : profile.objectRadius + profile.palmPad;
+            return hand.knuckles + hand.along * anchor + hand.inward * depth;
+        }
+
+        private static ObjectGrasp FindObjectGrasp(bool left, string kind)
+        {
+            if (objectGrasps == null)
+            {
+                var asset = Resources.Load<TextAsset>("ObjectGraspProfiles");
+                objectGrasps = asset != null ? JsonUtility.FromJson<ObjectGraspLibrary>(asset.text)?.items : null;
+                objectGrasps ??= Array.Empty<ObjectGrasp>();
+            }
+            return Array.Find(objectGrasps, shape => shape.hand == (left ? "Left" : "Right") &&
+                shape.kind == kind && shape.joints?.Length == 15 && shape.spread?.Length == 5 && shape.fingertips?.Length == 5);
+        }
 
         private HandCalibration CalibrateHand(bool left, System.Collections.Generic.Dictionary<Transform, Matrix4x4> rest)
         {
@@ -364,12 +410,14 @@ namespace TheLastBell.Player
             Vector3 knuckles = (Point(3) + Point(12)) * 0.5f;
             var hand = new HandCalibration
             {
-                wrist = wrist, knuckles = knuckles, along = along, inward = inward,
+                wrist = wrist, knuckles = knuckles, along = along, across = across, inward = inward,
+                flashlight = FindObjectGrasp(left, "Flashlight"), festek = FindObjectGrasp(left, "Carry"),
+                indexTip = Point(5) + (Point(5) - Point(4)).normalized * 0.017f,
                 upperArm = animator.GetBoneTransform(left ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm),
                 forearm = animator.GetBoneTransform(left ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm),
                 cylinderFrame = Quaternion.LookRotation(across, inward),
                 digits = digits, bindRotations = new Quaternion[15], bendAxes = new Vector3[15],
-                spreadAxes = new Vector3[15], blendedDigits = new Quaternion[15]
+                spreadAxes = new Vector3[15], twistAxes = new Vector3[5], blendedDigits = new Quaternion[15]
             };
 
             for (int i = 0; i < digits.Length; i++)
@@ -383,11 +431,16 @@ namespace TheLastBell.Player
                 Quaternion fromWrist = Quaternion.Inverse(inWrist[i].rotation);
                 hand.bendAxes[i] = fromWrist * Vector3.Cross(segment, target).normalized;
                 hand.spreadAxes[i] = fromWrist * Vector3.Cross(segment, across).normalized;
+                if (i % 3 == 0)
+                    hand.twistAxes[i / 3] = fromWrist * segment.normalized *
+                        Mathf.Sign(Vector3.Dot(Vector3.Cross(along, across), inward));
             }
             return hand;
         }
 
         public bool HasGripCalibration => leftCalibration != null && rightCalibration != null;
+        public bool HasObjectGraspProfiles => HasGripCalibration && leftCalibration.festek != null &&
+            rightCalibration.festek != null && leftCalibration.flashlight != null && rightCalibration.flashlight != null;
 
         public void GetFestekCarryPose(out Vector3 center, out Quaternion orientation)
         {
@@ -412,6 +465,13 @@ namespace TheLastBell.Player
             InitializeIfNeeded();
             var hand = side == PreferredInteractionHand.Right ? rightCalibration : leftCalibration;
             if (hand == null) return;
+            if (profile.pose == AuthoredGrip.Button)
+            {
+                Quaternion pointing = Quaternion.LookRotation(-point.forward, -transform.root.up) *
+                    Quaternion.Inverse(Quaternion.LookRotation(hand.along, hand.inward));
+                SetPhysicalWrist(side, point.position - pointing * hand.indexTip, pointing, profile, weight);
+                return;
+            }
             // X is the physical long axis of the handle. Select the grip orientation from
             // the accessible side, using the shoulders for a vertical bar.
             Vector3 tangent = point.right;
@@ -432,8 +492,9 @@ namespace TheLastBell.Player
         {
             var hand = side == PreferredInteractionHand.Right ? rightCalibration : leftCalibration;
             WristContact contact = side == PreferredInteractionHand.Right ? rightContact : leftContact;
-            return hand == null ? float.PositiveInfinity :
-                Vector3.Distance(hand.wrist.position + hand.wrist.rotation * CylinderOffset(hand, contact.grip), centre);
+            if (hand == null) return float.PositiveInfinity;
+            Vector3 offset = contact.grip.pose == AuthoredGrip.Button ? hand.indexTip : CylinderOffset(hand, contact.grip);
+            return Vector3.Distance(hand.wrist.position + hand.wrist.rotation * offset, centre);
         }
 
         public void SetPhysicalWrist(PreferredInteractionHand side, Vector3 position, Quaternion rotation,
@@ -481,20 +542,28 @@ namespace TheLastBell.Player
             authoredGrips ??= LoadGripPoses();
             GripPoseData closed = authoredGrips[(int)grip.pose];
             GripPoseData open = authoredGrips[(int)opening];
+            ObjectGrasp shape = GetObjectGrasp(hand, grip);
             if (closed == null || open == null) return;
             float progress = Mathf.Clamp01(grip.closure * weight);
             float blend = 1f - Mathf.Exp(-32f * Time.deltaTime);
             for (int i = 0; i < hand.digits.Length; i++)
             {
                 Transform joint = hand.digits[i];
-                float limit = i < 3 ? 48f : i % 3 == 1 ? 88f : i % 3 == 0 ? 72f : 50f;
+                float limit = i < 3 ? (i == 0 ? 56f : i == 1 ? 51f : 45f) :
+                    i % 3 == 1 ? 88f : i % 3 == 0 ? 72f : 57f;
                 int finger = i / 3;
                 float spread = i % 3 == 0
-                    ? Mathf.Lerp(open.spread?[finger] ?? 0f, closed.spread?[finger] ?? 0f, progress)
+                    ? Mathf.Lerp(open.spread[finger], shape != null ? shape.spread[finger] : closed.spread[finger], progress)
                     : 0f;
-                float bend = Mathf.Clamp(Mathf.Lerp(open.joints[i], closed.joints[i], progress), 0f, limit);
+                if (shape?.jointSplay?.Length == 15) spread += shape.jointSplay[i] * progress;
+                float bend = Mathf.Clamp(Mathf.Lerp(open.joints[i],
+                    shape != null ? shape.joints[i] : closed.joints[i], progress), 0f, limit);
+                float twist = shape != null && i == 0 ? shape.opposition : 0f;
+                if (shape?.axialTwist?.Length == 5 && i % 3 == 0) twist += shape.axialTwist[finger];
+                Quaternion opposition = twist != 0f
+                    ? Quaternion.AngleAxis(twist * progress, hand.twistAxes[finger]) : Quaternion.identity;
                 Quaternion target = hand.bindRotations[i] * Quaternion.AngleAxis(spread, hand.spreadAxes[i]) *
-                    Quaternion.AngleAxis(bend, hand.bendAxes[i]);
+                    opposition * Quaternion.AngleAxis(bend, hand.bendAxes[i]);
                 Quaternion previous = hand.wasPosed ? hand.blendedDigits[i] : joint.localRotation;
                 hand.blendedDigits[i] = Quaternion.Slerp(previous, target, blend);
                 joint.localRotation = hand.blendedDigits[i];
@@ -531,6 +600,21 @@ namespace TheLastBell.Player
             if (IsFullBodyOverrideActive || isIsolatedPreview) return;
             SolveContactArm(rightCalibration, rightContact, true);
             SolveContactArm(leftCalibration, leftContact, false);
+        }
+
+        public Quaternion FitFlashlightWristRoll(bool right, Vector3 grip, Vector3 beam, Quaternion aim)
+        {
+            var hand = right ? rightCalibration : leftCalibration;
+            if (!HasArmChain(hand)) return aim;
+            Transform actor = transform.root;
+            float side = right ? 1f : -1f;
+            Vector3 restElbow = hand.upperArm.position + actor.right * (side * 0.09f) -
+                actor.up * 0.20f + actor.forward * 0.12f;
+            Vector3 natural = Vector3.ProjectOnPlane(grip - restElbow, beam);
+            Vector3 knuckles = Vector3.ProjectOnPlane(aim * hand.along, beam);
+            if (natural.sqrMagnitude < 0.002f || knuckles.sqrMagnitude < 0.03f) return aim;
+            float correction = Mathf.Clamp(Vector3.SignedAngle(knuckles, natural, beam), -21f, 21f);
+            return Quaternion.AngleAxis(correction, beam) * aim;
         }
 
         public void PoseRenderedFlashlightArm(bool right, Vector3 position, Quaternion orientation)

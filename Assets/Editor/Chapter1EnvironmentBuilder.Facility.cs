@@ -1,0 +1,506 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using TheLastBell.Gameplay;
+using TheLastBell.Interaction;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace TheLastBell.Editor
+{
+    public static partial class Chapter1EnvironmentBuilder
+    {
+        private const string FacilityProps = "Assets/Environment/External/Facility/";
+        private const string MascotAssets = "Assets/Environment/Original/Facility/Mascot/";
+
+        private static void BuildUndergroundFacility(Dictionary<string, Material> mats, Transform room, SecurityAccessDoor access,
+            ChapterObjectiveManager objective, ChapterDialogue voices)
+        {
+            Transform root = CreateGroup("ChapterII_Underground_Facility", room).transform;
+            root.localPosition = new Vector3(1.13f, 0f, -3.865f);
+            root.localRotation = Quaternion.Euler(0, 180, 0);
+            Material shell = mats["Concrete"];
+            Material pavement = mats["FloorTiles"];
+            Material steel = mats["PanelSteel"];
+            Material edge = mats["PanelDark"];
+            Material guide = CreateSimpleStandardMat("Facility_Aged_Ochre", new Color(.52f, .37f, .14f), .08f, .28f);
+            Material lit = CreateSimpleStandardMat("Facility_Fluorescent_Glass", new Color(.65f, .72f, .64f), .12f, .35f);
+            lit.EnableKeyword("_EMISSION");
+            lit.SetColor("_EmissionColor", new Color(.37f, .47f, .37f));
+            Material red = mats["PanelRed"];
+
+            Material stain = FloorWear("Service_Stain", new Color(.31f, .22f, .12f, .53f));
+            Material crack = FloorWear("Floor_Crack", new Color(.16f, .13f, .12f, .67f));
+
+            for (int bay = 0; bay < 11; bay++)
+            {
+                float z = 3.1227f + bay * 6.2454f;
+                BuildDetail("Service_Concrete_Floor", root, new Vector3(0, -.11f, z), new Vector3(4.98f, .22f, 6.2454f), pavement, true);
+                BuildDetail("Utility_Ceiling_Slab", root, new Vector3(0, 3.86f, z), new Vector3(4.98f, .26f, 6.28f), shell, true);
+                BuildDetail("Expansion_Joint", root, new Vector3(0, .003f, z - 3.04f), new Vector3(4.66f, .006f, .024f), edge);
+                foreach (int side in new[] { -1, 1 })
+                {
+                    BuildDetail("Concrete_Wall_Bay", root, new Vector3(side * 2.46f, 1.85f, z), new Vector3(.24f, 3.73f, 6.28f), shell, true);
+                    BuildDetail("Wall_Reinforcement", root, new Vector3(side * 2.27f, 1.86f, z - 2.96f), new Vector3(.12f, 3.72f, .27f), steel);
+                    BuildDetail("Flush_Cable_Tray", root, new Vector3(side * 2.20f, 3.35f, z), new Vector3(.34f, .12f, 6.28f), edge);
+                    Pipe(root, "Water_Main", new Vector3(side * 2.13f, 3.57f, z - 3.14f), new Vector3(side * 2.13f, 3.57f, z + 3.14f), .062f, mats["RustedMetal"]);
+                    Pipe(root, "Electrical_Conduit", new Vector3(side * 2.24f, 3.05f, z - 3.14f), new Vector3(side * 2.24f, 3.05f, z + 3.14f), .022f, steel);
+                    BuildDetail("Aged_Floor_Guide", root, new Vector3(side * 1.51f, .003f, z), new Vector3(.037f, .007f, 5.82f), guide);
+                    if (bay < 10)
+                    {
+                        Transform recess = CreateGroup($"Sealed_Bay_{bay + 1:00}_{side}", root).transform;
+                        recess.localPosition = new Vector3(side * 2.265f, 0, z + side * .49f);
+                        recess.localRotation = Quaternion.Euler(0, side * 90f, 0);
+                        BuildSealedPortal(recess, mats, $"{bay + 2:00}{(side < 0 ? "A" : "B")}", 1.23f, 2.18f);
+                    }
+                }
+                AddPractical(root, new Vector3((bay % 2 == 0 ? -.72f : .72f), 3.69f, z), lit, edge, bay != 7);
+                if (bay % 2 == 0)
+                    MountWallProp(root, "security_camera_02", new Vector3(-2.12f, 3.03f, z - 2.2f), 34f + bay * 6f, .38f, 2.34f, steel);
+                if (bay % 3 == 0)
+                    MountWallProp(root, "korean_fire_extinguisher_01", new Vector3(2.20f, .64f, z + 2.41f), -90f, .56f, 2.34f, steel);
+                if (bay % 3 == 1)
+                    AddProp(root, "industrial_storage_cart", new Vector3(1.85f, 0, z + 2.22f), 92f, .99f, true);
+                if (bay % 4 == 2)
+                    AddProp(root, "metal_tool_chest", new Vector3(-1.97f, 0, z - 2.05f), 90f, 1.10f, true);
+                if (bay % 4 == 3)
+                    AddProp(root, "drawer_cabinet", new Vector3(1.99f, 0, z + 2.12f), -90f, 1.34f, true);
+                if (bay % 3 == 2)
+                    FacilitySign(root, new Vector3(-2.328f, 2.42f, z + 1.95f), 90f,
+                        bay % 2 == 0 ? "YETKİSİZ GİRİLMEZ" : "SERVİS GÜZERGÂHI", .049f, edge);
+                FloorMark(root, new Vector3(bay % 2 == 0 ? -1.40f : 1.33f, .004f, z + .92f), new Vector2(1.6f, .91f), 34f * bay, stain);
+                if (bay % 3 == 1)
+                    FloorMark(root, new Vector3(.38f, .005f, z - 1.13f), new Vector2(1.94f, 1.02f), 51f * bay, crack);
+                if (bay % 2 == 1)
+                    Louver(root, new Vector3(2.316f, 2.82f, z - 1.9f), -90f, .54f, .25f, edge, steel);
+            }
+
+            AddFacilityAmbience(root, new Vector3(-1.9f, 2.67f, 12f), "Amb_Interior_RoomTone", .18f, 17f);
+            AddFacilityAmbience(root, new Vector3(1.9f, 2.67f, 39f), "SFX_Fluorescent_HumLoop", .11f, 14f);
+            AddFacilityAmbience(root, new Vector3(-1.9f, 2.67f, 58f), "Amb_Interior_RoomTone", .16f, 18f);
+
+            foreach (int sign in new[] { -1, 1 })
+                BuildDetail("Threshold_Concrete_Shoulder", root, new Vector3(sign * 1.52f, 1.85f, .10f),
+                    new Vector3(1.78f, 3.70f, .30f), shell, true);
+            BuildDetail("Threshold_Header", root, new Vector3(0, 3.10f, .10f), new Vector3(1.28f, 1.20f, .28f), shell, true);
+            FacilitySign(root, new Vector3(0, 2.78f, .32f), 180f, "HARPUT  /  TEKNİK SERVİS", .073f, edge);
+
+            const float liftZ = 71.74f;
+            Transform cabin = CreateGroup("Freight_Cabin", root).transform;
+            cabin.localPosition = new Vector3(0, 0, liftZ);
+            BuildDetail("Freight_Floor", cabin, new Vector3(0, -.11f, 0), new Vector3(7.20f, .22f, 6.08f), steel, true);
+            BuildDetail("Freight_Roof", cabin, new Vector3(0, 4.05f, 0), new Vector3(7.22f, .22f, 6.07f), edge, true);
+            foreach (int side in new[] { -1, 1 })
+            {
+                BuildDetail("Freight_Steel_Wall", cabin, new Vector3(side * 3.54f, 2, 0), new Vector3(.18f, 4, 6.04f), steel, true);
+                foreach (float offset in new[] { -2.75f, -.85f, 1.12f, 2.75f })
+                    BuildDetail("Freight_Gusset", cabin, new Vector3(side * 3.42f, 1.94f, offset), new Vector3(.14f, 3.88f, .20f), edge);
+                Pipe(cabin, "Freight_Hydraulic_Line", new Vector3(side * 3.27f, 3.66f, -2.92f), new Vector3(side * 3.27f, 3.66f, 2.92f), .075f, mats["RustedMetal"]);
+                Louver(cabin, new Vector3(side * 3.43f, 2.95f, 1.24f), -side * 90f, .85f, .41f, edge, steel);
+                AddPractical(cabin, new Vector3(side * 1.58f, 3.91f, 0), lit, edge, true);
+            }
+            var entry = BuildFreightPortal(cabin, -2.98f, true, mats);
+            var exit = BuildFreightPortal(cabin, 2.98f, false, mats);
+            var containment = CabinCollider(cabin, "Freight_Closing_Safety", new Vector3(0, 1.53f, -2.77f), new Vector3(3.21f, 3.06f, .12f));
+            containment.enabled = false;
+            FacilitySign(cabin, new Vector3(0, 3.34f, -3.15f), 0, "YÜK ASANSÖRÜ  •  AZAMİ 3200 kg", .092f, edge);
+            var floors = FacilitySign(cabin, new Vector3(0, 3.29f, 2.74f), 0, "—", .22f, edge);
+
+            var power = BuildAccessDock(mats, cabin, "Freight_Power_Dock", new Vector3(3.22f, 1.32f, -1.48f), .68f,
+                "Feştek’i asansörün güç yuvasına tak.");
+            Transform machine = power.transform;
+            Transform stand = FindDeep(cabin, "Freight_Power_Dock_Stand");
+            // +Z is the front of the imported socket. Point it toward the cabin's centre.
+            machine.localRotation = Quaternion.Euler(0, -90f, 0);
+            stand.localPosition = new Vector3(2.50f, .01f, -1.48f);
+            AddProp(cabin, "metal_tool_chest", new Vector3(-2.93f, 0, -1.76f), 85f, 1.03f, true);
+            MountWallProp(cabin, "korean_fire_extinguisher_01", new Vector3(3.28f, .58f, 1.57f), -90f, .55f, 3.45f, steel);
+            FacilitySign(cabin, new Vector3(3.416f, 1.90f, -1.48f), -90f, "YARDIMCI BESLEME", .055f, edge);
+            var buttonMount = CreateGroup("Freight_Start_Panel", cabin).transform;
+            buttonMount.localPosition = new Vector3(2.30f, 1.23f, 2.72f);
+            BuildDetail("Cast_Start_Plate", buttonMount, Vector3.zero, new Vector3(.27f, .34f, .12f), steel);
+            var cap = Pipe(buttonMount, "Red_Start_Cap", new Vector3(0, 0, -.12f), new Vector3(0, 0, -.054f), .072f, red);
+            var point = CreateGroup("Button_Grip_Contact", cap.transform).transform;
+            point.position = buttonMount.TransformPoint(new Vector3(0, 0, -.121f));
+            point.rotation = buttonMount.rotation * Quaternion.Euler(0, 180, 0);
+            var reach = buttonMount.gameObject.AddComponent<InteractionTarget>();
+            reach.Configure(point, PreferredInteractionHand.Left, "", .88f, .54f, 1f);
+            reach.ConfigurePhysicalContact(2.15f, .45f, HandGripProfile.Button);
+            var prompt = buttonMount.gameObject.AddComponent<BoxCollider>();
+            prompt.size = new Vector3(.37f, .42f, .29f); prompt.isTrigger = true;
+            FacilitySign(cabin, new Vector3(2.30f, 1.54f, 2.646f), 0, "HAREKET", .059f, edge);
+            var amberA = CreateFinaleLight(cabin, "Cabin_Emergency_A", new Vector3(2.9f, 2.99f, -2.20f), new Color(.93f, .49f, .19f), .36f, 4.5f);
+            var amberB = CreateFinaleLight(cabin, "Cabin_Emergency_B", new Vector3(-2.9f, 2.99f, 2.20f), new Color(.93f, .49f, .19f), .34f, 4.5f);
+            var motor = CreateAudioEmitter(cabin, "Freight_Shaft_Motor", new Vector3(0, 3.35f, .85f), 1.8f, 13f, "Environment");
+            var show = BuildFacilityMascot(cabin, voices);
+            var controller = buttonMount.gameObject.AddComponent<FacilityLift>();
+            controller.Configure(access, power, reach, cap.transform, entry, exit, floors, new[] { amberA, amberB }, motor,
+                FinaleAudio("Finale/Cab_Door_Shut"), AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Chapter2/Freight_Motor.wav"),
+                FinaleAudio("Finale/Cab_Lock_Bolt"), show, objective, cabin, containment);
+            BuildReception(root, liftZ + 3.04f, mats, lit, guide, stain, crack);
+        }
+
+        private static Transform[] BuildFreightPortal(Transform cabin, float z, bool entrance, Dictionary<string, Material> mats)
+        {
+            var panels = new Transform[2];
+            Material steel = mats["PanelSteel"];
+            foreach (int side in new[] { -1, 1 })
+            {
+                BuildDetail("Freight_Pocket_Wall", cabin, new Vector3(side * 2.56f, 1.60f, z), new Vector3(1.94f, 3.2f, .24f), steel, true);
+                BuildDetail("Freight_Guide_Post", cabin, new Vector3(side * 1.58f, 1.57f, z + .17f), new Vector3(.105f, 3.14f, .14f), mats["RustedMetal"]);
+                var leaf = CreateGroup(entrance ? "Shaft_Entry_Leaf" : "Reception_Exit_Leaf", cabin).transform;
+                leaf.localPosition = new Vector3(side * (entrance ? 2.48f : .78f), 0, z + (entrance ? .19f : -.19f));
+                BuildDetail("Sealed_Heavy_Panel", leaf, new Vector3(0, 1.56f, 0), new Vector3(1.56f, 3.12f, .13f), mats["PanelDark"], true);
+                for (int rib = 0; rib < 7; rib++)
+                    BuildDetail("Pressed_Locking_Rib", leaf, new Vector3(-.68f + rib * .226f, 1.60f, entrance ? .075f : -.075f),
+                        new Vector3(.045f, 2.74f, .036f), steel);
+                foreach (Transform moving in leaf.GetComponentsInChildren<Transform>())
+                    GameObjectUtility.SetStaticEditorFlags(moving.gameObject, 0);
+                panels[side < 0 ? 0 : 1] = leaf;
+            }
+            BuildDetail("Heavy_Crosshead", cabin, new Vector3(0, 3.57f, z), new Vector3(7.06f, .91f, .25f), steel, true);
+            BuildDetail("Captured_Bottom_Track", cabin, new Vector3(0, .008f, z), new Vector3(3.19f, .017f, .25f), mats["RustedMetal"]);
+            return panels;
+        }
+
+        private static void BuildReception(Transform root, float z, Dictionary<string, Material> mats,
+            Material lit, Material guide, Material stain, Material crack)
+        {
+            Transform hall = CreateGroup("Central_Reception", root).transform;
+            hall.localPosition = new Vector3(0, 0, z);
+            Material concrete = mats["Concrete"], steel = mats["PanelSteel"], dark = mats["PanelDark"];
+            for (int x = -2; x <= 2; x++)
+                for (int row = 0; row < 5; row++)
+                    BuildDetail("Reception_Terrazzo_Bay", hall, new Vector3(x * 5.6f, -.11f, 2.60f + row * 5.2f),
+                        new Vector3(5.6f, .22f, 5.2f), mats["FloorTiles"], true);
+            BuildDetail("Reception_Coffer_Slab", hall, new Vector3(0, 5.52f, 13.02f), new Vector3(28.3f, .31f, 26.2f), concrete, true);
+            BuildDetail("Reception_Far_Wall", hall, new Vector3(0, 2.73f, 26.12f), new Vector3(28.3f, 5.48f, .22f), concrete, true);
+            foreach (int side in new[] { -1, 1 })
+            {
+                BuildDetail("Reception_Side_Wall", hall, new Vector3(side * 14.11f, 2.73f, 13.02f), new Vector3(.22f, 5.48f, 26.22f), concrete, true);
+                BuildDetail("Reception_Entry_Return", hall, new Vector3(side * 7.90f, 2.73f, .02f), new Vector3(12.56f, 5.48f, .24f), concrete, true);
+                for (int bay = 0; bay < 4; bay++)
+                {
+                    float p = 4.3f + 5.89f * bay;
+                    BuildDetail("Reception_Column", hall, new Vector3(side * 7.75f, 2.70f, p), new Vector3(.78f, 5.40f, .87f), concrete, true);
+                    BuildDetail("Steel_Column_Boot", hall, new Vector3(side * 7.75f, .18f, p), new Vector3(.93f, .36f, .95f), steel);
+                    BuildDetail("Structural_Truss", hall, new Vector3(side * 7.10f, 5.06f, p), new Vector3(13.81f, .32f, .27f), steel);
+                    AddPractical(hall, new Vector3(side * 5.08f, 5.32f, p), lit, dark, bay != 2 || side > 0);
+                    Pipe(hall, "Reception_Electrical_Main", new Vector3(side * 13.6f, 4.84f, p - 2.80f), new Vector3(side * 13.6f, 4.84f, p + 3.0f), .057f, mats["RustedMetal"]);
+                    if (bay < 3)
+                        AddProp(hall, "painted_wooden_bench", new Vector3(side * 11.43f, 0, p + 2.23f), side * 90f, 1.72f, true);
+                }
+                AddProp(hall, "drawer_cabinet", new Vector3(side * 5.70f, 0, 18.4f), 0, 1.48f, true);
+                MountWallProp(hall, "security_camera_02", new Vector3(side * 13.70f, 4.45f, 23.6f), side * 115f, .43f, 14f, steel);
+                MountWallProp(hall, "korean_fire_extinguisher_01", new Vector3(side * 13.84f, .64f, 2.85f), side * -90f, .56f, 14f, steel);
+                MountWallProp(hall, "korean_public_payphone_01", new Vector3(side * 13.75f, .76f, 7.5f), side * -90f, .78f, 14f, steel);
+                Louver(hall, new Vector3(side * 13.97f, 3.87f, 21.3f), -side * 90f, 1.36f, .48f, dark, steel);
+
+                Transform portal = CreateGroup(side < 0 ? "West_Future_Clearance" : "East_Future_Clearance", hall).transform;
+                portal.localPosition = new Vector3(side * 13.85f, 0, 14.8f);
+                portal.localRotation = Quaternion.Euler(0, side * 90f, 0);
+                AddReceptionAccess(portal, mats, side < 0 ? "BATI BLOĞU" : "DOĞU BLOĞU");
+            }
+            BuildDetail("Reception_Entry_Header", hall, new Vector3(0, 4.34f, 0), new Vector3(3.22f, 2.2f, .24f), concrete, true);
+            Transform main = CreateGroup("North_Future_Clearance", hall).transform;
+            main.localPosition = new Vector3(0, 0, 25.88f);
+            AddReceptionAccess(main, mats, "MERKEZ BLOK");
+            var desk = CreateGroup("Staffed_Reception_Counter", hall).transform;
+            desk.localPosition = new Vector3(0, 0, 11.89f);
+            BuildDetail("Inset_Counter_Platform", desk, new Vector3(0, .055f, .03f), new Vector3(6.58f, .11f, 2.87f), dark);
+            BuildDetail("Reception_Counter_Front", desk, new Vector3(0, .54f, -.85f), new Vector3(6.14f, 1.08f, .17f), steel, true);
+            BuildDetail("Reception_Counter_Writing_Ledge", desk, new Vector3(0, 1.06f, -.66f), new Vector3(6.25f, .12f, .65f), mats["DarkWood"], true);
+            for (int i = -3; i <= 3; i++)
+            {
+                BuildDetail("Counter_Recessed_Service_Panel", desk, new Vector3(i * .84f, .51f, -.95f), new Vector3(.76f, .64f, .04f), dark);
+                BuildDetail("Counter_Rivet", desk, new Vector3(i * .84f, .82f, -.976f), new Vector3(.027f, .029f, .027f), mats["RustedMetal"]);
+            }
+            foreach (int side in new[] { -1, 1 })
+            {
+                BuildDetail("Counter_Return", desk, new Vector3(side * 3.03f, .53f, .21f), new Vector3(.17f, 1.06f, 2.22f), steel, true);
+                BuildDetail("Counter_Return_Top", desk, new Vector3(side * 3.03f, 1.06f, .21f), new Vector3(.54f, .12f, 2.29f), mats["DarkWood"], true);
+                ExistingProp(desk, "desk_lamp_arm_01", "Reception_Task_Lamp", new Vector3(side * 2.60f, 1.12f, -.54f), side * 35f, .51f);
+                ExistingProp(desk, "office_notepads", "Visitor_Sign_In_Sheets", new Vector3(side * 1.77f, 1.12f, -.66f), side * 12f, .36f);
+                ExistingProp(desk, "painted_wooden_chair_01", "Reception_Staff_Chair", new Vector3(side * 1.39f, .11f, .79f), 12f - side * 12f, .91f);
+            }
+            var console = InstantiateFbx("Assets/Environment/Original/Terminal/Security_Console.fbx", "Reception_Offline_Monitor", desk,
+                new Vector3(-.45f, 1.12f, -.66f), Quaternion.Euler(0, 180, 0), Vector3.one * .76f, true);
+            ApplyCabMaterials(console, mats);
+            AddProp(hall, "portable_welding_cart", new Vector3(-11.63f, 0, 21.12f), 20f, 1.38f, true);
+            AddProp(hall, "industrial_storage_cart", new Vector3(11.09f, 0, 22.47f), 110f, 1.11f, true);
+            AddProp(hall, "metal_tool_chest", new Vector3(10.08f, 0, 24.29f), 0, 1.34f, true);
+            FacilitySign(desk, new Vector3(0, .59f, -.99f), 0, "HARPUT  /  KARŞILAMA", .082f, dark);
+            FacilitySign(hall, new Vector3(-4.39f, 3.33f, .157f), 180, "MERKEZ KARŞILAMA\nDoğu Bloku   •   Batı Bloku   •   Merkez Blok", .085f, dark);
+            FacilitySign(hall, new Vector3(4.70f, 1.70f, .158f), 180, "ZİYARETÇİ TALİMATLARI\nKayıt için karşılama bankosuna başvurun.\nGüvenlik kapıları yetki gerektirir.", .052f, dark);
+            for (int row = 0; row < 4; row++)
+                BuildDetail("Reception_Walkway_Marking", hall, new Vector3(-5.4f, .003f, 5.1f + row * 3.4f), new Vector3(.060f, .007f, 1.97f), guide);
+            AddFacilityAmbience(hall, new Vector3(6.18f, 4.6f, 19f), "Amb_Interior_RoomTone", .14f, 22f);
+            FloorMark(hall, new Vector3(-7.2f, .004f, 15.2f), new Vector2(3.1f, 2.10f), 37f, stain);
+            FloorMark(hall, new Vector3(8.4f, .004f, 6.7f), new Vector2(2.5f, 1.6f), -13f, stain);
+            FloorMark(hall, new Vector3(4.65f, .005f, 19.18f), new Vector2(3.4f, 2f), 12f, crack);
+            CreateFinaleLight(hall, "Reception_Amber_Desk_Fill", new Vector3(0, 3.31f, 11.4f), new Color(.97f, .79f, .55f), 1.3f, 9f);
+        }
+
+        private static void AddReceptionAccess(Transform portal, Dictionary<string, Material> mats, string name)
+        {
+            Transform leaf = BuildSealedPortal(portal, mats, name, 2.8f, 3.12f, true);
+            var mechanism = portal.gameObject.AddComponent<SecurityAccessDoor>();
+            var hiddenStop = CreateGroup("Unfinished_Area_Lock", portal).transform;
+            hiddenStop.localPosition = new Vector3(-3.1f, 0, 0);
+            mechanism.Configure(1, true, leaf, hiddenStop, null, null, null, null);
+            BuildAccessDock(mats, portal, "Reception_Authorization_Socket", new Vector3(1.68f, 1.20f, -.16f), .62f,
+                "Feştek’i güvenlik kapısında kullan.", mechanism).transform.localRotation = Quaternion.Euler(0, 180, 0);
+            FindDeep(portal, "Reception_Authorization_Socket_Stand").localPosition = new Vector3(1.68f, .01f, -.86f);
+        }
+
+        private static Transform BuildSealedPortal(Transform portal, Dictionary<string, Material> mats, string name, float width, float height,
+            bool movable = false)
+        {
+            Material dark = mats["PanelDark"], steel = mats["PanelSteel"];
+            Transform leaf = movable ? CreateGroup("Sealed_Tracked_Leaf", portal).transform : portal;
+            BuildDetail("Sealed_Pressed_Steel_Leaf", leaf, new Vector3(0, height * .50f, 0),
+                new Vector3(width, height, .094f), dark, true);
+            foreach (int side in new[] { -1, 1 })
+            {
+                BuildDetail("Reinforced_Jamb", portal, new Vector3(side * (width * .5f + .056f), height * .5f, -.034f),
+                    new Vector3(.105f, height + .10f, .21f), steel);
+                BuildDetail("Door_Stiffener", leaf, new Vector3(side * width * .29f, height * .50f, -.062f),
+                    new Vector3(.08f, height * .86f, .055f), steel);
+            }
+            BuildDetail("Lock_Sill", portal, new Vector3(0, .013f, -.023f), new Vector3(width + .32f, .026f, .28f), steel);
+            BuildDetail("Sealed_Headframe", portal, new Vector3(0, height + .04f, -.028f), new Vector3(width + .31f, .15f, .22f), steel);
+            BuildDetail("Mechanical_Inspection_Bridge", leaf, new Vector3(0, 1.18f, -.075f), new Vector3(width * .81f, .084f, .10f), steel);
+            FacilitySign(leaf, new Vector3(0, height * .75f, -.075f), 0, name, .065f, dark);
+            if (movable)
+                foreach (Transform moving in leaf.GetComponentsInChildren<Transform>())
+                    GameObjectUtility.SetStaticEditorFlags(moving.gameObject, 0);
+            return leaf;
+        }
+
+        private static void AddFacilityAmbience(Transform parent, Vector3 at, string clip, float volume, float distance)
+        {
+            var emitter = CreateAudioEmitter(parent, clip, at, 1.2f, distance, "Ambience");
+            emitter.clip = FinaleAudio(clip);
+            emitter.loop = true;
+            emitter.playOnAwake = true;
+            emitter.volume = volume;
+        }
+
+        private static Material FloorWear(string name, Color color)
+        {
+            var material = CreateTransparentStandardMat("Facility_" + name, color, 0f, .18f);
+            material.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Environment/Original/Facility/" + name + ".png");
+            return material;
+        }
+
+        private static void FloorMark(Transform parent, Vector3 point, Vector2 size, float angle, Material material)
+        {
+            var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            quad.name = material.name;
+            DestroyImmediateIfPresent(quad.GetComponent<Collider>());
+            quad.transform.SetParent(parent, false);
+            quad.transform.localPosition = point;
+            quad.transform.localRotation = Quaternion.Euler(0, angle, 0) * Quaternion.Euler(90, 0, 0);
+            quad.transform.localScale = new Vector3(size.x, size.y, 1f);
+            var render = quad.GetComponent<Renderer>();
+            render.sharedMaterial = material;
+            render.shadowCastingMode = ShadowCastingMode.Off;
+            GameObjectUtility.SetStaticEditorFlags(quad, StaticEditorFlags.BatchingStatic);
+        }
+
+        private static void AddPractical(Transform parent, Vector3 at, Material tube, Material body, bool powered)
+        {
+            BuildDetail("Enamel_Fluorescent_Pan", parent, at, new Vector3(1.31f, .085f, .27f), body);
+            foreach (float side in new[] { -.079f, .079f })
+                Pipe(parent, "Fluorescent_Tube", at + new Vector3(-.59f, -.048f, side), at + new Vector3(.59f, -.048f, side), .018f, powered ? tube : body);
+            if (powered)
+            {
+                var light = CreateFinaleLight(parent, "Fluorescent_Practical", at + Vector3.down * .19f, new Color(.82f, .88f, .77f), 1.09f, 6.70f);
+                light.shadows = LightShadows.None;
+            }
+        }
+
+        private static GameObject Pipe(Transform parent, string name, Vector3 a, Vector3 b, float radius, Material material)
+        {
+            Vector3 axis = b - a;
+            var pipe = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            pipe.name = name;
+            DestroyImmediateIfPresent(pipe.GetComponent<Collider>());
+            pipe.transform.SetParent(parent, false);
+            pipe.transform.localPosition = (a + b) * .5f;
+            pipe.transform.localRotation = Quaternion.FromToRotation(Vector3.up, axis.normalized);
+            pipe.transform.localScale = new Vector3(radius * 2, axis.magnitude * .5f, radius * 2);
+            pipe.GetComponent<Renderer>().sharedMaterial = material;
+            pipe.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+            return pipe;
+        }
+
+        private static void Louver(Transform parent, Vector3 at, float yaw, float width, float height, Material recess, Material steel)
+        {
+            var panel = CreateGroup("Stamped_Vent_Assembly", parent).transform;
+            panel.localPosition = at; panel.localRotation = Quaternion.Euler(0, yaw, 0);
+            BuildDetail("Vent_Back", panel, Vector3.zero, new Vector3(width, height, .06f), recess);
+            for (int i = 0; i < 6; i++)
+            {
+                var slat = BuildDetail("Vent_Drawn_Louvre", panel, new Vector3(0, height * (i - 2.5f) / 6, -.036f),
+                    new Vector3(width * .88f, height * .10f, .042f), steel);
+                slat.transform.localRotation = Quaternion.Euler(29, 0, 0);
+            }
+        }
+
+        private static TextMesh FacilitySign(Transform parent, Vector3 at, float yaw, string caption, float size, Material backing)
+        {
+            var root = CreateGroup("Mounted_Enamel_Plate", parent).transform;
+            root.localPosition = at; root.localRotation = Quaternion.Euler(0, yaw, 0);
+            string[] lines = caption.Split('\n');
+            int width = 0;
+            foreach (var line in lines) width = Mathf.Max(width, line.Length);
+            BuildDetail("Enamel_Plaque", root, new Vector3(0, 0, .017f), new Vector3(width * size * .69f + .09f, size * (lines.Length * 1.23f + .55f), .022f), backing);
+            var text = CreateGroup("Turkish_Lettering", root).AddComponent<TextMesh>();
+            text.transform.localPosition = Vector3.back * .003f;
+            text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            text.GetComponent<MeshRenderer>().sharedMaterial = text.font.material;
+            text.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            text.anchor = TextAnchor.MiddleCenter; text.alignment = TextAlignment.Center;
+            text.fontSize = 60; text.characterSize = size * 1.55f; text.color = new Color(.84f, .84f, .72f);
+            text.text = caption;
+            return text;
+        }
+
+        private static void FacilityMount(Transform parent, Vector3 center, float wall, Material steel)
+        {
+            float side = Mathf.Sign(center.x);
+            float depth = wall - Mathf.Abs(center.x);
+            BuildDetail("Welded_Mounting_Bracket", parent, new Vector3(center.x + side * depth * .5f, center.y, center.z),
+                new Vector3(depth + .045f, .111f, .116f), steel);
+        }
+
+        private static void MountWallProp(Transform parent, string id, Vector3 at, float yaw, float span, float wall, Material steel)
+        {
+            AddProp(parent, id, at, yaw, span, false);
+            FacilityMount(parent, at + Vector3.up * (span * .47f), wall, steel);
+        }
+
+        private static void AddProp(Transform parent, string id, Vector3 at, float yaw, float targetSpan, bool solid)
+        {
+            string folder = FacilityProps + id + "/";
+            var model = PlaceFacilityModel(folder + id + ".fbx", id, parent, at, yaw, targetSpan, solid);
+            if (model == null) return;
+            var diffuse = Directory.GetFiles(folder, "*_diff_1k.*", SearchOption.TopDirectoryOnly);
+            var surfaces = new Material[diffuse.Length];
+            for (int i = 0; i < diffuse.Length; i++)
+            {
+                string path = diffuse[i].Replace('\\', '/');
+                surfaces[i] = CreateCustomPbrMat(Path.GetFileNameWithoutExtension(path), path, null, null, Color.white, .29f);
+            }
+            foreach (var render in model.GetComponentsInChildren<MeshRenderer>())
+            {
+                var items = render.sharedMaterials;
+                for (int slot = 0; slot < items.Length; slot++)
+                {
+                    if (surfaces.Length == 0) continue;
+                    int match = 0;
+                    string original = (items[slot] != null ? items[slot].name : render.name).ToLowerInvariant();
+                    for (int i = 0; i < diffuse.Length; i++)
+                    {
+                        string name = Path.GetFileNameWithoutExtension(diffuse[i]).Replace("_diff_1k", "");
+                        string part = name.StartsWith(id + "_", StringComparison.Ordinal) ? name.Substring(id.Length + 1) : name;
+                        if (original.Contains(part.ToLowerInvariant())) { match = i; break; }
+                    }
+                    items[slot] = surfaces[match];
+                }
+                render.sharedMaterials = items;
+            }
+        }
+
+        private static void ExistingProp(Transform parent, string id, string name, Vector3 at, float yaw, float span)
+        {
+            string prefix = "Assets/Environment/External/Models/" + id + "/" + id;
+            var model = PlaceFacilityModel(prefix + ".fbx", name, parent, at, yaw, span, false);
+            if (model != null) AssignPolyHavenMats(model, CreatePolyHavenMaterial(id, false), null);
+        }
+
+        private static GameObject PlaceFacilityModel(string path, string name, Transform parent, Vector3 at, float yaw, float span, bool solid)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if (prefab == null) return null;
+            Transform pivot = CreateGroup(name, parent).transform;
+            pivot.localRotation = Quaternion.Euler(0, yaw, 0);
+            var obj = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            obj.transform.SetParent(pivot, false);
+            var bounds = BoundsIn(pivot);
+            float size = Mathf.Max(bounds.size.x, Mathf.Max(bounds.size.y, bounds.size.z));
+            if (size <= .0001f) throw new InvalidOperationException("Facility prop has no mesh: " + path);
+            float scale = span / size;
+            pivot.localScale = Vector3.one * scale;
+            pivot.localPosition = at - pivot.localRotation * (new Vector3(bounds.center.x, bounds.min.y, bounds.center.z) * scale);
+            if (solid)
+            {
+                var box = pivot.gameObject.AddComponent<BoxCollider>();
+                box.center = bounds.center;
+                box.size = bounds.size;
+            }
+            foreach (var child in pivot.GetComponentsInChildren<Transform>(true))
+                GameObjectUtility.SetStaticEditorFlags(child.gameObject, StaticEditorFlags.BatchingStatic);
+            return pivot.gameObject;
+        }
+
+        private static FacilityMascot BuildFacilityMascot(Transform cabin, ChapterDialogue voices)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(MascotAssets + "Tifas_Mascot.fbx");
+            if (prefab == null) throw new InvalidOperationException("The user-supplied mascot production FBX is missing.");
+            Transform baseStand = CreateGroup("Tifas_Service_Stage", cabin).transform;
+            baseStand.localPosition = new Vector3(-1.59f, 0, 1.39f);
+            baseStand.localRotation = Quaternion.Euler(0, 180, 0);
+            var model = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            model.transform.SetParent(baseStand, false);
+            var render = model.GetComponentInChildren<SkinnedMeshRenderer>();
+            if (render == null) throw new InvalidOperationException("Tıfas has no production skin.");
+            var bounds = render.bounds;
+            float scale = 2.18f / Mathf.Max(bounds.size.y, .001f);
+            model.transform.localScale *= scale;
+            baseStand.position += Vector3.up * (cabin.position.y - render.bounds.min.y);
+            var material = CreateCustomPbrMat("Mascot_Original_Casing", MascotAssets + "Mascot_Albedo.png", MascotAssets + "Mascot_MetallicSmoothness.png", null, Color.white, .29f);
+            render.sharedMaterial = material;
+            render.quality = SkinQuality.Bone4;
+            var collider = baseStand.gameObject.AddComponent<BoxCollider>();
+            collider.size = new Vector3(.87f, .65f, .65f);
+            collider.center = baseStand.InverseTransformPoint(cabin.TransformPoint(new Vector3(-1.59f, .32f, 1.39f)));
+            var speaker = CreateAudioEmitter(baseStand, "Tifas_Internal_Driver", collider.center + Vector3.up * .63f, 2.25f, 11.8f, "Dialogue");
+            speaker.clip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Chapter2/Rabbit_Welcome.mp3");
+            if (speaker.clip == null) throw new InvalidOperationException("The original welcome song is missing.");
+            var filter = speaker.gameObject.AddComponent<AudioLowPassFilter>();
+            filter.cutoffFrequency = 6500;
+            var servo = CreateAudioEmitter(baseStand, "Tifas_Servo_Deck", collider.center + Vector3.up * .83f, 1.0f, 7.2f, "Interactions");
+            var mascot = baseStand.gameObject.AddComponent<FacilityMascot>();
+            mascot.Configure(model.transform, speaker, servo, voices,
+                FinaleAudio("Finale/Cab_Lock_Bolt"), FinaleAudio("SFX_Festek_ButtonClick"), FinaleAudio("Finale/Cab_Motor_Fault"),
+                WelcomeTimeline(), AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Audio/Chapter2/Rabbit_Vocal_Envelope.bytes"));
+            return mascot;
+        }
+
+        private static FacilityMascot.Phrase[] WelcomeTimeline()
+        {
+            return new[]
+            {
+                new FacilityMascot.Phrase(2.04f,4.00f,"Hey, hey, hey!",new Vector3(-6,6,0),-8,-4,13,6),
+                new FacilityMascot.Phrase(4.18f,5.00f,"Hoş geldiniz!",new Vector3(-9,0,0),-22,-20,2,2),
+                new FacilityMascot.Phrase(5.38f,8.82f,"Sizlere burada hizmet vermekten çok hoşlanırız!",new Vector3(-3,-9,-4),-21,-8,5,2),
+                new FacilityMascot.Phrase(9.32f,13.36f,"Burası sizin için yapıldı!",new Vector3(4,7,0),-16,-5,12,3),
+                new FacilityMascot.Phrase(14.28f,17.92f,"Harput’un en iyi yerinde!",new Vector3(-12,8,3),-29,-8,7,2),
+                new FacilityMascot.Phrase(18.88f,23.04f,"İçeri girin, burayı keşfedin!",new Vector3(-2,-13,3),-12,-25,9,2),
+                new FacilityMascot.Phrase(23.38f,27.30f,"Bilginiz yoksa sakın korkmayın!",new Vector3(2,11,-4),-10,-11,7,2),
+                new FacilityMascot.Phrase(27.30f,30.22f,"Çünkü burası bilgi için!",new Vector3(-2,7,0),-30,-7,20,3),
+                new FacilityMascot.Phrase(30.22f,32.48f,"Hep birlikte, hep birlikte!",new Vector3(3,4,3),-18,-20,6,5),
+                new FacilityMascot.Phrase(32.86f,36.42f,"Size destek olacağız!",new Vector3(-7,0,0),-22,-24,4,2),
+                new FacilityMascot.Phrase(36.88f,41.02f,"Her adımda, her kapıda!",new Vector3(-5,-9,2),-20,-13,8,5),
+                new FacilityMascot.Phrase(41.02f,44.82f,"Yanınızda olacağız!",new Vector3(3,0,0),-11,-11,3,0),
+                new FacilityMascot.Phrase(46.02f,48.10f,"Şimdi girin!",new Vector3(-4,13,1),-8,-27,8,2),
+                new FacilityMascot.Phrase(48.10f,50.30f,"Ve her şeyden arınmış...",new Vector3(7,-7,-3),-11,-8,15,5),
+                new FacilityMascot.Phrase(50.30f,55.86f,"Bu yeraltı tesisimizin tadını çıkarın!",new Vector3(-10,0,4),-30,-29,4,4),
+                new FacilityMascot.Phrase(56.05f,60.30f,"Whooow! Whoouuuhhh…",new Vector3(7,-4,5),-8,-11,20,4)
+            };
+        }
+    }
+}

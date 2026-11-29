@@ -48,7 +48,7 @@ namespace TheLastBell.Interaction
         [SerializeField] private float approachTimeout = 0.85f;
         [SerializeField] private float reachDuration = 0.36f;
         public bool HasMechanismGrip => grip.objectRadius > 0f &&
-            (grip.pose == AuthoredGrip.DoorPull || grip.pose == AuthoredGrip.DoorLever || grip.pose == AuthoredGrip.Switch);
+            (grip.pose == AuthoredGrip.DoorPull || grip.pose == AuthoredGrip.DoorLever || grip.pose == AuthoredGrip.Switch || grip.pose == AuthoredGrip.Button);
         public HandGripProfile Grip => grip.objectRadius > 0f ? grip : HandGripProfile.Handle;
         public float ContactDistance => Mathf.Max(0.36f, contactDistance);
         public float ApproachSpeed => Mathf.Max(0.3f, approachSpeed);

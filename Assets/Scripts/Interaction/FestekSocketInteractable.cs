@@ -41,6 +41,8 @@ namespace TheLastBell.Interaction
         [SerializeField] private FestekDockEndpoint dock;
         private float turn;
         private int notch;
+        private float gripRoll, regraspFrom, regraspTo, regraspTime, queuedTurn;
+        private const float RegraspDuration = 0.24f;
         [SerializeField] private InteractionTarget approachProfile;
         private bool approachReached;
         [SerializeField] private Transform socketMouth;
@@ -97,6 +99,8 @@ namespace TheLastBell.Interaction
 
         private void Update()
         {
+            if (socketState == FestekSocketState.Activating)
+                StepRotaryGrasp(Time.deltaTime);
             if (statusLensRenderer == null) return;
             var player = ChapterObjectiveManager.Instance;
             bool guiding = socketState == FestekSocketState.Empty && (dock != null || (elevatorSocket ? AllowElevatorUse :
@@ -236,6 +240,16 @@ namespace TheLastBell.Interaction
             device.localPosition = seatedPosition - insertionTransform.InverseTransformVector(insertionTransform.forward * 0.15f);
             PoseHand(device.position, device.rotation);
             yield return null;
+            float originalRoll = gripRoll;
+            for (float t = 0f; originalRoll != 0f && t < 0.22f; t += Time.deltaTime)
+            {
+                gripRoll = Mathf.Lerp(originalRoll, 0f, Mathf.SmoothStep(0f, 1f, t / 0.22f));
+                PoseHand(device.position, device.rotation);
+                yield return null;
+            }
+            gripRoll = 0f;
+            PoseHand(device.position, device.rotation);
+            yield return null;
             FestekItem removed = seatedFestek;
             Vector3 releasePosition = device.position;
             Quaternion releaseRotation = device.rotation;
@@ -358,7 +372,13 @@ namespace TheLastBell.Interaction
             DeviceGripAction action = removing || socketState == FestekSocketState.Withdrawing || IsActivated
                 ? DeviceGripAction.Withdraw : socketState == FestekSocketState.Activating ? DeviceGripAction.Turn :
                     elevatorSocket ? DeviceGripAction.ElevatorSeat : DeviceGripAction.ElectricalSeat;
-            animation.PoseLeftHandForDevice(center, itemRotation, weight, HandGripProfile.ForDevice(action));
+            float opening = regraspTime > 0f ? Mathf.Sin(Mathf.PI * (1f - regraspTime / RegraspDuration)) : 0f;
+            Quaternion hold = Quaternion.AngleAxis(gripRoll, itemRotation * Vector3.forward) * itemRotation;
+            // The socket carries the load while the fingers briefly clear the barrel.
+            // A closed grasp always follows the same barrel and pivot.
+            center -= hold * Vector3.up * (0.027f * opening);
+            var grip = HandGripProfile.ForDevice(action).Close(1f - 0.89f * opening);
+            animation.PoseLeftHandForDevice(center, hold, weight, grip);
         }
 
         private void LateUpdate()
@@ -377,6 +397,7 @@ namespace TheLastBell.Interaction
             }
 
             socketState = FestekSocketState.Activating;
+            gripRoll = regraspTime = queuedTurn = 0f;
             rotationPanel = FestekRotationControl.Create(canvas.transform, this);
             PoseHand(seatedFestek.transform.position, seatedFestek.transform.rotation);
         }
@@ -387,7 +408,28 @@ namespace TheLastBell.Interaction
                 (!Application.isPlaying && socketState != FestekSocketState.SeatedReadyToActivate) ||
                 seatedFestek == null || float.IsNaN(degrees) || float.IsInfinity(degrees)) return;
 
-            SetTurn(Mathf.Clamp(turn + degrees, -28f, RequiredTurn));
+            if (Application.isPlaying && regraspTime > 0f)
+            {
+                queuedTurn = Mathf.Clamp(queuedTurn + degrees, -100f, 100f);
+                return;
+            }
+
+            float target = Mathf.Clamp(turn + degrees, -28f, RequiredTurn);
+            if (degrees > 0f && RequiredTurn - target < 0.03f) target = RequiredTurn;
+            bool forwardRegrasp = gripRoll < 1f && turn < 66f && target >= 66f;
+            bool reverseRegrasp = gripRoll > 1f && turn > 24f && target <= 24f;
+            if (Application.isPlaying && (forwardRegrasp || reverseRegrasp))
+            {
+                float stopAt = forwardRegrasp ? 66f : 24f;
+                SetTurn(stopAt);
+                queuedTurn = target - stopAt;
+                regraspFrom = gripRoll;
+                regraspTo = forwardRegrasp ? 24f : 0f;
+                regraspTime = RegraspDuration;
+                return;
+            }
+
+            SetTurn(target);
             int detent = Mathf.FloorToInt(Mathf.Abs(turn) / 22.5f);
             if (detent != notch && detent < 4) Play(buttonClickClip, 0.22f);
             notch = detent;
@@ -484,6 +526,22 @@ namespace TheLastBell.Interaction
             PoseHand(device.position, device.rotation);
         }
 
+        private void StepRotaryGrasp(float dt)
+        {
+            if (dt <= 0f) return;
+            if (regraspTime > 0f)
+            {
+                regraspTime = Mathf.Max(0f, regraspTime - dt);
+                float blend = Mathf.SmoothStep(0f, 1f, 1f - regraspTime / RegraspDuration);
+                gripRoll = Mathf.Lerp(regraspFrom, regraspTo, blend);
+                return;
+            }
+            if (Mathf.Abs(queuedTurn) < 0.001f) return;
+            float step = Mathf.Clamp(queuedTurn, -150f * dt, 150f * dt);
+            queuedTurn -= step;
+            ApplyRotationDelta(step);
+        }
+
         public void CancelAndWithdraw()
         {
             if (socketState != FestekSocketState.Activating && socketState != FestekSocketState.SeatedReadyToActivate) return;
@@ -502,11 +560,16 @@ namespace TheLastBell.Interaction
         private IEnumerator Withdraw()
         {
             float initialTurn = turn;
+            float initialRoll = gripRoll;
+            regraspTime = queuedTurn = 0f;
             for (float t = 0f; t < 0.24f; t += Time.deltaTime)
             {
-                SetTurn(Mathf.Lerp(initialTurn, 0f, Mathf.SmoothStep(0f, 1f, t / 0.24f)));
+                float settle = Mathf.SmoothStep(0f, 1f, t / 0.24f);
+                gripRoll = Mathf.Lerp(initialRoll, 0f, settle);
+                SetTurn(Mathf.Lerp(initialTurn, 0f, settle));
                 yield return null;
             }
+            gripRoll = 0f;
             SetTurn(0f);
             if (seatedFestek != null)
             {
@@ -606,6 +669,7 @@ namespace TheLastBell.Interaction
                 animation.IsPosingFestek = false;
             }
             animation = null;
+            gripRoll = regraspTime = queuedTurn = 0f;
             focus?.End();
             focus = null;
         }

@@ -153,11 +153,23 @@ namespace TheLastBell.Player
             }
         }
 
+        private float freightVibration;
+        public void SetFreightVibration(float amount) => freightVibration = Mathf.Clamp01(amount);
+
         private void LateUpdate()
         {
             StepCamera(Time.unscaledDeltaTime);
             if (!finaleEyePose && currentBlend < 0.001f)
+            {
+                if (mainCamera != null && freightVibration > 0f)
+                {
+                    float t = Time.time;
+                    mainCamera.transform.position += freightVibration *
+                        (Vector3.up * (Mathf.Sin(t * 39f) * .003f + Mathf.Sin(t * 26f) * .0015f) +
+                        mainCamera.transform.right * (Mathf.Sin(t * 31f) * .0015f));
+                }
                 proceduralController?.FrameEquippedFlashlight(mainCamera);
+            }
         }
 
         public void SetFinaleEyePose(Vector3 position, Quaternion rotation)

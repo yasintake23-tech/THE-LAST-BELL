@@ -1,0 +1,243 @@
+using System.Collections;
+using TheLastBell.Gameplay;
+using TheLastBell.Player;
+using UnityEngine;
+
+namespace TheLastBell.Interaction
+{
+    public sealed class FacilityLift : MonoBehaviour, IInteractable
+    {
+        private enum Phase { Approach, AwaitPower, Powered, Closing, Descending, Stopping, Arrived }
+
+        [SerializeField] private SecurityAccessDoor access;
+        [SerializeField] private FestekDockEndpoint power;
+        [SerializeField] private InteractionTarget contactTarget;
+        [SerializeField] private Transform button;
+        [SerializeField] private Transform[] inLeaves;
+        [SerializeField] private Transform[] outLeaves;
+        [SerializeField] private TextMesh indicator;
+        [SerializeField] private Light[] emergency;
+        [SerializeField] private AudioSource machinery;
+        [SerializeField] private AudioClip latch, drive, stop;
+        [SerializeField] private FacilityMascot mascot;
+        [SerializeField] private ChapterObjectiveManager objective;
+        [SerializeField] private Transform cabin;
+        [SerializeField] private BoxCollider containment;
+        private Phase phase;
+        private PhysicalContact press;
+        private FestekItem energizedWith;
+        private PlayerInventory inventory;
+        private FirstPersonController player;
+        private bool stored;
+        private bool suspended;
+        private bool wasSuspended;
+        private string shown;
+        private CameraModeController playerCamera;
+        public bool IsConfigured => access != null && power != null && contactTarget != null && contactTarget.Grip.pose == AuthoredGrip.Button && containment != null &&
+            inLeaves?.Length == 2 && outLeaves?.Length == 2 && machinery != null && drive != null && mascot != null;
+        private Vector3[] entryOpen, exitClosed;
+        private Vector3 buttonRest;
+
+        public void Configure(SecurityAccessDoor entry, FestekDockEndpoint supply, InteractionTarget contact,
+            Transform cap, Transform[] entryPanels, Transform[] exitPanels, TextMesh floors, Light[] signals,
+            AudioSource motor, AudioClip bolt, AudioClip running, AudioClip arrival, FacilityMascot show,
+            ChapterObjectiveManager objectives, Transform cab, BoxCollider safety)
+        {
+            access = entry; power = supply; contactTarget = contact; button = cap;
+            inLeaves = entryPanels; outLeaves = exitPanels; indicator = floors; emergency = signals;
+            machinery = motor; latch = bolt; drive = running; stop = arrival; mascot = show; objective = objectives; cabin = cab; containment = safety;
+        }
+
+        private void Awake()
+        {
+            buttonRest = button.localPosition;
+            entryOpen = new[] { inLeaves[0].localPosition, inLeaves[1].localPosition };
+            exitClosed = new[] { outLeaves[0].localPosition, outLeaves[1].localPosition };
+            power.OnAuthorized += Restore;
+        }
+
+        private void OnDestroy()
+        {
+            if (power != null) power.OnAuthorized -= Restore;
+            if (playerCamera != null) playerCamera.SetFreightVibration(0f);
+        }
+
+        private void Restore(FestekItem item)
+        {
+            if ((int)phase >= (int)Phase.Powered) return;
+            energizedWith = item;
+            phase = Phase.Powered;
+            SetFloor("−1");
+            Play(latch, 0.64f);
+        }
+
+        private void Update()
+        {
+            if (player == null) player = FindFirstObjectByType<FirstPersonController>();
+            if (player == null || access == null || !access.IsOpen) return;
+            if (inventory == null) inventory = player.GetComponent<PlayerInventory>();
+            if (Suspended) return;
+            if (phase == Phase.Approach && InCabin(player.transform.position, 0f)) phase = Phase.AwaitPower;
+            if (phase == Phase.Powered && power.Item == null && energizedWith != null &&
+                energizedWith.CurrentState == FestekItemState.Stored && inventory != null && !inventory.IsEquipped(energizedWith))
+                stored = true;
+
+            string message = phase switch
+            {
+                Phase.Approach => cabin.InverseTransformPoint(player.transform.position).z < -55f ?
+                    "Koridoru keşfet." : "Yük asansörüne ulaş.",
+                Phase.AwaitPower => power.Item == null ? "Asansörün elektriğini geri getir." : "Feştek’i çevir.",
+                Phase.Powered => power.Item != null ? "Feştek’i çıkar." : stored ? "Kırmızı düğmeye bas." : "Feştek’i cebine koy.",
+                Phase.Arrived => "Karşılama salonunu keşfet.",
+                _ => "Asansörün varmasını bekle."
+            };
+            if (message == shown) return;
+            shown = message;
+            objective?.SetFinaleObjective(message);
+        }
+
+
+        private void OnApplicationPause(bool paused) => suspended = paused;
+        private bool Suspended => suspended || Time.timeScale <= 0f;
+        private void LateUpdate()
+        {
+            bool pause = Suspended;
+            if (wasSuspended == pause) return;
+            wasSuspended = pause;
+            mascot.SetPaused(pause);
+            if (pause) machinery.Pause(); else machinery.UnPause();
+        }
+
+        private bool InCabin(Vector3 position, float margin)
+        {
+            Vector3 local = cabin.InverseTransformPoint(position);
+            return Mathf.Abs(local.x) < 3.4f && local.z > -2.90f + margin && local.z < 2.90f - margin &&
+                local.y > -0.2f && local.y < 2f;
+        }
+
+        public string GetInteractionPrompt() => "[E] - Kırmızı düğmeye bas";
+        public bool CanInteract() => press == null && (int)phase < (int)Phase.Closing;
+        public void Interact(PlayerInteractor interactor)
+        {
+            if (!CanInteract() || interactor == null) return;
+            if (phase != Phase.Powered || !stored || energizedWith == null ||
+                energizedWith.CurrentState != FestekItemState.Stored)
+            {
+                interactor.ShowStatusMessage(phase == Phase.Powered ? "Önce Feştek’i çıkar ve cebine koy." : "Asansörde elektrik yok.");
+                return;
+            }
+            press = PhysicalContact.TryBegin(interactor.gameObject, contactTarget, this);
+            if (press != null) StartCoroutine(Press(interactor));
+        }
+
+        private IEnumerator Press(PlayerInteractor interactor)
+        {
+            while (!press.Ready && !press.Failed)
+            {
+                if (!Suspended) press.Step(Time.deltaTime);
+                yield return null;
+            }
+
+            bool start = press.Ready && InCabin(interactor.transform.position, 0.43f);
+            if (start)
+            {
+                press.BeginExecution();
+                for (float t = 0; t < 0.36f;)
+                {
+                    if (!Suspended)
+                    {
+                        t += Time.deltaTime;
+                        button.localPosition = buttonRest + Vector3.forward * (0.012f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / 0.36f)));
+                        press.RefreshGrip();
+                    }
+                    yield return null;
+                }
+            }
+            else interactor.ShowStatusMessage(PhysicalContact.ObstructionMessage);
+            button.localPosition = buttonRest;
+            press.End();
+            press = null;
+            if (start)
+            {
+                phase = Phase.Closing;
+                containment.enabled = true;
+                playerCamera = player.GetComponent<CameraModeController>();
+                StartCoroutine(Travel());
+            }
+        }
+
+        private IEnumerator Travel()
+        {
+            Play(latch, .88f);
+            yield return Slide(inLeaves, entryOpen, 2.02f, -1f);
+            phase = Phase.Descending;
+            machinery.clip = drive;
+            machinery.loop = true;
+            machinery.volume = 0f;
+            if (drive != null) machinery.Play();
+            yield return Delay(.70f);
+            mascot.Begin(player.transform);
+            while (!mascot.Finished)
+            {
+                if (!Suspended)
+                {
+                    float fraction = mascot.Progress;
+                    machinery.volume = Mathf.Lerp(.13f, .32f, Mathf.Clamp01(fraction * 8f)) *
+                        Mathf.Lerp(1f, .4f, Mathf.InverseLerp(.90f, 1f, fraction));
+                    machinery.pitch = Mathf.Lerp(.81f, 1.04f, Mathf.Clamp01(fraction * 7f)) -
+                        Mathf.InverseLerp(.93f, 1f, fraction) * .23f;
+                    playerCamera?.SetFreightVibration(Mathf.Clamp01(fraction * 15f) * (1f - Mathf.InverseLerp(.89f, 1f, fraction)));
+                    SetFloor($"−{Mathf.Clamp(1 + Mathf.FloorToInt(fraction * 5f), 1, 6)}");
+                    for (int i = 0; i < emergency.Length; i++)
+                        emergency[i].intensity = .36f + .12f * Mathf.Sin(fraction * (180f + 16f * i));
+                }
+                yield return null;
+            }
+            phase = Phase.Stopping;
+            playerCamera?.SetFreightVibration(0f);
+            machinery.Stop();
+            machinery.pitch = 1f;
+            machinery.volume = 1f;
+            Play(stop, .80f);
+            SetFloor("−6");
+            yield return Delay(1.6f);
+            Play(latch, .54f);
+            yield return Slide(outLeaves, exitClosed, 2.6f, 1f);
+            phase = Phase.Arrived;
+        }
+
+        private IEnumerator Slide(Transform[] leaves, Vector3[] from, float duration, float sign)
+        {
+            for (float progress = 0; progress < 1f;)
+            {
+                if (!Suspended)
+                {
+                    progress = Mathf.Min(1f, progress + Time.deltaTime / duration);
+                    for (int index = 0; index < leaves.Length; index++)
+                        leaves[index].localPosition = from[index] + Vector3.right * ((index == 0 ? -1f : 1f) *
+                            sign * 1.70f * Mathf.SmoothStep(0f, 1f, progress));
+                }
+                yield return null;
+            }
+        }
+
+        private IEnumerator Delay(float duration)
+        {
+            while (duration > 0f)
+            {
+                if (!Suspended) duration -= Time.deltaTime;
+                yield return null;
+            }
+        }
+
+        private void SetFloor(string floor)
+        {
+            if (indicator.text != floor) indicator.text = floor;
+        }
+
+        private void Play(AudioClip clip, float volume)
+        {
+            if (clip != null) machinery.PlayOneShot(clip, volume);
+        }
+    }
+}

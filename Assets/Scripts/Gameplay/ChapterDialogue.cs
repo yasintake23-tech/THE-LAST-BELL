@@ -43,6 +43,8 @@ namespace TheLastBell.Gameplay
         private readonly HashSet<string> played = new HashSet<string>();
         private DialogueLine active;
         private Text subtitle;
+        private AudioSource spatialVoice;
+        private SubtitleSegment[] spatialSubtitles;
         private CanvasGroup subtitleGroup;
         private bool paused;
         private bool backgrounded;
@@ -76,6 +78,12 @@ namespace TheLastBell.Gameplay
         {
             if (line == null || line.clip == null || string.IsNullOrEmpty(line.id) || !played.Add(line.id)) return;
             pending.Enqueue(line);
+        }
+
+        public void ShowSpatialSubtitles(AudioSource source, SubtitleSegment[] subtitles)
+        {
+            spatialVoice = source;
+            spatialSubtitles = subtitles;
         }
 
         private void OnApplicationPause(bool pausedBySystem) => backgrounded = pausedBySystem;
@@ -152,11 +160,14 @@ namespace TheLastBell.Gameplay
                 subtitle.rectTransform.offsetMin = subtitle.rectTransform.offsetMax = Vector2.zero;
             }
 
-            float time = active != null ? (float)voice.timeSamples / active.clip.frequency : -1f;
+            bool spatial = spatialVoice != null && spatialVoice.clip != null && spatialVoice.isPlaying;
+            float time = spatial ? (float)spatialVoice.timeSamples / spatialVoice.clip.frequency :
+                active != null ? (float)voice.timeSamples / active.clip.frequency : -1f;
+            var lines = spatial ? spatialSubtitles : active?.subtitles;
             float alpha = 0f;
-            if (SubtitlesVisible && active != null && active.subtitles != null)
+            if (SubtitlesVisible && lines != null)
             {
-                foreach (SubtitleSegment segment in active.subtitles)
+                foreach (SubtitleSegment segment in lines)
                 {
                     if (time < segment.start || time >= segment.end) continue;
                     subtitle.text = segment.text;

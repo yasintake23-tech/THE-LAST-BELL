@@ -6,12 +6,15 @@ namespace TheLastBell.Interaction
 {
     public enum DeviceGripAction { Pickup, Carry, Inspect, ElectricalSeat, ElevatorSeat, Turn, Withdraw, Pocket }
 
-    public enum AuthoredGrip { Relaxed, Open, Flashlight, DoorLever, DoorPull, Switch, Pickup, Carry, Seat, Turn, Withdraw, Pocket, Release }
+    public enum GraspSurface { Authored, Flashlight, Festek }
+
+    public enum AuthoredGrip { Relaxed, Open, Flashlight, DoorLever, DoorPull, Switch, Pickup, Carry, Seat, Turn, Withdraw, Pocket, Release, Button }
 
     [Serializable]
     public struct HandGripProfile
     {
         public AuthoredGrip pose;
+        public GraspSurface surface;
         [Range(0f, 1f)] public float closure;
         public Vector3 elbowOffset;
         [Min(0f)] public float objectRadius;
@@ -23,13 +26,14 @@ namespace TheLastBell.Interaction
         public static HandGripProfile Handle => Make(AuthoredGrip.DoorPull, new Vector3(0.38f, 0.98f, 0.06f), 0.012f, 0.019f, 0.013f, 0.53f);
         public static HandGripProfile DoorLever => Make(AuthoredGrip.DoorLever, new Vector3(0.36f, 0.98f, 0.12f), 0.014f, 0.019f, 0.013f, 0.62f);
         public static HandGripProfile Lever => Make(AuthoredGrip.Switch, new Vector3(0.32f, 0.98f, 0.17f), 0.020f, 0.021f, 0.012f, 1f);
-        public static HandGripProfile Flashlight => Make(AuthoredGrip.Flashlight, new Vector3(0.37f, 0.95f, 0.09f), 0.0225f, 0.023f, 0.013f, 0f);
-        public static HandGripProfile Device => Make(AuthoredGrip.Carry, new Vector3(0.34f, 0.94f, 0.12f), 0.017f, 0.024f, 0.015f, 0f);
+        public static HandGripProfile Button => Make(AuthoredGrip.Button, new Vector3(0.33f, 0.95f, 0.14f), 0.02f, 0f, 0f, 0f);
+        public static HandGripProfile Flashlight => Make(AuthoredGrip.Flashlight, new Vector3(0.37f, 0.95f, 0.09f), 0.0225f, 0.023f, 0.013f, 0f, GraspSurface.Flashlight);
+        public static HandGripProfile Device => Make(AuthoredGrip.Carry, new Vector3(0.34f, 0.94f, 0.12f), 0.017f, 0.024f, 0.015f, 0f, GraspSurface.Festek);
 
-        private static HandGripProfile Make(AuthoredGrip pose, Vector3 elbow, float radius, float ahead, float pad, float front) =>
+        private static HandGripProfile Make(AuthoredGrip pose, Vector3 elbow, float radius, float ahead, float pad, float front, GraspSurface surface = GraspSurface.Authored) =>
             new HandGripProfile
             {
-                pose = pose, closure = 1f, elbowOffset = elbow, objectRadius = radius,
+                pose = pose, surface = surface, closure = 1f, elbowOffset = elbow, objectRadius = radius,
                 gripAheadOfKnuckles = ahead, palmPad = pad, frontBias = front
             };
 
@@ -173,10 +177,17 @@ namespace TheLastBell.Interaction
             if (heldDevice == null)
             {
                 // Read the previous evaluated IK pose before letting the fingers close.
-                bool touching = phaseTime > duration * 0.7f && animation.GripDistance(hand, point.position) <= 0.050f;
+                bool button = profile.Grip.pose == AuthoredGrip.Button;
+                float gap = animation.GripDistance(hand, point.position);
+                bool touching = phaseTime > duration * 0.7f && gap <= (button ? 0.024f : 0.050f);
                 if (!touching && phaseTime < duration + 0.22f) closure = 0f;
+                if (button && !touching && phaseTime >= duration + 0.30f)
+                {
+                    Fail("Düğmeye parmak teması kurulamadı");
+                    return;
+                }
                 Pose(extension, closure);
-                if (closure < 0.99f && phaseTime < duration + 0.30f) return;
+                if ((button && !touching) || (closure < 0.99f && phaseTime < duration + 0.30f)) return;
             }
             else Pose(extension, closure);
             if (heldDevice != null) animation.SetLowReach(PickupWeight.Evaluate(progress));

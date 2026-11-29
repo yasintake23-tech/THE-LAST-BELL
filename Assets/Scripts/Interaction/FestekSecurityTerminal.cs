@@ -397,7 +397,7 @@ namespace TheLastBell.Interaction
         {
             int level = installed != null ? installed.SecurityLevel : 0;
             display.SetClearance(level);
-            if (accessDoor != null && accessDoor.IsOpen) { objective?.SetFinaleObjective(null); return; }
+            if (accessDoor != null && accessDoor.IsOpen) return;
             string text = level >= 1 ? (IsUsable ? "Feştek’i terminalden al." : "Seviye 1 kapısını aç.") :
                 IsUsable ? (upgradeStarted ? "Feştek’in güvenlik seviyesini güncelle." : "Bilgisayarı kullan.") :
                 player != null && Vector3.Distance(player.transform.position, transform.position) < 2.5f ?

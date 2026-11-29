@@ -10,7 +10,7 @@ namespace TheLastBell.Editor
     public static partial class Chapter1EnvironmentBuilder
     {
         private static FestekSecurityTerminal BuildSecurityStation(Dictionary<string, Material> mats, Transform room,
-            ChapterObjectiveManager objective)
+            ChapterObjectiveManager objective, ChapterDialogue voices)
         {
             var desk = InstantiateFbx("Assets/Environment/External/Models/metal_office_desk/metal_office_desk.fbx",
                 "Security_Workbench", room, new Vector3(-0.95f, 0f, -2.02f), Quaternion.identity, Vector3.one, true);
@@ -51,6 +51,7 @@ namespace TheLastBell.Editor
             var computer = screen.gameObject.AddComponent<FestekSecurityTerminal>();
 
             var door = BuildChapterTwoSecurityDoor(mats, room);
+            BuildUndergroundFacility(mats, room, door, objective, voices);
             var dock = BuildAccessDock(mats, room, "Workbench_Feştek_Dock", new Vector3(-0.34f, 0.95f, -1.67f), 0.52f,
                 "Feştek’i terminale yerleştir.");
             var speaker = CreateAudioEmitter(room, "Terminal_Physical_Speaker", screen.localPosition, 0.94f, 4.5f, "Interactions");
@@ -163,8 +164,6 @@ namespace TheLastBell.Editor
                 new Vector3(1.4f, 0.20f, 1.35f), mats["FloorTiles"], true);
             BuildDetail("Security_Threshold_Soffit", room, new Vector3(x, 2.55f, -3.22f),
                 new Vector3(1.37f, 0.31f, 1.39f), mats["Concrete"], true);
-            BuildDetail("Security_Threshold_Visual_Stop", room, new Vector3(x, 1.30f, -3.87f),
-                new Vector3(1.43f, 2.64f, 0.18f), mats["PanelDark"], true);
             foreach (float side in new[] { -1f, 1f })
                 BuildDetail("Security_Threshold_Return", room, new Vector3(x + side * 0.70f, 1.27f, -3.24f),
                     new Vector3(0.19f, 2.58f, 1.28f), mats["Concrete"], true);

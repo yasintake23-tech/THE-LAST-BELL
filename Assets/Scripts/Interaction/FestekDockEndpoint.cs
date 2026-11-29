@@ -10,6 +10,8 @@ namespace TheLastBell.Interaction
         [SerializeField] private SecurityAccessDoor door;
         [SerializeField] private AudioSource speaker;
         [SerializeField] private string insertPrompt;
+        public event System.Action<FestekItem> OnAuthorized;
+        public FestekSocketInteractable Socket => socket;
         public FestekItem Item => socket != null ? socket.SeatedFestek : null;
         public string InsertPrompt => insertPrompt;
         public bool IsConnected => socket != null && socket.IsActivated && socket.SeatedFestek != null;
@@ -29,6 +31,7 @@ namespace TheLastBell.Interaction
         {
             SecurityTerminalAudio.Play(speaker, SecurityTerminalAudio.Cue.Connect);
             if (door != null) door.Authorize(item);
+            OnAuthorized?.Invoke(item);
         }
 
         public void Reject(PlayerInteractor interactor)

@@ -1,0 +1,225 @@
+using System;
+using TheLastBell.Gameplay;
+using UnityEngine;
+
+namespace TheLastBell.Interaction
+{
+    public sealed class FacilityMascot : MonoBehaviour
+    {
+        [Serializable]
+        public struct Phrase
+        {
+            public SubtitleSegment subtitle;
+            public Vector3 head;
+            public float armA, armB, curl, emphasis;
+            public Phrase(float start, float end, string line, Vector3 look, float a, float b, float fingers, float beat)
+            {
+                subtitle = new SubtitleSegment(start, end, line);
+                head = look; armA = a; armB = b; curl = fingers; emphasis = beat;
+            }
+        }
+
+        [SerializeField] private Transform lift, neck, head, jaw, earA, earB;
+        [SerializeField] private Transform shoulderA, shoulderB, elbowA, elbowB, wristA, wristB;
+        [SerializeField] private Transform[] fingersA, fingersB;
+        [SerializeField] private AudioSource speaker, servos;
+        [SerializeField] private AudioClip wake, tick, failure;
+        [SerializeField] private ChapterDialogue subtitles;
+        [SerializeField] private Phrase[] phrases;
+        [SerializeField] private TextAsset sampleEnvelope;
+        private Transform[] joints;
+        private Quaternion[] neutral, motionBases;
+        private Vector3 liftRest, liftStroke;
+        private Transform observer;
+        private byte[] vocal;
+        private SubtitleSegment[] lines;
+        private int lastPhrase = -1;
+        private float elapsed;
+        private float progress;
+        private bool running, started, paused;
+        private const float ActivationLead = .85f;
+        private static readonly float[] GreetingBeats = { 2.95f, 3.45f, 3.83f };
+        private const float ShutdownTail = 1.38f;
+        public bool Finished => started && !running;
+        public float Progress => progress;
+        public bool IsConfigured => lift != null && neck != null && head != null && jaw != null && earA != null && earB != null &&
+            shoulderA != null && shoulderB != null && elbowA != null && elbowB != null && wristA != null && wristB != null &&
+            fingersA?.Length == 15 && fingersB?.Length == 15 &&
+            Array.TrueForAll(fingersA, joint => joint != null) && Array.TrueForAll(fingersB, joint => joint != null) &&
+            speaker != null && speaker.clip != null && subtitles != null && phrases?.Length > 10 && sampleEnvelope != null;
+        public Phrase[] Timeline => phrases;
+        public float SongDuration => speaker != null && speaker.clip != null ? speaker.clip.length : 0f;
+
+        public void Configure(Transform model, AudioSource voice, AudioSource motor, ChapterDialogue display,
+            AudioClip relay, AudioClip click, AudioClip cut, Phrase[] timeline, TextAsset envelope)
+        {
+            lift = Find(model, "TorsoLift"); neck = Find(model, "MascotNeck");
+            head = Find(model, "MascotHead"); jaw = Find(model, "MascotJaw");
+            earA = Find(model, "EarA"); earB = Find(model, "EarB");
+            shoulderA = Find(model, "UpperA"); shoulderB = Find(model, "UpperB");
+            elbowA = Find(model, "ElbowA"); elbowB = Find(model, "ElbowB");
+            wristA = Find(model, "WristA"); wristB = Find(model, "WristB");
+            fingersA = new Transform[15]; fingersB = new Transform[15];
+            for (int i = 0; i < 15; i++)
+            {
+                fingersA[i] = Find(model, $"bone_{10 + i}");
+                fingersB[i] = Find(model, $"bone_{29 + i}");
+            }
+            speaker = voice; servos = motor; subtitles = display; wake = relay;
+            tick = click; failure = cut; phrases = timeline; sampleEnvelope = envelope;
+        }
+
+        private static Transform Find(Transform parent, string id)
+        {
+            if (parent.name == id) return parent;
+            for (int i = 0; i < parent.childCount; i++)
+            {
+                Transform found = Find(parent.GetChild(i), id);
+                if (found != null) return found;
+            }
+            return null;
+        }
+
+        private void Awake()
+        {
+            joints = new[] { neck, head, jaw, earA, earB, shoulderA, shoulderB, elbowA, elbowB, wristA, wristB };
+            neutral = new Quaternion[joints.Length + 30];
+            motionBases = new Quaternion[joints.Length];
+            for (int i = 0; i < joints.Length; i++)
+            {
+                if (joints[i] == null) continue;
+                neutral[i] = joints[i].localRotation;
+                motionBases[i] = Quaternion.Inverse(joints[i].rotation) * transform.rotation;
+            }
+            for (int i = 0; i < 15; i++)
+            {
+                if (fingersA[i] != null) neutral[joints.Length + i] = fingersA[i].localRotation;
+                if (fingersB[i] != null) neutral[joints.Length + 15 + i] = fingersB[i].localRotation;
+            }
+            if (lift != null)
+            {
+                liftRest = lift.localPosition;
+                liftStroke = lift.parent.InverseTransformVector(transform.up * .14f);
+            }
+            vocal = sampleEnvelope != null ? sampleEnvelope.bytes : Array.Empty<byte>();
+            lines = new SubtitleSegment[phrases.Length];
+            for (int i = 0; i < phrases.Length; i++) lines[i] = phrases[i].subtitle;
+            Apply(0f, -1f, -1, 0f, 0f, true);
+        }
+
+        public void Begin(Transform player)
+        {
+            if (started) return;
+            started = running = true;
+            observer = player;
+            if (wake != null) servos.PlayOneShot(wake, .36f);
+        }
+
+        public void SetPaused(bool pause)
+        {
+            if (paused == pause) return;
+            paused = pause;
+            if (pause) { speaker.Pause(); servos.Pause(); }
+            else { speaker.UnPause(); servos.UnPause(); }
+        }
+
+        private void Update()
+        {
+            if (!running || paused) return;
+            float previous = elapsed;
+            elapsed += Time.deltaTime;
+            if (previous < ActivationLead && elapsed >= ActivationLead && speaker.clip != null)
+            {
+                speaker.volume = .78f;
+                speaker.Play();
+                subtitles?.ShowSpatialSubtitles(speaker, lines);
+            }
+            float duration = speaker.clip != null ? speaker.clip.length : 0f;
+            float age = elapsed - ActivationLead;
+            float showTime = speaker.clip != null && speaker.isPlaying
+                ? (float)speaker.timeSamples / speaker.clip.frequency : age;
+            progress = Mathf.Clamp01(Mathf.Max(progress, showTime / Mathf.Max(1f, duration)));
+            int phrase = -1;
+            for (int i = 0; i < phrases.Length; i++)
+                if (showTime >= phrases[i].subtitle.start && showTime < phrases[i].subtitle.end) { phrase = i; break; }
+
+            if (phrase >= 0 && phrase != lastPhrase)
+            {
+                if (tick != null) servos.PlayOneShot(tick, .15f);
+                lastPhrase = phrase;
+            }
+            float unstable = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(duration - 4f, duration, showTime));
+            float settled = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(duration - .3f, duration + ShutdownTail, age));
+            if (previous < ActivationLead + duration - 1f && age >= duration - 1f && failure != null)
+                servos.PlayOneShot(failure, .35f);
+            float wakeAmount = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / (ActivationLead + .50f)));
+            Apply(wakeAmount * (1f - settled), showTime, phrase, unstable * (1f - settled), Time.deltaTime);
+            if (age >= duration + ShutdownTail && !speaker.isPlaying)
+            {
+                running = false;
+                progress = 1f;
+                subtitles?.ShowSpatialSubtitles(null, null);
+                Apply(0f, -1f, -1, 0f, 0f, true);
+            }
+        }
+
+        private void Apply(float active, float time, int index, float malfunction, float dt, bool immediate = false)
+        {
+            Phrase cue = index >= 0 ? phrases[index] : default;
+            float phase = index >= 0 ? time - cue.subtitle.start : 0f;
+            float envelope = index >= 0 && vocal.Length > 0
+                ? vocal[Mathf.Clamp(Mathf.FloorToInt(time * 40f), 0, vocal.Length - 1)] / 255f : 0f;
+            float emphasis = index >= 0 ? Mathf.Sin(phase * 10f) * cue.emphasis : 0f;
+            if (index == 0)
+            {
+                // Three distinct servo impulses follow the three opening syllables.
+                emphasis = 0f;
+                foreach (float beat in GreetingBeats)
+                    emphasis += 6f * Mathf.Exp(-Mathf.Pow((time - beat) * 12f, 2f));
+            }
+            float jitter = Mathf.Sin(time * 48f) * malfunction;
+            float blend = immediate ? 1f : 1f - Mathf.Exp(-dt * 11f);
+            Vector3 aim = Vector3.zero;
+            if (observer != null && active > 0f && index >= 0 && (index == 1 || index == 11))
+            {
+                Vector3 relative = transform.InverseTransformPoint(observer.position);
+                aim.y = Mathf.Clamp(Mathf.Atan2(relative.x, Mathf.Max(.3f, Mathf.Abs(relative.z))) * Mathf.Rad2Deg, -9f, 9f);
+            }
+            if (lift != null)
+                lift.localPosition = Vector3.Lerp(lift.localPosition, liftRest + liftStroke * (active - 1f), blend);
+            Joint(0, new Vector3((1f - active) * 9f, 0, 0), blend);
+            Joint(1, (cue.head + aim + new Vector3(emphasis, jitter * 4f, jitter * 2f)) * active +
+                new Vector3((1f - active) * 14f, 0, 0), blend);
+            Joint(2, new Vector3((envelope * 18f + Mathf.Max(0f, jitter) * 5f) * active, 0, 0), blend);
+            Joint(3, new Vector3(emphasis * .24f + jitter, 0, -2f * active), blend);
+            Joint(4, new Vector3(-emphasis * .19f - jitter, 0, 2f * active), blend);
+            float arms = active * (1f - malfunction * .68f);
+            Joint(5, new Vector3((cue.armA + emphasis) * arms * .61f, 0, -cue.armA * arms * .78f - 19f * (1f - arms)), blend);
+            Joint(6, new Vector3((cue.armB - emphasis) * arms * .61f, 0, cue.armB * arms * .78f + 19f * (1f - arms)), blend);
+            Joint(7, new Vector3(-cue.armA * .52f * active, 0, 0), blend);
+            Joint(8, new Vector3(-cue.armB * .52f * active, 0, 0), blend);
+            Joint(9, new Vector3(emphasis * .55f, 0, -8f * active), blend);
+            Joint(10, new Vector3(-emphasis * .55f, 0, 8f * active), blend);
+            for (int i = 0; i < 15; i++)
+            {
+                float flex = (cue.curl * active + (1f - active) * 11f) * (i % 3 == 0 ? .6f : 1f);
+                if (index == 7 && i >= 3 && i < 6) flex *= .16f;
+                Rotate(fingersA[i], joints.Length + i, new Vector3(flex, 0, 0), blend);
+                Rotate(fingersB[i], joints.Length + 15 + i, new Vector3(-flex, 0, 0), blend);
+            }
+        }
+
+        private void Joint(int index, Vector3 degrees, float blend)
+        {
+            Transform bone = joints[index];
+            if (bone == null) return;
+            Quaternion basis = motionBases[index];
+            Quaternion offset = basis * Quaternion.Euler(degrees) * Quaternion.Inverse(basis);
+            bone.localRotation = Quaternion.Slerp(bone.localRotation, neutral[index] * offset, blend);
+        }
+        private void Rotate(Transform bone, int index, Vector3 degrees, float blend)
+        {
+            if (bone != null) bone.localRotation = Quaternion.Slerp(bone.localRotation, neutral[index] * Quaternion.Euler(degrees), blend);
+        }
+    }
+}

@@ -556,9 +556,10 @@ namespace TheLastBell.Player
                 wristInverse * (lens.position - mount.position) : wristInverse * mount.forward * FlashlightController.LensOffset;
             Quaternion wristToOptics = wristInverse * (lens != null && lens.IsChildOf(mount) ? lens.rotation : mount.rotation);
             Vector3 beam = ResolveOpticalDirection(grip, target, cameraForward);
+            bool right = mount == animController.RightHandSocket;
+            float side = right ? -1f : 1f;
             for (int i = 0; i < 3; i++)
             {
-                float side = mount == animController.RightHandSocket ? -1f : 1f;
                 // Cylinder geometry defines forward. Cant the gripping palm inward, keeping the elbow on its own side.
                 Vector3 towardsChest = playerController.transform.right * side;
                 Vector3 axis = beam.normalized;
@@ -570,6 +571,7 @@ namespace TheLastBell.Player
                 // Independent forearm roll. The lateral bias cannot cancel the upright basis.
                 Vector3 vertical = upright.normalized * 0.69f + Vector3.ClampMagnitude(inward, 1f) * 0.78f;
                 facing = Quaternion.LookRotation(beam, vertical) * Quaternion.Inverse(wristToOptics);
+                facing = animController.FitFlashlightWristRoll(right, grip, axis, facing);
                 beam = ResolveOpticalDirection(grip + facing * gripToLens, target, cameraForward);
             }
             at = grip - facing * handToGrip;

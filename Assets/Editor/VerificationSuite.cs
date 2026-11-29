@@ -1381,6 +1381,7 @@ namespace TheLastBell.Editor
             if (socket == null || blocker == null || finale.Awakening == null || finale.DraggingStart == null) return;
             VerifySocketAxis(socket, failures);
             VerifyChapterTwoSecurity(finale, failures);
+            VerifyUndergroundFacility(finale.Awakening.parent, camera, log, failures);
             var lockedDoors = UnityEngine.Object.FindObjectsByType<DoorInteractable>(FindObjectsInactive.Include);
             foreach (string id in new[] { "ClassroomDoor_Stairs_Locked", "ClassroomDoor_Awakening_Locked" })
             {
@@ -1472,13 +1473,15 @@ namespace TheLastBell.Editor
         {
             var room = finale.Awakening.parent;
             var terminal = finale.SecurityTerminal;
-            var door = room.GetComponentInChildren<SecurityAccessDoor>(true);
-            var docks = room.GetComponentsInChildren<FestekSocketInteractable>(true);
+            var door = room.Find("Level_1_Interlocked_Door")?.GetComponent<SecurityAccessDoor>();
+            var docks = new[] { room.Find("Workbench_Feştek_Dock"), room.Find("Level_1_Authorization_Socket") };
+
             if (terminal == null || !terminal.transform.IsChildOf(room) || terminal.IsUsable || door == null ||
-                door.RequiredLevel != 1 || door.IsOpen || door.NarrativeLocked || docks.Length != 2 ||
+                door.RequiredLevel != 1 || door.IsOpen || door.NarrativeLocked || Array.Exists(docks, dock => dock == null) ||
                 room.GetComponentInChildren<FestekItem>(true) != null)
                 failures.Add("The awakening room needs a disconnected terminal, two physical sockets and one separate locked Level 1 door.");
-            foreach (var dock in docks) VerifySocketAxis(dock, failures);
+            foreach (var dock in docks)
+                if (dock != null) VerifySocketAxis(dock.GetComponent<FestekSocketInteractable>(), failures);
 
             if (SecurityAccessDoor.GrantsAccess(0, 1, false) ||
                 !SecurityAccessDoor.GrantsAccess(1, 1, false) ||
@@ -1527,11 +1530,84 @@ namespace TheLastBell.Editor
             }
         }
 
+        private static void VerifyUndergroundFacility(Transform room, Camera camera, StringBuilder log, List<string> failures)
+        {
+            var facility = room.Find("ChapterII_Underground_Facility");
+            var lift = facility != null ? facility.GetComponentInChildren<FacilityLift>(true) : null;
+            var show = facility != null ? facility.GetComponentInChildren<FacilityMascot>(true) : null;
+            var reception = facility != null ? facility.Find("Central_Reception") : null;
+            if (facility == null || lift == null || !lift.IsConfigured || reception == null || show == null || !show.IsConfigured)
+            {
+                failures.Add("Underground facility, physical lift or Generic mascot reference is incomplete.");
+                return;
+            }
+            var doors = reception.GetComponentsInChildren<SecurityAccessDoor>(true);
+            if (doors.Length != 3 || Array.Exists(doors, door => !door.NarrativeLocked || door.IsOpen))
+                failures.Add("One of the three reception portals is missing or not story-locked.");
+            foreach (var dock in facility.GetComponentsInChildren<FestekSocketInteractable>(true))
+            {
+                VerifySocketAxis(dock, failures);
+                if (dock.IsElevatorSocket) failures.Add("A new facility dock uses the old non-removable trap socket.");
+            }
+            var bones = show.GetComponentInChildren<SkinnedMeshRenderer>(true);
+            if (bones == null || bones.sharedMesh == null || bones.sharedMesh.GetIndexCount(0) / 3 > 80000 ||
+                Array.Exists(bones.bones, bone => bone == null))
+                failures.Add("The mascot skin is missing bind references or exceeds the mobile mesh budget.");
+            if (Mathf.Abs(show.SongDuration - 62.64f) > 0.15f || show.Timeline.Length != 16)
+                failures.Add("The production show must use the complete original song and its sixteen cues.");
+            float previous = 0f;
+            foreach (var phrase in show.Timeline)
+            {
+                var cue = phrase.subtitle;
+                if (cue.start < previous || cue.end <= cue.start || cue.end > show.SongDuration)
+                    failures.Add("A mascot phrase lies outside the audio interval or overlaps its neighbour.");
+                previous = cue.end;
+            }
+
+            bool initial = room.gameObject.activeSelf;
+            room.gameObject.SetActive(true);
+            Physics.SyncTransforms();
+            try
+            {
+                for (int distance = 1; distance < 69; distance += 3)
+                {
+                    Vector3 ground = facility.TransformPoint(new Vector3(0, .6f, distance));
+                    if (!Physics.Raycast(ground, Vector3.down, .67f) ||
+                        Physics.CheckSphere(ground + Vector3.up * .35f, .28f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                        failures.Add($"The corridor route loses its floor or clearance near metre {distance}.");
+                }
+                if (camera != null && SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)
+                {
+                    Vector3 oldPosition = camera.transform.position;
+                    Quaternion oldRotation = camera.transform.rotation;
+                    var cabin = facility.Find("Freight_Cabin");
+                    try
+                    {
+                        CaptureFacilityView(camera, facility, new Vector3(0, 1.63f, 1.20f), new Vector3(0,1.40f,32f), "Corridor", log);
+                        CaptureFacilityView(camera, facility, new Vector3(-1.3f, 1.67f, 64f), new Vector3(0,1.9f,69.2f), "Freight_Entrance", log);
+                        CaptureFacilityView(camera, cabin, new Vector3(.25f, 1.57f, -2.21f), new Vector3(-1.45f,1.23f,1.3f), "Freight_Mascot", log);
+                        CaptureFacilityView(camera, reception, new Vector3(-.95f, 1.67f, 2.5f), new Vector3(0,2.12f,13f), "Reception", log);
+                        CaptureFacilityView(camera, reception, new Vector3(1.4f, 1.85f, 8.3f), new Vector3(-.7f,1.10f,11.6f), "Reception_Desk", log);
+                    }
+                    finally { camera.transform.SetPositionAndRotation(oldPosition, oldRotation); }
+                }
+            }
+            finally { room.gameObject.SetActive(initial); }
+            log.AppendLine("  Underground corridor, freight controls, Generic mascot and reception locks checked (EditMode).");
+        }
+
+        private static void CaptureFacilityView(Camera camera, Transform space, Vector3 from, Vector3 at, string name, StringBuilder log)
+        {
+            camera.transform.position = space.TransformPoint(from);
+            camera.transform.LookAt(space.TransformPoint(at));
+            RenderAndSave(camera, 1280, 720, "Logs/Screenshots/Chapter2_" + name + ".png", log);
+        }
+
         private static void VerifyGripMounts(Animator actor, ProtagonistAnimationController animation, List<string> failures)
         {
-            if (!animation.HasGripCalibration)
+            if (!animation.HasGripCalibration || !animation.HasObjectGraspProfiles)
             {
-                failures.Add("The actual Humanoid skin did not supply both wrist and finger bind poses.");
+                failures.Add("Missing anatomical skin calibration or object-specific surface profiles.");
                 return;
             }
 
