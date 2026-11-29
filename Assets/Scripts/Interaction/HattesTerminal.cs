@@ -26,6 +26,12 @@ namespace TheLastBell.Interaction
         private Quaternion restingRotation;
         private Canvas terminalCanvas;
         private SecurityTerminalControls controls;
+        private GraphicRaycaster terminalRaycaster;
+        private Renderer[] sessionRenderers;
+        private bool[] previousRenderFlags;
+        private bool displayConnected;
+        private bool returning;
+        private bool hasFramedCamera;
         private RectTransform panel;
         private RectTransform arena;
         private RectTransform token;
@@ -60,6 +66,8 @@ namespace TheLastBell.Interaction
         private void Start()
         {
             if (!IsUpgrade) SyncSystems();
+            CreateDisplay();
+            RefreshDisplay();
         }
 
         internal void RefreshForDeveloper(bool resetMinigame)
@@ -76,6 +84,7 @@ namespace TheLastBell.Interaction
                 lastObjective = null;
                 SyncSystems();
             }
+            if (panel != null) RefreshDisplay();
         }
 
         private void SyncSystems()
@@ -86,7 +95,7 @@ namespace TheLastBell.Interaction
         }
 
         public string GetInteractionPrompt() => IsUpgrade && !dock.IsConnected ? "Güncelleme bilgisayarını incele" : IsUpgrade ? "Güncelleme bilgisayarını kullan" : "Merkezi kontrolü kullan";
-        public bool CanInteract() => !opening && panel == null && (IsUpgrade || HattesProgress.Has(HattesProgress.Tutorial));
+        public bool CanInteract() => !opening && !returning && controls == null && (IsUpgrade || HattesProgress.Has(HattesProgress.Tutorial));
 
         public void Interact(PlayerInteractor interactor)
         {
@@ -126,6 +135,15 @@ namespace TheLastBell.Interaction
             var cam = Camera.main;
             restingPosition = cam.transform.position;
             restingRotation = cam.transform.rotation;
+            hasFramedCamera = true;
+            // The true first-person body can intersect the close-up camera pose.
+            sessionRenderers = player.GetComponentsInChildren<Renderer>(true);
+            previousRenderFlags = new bool[sessionRenderers.Length];
+            for (int i = 0; i < sessionRenderers.Length; i++)
+            {
+                previousRenderFlags[i] = sessionRenderers[i].forceRenderingOff;
+                sessionRenderers[i].forceRenderingOff = true;
+            }
             Vector3 preferred = screen.position - screen.forward * .86f + Vector3.up * .06f;
             Vector3 framedPosition = restingPosition + Vector3.ClampMagnitude(preferred - restingPosition, .27f);
             Vector3 excursion = framedPosition - restingPosition;
@@ -141,13 +159,23 @@ namespace TheLastBell.Interaction
                 yield return null;
             }
             cameraOwner.SetFinaleEyePose(framedPosition, framed);
+            if (panel == null) CreateDisplay();
+            terminalCanvas.worldCamera = cam;
+            terminalRaycaster.enabled = true;
+            controls = SecurityTerminalControls.Create(Navigate, Confirm, Close);
+            RefreshDisplay();
+            opening = false;
+        }
+
+        private void CreateDisplay()
+        {
             panel = Rect(screen, new(.5f,.5f), new(.5f,.5f), "HATTES_Display");
             panel.sizeDelta = new Vector2(960,600);
             panel.localScale = Vector3.one * .000608f;
             terminalCanvas = panel.gameObject.AddComponent<Canvas>();
             terminalCanvas.renderMode = RenderMode.WorldSpace;
-            terminalCanvas.worldCamera = cam;
-            panel.gameObject.AddComponent<GraphicRaycaster>();
+            terminalRaycaster = panel.gameObject.AddComponent<GraphicRaycaster>();
+            terminalRaycaster.enabled = false;
             var background = panel.gameObject.AddComponent<Image>();
             background.color = new Color(.025f,.069f,.055f,1f);
             for (int i=1;i<28;i++)
@@ -161,15 +189,26 @@ namespace TheLastBell.Interaction
             // World-space monitor uses its own fixed aspect ratio.
             headline = Label(safe, IsUpgrade ? "TEKNİK BAKIM / FEŞTEK" : "HARPUT YERALTI TESİSİ\nMERKEZİ KONTROL SİSTEMİ",
                 new(.07f,.79f), new(.93f,.97f), 34);
-            controls = SecurityTerminalControls.Create(Navigate, Confirm, Close);
             status = Label(safe, "", new(.09f,.035f), new(.91f,.16f), 20);
             arena = Rect(safe, new(.11f,.18f), new(.89f,.74f), "İşlem alanı");
+        }
+
+        private void RefreshDisplay()
+        {
+            displayConnected = !IsUpgrade || dock.IsConnected;
+            if (!displayConnected)
+            {
+                ClearArena();
+                status.text = "SİNYAL YOK";
+                return;
+            }
             ShowAction();
         }
 
         private void ShowAction()
         {
             ClearArena();
+            status.color = Color.white;
             if (!IsUpgrade && HattesProgress.Has(HattesProgress.Started))
             {
                 status.text = "SİSTEM BAŞLATILDI\nİDARECİ KAPISI AKTİF EDİLDİ";
@@ -182,6 +221,7 @@ namespace TheLastBell.Interaction
             }
             if (!IsUpgrade && startup >= 0f) { CreateProgressBar(); return; }
             if (IsUpgrade && rounds != null) { ShowGame(); return; }
+            status.text = "Yön tuşlarıyla seç  /  BAS ile onayla";
             Button(arena, IsUpgrade ? "FEŞTEK GÜNCELLEMESİ" : "SİSTEMİ BAŞLAT",
                 new(.24f,.38f), new(.76f,.63f), BeginAction);
         }
@@ -189,7 +229,9 @@ namespace TheLastBell.Interaction
         private void Navigate(int direction)
         {
             if (panel == null || rounds == null || rounds.Complete || token == null) return;
-            rounds.Move(Mathf.Clamp01(rounds.Horizontal + direction * .25f));
+            if (feedback > 0f) return;
+            int lane = Mathf.Clamp(FestekUpgradeRound.Zone(rounds.Horizontal) + direction, 0, 3);
+            rounds.Move(LaneCenter(lane));
         }
 
         private void Confirm()
@@ -239,13 +281,34 @@ namespace TheLastBell.Interaction
             touch.gameObject.AddComponent<Image>().color = new Color(.1f,.22f,.25f,.22f);
             // Keep the actual drag surface transparent so labels and the Feştek are unobscured.
             touch.SetAsFirstSibling();
-            touch.gameObject.AddComponent<HattesDragField>().Move = rounds.Move;
+            touch.gameObject.AddComponent<HattesDragField>().Move = x =>
+            {
+                if (controls != null && feedback <= 0f) rounds.Move(LaneCenter(FestekUpgradeRound.Zone(Mathf.Clamp01(x))));
+            };
             token = Rect(arena, new(.5f,.76f), new(.5f,.76f), "Feştek");
-            token.sizeDelta = new Vector2(48f,64f);
+            token.sizeDelta = new Vector2(120f,88f);
+            token.pivot = new Vector2(.5f,.5f);
+            token.anchoredPosition = Vector2.zero;
             var glyph = token.gameObject.AddComponent<RawImage>();
             glyph.texture = icon;
             glyph.raycastTarget = false;
+            if (icon != null && icon.height > 0)
+            {
+                float ratio = (float)icon.width / icon.height;
+                token.sizeDelta = new Vector2(Mathf.Min(120f, 88f * ratio), Mathf.Min(88f, 120f / ratio));
+            }
+            PositionToken();
             status.text = $"GÜNCELLEME: {rounds.Successes}/10";
+        }
+
+        private static float LaneCenter(int lane) => (Mathf.Clamp(lane, 0, 3) + .5f) * .25f;
+
+        private void PositionToken()
+        {
+            if (token == null || rounds == null) return;
+            float y = Mathf.Lerp(.78f, .08f, Mathf.Clamp01(rounds.Age / rounds.Duration));
+            token.anchorMin = token.anchorMax = new Vector2(LaneCenter(FestekUpgradeRound.Zone(rounds.Horizontal)), y);
+            token.anchoredPosition = Vector2.zero;
         }
 
         private void ShowWarning()
@@ -264,9 +327,15 @@ namespace TheLastBell.Interaction
                 var actor = FindAnyObjectByType<FirstPersonController>();
                 if (actor != null) player = actor.transform;
             }
-            if (panel == null) { UpdateObjective(); return; }
+            if (panel == null) return;
+            if (IsUpgrade && displayConnected != dock.IsConnected)
+            {
+                if (controls != null) Close();
+                RefreshDisplay();
+            }
+            if (controls == null) UpdateObjective();
             if (Time.timeScale <= 0f) return;
-            if (Input.GetKeyDown(KeyCode.Escape)) { Close(); return; }
+            if (controls != null && (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Backspace))) { Close(); return; }
             if (!IsUpgrade && startup >= 0f && !HattesProgress.Has(HattesProgress.Started))
             {
                 float previous = startup;
@@ -285,7 +354,7 @@ namespace TheLastBell.Interaction
                     ShowAction();
                 }
             }
-            if (!IsUpgrade || rounds == null || rounds.Complete || token == null) return;
+            if (controls == null || !IsUpgrade || rounds == null || rounds.Complete || token == null) return;
             if (!dock.IsConnected) { Close(); return; }
             if (feedback > 0f)
             {
@@ -294,8 +363,6 @@ namespace TheLastBell.Interaction
                 rounds.Next();
                 status.color = Color.white;
             }
-            float age = rounds.Age;
-            float duration = rounds.Duration;
             target.text = "HEDEF: " + Colors[rounds.Target] + "  /  Feştek’i yana sürükle.";
             int zone = FestekUpgradeRound.Zone(rounds.Horizontal);
             if (zone != litZone)
@@ -306,8 +373,7 @@ namespace TheLastBell.Interaction
             }
             target.color = Paint[rounds.Target];
             var result = rounds.Tick(Time.deltaTime, false);
-            float vertical = Mathf.Lerp(.78f, .12f, Mathf.Clamp01(age / duration));
-            token.anchorMin = token.anchorMax = new Vector2(Mathf.Clamp(rounds.Horizontal, .035f, .965f), vertical);
+            PositionToken();
             if (result == FestekUpgradeRound.Outcome.Running)
             {
                 status.text = $"GÜNCELLEME: {rounds.Successes}/10";
@@ -349,19 +415,57 @@ namespace TheLastBell.Interaction
 
         private void Close()
         {
-            if (panel != null) { panel.gameObject.SetActive(false); Destroy(panel.gameObject); }
-            panel = null; token = null; progressBar = null;
+            if (returning) return;
+            if (terminalRaycaster != null) terminalRaycaster.enabled = false;
+            if (controls != null) { controls.gameObject.SetActive(false); Destroy(controls.gameObject); }
+            controls = null;
             opening = false;
+            if (hasFramedCamera && cameraOwner != null && Camera.main != null && isActiveAndEnabled)
+            {
+                returning = true;
+                StartCoroutine(ReturnCamera());
+            }
+            else ReleaseSession();
+        }
+
+        private IEnumerator ReturnCamera()
+        {
+            var cam = Camera.main;
+            Vector3 start = cam.transform.position;
+            Quaternion rotation = cam.transform.rotation;
+            for (float t = 0f; t < .46f; t += Time.unscaledDeltaTime)
+            {
+                float blend = Mathf.SmoothStep(0f, 1f, t / .46f);
+                cameraOwner.SetFinaleEyePose(Vector3.Lerp(start, restingPosition, blend),
+                    Quaternion.Slerp(rotation, restingRotation, blend));
+                yield return null;
+            }
+            ReleaseSession();
+        }
+
+        private void ReleaseSession()
+        {
             cameraOwner?.ClearFinaleEyePose();
             cameraOwner = null;
             focus?.End();
             focus = null;
-            terminalCanvas = null;
-            if (controls != null) { controls.gameObject.SetActive(false); Destroy(controls.gameObject); }
-            controls = null;
+            if (sessionRenderers != null)
+                for (int i = 0; i < sessionRenderers.Length; i++)
+                    if (sessionRenderers[i] != null) sessionRenderers[i].forceRenderingOff = previousRenderFlags[i];
+            sessionRenderers = null;
+            previousRenderFlags = null;
+            hasFramedCamera = false;
+            opening = returning = false;
         }
 
-        private void OnDisable() { StopAllCoroutines(); Close(); }
+        private void OnDisable()
+        {
+            StopAllCoroutines();
+            if (terminalRaycaster != null) terminalRaycaster.enabled = false;
+            if (controls != null) { controls.gameObject.SetActive(false); Destroy(controls.gameObject); }
+            controls = null;
+            ReleaseSession();
+        }
 
         private void ClearArena()
         {

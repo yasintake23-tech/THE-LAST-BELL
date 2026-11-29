@@ -45,7 +45,7 @@ namespace TheLastBell.Editor
             operation.SetActive(false);
             var computer = MakeHattesTerminal(desk,new Vector3(-.46f,1.12f,-.72f),null,objective, FindDeep(desk, "Reception_Offline_Monitor"));
             computer.ConfigureSystems(operation,door,authorization.gameObject,portal);
-            FacilitySign(desk,new Vector3(-.46f,1.49f,-.837f),0,"MERKEZİ KONTROL SİSTEMİ",.025f,dark);
+            FacilitySign(desk,new Vector3(-.46f,.82f,-.956f),0,"MERKEZİ KONTROL SİSTEMİ",.025f,dark);
 
             BuildDetail("Administration_Passage_Slab",portal,new Vector3(0,-.13f,12.075f),new Vector3(4.81f,.26f,23.90f),mats["FloorTiles"],true);
             BuildDetail("Administration_Ceiling",portal,new Vector3(0,3.82f,11.99f),new Vector3(4.87f,.22f,24.05f),concrete,true);
@@ -253,7 +253,7 @@ namespace TheLastBell.Editor
             var target=CreateGroup("Keyboard_Physical_Contact",station).transform;
             target.SetLocalPositionAndRotation(new Vector3(.01f,.073f,-.065f),Quaternion.Euler(-28,180,0));
             var stand=CreateGroup("Computer_Safe_Stand",station).transform;
-            stand.localPosition=new Vector3(.14f,-at.y+.006f,-.83f);
+            stand.localPosition=new Vector3(.14f,-at.y+.006f,dock == null ? -1.02f : -.83f);
             var glass=CreateGroup("Monitor_Camera_Target",station).transform;
             glass.position = housing.TransformPoint(new Vector3(0,.402f,.225f));
             glass.rotation = housing.rotation * Quaternion.Euler(0,180,0);
