@@ -262,7 +262,7 @@ namespace TheLastBell.Editor
             AddLocalizedCreak(hall, new Vector3(12.82f, 3.08f, 21.4f));
             var reverb = CreateGroup("Reception_Reverb", hall).AddComponent<AudioReverbZone>();
             reverb.transform.localPosition = new Vector3(0, 2f, 13f);
-            reverb.reverbPreset = AudioReverbPreset.StoneRoom;
+            reverb.reverbPreset = AudioReverbPreset.Stoneroom;
             reverb.minDistance = 7f;
             reverb.maxDistance = 15f;
             AddFacilityAmbience(hall, new Vector3(6.18f, 4.6f, 19f), "Amb_Interior_RoomTone", .14f, 22f);
