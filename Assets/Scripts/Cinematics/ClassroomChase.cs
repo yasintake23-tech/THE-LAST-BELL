@@ -223,8 +223,8 @@ namespace TheLastBell.Cinematics
             }
             if (robot.gameObject.activeSelf)
                 robot.Pose(robotPosition, robotHeading, travelTime, 0, .86f,
-                    bracing && Planar(jamb.position - robotPosition).sqrMagnitude < .86f * .86f ? jamb.position : null,
-                    routeIndex <= 2 && routeIndex >= 1);
+                    jamb: bracing && Planar(jamb.position - robotPosition).sqrMagnitude < .86f * .86f ? jamb.position : null,
+                    narrow: routeIndex <= 2 && routeIndex >= 1);
         }
 
         private Vector3 SweepCabinet(Vector3 step)
