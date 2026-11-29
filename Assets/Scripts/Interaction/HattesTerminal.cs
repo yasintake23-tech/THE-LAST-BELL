@@ -20,7 +20,11 @@ namespace TheLastBell.Interaction
         [SerializeField] private SecurityAccessDoor administration;
         [SerializeField] private Transform administrationRoute;
         private bool IsUpgrade => dock != null;
-        private PhysicalContact contact;
+        private InteractionFocus focus;
+        private CameraModeController cameraOwner;
+        private Vector3 restingPosition;
+        private Quaternion restingRotation;
+        private Canvas terminalCanvas;
         private RectTransform panel;
         private RectTransform arena;
         private RectTransform token;
@@ -92,8 +96,9 @@ namespace TheLastBell.Interaction
                 return;
             }
             player = interactor.transform;
-            contact = PhysicalContact.TryBegin(interactor.gameObject, reach, this, allowOccupiedHand: false);
-            if (contact == null)
+            if (!interactor.TryGetComponent(out cameraOwner)) return;
+            focus = InteractionFocus.Begin(interactor.gameObject, screen, this, reserveHeading: true);
+            if (focus == null)
             {
                 interactor.ShowStatusMessage("Bilgisayar şu anda kullanılamıyor.");
                 return;
@@ -104,20 +109,48 @@ namespace TheLastBell.Interaction
 
         private IEnumerator Open()
         {
-            while (!contact.Ready && !contact.Failed)
+            var approach = new InteractionApproach(player.gameObject, reach, screen, focus);
+            while (!approach.Arrived && !approach.Blocked)
             {
-                contact.Step(Time.deltaTime);
+                approach.Step(Time.deltaTime);
                 yield return null;
             }
-            if (!contact.Ready) { Close(); yield break; }
-            contact.End(screen);
-            var hud = GameObject.Find("Gameplay_HUD_Canvas");
-            if (hud == null) { Close(); yield break; }
-            panel = Rect(hud.transform, Vector2.zero, Vector2.one, "HATTES_Overlay");
+            if (!approach.Arrived || !focus.IsOwnedBy(this) || Camera.main == null || (IsUpgrade && !dock.IsConnected))
+            {
+                player.GetComponent<PlayerInteractor>()?.ShowStatusMessage(PhysicalContact.ObstructionMessage);
+                Close(); yield break;
+            }
+            focus.AlignOnce(screen.position);
+            for (float t = 0f; focus.HeadingError > 7f && t < 1.4f; t += Time.deltaTime) yield return null;
+            var cam = Camera.main;
+            restingPosition = cam.transform.position;
+            restingRotation = cam.transform.rotation;
+            Vector3 preferred = screen.position - screen.forward * .86f + Vector3.up * .06f;
+            Vector3 framedPosition = restingPosition + Vector3.ClampMagnitude(preferred - restingPosition, .27f);
+            Vector3 excursion = framedPosition - restingPosition;
+            if (excursion.sqrMagnitude > .0001f && Physics.SphereCast(restingPosition, .035f,
+                excursion.normalized, out var hit, excursion.magnitude, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) &&
+                !hit.transform.IsChildOf(player))
+                framedPosition = restingPosition + excursion.normalized * Mathf.Max(0f, hit.distance - .05f);
+            Quaternion framed = Quaternion.LookRotation(screen.position - framedPosition, Vector3.up);
+            for (float t = 0f; t < .57f; t += Time.unscaledDeltaTime)
+            {
+                float blend = Mathf.SmoothStep(0f, 1f, t / .57f);
+                cameraOwner.SetFinaleEyePose(Vector3.Lerp(restingPosition, framedPosition, blend), Quaternion.Slerp(restingRotation, framed, blend));
+                yield return null;
+            }
+            cameraOwner.SetFinaleEyePose(framedPosition, framed);
+            panel = Rect(screen, new(.5f,.5f), new(.5f,.5f), "HATTES_Display");
+            panel.sizeDelta = new Vector2(960,600);
+            panel.localScale = Vector3.one * .0008f;
+            terminalCanvas = panel.gameObject.AddComponent<Canvas>();
+            terminalCanvas.renderMode = RenderMode.WorldSpace;
+            terminalCanvas.worldCamera = cam;
+            panel.gameObject.AddComponent<GraphicRaycaster>();
             var background = panel.gameObject.AddComponent<Image>();
             background.color = new Color(.025f, .043f, .051f, .985f);
             RectTransform safe = Rect(panel, Vector2.zero, Vector2.one, "Güvenli alan");
-            safe.gameObject.AddComponent<SafeAreaFitter>();
+            // World-space monitor uses its own fixed aspect ratio.
             headline = Label(safe, IsUpgrade ? "TEKNİK BAKIM / FEŞTEK" : "HARPUT YERALTI TESİSİ\nMERKEZİ KONTROL SİSTEMİ",
                 new(.07f,.79f), new(.78f,.97f), 27);
             Button(safe, "ÇIKIŞ", new(.79f,.84f), new(.96f,.94f), Close);
@@ -299,8 +332,11 @@ namespace TheLastBell.Interaction
             if (panel != null) { panel.gameObject.SetActive(false); Destroy(panel.gameObject); }
             panel = null; token = null; progressBar = null;
             opening = false;
-            contact?.End();
-            contact = null;
+            cameraOwner?.ClearFinaleEyePose();
+            cameraOwner = null;
+            focus?.End();
+            focus = null;
+            terminalCanvas = null;
         }
 
         private void OnDisable() { StopAllCoroutines(); Close(); }

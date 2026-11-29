@@ -253,14 +253,15 @@ namespace TheLastBell.Editor
             var target=CreateGroup("Keyboard_Physical_Contact",station).transform;
             target.SetLocalPositionAndRotation(new Vector3(.01f,.073f,-.065f),Quaternion.Euler(-28,180,0));
             var stand=CreateGroup("Computer_Safe_Stand",station).transform;
-            stand.localPosition=new Vector3(.14f,-at.y+.006f,-.50f);
+            stand.localPosition=new Vector3(.14f,-at.y+.006f,-.83f);
             var glass=CreateGroup("Monitor_Camera_Target",station).transform;
             glass.localPosition=new Vector3(0,.37f,-.13f);
+            glass.localRotation=Quaternion.Euler(0,0,0);
             var hit=station.gameObject.AddComponent<BoxCollider>();
             hit.center=new Vector3(0,.24f,-.12f); hit.size=new Vector3(.56f,.45f,.24f); hit.isTrigger=true;
             var reach=station.gameObject.AddComponent<InteractionTarget>();
-            reach.Configure(target,PreferredInteractionHand.Right,"",.86f,.56f,1f);
-            reach.ConfigurePhysicalContact(2f,.51f,HandGripProfile.Button);
+            reach.Configure(glass,PreferredInteractionHand.Either,"",1f,0f,1f);
+            reach.ConfigurePhysicalContact(2.15f,.83f,HandGripProfile.Device);
             reach.ConfigureApproach(stand,null);
             reach.ConfigureContactHousing(housing);
             var speaker=CreateAudioEmitter(station,"Terminal_Relay",new Vector3(0,.22f,.08f),1,6,"Interactions");

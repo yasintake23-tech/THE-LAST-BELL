@@ -165,8 +165,8 @@ namespace TheLastBell.Player
                 {
                     float t = Time.time;
                     mainCamera.transform.position += freightVibration *
-                        (Vector3.up * (Mathf.Sin(t * 39f) * .003f + Mathf.Sin(t * 26f) * .0015f) +
-                        mainCamera.transform.right * (Mathf.Sin(t * 31f) * .0015f));
+                        (Vector3.up * (Mathf.Sin(t * 39f) * .007f + Mathf.Sin(t * 26f) * .0035f) +
+                        mainCamera.transform.right * (Mathf.Sin(t * 31f) * .0035f));
                 }
                 proceduralController?.FrameEquippedFlashlight(mainCamera);
             }

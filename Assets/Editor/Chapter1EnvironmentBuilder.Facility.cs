@@ -131,8 +131,11 @@ namespace TheLastBell.Editor
             AddProp(cabin, "metal_tool_chest", new Vector3(-2.93f, 0, -1.76f), 85f, 1.03f, true);
             MountWallProp(cabin, "korean_fire_extinguisher_01", new Vector3(3.28f, .58f, 1.57f), -90f, .55f, 3.45f, steel);
             FacilitySign(cabin, new Vector3(3.416f, 1.90f, -1.48f), 90f, "YARDIMCI BESLEME", .055f, edge);
-            var buttonMount = CreateGroup("Freight_Start_Panel", cabin).transform;
-            buttonMount.localPosition = new Vector3(2.30f, 1.23f, 2.72f);
+            var show = BuildFacilityMascot(cabin, voices);
+            var box = show.GetComponent<BoxCollider>();
+            var buttonMount = CreateGroup("Freight_Start_Panel", show.transform).transform;
+            buttonMount.localPosition = box.center + new Vector3(.34f, box.size.y * .5f + .065f, box.size.z * .30f);
+            buttonMount.localRotation = Quaternion.Euler(90,0,0);
             BuildDetail("Cast_Start_Plate", buttonMount, Vector3.zero, new Vector3(.27f, .34f, .12f), steel);
             var cap = Pipe(buttonMount, "Red_Start_Cap", new Vector3(0, 0, -.12f), new Vector3(0, 0, -.054f), .072f, red);
             var point = CreateGroup("Button_Grip_Contact", cap.transform).transform;
@@ -143,11 +146,10 @@ namespace TheLastBell.Editor
             reach.ConfigurePhysicalContact(2.15f, .45f, HandGripProfile.Button);
             var prompt = buttonMount.gameObject.AddComponent<BoxCollider>();
             prompt.size = new Vector3(.37f, .42f, .29f); prompt.isTrigger = true;
-            FacilitySign(cabin, new Vector3(2.30f, 1.54f, 2.646f), 0, "HAREKET", .059f, edge);
+            FacilitySign(show.transform, box.center + new Vector3(.34f, box.size.y * .5f - .12f, box.size.z * .5f + .012f), 180, "HAREKET", .045f, edge);
             var amberA = CreateFinaleLight(cabin, "Cabin_Emergency_A", new Vector3(2.9f, 2.99f, -2.20f), new Color(.93f, .49f, .19f), .36f, 4.5f);
             var amberB = CreateFinaleLight(cabin, "Cabin_Emergency_B", new Vector3(-2.9f, 2.99f, 2.20f), new Color(.93f, .49f, .19f), .34f, 4.5f);
             var motor = CreateAudioEmitter(cabin, "Freight_Shaft_Motor", new Vector3(0, 3.35f, .85f), 1.8f, 13f, "Environment");
-            var show = BuildFacilityMascot(cabin, voices);
             CreateFinaleLight(cabin, "Tifas_Warm_Key", new Vector3(-1.31f, 2.85f, -1.24f),
                 new Color(1f, .87f, .68f), .78f, 4.5f);
             CreateFinaleLight(cabin, "Tifas_Neutral_Fill", new Vector3(1.61f, 2.48f, .12f),
@@ -585,14 +587,14 @@ namespace TheLastBell.Editor
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(MascotAssets + "Tifas_Mascot.fbx");
             if (prefab == null) throw new InvalidOperationException("The user-supplied mascot production FBX is missing.");
             Transform baseStand = CreateGroup("Tifas_Service_Stage", cabin).transform;
-            baseStand.localPosition = new Vector3(-.78f, 0, .66f);
+            baseStand.localPosition = new Vector3(0f, 0, .66f);
             baseStand.localRotation = Quaternion.Euler(0, 180, 0);
             var model = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
             model.transform.SetParent(baseStand, false);
             var render = model.GetComponentInChildren<SkinnedMeshRenderer>();
             if (render == null) throw new InvalidOperationException("Tıfas has no production skin.");
             var bounds = render.bounds;
-            float scale = 2.65f / Mathf.Max(bounds.size.y, .001f);
+            float scale = 2.95f / Mathf.Max(bounds.size.y, .001f);
             model.transform.localScale *= scale;
             baseStand.position += Vector3.up * (cabin.position.y - render.bounds.min.y);
             var material = CreateCustomPbrMat("Mascot_Original_Casing", MascotAssets + "Mascot_Albedo.png", MascotAssets + "Mascot_MetallicSmoothness.png", null, Color.white, .29f);
@@ -602,8 +604,8 @@ namespace TheLastBell.Editor
             render.sharedMaterial = material;
             render.quality = SkinQuality.Bone4;
             var collider = baseStand.gameObject.AddComponent<BoxCollider>();
-            collider.size = new Vector3(1.06f, .80f, .79f);
-            collider.center = baseStand.InverseTransformPoint(cabin.TransformPoint(new Vector3(-.78f, .40f, .66f)));
+            collider.size = new Vector3(1.18f, .89f, .88f);
+            collider.center = baseStand.InverseTransformPoint(cabin.TransformPoint(new Vector3(0f, .445f, .66f)));
             var speaker = CreateAudioEmitter(baseStand, "Tifas_Internal_Driver", collider.center + Vector3.up * .63f, 2.25f, 11.8f, "Dialogue");
             speaker.clip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Chapter2/Rabbit_Welcome.mp3");
             if (speaker.clip == null) throw new InvalidOperationException("The original welcome song is missing.");
