@@ -55,6 +55,7 @@ namespace TheLastBell.Editor
                 VerifyChapter1ProductionAndPuzzleArc(sb, failures);
                 VerifyContactObstruction(sb, failures);
                 VerifyDeveloperConfiguration(sb, failures);
+                VerifyAtmosphereDressing(sb, failures);
             }
             catch (Exception ex)
             {
@@ -1837,10 +1838,10 @@ namespace TheLastBell.Editor
                 failures.Add("The classroom locker release needs a settled player, a wait, and a blocked-path fallback.");
 
             if (ClassroomChase.HatchAngle(0f) != 0f ||
-                ClassroomChase.HatchAngle(ClassroomChase.VentDropStart) < 100f ||
-                ClassroomChase.HatchClearTime >= ClassroomChase.VentDropStart ||
-                ClassroomChase.VentDropStart >= ClassroomChase.VentLandingTime)
-                failures.Add("The side-hinged vent must park clear before Tıfas begins falling.");
+                ClassroomChase.HatchAngle(ClassroomChase.VentDropStart) < 60f ||
+                ClassroomChase.VentDropStart >= ClassroomChase.HatchClearTime ||
+                ClassroomChase.HatchClearTime >= ClassroomChase.VentLandingTime)
+                failures.Add("The side-hinged vent must open and release Tıfas in one movement.");
             int lockers = wing.GetComponentsInChildren<Transform>(true)
                 .Count(node => node.name == "Classroom_Student_Locker" || node.name == "Classroom_Hiding_Locker");
             if (lockers != 26) failures.Add("Expected exactly 26 student lockers.");
@@ -1878,6 +1879,32 @@ namespace TheLastBell.Editor
             if (latches.Length != 12 || latches.Any(latch => latch.transform.parent?.name != "Captive_Cabinet_Hinge" ||
                     !latch.Socket.InsertionAnchor.IsChildOf(latch.transform)))
                 failures.Add("A HATTES socket/seat does not follow its twelve physical cabinet leaves.");
+        }
+
+        private static void VerifyAtmosphereDressing(StringBuilder log, List<string> failures)
+        {
+            var marks = UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Include)
+                .Where(node => node.name.StartsWith("Dressing_", StringComparison.Ordinal)).ToArray();
+            int types = marks.Select(node => node.name).Distinct().Count();
+            if (marks.Length < 345 || types < 19)
+                failures.Add($"Expected 345 atmosphere dressing placements and 19 asset types, got {marks.Length}/{types}.");
+            foreach (var node in marks)
+            {
+                var renderers = node.GetComponentsInChildren<MeshRenderer>(true);
+                if (renderers.Length == 0 || renderers.Any(renderer =>
+                    renderer.sharedMaterials.Any(material => material == null || material.mainTexture == null)))
+                    failures.Add($"Atmosphere prop has no textured model: {node.name}.");
+            }
+            foreach (string name in new[] { "Elevator_Cab_Threshold", "Freight_Cabin", "Chapter2_Dragging_Corridor" })
+            {
+                var enclosure = UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Include).FirstOrDefault(node => node.name == name);
+                int count = enclosure != null ? enclosure.GetComponentsInChildren<Transform>(true)
+                    .Count(node => node.name.StartsWith("Dressing_", StringComparison.Ordinal)) : 0;
+                if (count < 10) failures.Add($"Expected ten grounded or mounted props in {name}, found {count}.");
+            }
+            if (UnityEngine.Object.FindAnyObjectByType<RoomAtmosphere>(FindObjectsInactive.Include) == null)
+                failures.Add("Missing camera fog volumes.");
+            log.AppendLine($"  Atmosphere dressing: {marks.Length} instances, {types} distinct models.");
         }
 
         private static void VerifyDeveloperConfiguration(StringBuilder log, List<string> failures)

@@ -123,6 +123,7 @@ namespace TheLastBell.Editor
             var reach = report.gameObject.AddComponent<InteractionTarget>();
             reach.Configure(tip, PreferredInteractionHand.Left, "", .86f, .65f, 1f);
             reach.ConfigurePhysicalContact(1.75f, .50f, HandGripProfile.Paper);
+            reach.ConfigureHandTiming(.61f, .14f, .81f, .75f);
             reach.ConfigureApproach(stand, null);
             var rustle = CreateAudioEmitter(desk, "Rapor_Hışırtı", report.localPosition, .4f, 3f, "Interactions");
             rustle.clip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Chapter2/Reception_Paper.wav");

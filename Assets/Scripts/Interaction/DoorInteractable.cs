@@ -152,6 +152,9 @@ namespace TheLastBell.Interaction
             interactionTarget.Configure(handle, PreferredInteractionHand.Left, "DoorOpen", 2.0f, 0.38f, 0.65f);
             var grip = classroomDoor ? HandGripProfile.DoorLever : HandGripProfile.Handle;
             interactionTarget.ConfigurePhysicalContact(2.38f, 0.44f, grip);
+            if (schoolEntrance) interactionTarget.ConfigureHandTiming(.68f, .07f, .77f, .71f);
+            else if (classroomDoor) interactionTarget.ConfigureHandTiming(.52f, .10f, .72f, .62f);
+            else interactionTarget.ConfigureHandTiming(.60f, .12f, .77f, .71f);
         }
 
         public string GetInteractionPrompt()

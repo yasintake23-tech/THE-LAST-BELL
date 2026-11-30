@@ -48,6 +48,7 @@ namespace TheLastBell.Editor
             computer.SetFollowingRoute(route);
             FacilitySign(desk,new Vector3(-.46f,.82f,-.956f),0,"MERKEZİ KONTROL SİSTEMİ",.025f,dark);
 
+            DressWalkway(portal, 2.26f, 2.05f, 4.30f);
             BuildDetail("Administration_Passage_Slab",portal,new Vector3(0,-.13f,12.075f),new Vector3(4.81f,.26f,23.90f),mats["FloorTiles"],true);
             BuildDetail("Administration_Ceiling",portal,new Vector3(0,3.82f,11.99f),new Vector3(4.87f,.22f,24.05f),concrete,true);
             for (int side = -1; side <= 1; side += 2)
@@ -114,6 +115,7 @@ namespace TheLastBell.Editor
         {
             var hall = CreateGroup("ChapterII_Conference_Hall",portal).transform;
             hall.localPosition = Vector3.forward * 24f;
+            DressConferenceAtmosphere(hall);
             var rear = CreateGroup("Conference_Entry_Boundary",hall).transform;
             PassageDoor(rear,28,8.1f,mats,"KONFERANS SALONU");
             Material shell=mats["Concrete"], dark=mats["PanelDark"], steel=mats["PanelSteel"];
@@ -255,6 +257,7 @@ namespace TheLastBell.Editor
             // Glass position is calibrated from the same FBX as the original security terminal.
             FacilitySign(room,new Vector3(0,2.14f,7.67f),0,"FEŞTEK GÜNCELLEMESİ",.082f,dark);
             DressWorkshopV121(room, top, front, mats);
+            DressOfficeWorkshopAtmosphere(room, top);
             return terminal;
         }
 

@@ -15,9 +15,9 @@ namespace TheLastBell.Editor
         private const float ClassroomBay = 7.40f;
         private const float ClassroomHallLength = 54.10f;
         private const int AmbushBay = 5;
-        private const float HatchHalfWidth = 1.43f;
+        private const float HatchHalfWidth = 1.66f;
         private const float HatchCentreZ = 4.30f;
-        private const float HatchHalfLength = 1.96f;
+        private const float HatchHalfLength = 2.13f;
 
         private static (Transform entry, Transform hinge, AudioSource audio) BuildMaintenanceRoom(Transform administration,
             Dictionary<string, Material> mats, Material tube, ClassroomRoute route)
@@ -65,9 +65,10 @@ namespace TheLastBell.Editor
             }
             AddPractical(room,new Vector3(-.95f,3.61f,3.0f),tube,dark,true);
             AddPractical(room,new Vector3(1.12f,3.61f,6.1f),tube,dark,true);
+            DressArchiveAtmosphere(room);
             FacilitySign(room,new Vector3(0,2.55f,-.133f),0,"HATTES / BAKIM",.056f,dark);
             var audio = CreateAudioEmitter(room,"Maintenance_Door_Track",new Vector3(0,1.15f,0),.83f,10f,"Interactions");
-            audio.clip = FinaleAudio("SFX_Door_HeavyHingeOpen");
+            audio.clip = AtmosphereAudio("Facility_Metal_Access.wav") ?? FinaleAudio("SFX_Door_HeavyHingeOpen");
             return (MakeMarker(room,"Maintenance_Reveal_Focus",new Vector3(0,1.28f,0)), door, audio);
         }
 
@@ -148,6 +149,7 @@ namespace TheLastBell.Editor
             var stand = MakeMarker(desk,"Electric_Reader_Stand",new Vector3(.70f,.006f,-1.44f));
             var hit = reader.gameObject.AddComponent<BoxCollider>();
             hit.center=new Vector3(0,.14f,-.095f); hit.size=new Vector3(.34f,.33f,.29f); hit.isTrigger=true;
+            target.ConfigureHandTiming(.64f, .11f, .77f, .72f);
             reader.gameObject.AddComponent<ClassroomRoutePickup>().Configure(route,SetRouteContact(reader,hand,stand),
                 ClassroomRoutePickup.ItemKind.Reader,null,mouth);
             return reader;
@@ -160,6 +162,8 @@ namespace TheLastBell.Editor
             target.ConfigurePhysicalContact(1.85f,.56f,flashlight ? HandGripProfile.Flashlight : HandGripProfile.Card);
             target.ConfigureApproach(stand,null,posture: RequiredInteractionPosture.Standing);
             target.ConfigureGuidedTouch(0f);
+            if (flashlight) target.ConfigureHandTiming(.65f, .13f, .72f, .73f);
+            else target.ConfigureHandTiming(.59f, .08f, .73f, .68f);
             return target;
         }
 
@@ -216,6 +220,7 @@ namespace TheLastBell.Editor
             var hiding = StudentLocker(vestibule,mats,-1,35.76f,true);
             foreach (var spot in new (int side,float z)[]{(1,8.2f),(-1,17.7f),(1,22.65f),(-1,24.18f),(1,37.08f),(-1,45.40f),(-1,48.85f)})
                 StudentLocker(vestibule,mats,spot.side,spot.z);
+            DressWalkway(vestibule, 2.50f, 2.80f, 10.35f);
             var chase = BuildClassroomChase(vestibule,ambush,ambushDoor,hiding,mats,lit,objective);
             sector.gameObject.SetActive(false);
             return (entrance,lamp,chase,sector.gameObject);
@@ -227,7 +232,9 @@ namespace TheLastBell.Editor
             Material shell=mats["Plaster"], wall=mats["Concrete"], dark=mats["PanelDark"];
             var door = CreateClassroomDoor($"Derslik{number:00}",0,0,mats["PaintedWood"],mats,room);
             door.transform.localRotation = Quaternion.identity;
-            BuildWallPair(room,ClassroomBay+.025f,3.72f,1.48f,mats);
+            float clearance = unusual ? 1.72f : 1.48f;
+            if (unusual) door.transform.localScale = new Vector3(clearance / 1.48f, 1f, 1f);
+            BuildWallPair(room,ClassroomBay+.025f,3.72f,clearance,mats);
             BuildDetail("Classroom_Tile_Slab",room,new Vector3(0,-.11f,3.56f),new Vector3(7.42f,.22f,7.32f),mats["FloorTiles"],true);
             if (unusual)
             {
@@ -255,12 +262,16 @@ namespace TheLastBell.Editor
             {
                 float x = side * (1.91f + (j%2)*.31f);
                 float z = 1.56f+j*1.23f;
-                ExistingProp(room,"SchoolDesk_01","Classroom_Student_Desk",new Vector3(x,0,z),0,1.06f,true);
+                var desk = ExistingProp(room,"SchoolDesk_01","Classroom_Student_Desk",new Vector3(x,0,z),0,1.06f,true);
+                if (desk != null) OnDesk(room, desk.transform, number + 2 * j + (side > 0 ? 1 : 0), .13f * side, .12f);
                 ExistingProp(room,"SchoolChair_01","Classroom_Student_Chair",new Vector3(x,.003f,z-.50f),0,.86f,true);
             }
-            ExistingProp(room,"WoodenTable_01","Classroom_Teacher_Desk",new Vector3(2.11f,0,6.21f),180,1.44f,true);
-            AddPractical(room,new Vector3(-1.75f,3.59f,3.52f),tube,dark,!unusual);
-            AddPractical(room,new Vector3(1.73f,3.59f,4.46f),tube,dark,true);
+            var teacher = ExistingProp(room,"WoodenTable_01","Classroom_Teacher_Desk",new Vector3(2.11f,0,6.21f),180,1.44f,true);
+            DressClassroomDetails(room, teacher != null ? teacher.transform : null, number);
+            AddPractical(room, new Vector3(-1.75f, 3.59f, 3.52f), tube, dark, !unusual,
+                new Color(.73f, .83f, .82f), .65f, 5.6f);
+            AddPractical(room, new Vector3(1.73f, 3.59f, 4.46f), tube, dark, true,
+                new Color(.89f, .81f, .66f), unusual ? .92f : .76f, 5.15f);
             return door;
         }
 
@@ -325,7 +336,7 @@ namespace TheLastBell.Editor
                     new Vector3(HatchHalfWidth*2f,.16f+2.3f,.16f),mats["PanelDark"]);
             }
             BuildDetail("Ambush_Duct_Occluding_Top",grilleBasis,new Vector3(0,2.51f,0),
-                new Vector3(3.12f,.20f,HatchHalfLength*2f+.25f),mats["PanelDark"]);
+                new Vector3(2f * HatchHalfWidth + .26f,.20f,HatchHalfLength*2f+.25f),mats["PanelDark"]);
             float hingeX = HatchHalfWidth - .035f;
             var grille = MakeMarker(grilleBasis,"Ambush_Vent_Grille_Hinge",new Vector3(hingeX,-.063f,0));
             float leafWidth = 2f * (HatchHalfWidth - .08f);
@@ -349,7 +360,7 @@ namespace TheLastBell.Editor
             render.sharedMaterial.SetFloat("_GlossMapScale",.95f);
             render.quality=SkinQuality.Bone4;
             render.updateWhenOffscreen=false;
-            FitTifasModel(model, render, 3.16f);
+            FitTifasModel(model, render, 3.55f);
             Bounds cullBounds = render.localBounds;
             cullBounds.Expand(cullBounds.size.y * .7f);
             render.localBounds = cullBounds;
@@ -375,7 +386,7 @@ namespace TheLastBell.Editor
                 MakeMarker(corridor,"Chase_Track_Corridor_Turn",new Vector3(.56f,.006f,bay-2.14f)),
                 MakeMarker(corridor,"Chase_Track_Pass_Locker",new Vector3(.50f,.006f,29.4f))
             };
-            var brace=MakeMarker(room,"Tifas_Physical_Jamb_Contact",new Vector3(.585f,.62f,.035f));
+            var brace=MakeMarker(room,"Tifas_Physical_Jamb_Contact",new Vector3(.64f,.62f,.035f));
             var lip=MakeMarker(grilleBasis,"Tifas_Grille_Hand_Contact",new Vector3(-.65f,.23f,-.55f));
             var alert=MakeMarker(room,"Ambush_Floor_Trigger",new Vector3(0,0,1.60f));
             var checkpoint=MakeMarker(corridor,"Classrooms_Retry_Checkpoint",new Vector3(0,.018f,1.51f));
@@ -400,7 +411,7 @@ namespace TheLastBell.Editor
             result.Configure(robot,alert,grille,lip,brace,hiding.inside,hiding.hinge,hiding.outside,checkpoint,track,door,
                 corridor.GetComponentsInChildren<DoorInteractable>(true),
                 HumanoidMotion("Walk_Backward_V2"),HumanoidMotion("Fall_Forward_V2"),HumanoidMotion("Get_Up_V2"),motor,music,
-                ClassroomAudio("Tifas_Vent_Scrape.wav"),scream,roar,FinaleAudio("Finale/Collapse_Impact"),
+                AtmosphereAudio("Classroom_Metal_Hatch.wav") ?? ClassroomAudio("Tifas_Vent_Scrape.wav"),scream,roar,FinaleAudio("Finale/Collapse_Impact"),
                 ClassroomAudio("Tifas_Cabinet_Landing.wav"),ClassroomAudio("Tifas_Kick_Contact.wav"),
                 ClassroomAudio("Tifas_Kick_Recoil.wav"),objectives);
             result.ConfigureLockerSearch(search, breath, FinaleAudio("Finale/Distressed_Breath_Foley"),

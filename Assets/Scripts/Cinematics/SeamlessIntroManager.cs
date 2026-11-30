@@ -6,7 +6,7 @@ using TheLastBell.UI;
 
 namespace TheLastBell.Cinematics
 {
-    // Starts with a standing portrait, then cuts directly to the player's eyes.
+    // Publishes the first-person camera before the first gameplay frame.
     public class SeamlessIntroManager : MonoBehaviour
     {
         [Header("--- Kamera & Karakter Referansları ---")]
@@ -15,9 +15,6 @@ namespace TheLastBell.Cinematics
         [SerializeField] private Transform headBone;
         [SerializeField] private FirstPersonController playerController;
         [SerializeField] private PlayerInteractor playerInteractor;
-
-        private const float PortraitDuration = 1.35f;
-        private const float PortraitDistance = .89f;
 
         [Header("--- UI & Atmosfer ---")]
         [SerializeField] private PlayerHUD playerHUD;
@@ -56,61 +53,16 @@ namespace TheLastBell.Cinematics
 
         private void Start()
         {
-            MobileControlManager.Instance?.SetIntroActive(true);
-            StartCoroutine(PlaySeamlessIntroRoutine());
-        }
-
-        private IEnumerator PlaySeamlessIntroRoutine()
-        {
-            if (mainCamera == null || playerController == null)
-            {
-                FinishIntroImmediately();
-                yield break;
-            }
-
-            // 1. Kafa kemiğini doğrula
-            if (headBone == null)
-            {
-                Animator anim = playerController.GetComponentInChildren<Animator>();
-                if (anim != null && anim.isHuman)
-                {
-                    headBone = anim.GetBoneTransform(HumanBodyBones.Head);
-                }
-            }
-
-            if (headBone == null)
-            {
-                Debug.LogWarning("[SeamlessIntro] Head kemiği bulunamadı, doğrudan FPS başlatılıyor.");
-                FinishIntroImmediately();
-                yield break;
-            }
-
-            playerController.SetCrouch(false);
-            mainCamera.transform.SetParent(null, true);
-            mainCamera.nearClipPlane = .035f;
-            var mode = playerController.GetComponent<CameraModeController>();
-            if (mode != null) mode.ApplyMeshVisibility(true);
-            else SetHeadPartsShadowOnly(false);
-
-            Vector3 face = headBone.position + Vector3.up * .027f;
-            Vector3 forward = Vector3.ProjectOnPlane(playerController.transform.forward, Vector3.up).normalized;
-            Vector3 eye = face + forward * PortraitDistance + Vector3.up * .018f;
-            mainCamera.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(face - eye, Vector3.up));
-            for (float t = 0; t < PortraitDuration; t += Time.deltaTime)
-            {
-                if (introCanvasGroup != null) introCanvasGroup.alpha = 1f - Mathf.Clamp01(t / .28f);
-                yield return null;
-            }
+            playerController?.SetCrouch(false);
             if (introCanvasGroup != null) introCanvasGroup.alpha = 0f;
-
-            // Keep the portrait while an existing touch is down. The next shot enables game input.
-            while (Input.touchCount > 0 || Input.GetMouseButton(0)) yield return null;
             FinishIntroImmediately();
         }
 
         private void FinishIntroImmediately()
         {
             if (isIntroFinished) return;
+            var mode = playerController != null ? playerController.GetComponent<CameraModeController>() : null;
+            mode?.SetCameraMode(CameraViewMode.FirstPerson);
             if (mainCamera != null)
             {
                 if (cameraPivot != null)
@@ -125,7 +77,7 @@ namespace TheLastBell.Cinematics
                     mainCamera.transform.localPosition = new Vector3(0f, 1.65f, 0.18f);
                     mainCamera.transform.localRotation = Quaternion.identity;
                 }
-                mainCamera.nearClipPlane = 0.01f;
+                if (mode == null) mainCamera.nearClipPlane = .06f;
             }
 
             // 1P modunda kamera tıkanmasını önle, 3P modunda tam vücudu göster

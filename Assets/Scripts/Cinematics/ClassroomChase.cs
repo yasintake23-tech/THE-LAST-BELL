@@ -66,10 +66,10 @@ namespace TheLastBell.Cinematics
         private Button leaveButton;
         private readonly RaycastHit[] viewHits = new RaycastHit[8];
         public const float LockerWaitSeconds = 18f;
-        public const float VentRevealSeconds = 10f;
-        public const float HatchClearTime = 3.94f;
-        public const float VentDropStart = 4.08f;
-        public const float VentLandingTime = 4.99f;
+        public const float VentRevealSeconds = 6.65f;
+        public const float HatchClearTime = 1.49f;
+        public const float VentDropStart = 1.24f;
+        public const float VentLandingTime = 2.13f;
         public const float HatchParkedAngle = 107f;
         private Quaternion ventRest;
         private bool ventRestCaptured;
@@ -146,9 +146,6 @@ namespace TheLastBell.Cinematics
                 actor.TryGetComponent(out interactor);
                 actor.TryGetComponent(out cameraOwner);
                 animation = actor.GetComponentInChildren<ProtagonistAnimationController>();
-                var model = animation != null ? animation.transform : actor.transform;
-                playerSkin = model.GetComponentsInChildren<Renderer>(true);
-                initialSkinFlags = new bool[playerSkin.Length];
                 var rig = animation != null ? animation.AnimatorComponent : null;
                 if (rig != null && rig.isHuman)
                 {
@@ -242,38 +239,38 @@ namespace TheLastBell.Cinematics
             Vector3 opening = ventGrip.position;
             Vector3 floor = robotPosition;
             Vector3 originalEye = StartingEye();
-            Tone(grate, .73f);
             float advanced = 0f;
             for (float t = 0; t < VentRevealSeconds; t += Time.deltaTime)
             {
+                if (t < .22f && t + Time.deltaTime >= .22f) Tone(grate, .81f);
                 float drop = Mathf.Pow(Mathf.InverseLerp(VentDropStart, VentLandingTime, t), 1.68f);
-                float land = Ease(t, VentLandingTime, 5.62f);
-                float lookUp = Ease(t, 5.88f, 9.50f);
+                float land = Ease(t, VentLandingTime, 2.78f);
+                float lookUp = Ease(t, 2.82f, 5.84f);
                 Vector3 basePosition = floor + robotHeading * (.18f * drop);
                 float height = Mathf.Lerp(4.12f, 0f, drop);
                 float tilt = Mathf.Lerp(92f, 89f, drop) - 5f * land + 1.4f * Mathf.Sin(land * 10f) * (1f - land);
                 float headPitch = Mathf.Lerp(Mathf.Lerp(0f, 6f, drop), -61f, lookUp);
-                float ductGlance = -42f * (1f - Ease(t, HatchClearTime, VentLandingTime-.21f));
+                float ductGlance = -22f * (1f - Ease(t, HatchClearTime, VentLandingTime-.21f));
                 float gaze = Vector3.SignedAngle(robotHeading, Planar(actor.transform.position - floor), Vector3.up);
-                float creep = Ease(t, .95f, 2.65f);
+                float creep = Ease(t, .19f, 1.12f);
                 Vector3 palmA = Vector3.Lerp(opening + Vector3.up * .29f - robotHeading * .10f, opening, creep);
                 Vector3 leadingPalm = Palm(basePosition, .51f, Mathf.Lerp(.43f, .86f, drop), height + .092f);
-                palmA = Vector3.Lerp(palmA, leadingPalm, Ease(t, 3.58f, VentDropStart+.13f));
+                palmA = Vector3.Lerp(palmA, leadingPalm, Ease(t, 1.08f, VentDropStart+.25f));
                 Vector3 palmB = Vector3.Lerp(Palm(basePosition, -.53f, -.20f, 4.28f),
                     Palm(basePosition, -.53f, .71f, .092f), drop);
                 ventPanel.localRotation = ventRest * Quaternion.Euler(0f, 0f, HatchAngle(t));
                 robot.Perform(basePosition, robotHeading, height, tilt, headPitch,
                     ductGlance + Mathf.Clamp(gaze, -28f, 28f) * lookUp, 1.5f + 5f * lookUp,
-                    palmA, palmB, Mathf.Lerp(.78f * creep, .34f, drop), braceA: t < 3.58f);
+                    palmA, palmB, Mathf.Lerp(.78f * creep, .34f, drop), braceA: t < 1.08f);
                 if (t < VentLandingTime && t + Time.deltaTime >= VentLandingTime) Tone(cabinetLanding, .97f);
-                if (t >= 2.80f && t < 4.70f)
+                if (t >= .98f && t < 2.22f)
                 {
                     if (!graph.IsValid()) StartPose(retreat);
-                    Sample(Mathf.InverseLerp(2.80f, 4.70f, t));
+                    Sample(Mathf.InverseLerp(.98f, 2.22f, t));
                 }
                 else if (graph.IsValid()) ReleasePose();
 
-                float step = .35f * Ease(t, 2.80f, 4.70f);
+                float step = .35f * Ease(t, .98f, 2.22f);
                 actor.MoveForInteraction(robotHeading * (step - advanced), Time.deltaTime);
                 advanced = step;
                 Vector3 eye = Vector3.Lerp(originalEye, Eye(1.54f), Ease(t, 0, .75f));
@@ -289,7 +286,7 @@ namespace TheLastBell.Cinematics
             actor.SetStoryPosition(actor.transform.position, Quaternion.LookRotation(back, Vector3.up));
             yield return FallAndKick(back);
             yield return RiseAndTurn(back);
-            FinishCloseShot();
+            FinishCloseShot(blendBack: true);
             travelTime = 0f;
             float roomDepth = encounter.parent.InverseTransformPoint(robotPosition).z;
             routeIndex = roomDepth <= .14f ? 2 : roomDepth <= 1.23f ? 1 : 0;
@@ -301,8 +298,7 @@ namespace TheLastBell.Cinematics
         }
 
         public static float HatchAngle(float seconds) =>
-            12f * Ease(seconds, .42f, 1.70f) +
-            (HatchParkedAngle - 12f) * Ease(seconds, 2.64f, HatchClearTime);
+            HatchParkedAngle * Ease(seconds, .80f, HatchClearTime);
 
         private IEnumerator FallAndKick(Vector3 back)
         {
@@ -319,7 +315,7 @@ namespace TheLastBell.Cinematics
                 float recoil = .62f * Ease(t, .31f, .89f);
                 actor.MoveForInteraction(back * (recoil - displaced), Time.deltaTime);
                 displaced = recoil;
-                Vector3 near = actor.transform.position - back * .93f;
+                Vector3 near = actor.transform.position - back * 1.93f;
                 near.y = lungeStart.y;
                 robotPosition += SweepCabinet(Vector3.Lerp(lungeStart, near, push) - robotPosition);
                 float arc = Mathf.Sin(push * Mathf.PI);
@@ -334,14 +330,14 @@ namespace TheLastBell.Cinematics
             }
 
             // Wind the knee, drive the sole into the muzzle, and follow through as Tıfas loses the front support.
-            SetCloseShotSkin(true, showLegs: kickShoe == null);
+            SetCloseShotSkin(true);
             if (kickShoe != null) kickShoe.enabled = true;
             if (kickTrouser != null) kickTrouser.enabled = true;
             showKick = true;
             kickBack = back;
             // The face and jaw bones sit inside the shell. The sole stops at the outside of the muzzle.
             kickImpactAt = Vector3.Lerp(robot.Face.position, robot.Mouth, .90f) + back * .29f +
-                actor.transform.right * .065f - Vector3.up * .12f;
+                actor.transform.right * .065f - Vector3.up * .16f;
             Vector3 contactBase = robotPosition;
             bool strikePlayed = false;
             for (float t = 0f; t < 1.28f; t += Time.deltaTime)
@@ -376,7 +372,7 @@ namespace TheLastBell.Cinematics
             float strike = Ease(kickTime, .31f, .52f);
             float recover = Ease(kickTime, .58f, 1.09f);
             Vector3 hip = kickThigh != null ? kickThigh.position : actor.transform.position;
-            Vector3 chamber = hip - kickBack * .26f + actor.transform.right * .175f + Vector3.up * .27f;
+            Vector3 chamber = hip - kickBack * .25f + actor.transform.right * .18f + Vector3.up * .21f;
             Vector3 heel = Vector3.Lerp(kickFoot != null ? kickFoot.position : hip, chamber, windup);
             heel = Vector3.Lerp(heel, kickImpactAt, strike);
             heel = Vector3.Lerp(heel, chamber - kickBack * .18f - Vector3.up * .10f, recover);
@@ -385,7 +381,7 @@ namespace TheLastBell.Cinematics
 
             Vector3 eye = Eye(.32f) + kickBack * .23f - actor.transform.right * .075f;
             Vector3 boot = kickFoot != null ? kickFoot.position + Vector3.up * .065f : heel;
-            Vector3 focusPoint = Vector3.Lerp(robot.Face.position, boot, .42f);
+            Vector3 focusPoint = Vector3.Lerp(robot.Face.position, boot, .33f);
             SetView(eye, Quaternion.LookRotation(focusPoint - eye, Vector3.up));
         }
 
@@ -431,8 +427,7 @@ namespace TheLastBell.Cinematics
 
         private IEnumerator RiseAndTurn(Vector3 back)
         {
-            SetCloseShotSkin(true, showLegs: true);
-            bool framedLegs = true;
+            SetCloseShotSkin(true);
             StartPose(rise);
             Tone(roar, .87f);
             bool alreadyPastDoor = encounter.parent.InverseTransformPoint(actor.transform.position).z <= .05f;
@@ -443,11 +438,6 @@ namespace TheLastBell.Cinematics
             for (float t = 0f; t < 1.68f; t += Time.deltaTime)
             {
                 float turn = Ease(t, 1.02f, 1.67f);
-                if (framedLegs && t >= .79f)
-                {
-                    framedLegs = false;
-                    SetCloseShotSkin(true);
-                }
                 actor.transform.rotation = Quaternion.Slerp(from, finish, turn);
                 Sample(Mathf.Lerp(.14f, .995f, Ease(t, .04f, 1.40f)));
                 RollHips(1f - Ease(t, .05f, .57f));
@@ -699,9 +689,9 @@ namespace TheLastBell.Cinematics
             if (step.sqrMagnitude <= .000001f) return step;
             float span = step.magnitude;
             Vector3 direction = step / span;
-            Vector3 origin = robotPosition + Vector3.up * .43f;
+            Vector3 origin = robotPosition + Vector3.up * .48f;
             var heading = Quaternion.LookRotation(robotHeading, Vector3.up);
-            int hits = Physics.BoxCastNonAlloc(origin, new Vector3(.56f, .20f, .47f), direction, crawlHits, heading, span,
+            int hits = Physics.BoxCastNonAlloc(origin, new Vector3(.634f, .23f, .53f), direction, crawlHits, heading, span,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < hits; i++)
             {
@@ -861,49 +851,63 @@ namespace TheLastBell.Cinematics
             Vector3 firstEye = StartingEye();
             StartPose(fall);
             float movement = 0f;
-            float advance = 0f;
+            Vector3 downView = (forward * .30f - Vector3.up * .92f).normalized;
+            Quaternion approachView = Quaternion.LookRotation(forward, Vector3.up);
+            Quaternion fallView = Quaternion.LookRotation(downView, Vector3.up);
+            Vector3 captureBase = robotPosition;
             Vector3 lastEye = firstEye;
-            Quaternion lastRotation = Quaternion.LookRotation(forward, Vector3.up);
-            for (float t = 0f; t < 2.38f; t += Time.deltaTime)
+            Quaternion lastRotation = approachView;
+            for (float t = 0f; t < 2.85f; t += Time.deltaTime)
             {
-                float fallWeight = Ease(t, .08f, .91f);
-                float roll = Ease(t, 1.0f, 1.88f);
-                float slide = .41f * Ease(t, .13f, .72f);
+                float fallWeight = Ease(t, .04f, .72f);
+                float roll = Ease(t, 1.02f, 1.88f);
+                float slide = .39f * Ease(t, .13f, .71f);
                 actor.MoveForInteraction(forward * (slide - movement), Time.deltaTime);
                 movement = slide;
                 Sample(fallWeight);
                 RollHips(roll);
-                Vector3 bodyOffset = Planar(actor.transform.position - robotPosition);
-                float reach = Mathf.Clamp(bodyOffset.magnitude - .94f, 0f, .75f);
-                float next = Mathf.Max(advance, reach * Ease(t, .93f, 1.86f));
-                robotPosition += SweepCabinet(approach * (next - advance));
-                advance = next;
-                robotHeading = Vector3.RotateTowards(robotHeading, approach, Time.deltaTime * 4.9f, 0f);
-                robot.Perform(robotPosition, robotHeading, 0f, 84f - 5f * roll, -36f - 16f * roll,
-                    0f, 3f + 15f * roll,
-                    Palm(robotPosition,.44f,.72f,.09f), Palm(robotPosition,-.48f,.67f,.09f), .44f);
-                if (t < .83f && t + Time.deltaTime >= .83f) Tone(impact, .83f);
-                Vector3 grounded = Eye(Mathf.Lerp(1.54f, .24f, fallWeight)) + forward * (.16f + .19f * fallWeight);
-                lastEye = Vector3.Lerp(firstEye, grounded, Ease(t, 0, .32f)) + actor.transform.right * (.10f * Mathf.Sin(roll * Mathf.PI));
-                Vector3 down = Vector3.Lerp(forward, forward * .32f - Vector3.up * .87f, fallWeight);
-                Vector3 facing = Vector3.Slerp(down.normalized, (robot.Face.position - lastEye).normalized, roll);
-                lastRotation = Quaternion.LookRotation(facing, Vector3.up) * Quaternion.Euler(0f, 0f, roll * 164f);
+
+                Vector3 gap = Planar(actor.transform.position - captureBase);
+                float advance = Mathf.Clamp(gap.magnitude - 1.72f, -.28f, .36f) * Ease(t, 1.18f, 2.11f);
+                robotPosition += SweepCabinet(captureBase + approach * advance - robotPosition);
+                robotHeading = Vector3.RotateTowards(robotHeading, approach, Time.deltaTime * 5.4f, 0f);
+                robot.Perform(robotPosition, robotHeading, 0f, 80f - 8f * roll, -38f - 19f * roll,
+                    0f, 2f + 16f * roll,
+                    Palm(robotPosition, .58f, .72f, .09f), Palm(robotPosition, -.58f, .67f, .09f), .44f);
+                if (t < .71f && t + Time.deltaTime >= .71f) Tone(impact, .83f);
+
+                Vector3 floorEye = Eye(.22f) + forward * .16f;
+                Vector3 supineEye = Eye(.27f) - approach * .20f;
+                lastEye = Vector3.Lerp(firstEye, Vector3.Lerp(floorEye, supineEye, roll), fallWeight);
+                if (t < 1.02f) lastRotation = Quaternion.Slerp(approachView, fallView, fallWeight);
+                else
+                {
+                    Vector3 face = robot.Face.position + Vector3.up * .065f;
+                    Quaternion upward = Quaternion.LookRotation(face - lastEye, Vector3.up);
+                    lastRotation = Quaternion.Slerp(fallView, upward, roll) *
+                        Quaternion.Euler(0f, 0f, -20f * Mathf.Sin(roll * Mathf.PI));
+                }
                 SetView(lastEye, lastRotation);
                 yield return null;
             }
 
             Tone(roar, .83f);
-            for (float t = 0f; t < 1.15f; t += Time.deltaTime)
+            for (float t = 0f; t < 1.36f; t += Time.deltaTime)
             {
-                float jaw = Ease(t, .05f, .72f);
-                float pull = Ease(t, .55f, 1.15f);
-                robot.Perform(robotPosition, robotHeading, 0f, 79f, -52f + 12f * pull, 0f, 18f + 31f * jaw,
-                    Palm(robotPosition,.44f,.69f,.09f), Palm(robotPosition,-.48f,.66f,.09f), .55f);
-                Vector3 mouth = robot.Mouth;
-                Vector3 eye = Vector3.Lerp(lastEye, mouth + robot.MouthForward * .035f, pull);
-                Vector3 toward = mouth - robot.MouthForward * .20f - eye;
-                Quaternion framing = Quaternion.LookRotation(toward, Vector3.up) * Quaternion.Euler(0, 0, 164f);
-                SetView(eye, Quaternion.Slerp(lastRotation, framing, Ease(t, 0f, .40f)));
+                float jaw = Ease(t, .10f, .82f);
+                float enter = Ease(t, .82f, 1.36f);
+                float drawNear = Ease(t, .08f, .82f);
+                robot.Perform(robotPosition, robotHeading, 0f, 75f, -57f, 0f, 12f + 12f * jaw,
+                    Palm(robotPosition, .58f, .69f, .09f), Palm(robotPosition, -.58f, .66f, .09f), .55f);
+                Vector3 outward = Planar(robot.MouthForward).normalized;
+                Vector3 axis = (outward - Vector3.up * .22f).normalized;
+                // The jaw hinge is behind and above the lower lip of this sculpted head.
+                Vector3 opening = robot.Mouth - robot.MouthForward * .115f + outward * .45f - Vector3.up * .29f;
+                Vector3 nearLip = opening + axis * .26f;
+                Vector3 insideMouth = opening - axis * .16f;
+                Vector3 eye = Vector3.Lerp(Vector3.Lerp(lastEye, nearLip, drawNear), insideMouth, enter);
+                Quaternion framing = Quaternion.LookRotation(opening - axis * .36f - eye, Vector3.up);
+                SetView(eye, Quaternion.Slerp(lastRotation, framing, drawNear));
                 yield return null;
             }
 
@@ -977,7 +981,7 @@ namespace TheLastBell.Cinematics
             if (!hidden || actor == null) return;
             hidden = false;
             lockerSettled = false;
-            cameraOwner?.ClearFinaleEyePose();
+            cameraOwner?.ClearFinaleEyePose(stage == Stage.Cleared);
             cameraOwner?.SetCameraMode(previousMode);
             SetCloseShotSkin(false);
             actor.SetLockerView(false);
@@ -1009,32 +1013,34 @@ namespace TheLastBell.Cinematics
             SetCloseShotSkin(true);
         }
 
-        private void FinishCloseShot()
+        private void FinishCloseShot(bool blendBack = false)
         {
             ClearKick();
             ReleasePose();
             if (!closeShotActive) return;
             closeShotActive = false;
             SetCloseShotSkin(false);
-            cameraOwner?.ClearFinaleEyePose();
+            cameraOwner?.ClearFinaleEyePose(blendBack);
             cameraOwner?.SetCameraMode(previousMode);
             if (focus != null && focus.IsOwnedBy(this)) focus.End();
             focus = null;
         }
 
-        private void SetCloseShotSkin(bool suppressed, bool showLegs = false)
+        private void SetCloseShotSkin(bool suppressed)
         {
-            if (playerSkin == null || !skinSuppressed && !suppressed) return;
+            if (!skinSuppressed && !suppressed) return;
+            if (!skinSuppressed && actor != null)
+            {
+                playerSkin = actor.GetComponentsInChildren<Renderer>(true);
+                initialSkinFlags = new bool[playerSkin.Length];
+            }
+            if (playerSkin == null) return;
             for (int i = 0; i < playerSkin.Length; i++)
             {
                 var renderer = playerSkin[i];
-                if (renderer == null || renderer == kickShoe || renderer == kickTrouser || renderer.GetComponentInParent<FlashlightPhysicalItem>() != null ||
-                    renderer.GetComponentInParent<FestekItem>() != null) continue;
+                if (renderer == null || renderer == kickShoe || renderer == kickTrouser) continue;
                 if (suppressed && !skinSuppressed) initialSkinFlags[i] = renderer.forceRenderingOff;
-                string name = renderer.name;
-                bool leg = showLegs && (name == "outfit_bottom" || name.IndexOf("pants", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    name.IndexOf("shoe", System.StringComparison.OrdinalIgnoreCase) >= 0);
-                renderer.forceRenderingOff = initialSkinFlags[i] || suppressed && !leg;
+                renderer.forceRenderingOff = initialSkinFlags[i] || suppressed;
             }
             skinSuppressed = suppressed;
         }

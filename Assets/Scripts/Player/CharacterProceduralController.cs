@@ -467,12 +467,13 @@ namespace TheLastBell.Player
             Quaternion currentGaze = Quaternion.Euler(playerController.DesiredLookPitch, playerController.DesiredLookYaw, 0f);
             Ray cameraRay = new Ray(gazeOrigin, currentGaze * Vector3.forward);
             Vector3 cameraUp = currentGaze * Vector3.up;
-            Vector3 aimPoint = FindCrosshairTarget(cameraRay);
             bool flashlightNotDropped = flashlightPhysical == null || flashlightPhysical.CurrentState != FlashlightPhysicalState.DroppedPhysics;
             bool flashlightInLeftHand = animController.IsLeftHandHoldingFlashlight && flashlightNotDropped;
             bool flashlightInRightHand = animController.IsFlashlightEquipped && !flashlightInLeftHand && flashlightNotDropped;
             bool holdingCustomRightItem = animController.IsRightHandHoldingCustomItem;
             bool cameraOwnsTorch = CameraModeController.Instance?.UsesRenderedTorchPose == true;
+            Vector3 aimPoint = !cameraOwnsTorch && enableFlashlightAiming && (flashlightInLeftHand || flashlightInRightHand)
+                ? FindCrosshairTarget(cameraRay) : cameraRay.GetPoint(28f);
 
             if (flashlightInLeftHand && !cameraOwnsTorch && enableFlashlightAiming && animController.LeftHandFlashlightSocket != null)
             {
@@ -559,7 +560,7 @@ namespace TheLastBell.Player
             Vector3 beam = ResolveOpticalDirection(grip, target, cameraForward);
             bool right = mount == animController.RightHandSocket;
             float side = right ? -1f : 1f;
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < 4; i++)
             {
                 // Cylinder geometry defines forward. Cant the gripping palm inward, keeping the elbow on its own side.
                 Vector3 towardsChest = playerController.transform.right * side;
@@ -584,12 +585,13 @@ namespace TheLastBell.Player
             if (camera == null || playerController == null || !enableFlashlightAiming || !enableHandIK ||
                 animController == null || !animController.CanFrameEquippedFlashlight || flashlightPhysical == null ||
                 flashlightPhysical.CurrentState == FlashlightPhysicalState.DroppedPhysics) return;
-            bool right = !animController.IsLeftHandHoldingFlashlight;
-            Transform mount = right ? animController.RightHandSocket : animController.LeftHandFlashlightSocket;
-            if (mount == null || mount.parent == null) return;
             if (aimedTorch == null) aimedTorch = flashlightPhysical.GetComponent<FlashlightController>();
             Transform lens = aimedTorch != null ? aimedTorch.Lens : null;
-            if (lens == null || !lens.IsChildOf(mount)) return;
+            if (lens == null) return;
+            Transform mount = animController.RightHandSocket;
+            bool right = mount != null && lens.IsChildOf(mount);
+            if (!right) mount = animController.LeftHandFlashlightSocket;
+            if (mount == null || mount.parent == null || !lens.IsChildOf(mount)) return;
 
             Transform body = playerController.transform;
             Ray ray = camera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
@@ -606,24 +608,26 @@ namespace TheLastBell.Player
 
             SolveTorchWrist(mount, grip, target, ray.direction, camera.transform.up, out Vector3 at, out Quaternion facing);
             animController.PoseRenderedFlashlightArm(right, at, facing);
+
+            // The arm may stop short of the requested point. Reconcile at the actual lens by rotating the
+            // wrist and the entire torch together. The lamp has no independent pointing transform.
+            Transform wrist = mount.parent;
+            for (int correction = 0; correction < 2; correction++)
+            {
+                Vector3 beam = ResolveOpticalDirection(lens.position, target, ray.direction);
+                Vector3 axis = Vector3.RotateTowards(lens.forward, beam, 12f * Mathf.Deg2Rad, 0f);
+                wrist.rotation = Quaternion.FromToRotation(lens.forward, axis) * wrist.rotation;
+            }
         }
 
         private Vector3 KeepTorchClearOfDoorway(Vector3 eye, Vector3 grip)
         {
             Vector3 span = grip - eye;
-            float distance = span.magnitude;
-            if (distance < .06f) return grip;
-            Vector3 direction = span / distance;
-            int hits = Physics.SphereCastNonAlloc(eye, .052f, direction, aimHits, distance + .15f,
-                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-            float clearance = distance;
-            for (int i = 0; i < hits; i++)
-            {
-                var hit = aimHits[i];
-                if (hit.collider == null || hit.transform.IsChildOf(playerController.transform)) continue;
-                clearance = Mathf.Min(clearance, Mathf.Max(.14f, hit.distance - .14f));
-            }
-            return eye + direction * clearance;
+            if (span.sqrMagnitude < .003f) return grip;
+            Vector3 axis = span.normalized;
+            Vector3 muzzleClearance = BodyClearance.Sweep(eye, grip + axis * .16f, .079f, playerController.transform, aimHits);
+            float available = Vector3.Dot(muzzleClearance - eye, axis);
+            return eye + axis * Mathf.Clamp(available - .16f, Mathf.Min(.07f, span.magnitude), span.magnitude);
         }
 
         public static Vector3 ResolveOpticalDirection(Vector3 lens, Vector3 target, Vector3 viewDirection)

@@ -86,7 +86,14 @@ namespace TheLastBell.Editor
             var socket = UnityEngine.Object.FindObjectsByType<FestekSocketInteractable>(FindObjectsInactive.Include).Single(s => s.IsFacilitySocket);
 
             var animation = player.GetComponentInChildren<ProtagonistAnimationController>(true);
-            if (!crouching) yield return VerifyRenderedFlashlight(player);
+            if (!crouching)
+            {
+                Require(player.GetComponent<CameraModeController>().CurrentMode == CameraViewMode.FirstPerson &&
+                    Camera.main != null && Camera.main.transform.IsChildOf(player.transform),
+                    "Gameplay did not start in first person.");
+                yield return VerifyRenderedFlashlight(player);
+                yield return VerifyDoorCameraReturn(player);
+            }
             PlaceFixture(player, new Vector3(0f, 0.04f, -1.6f), Vector3.forward);
             yield return TapWhenOffered(input, entrance);
             yield return Until(() => animation.OwnsUpperBodyContact, 6f, "Entrance wrist contact ownership");
@@ -385,6 +392,37 @@ namespace TheLastBell.Editor
             var pose = target.GetComponent<InteractionTarget>();
             var stand = pose.StandAnchor.position;
             PlaceFixture(player, stand, pose.HandTarget.position - stand);
+        }
+
+        private static IEnumerator VerifyDoorCameraReturn(FirstPersonController player)
+        {
+            var camera = Camera.main;
+            var owner = player.GetComponent<CameraModeController>();
+            var frame = new GameObject("Door camera handoff fixture");
+            Vector3 forward = camera.transform.forward;
+            forward.y = 0f;
+            Vector3 start = camera.transform.position;
+            frame.transform.position = start + Quaternion.AngleAxis(72f, Vector3.up) * forward.normalized * 2f -
+                Vector3.up * 1.52f;
+            try
+            {
+                owner.SetDoorShot(frame.transform, 1.52f);
+                yield return new WaitForSecondsRealtime(.40f);
+                Quaternion shot = camera.transform.rotation;
+                owner.ClearDoorShot();
+                yield return new WaitForEndOfFrame();
+                Require(Quaternion.Angle(shot, camera.transform.rotation) < 14f,
+                    "The next rendered frame jumped out of the door shot.");
+                yield return new WaitForSecondsRealtime(.75f);
+                Quaternion game = Quaternion.Euler(player.DesiredLookPitch, player.DesiredLookYaw, 0f);
+                Require(Quaternion.Angle(game, camera.transform.rotation) < 1.5f,
+                    "The door handoff retained camera ownership.");
+            }
+            finally
+            {
+                owner.ClearDoorShot();
+                UnityEngine.Object.Destroy(frame);
+            }
         }
 
         private static IEnumerator VerifyRenderedFlashlight(FirstPersonController player)

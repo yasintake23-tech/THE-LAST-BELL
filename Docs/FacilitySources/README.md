@@ -120,3 +120,7 @@ The classroom now uses the project's existing `Facility_Airflow` and `Amb_Interi
 ### Door framing, card grip, and single-foot kick
 
 The classroom kick uses the right leg and shoe geometry of the existing protagonist FBX, with the original weights and materials. The keycard pose was calibrated against the existing card and protagonist finger joints. This revision uses the existing models, textures and audio. [Blender pose previews](../validation/chapter2-card-kick-portrait.jpg) show the opening portrait, both sides of the card grip and the kick contact. The editor verification checks the generated meshes, the card grip and the door renderer reset. Unity camera timing, collision, animation blending and Android performance still require gameplay testing.
+
+### Physical camera and atmosphere pass
+
+[Implementation report, model and audio credits, and verification status](../validation/november-physical-camera-and-atmosphere.md)

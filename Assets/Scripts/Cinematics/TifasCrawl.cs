@@ -1,4 +1,5 @@
 using UnityEngine;
+using TheLastBell.Player;
 
 namespace TheLastBell.Cinematics
 {
@@ -128,8 +129,9 @@ namespace TheLastBell.Cinematics
         private void ContactArm(Transform upper, Transform elbow, Transform wrist, Transform[] fingers,
             Quaternion[] rest, Vector3[] axes, Vector3 palm, float side, Quaternion aim, float closure, bool brace)
         {
+            if (!brace) palm = KeepPalmForward(upper.position, palm, aim, side);
             palm = KeepHandInReachVolume(upper.position, palm, brace);
-            Vector3 pole = aim * new Vector3(Mathf.Sign(side) * .34f, .86f, -.24f);
+            Vector3 pole = aim * new Vector3(Mathf.Sign(side) * .42f, .85f, .17f);
             SolveArm(upper, elbow, wrist, palm, pole, aim, brace);
             for (int i = 0; i < fingers.Length; i++)
             {
@@ -166,7 +168,8 @@ namespace TheLastBell.Cinematics
             point = Vector3.Lerp(rest, point, Mathf.Clamp01(activity));
             if (jamb.HasValue) point = jamb.Value;
 
-            Vector3 pole = aim * new Vector3(Mathf.Sign(side) * .22f, .83f, -.36f);
+            if (!jamb.HasValue) point = KeepPalmForward(upper.position, point, aim, side);
+            Vector3 pole = aim * new Vector3(Mathf.Sign(side) * .36f, .83f, .21f);
             point = KeepHandInReachVolume(upper.position, point, jamb.HasValue);
             SolveArm(upper, elbow, wrist, point, pole, aim, jamb.HasValue);
             for (int i = 0; i < fingers.Length; i++)
@@ -174,6 +177,16 @@ namespace TheLastBell.Cinematics
                 float flex = jamb.HasValue ? (i % 3 == 0 ? 44f : 32f) : 16f;
                 fingers[i].localRotation = fingerRest[i] * Quaternion.AngleAxis(flex, fingerAxes[i]);
             }
+        }
+
+        private static Vector3 KeepPalmForward(Vector3 shoulder, Vector3 palm, Quaternion frame, float side)
+        {
+            Vector3 forward = frame * Vector3.forward;
+            Vector3 outward = frame * Vector3.right * Mathf.Sign(side);
+            Vector3 shoulderToPalm = palm - shoulder;
+            palm += forward * Mathf.Max(0f, .12f - Vector3.Dot(shoulderToPalm, forward));
+            palm += outward * Mathf.Max(0f, -.055f - Vector3.Dot(shoulderToPalm, outward));
+            return palm;
         }
 
         private Vector3 KeepHandInReachVolume(Vector3 shoulder, Vector3 palm, bool brace)
@@ -187,13 +200,13 @@ namespace TheLastBell.Cinematics
             for (int i = 0; i < count; i++)
             {
                 RaycastHit hit = handHits[i];
-                if (hit.transform.IsChildOf(transform) || hit.collider is CharacterController) continue;
+                if (hit.collider == null || hit.transform.IsChildOf(transform) || hit.collider is CharacterController) continue;
                 clearance = Mathf.Min(clearance, Mathf.Max(0, hit.distance - (brace ? .004f : .016f)));
             }
             return shoulder + direction * clearance;
         }
 
-        private static void SolveArm(Transform shoulder, Transform elbow, Transform wrist, Vector3 palm, Vector3 pole, Quaternion frame, bool brace)
+        private void SolveArm(Transform shoulder, Transform elbow, Transform wrist, Vector3 palm, Vector3 pole, Quaternion frame, bool brace)
         {
             Vector3 desiredPalmDirection = frame * Vector3.forward;
             Vector3 handGoal = palm - desiredPalmDirection * .070f + Vector3.up * .028f;
@@ -207,7 +220,20 @@ namespace TheLastBell.Cinematics
             float along = (upperLength * upperLength + distance * distance - lowerLength * lowerLength) / (2f * distance);
             float across = Mathf.Sqrt(Mathf.Max(0, upperLength * upperLength - along * along));
             Vector3 bend = Vector3.ProjectOnPlane(pole, axis).normalized;
-            Vector3 joint = start + axis * along + bend * across;
+            Vector3 mid = start + axis * along;
+            Vector3 joint = mid + bend * across;
+            if (!brace)
+            {
+                // Probe the elbow arc as well as the wrist path. There is no collider on the elbow bone itself.
+                var safe = BodyClearance.Sweep(mid, joint, .095f, transform, handHits);
+                if ((safe - joint).sqrMagnitude > .002f)
+                {
+                    Vector3 forwardBend = Vector3.ProjectOnPlane(bend + frame * Vector3.forward, axis).normalized;
+                    Vector3 candidate = mid + forwardBend * across;
+                    if ((BodyClearance.Sweep(mid, candidate, .095f, transform, handHits) - candidate).sqrMagnitude < .002f)
+                        joint = candidate;
+                }
+            }
             shoulder.rotation = Quaternion.FromToRotation(elbow.position - start, joint - start) * shoulder.rotation;
             elbow.rotation = Quaternion.FromToRotation(wrist.position - elbow.position, start + axis * distance - elbow.position) * elbow.rotation;
             Vector3 bindPalmDirection = ((wrist.GetChild(0).position - wrist.position).normalized +

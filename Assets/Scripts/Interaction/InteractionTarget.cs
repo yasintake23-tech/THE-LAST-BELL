@@ -69,7 +69,15 @@ namespace TheLastBell.Interaction
             guidedTouch = true;
         }
 
+        [SerializeField] private Vector3 handTiming = new Vector3(.08f, .79f, .70f);
+        public Vector3 HandTiming => handTiming.y > .1f ? handTiming : new Vector3(.08f, .79f, .70f);
         public float ReachDuration => Mathf.Max(0.25f, reachDuration);
+
+        public void ConfigureHandTiming(float seconds, float onset, float contact, float closure)
+        {
+            reachDuration = seconds;
+            handTiming = new Vector3(onset, contact, closure);
+        }
 
         public void ConfigurePhysicalContact(float startRange, float closeRange, HandGripProfile profile)
         {

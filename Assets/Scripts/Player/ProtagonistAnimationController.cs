@@ -692,12 +692,18 @@ namespace TheLastBell.Player
         private static bool HasArmChain(HandCalibration hand) =>
             hand != null && hand.upperArm != null && hand.forearm != null && hand.wrist != null;
 
+        private readonly RaycastHit[] armClearanceHits = new RaycastHit[12];
+
         private void SolveContactArm(HandCalibration hand, WristContact contact, bool right)
         {
             if (contact.weight <= 0.001f || !HasArmChain(hand)) return;
             Transform actor = transform.root;
             Vector3 shoulder = hand.upperArm.position;
             Vector3 requested = Vector3.Lerp(hand.wrist.position, contact.position, contact.weight);
+            bool freeTorch = contact.grip.surface == GraspSurface.Flashlight &&
+                (right ? rightContact.weight : leftContact.weight) < .001f;
+            if (freeTorch)
+                requested = BodyClearance.Sweep(shoulder, requested, .061f, actor, armClearanceHits);
             float upperLength = Vector3.Distance(shoulder, hand.forearm.position);
             float lowerLength = Vector3.Distance(hand.forearm.position, hand.wrist.position);
             if (!TryGetArmTriangle(shoulder, requested, upperLength, lowerLength,
@@ -708,6 +714,18 @@ namespace TheLastBell.Player
             if (!right) hint.x = -hint.x;
             Vector3 bend = ResolveArmBend(axis, outer, actor.TransformPoint(hint) - shoulder, -actor.up, actor.forward);
             Vector3 elbow = shoulder + axis * along + bend * bendHeight;
+            if (freeTorch)
+            {
+                Vector3 mid = shoulder + axis * along;
+                Vector3 rail = BodyClearance.Sweep(mid, elbow, .065f, actor, armClearanceHits);
+                if ((rail - elbow).sqrMagnitude > .0009f)
+                {
+                    Vector3 deflected = Vector3.ProjectOnPlane(bend - actor.forward * .85f, axis).normalized;
+                    Vector3 alternative = mid + deflected * bendHeight;
+                    if ((BodyClearance.Sweep(mid, alternative, .065f, actor, armClearanceHits) - alternative).sqrMagnitude < .0009f)
+                        elbow = alternative;
+                }
+            }
             Quaternion palm = Quaternion.Slerp(hand.wrist.rotation, contact.rotation, contact.weight);
 
             hand.upperArm.rotation = Quaternion.FromToRotation(hand.forearm.position - shoulder, elbow - shoulder) * hand.upperArm.rotation;
@@ -716,13 +734,6 @@ namespace TheLastBell.Player
 
             // Share axial roll with the forearm while keeping the wrist on the same point.
             Vector3 forearmAxis = (hand.wrist.position - actualElbow).normalized;
-            if (contact.grip.surface == GraspSurface.Flashlight &&
-                (right ? rightContact.weight : leftContact.weight) < .001f)
-            {
-                Vector3 wanted = palm * hand.along;
-                Vector3 natural = Vector3.RotateTowards(forearmAxis, wanted, 61f * Mathf.Deg2Rad, 0f);
-                palm = Quaternion.FromToRotation(wanted, natural) * palm;
-            }
             Quaternion delta = palm * Quaternion.Inverse(hand.wrist.rotation);
             float twist = Mathf.DeltaAngle(0f, 2f * Mathf.Atan2(Vector3.Dot(
                 new Vector3(delta.x, delta.y, delta.z), forearmAxis), delta.w) * Mathf.Rad2Deg);
@@ -1217,6 +1228,8 @@ namespace TheLastBell.Player
                     var actor = transform.root;
                     bool crouched = animator.GetBool(HashIsCrouching);
                     GetFestekCarryPose(out Vector3 carry, out Quaternion itemRotation);
+                    if (HasArmChain(leftCalibration))
+                        carry = BodyClearance.Sweep(leftCalibration.upperArm.position, carry, .070f, actor, armClearanceHits);
                     animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, 0.92f);
                     SetStableElbowHint(AvatarIKHint.LeftElbow, false, carry,
                         actor.TransformPoint(new Vector3(-0.43f, crouched ? 0.72f : 1.0f, 0.12f)), 0.78f);
@@ -1239,6 +1252,8 @@ namespace TheLastBell.Player
                     Quaternion card = Quaternion.LookRotation(actor.forward + actor.up * .24f, actor.up);
                     Quaternion wrist = card * Quaternion.Inverse(CardMountRotation);
                     position -= wrist * CardCentre(leftCalibration);
+                    if (leftCalibration.upperArm != null)
+                        position = BodyClearance.Sweep(leftCalibration.upperArm.position, position, .057f, actor, armClearanceHits);
                     animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, .87f);
                     animator.SetIKPosition(AvatarIKGoal.LeftHand, position);
                     animator.SetIKRotationWeight(AvatarIKGoal.LeftHand, .81f);
@@ -1259,6 +1274,14 @@ namespace TheLastBell.Player
         private void ApplyFootIK(AvatarIKGoal footGoal)
         {
             Vector3 footPos = animator.GetIKPosition(footGoal);
+            Transform actor = transform.root;
+            float side = footGoal == AvatarIKGoal.LeftFoot ? -.10f : .10f;
+            Vector3 centre = new Vector3(actor.position.x, Mathf.Max(footPos.y, actor.position.y + .105f), actor.position.z) +
+                actor.right * side;
+            Vector3 toeSweep = BodyClearance.Sweep(centre, new Vector3(footPos.x, centre.y, footPos.z),
+                .073f, actor, armClearanceHits);
+            bool footBlocked = Vector2.Distance(new Vector2(footPos.x, footPos.z), new Vector2(toeSweep.x, toeSweep.z)) > .02f;
+            if (footBlocked) footPos = new Vector3(toeSweep.x, footPos.y, toeSweep.z);
             Vector3 rayOrigin = footPos + Vector3.up * footRayHeight;
 
             if (Physics.Raycast(rayOrigin, Vector3.down, out RaycastHit hit, footRayHeight + footRayDistance, groundLayers, QueryTriggerInteraction.Ignore))
@@ -1284,7 +1307,8 @@ namespace TheLastBell.Player
                 }
             }
 
-            animator.SetIKPositionWeight(footGoal, 0f);
+            animator.SetIKPositionWeight(footGoal, footBlocked ? .9f : 0f);
+            if (footBlocked) animator.SetIKPosition(footGoal, footPos);
             animator.SetIKRotationWeight(footGoal, 0f);
         }
 

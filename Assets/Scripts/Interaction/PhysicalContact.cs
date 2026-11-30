@@ -174,8 +174,9 @@ namespace TheLastBell.Interaction
         {
             float duration = heldDevice != null ? 0.82f : Mathf.Max(0.50f, profile.ReachDuration);
             float progress = Mathf.Clamp01(phaseTime / duration);
-            float extension = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.08f, 0.79f, progress));
-            float closure = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.70f, 1f, progress));
+            Vector3 timing = profile.HandTiming;
+            float extension = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(timing.x, timing.y, progress));
+            float closure = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(timing.z, 1f, progress));
             if (heldDevice == null)
             {
                 // Read the previous evaluated IK pose before letting the fingers close.

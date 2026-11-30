@@ -59,7 +59,8 @@ namespace TheLastBell.Editor
                         BuildSealedPortal(recess, mats, $"{bay + 2:00}{(side < 0 ? "A" : "B")}", 1.23f, 2.18f);
                     }
                 }
-                AddPractical(service, new Vector3((bay % 2 == 0 ? -.72f : .72f), 3.69f, z), lit, edge, bay != 7);
+                AddPractical(service, new Vector3((bay % 2 == 0 ? -.72f : .72f), 3.69f, z), lit, edge, bay != 7,
+                    bay % 3 == 0 ? new Color(.90f, .83f, .66f) : new Color(.76f, .85f, .83f), .86f, 6.25f);
                 if (bay % 2 == 0)
                     MountWallProp(service, "security_camera_02", new Vector3(-2.12f, 3.03f, z - 2.2f), 34f + bay * 6f, .38f, 2.34f, steel);
                 if (bay % 3 == 0)
@@ -93,6 +94,7 @@ namespace TheLastBell.Editor
             BuildDetail("Threshold_Header", service, new Vector3(0, 3.10f, .10f), new Vector3(1.28f, 1.20f, .28f), shell, true);
             FacilitySign(service, new Vector3(0, 2.78f, .32f), 180f, "HARPUT  /  TEKNİK SERVİS", .073f, edge);
 
+            DressWalkway(service, 2.32f, 4.20f, 13.05f);
             const float liftZ = 71.74f;
             Transform cabin = CreateGroup("Freight_Cabin", root).transform;
             cabin.localPosition = new Vector3(0, 0, liftZ);
@@ -105,8 +107,10 @@ namespace TheLastBell.Editor
                     BuildDetail("Freight_Gusset", cabin, new Vector3(side * 3.42f, 1.94f, offset), new Vector3(.14f, 3.88f, .20f), edge);
                 Pipe(cabin, "Freight_Hydraulic_Line", new Vector3(side * 3.27f, 3.66f, -2.92f), new Vector3(side * 3.27f, 3.66f, 2.92f), .075f, mats["RustedMetal"]);
                 Louver(cabin, new Vector3(side * 3.43f, 2.95f, 1.24f), -side * 90f, .85f, .41f, edge, steel);
-                AddPractical(cabin, new Vector3(side * 1.58f, 3.91f, 0), lit, edge, true);
+                AddPractical(cabin, new Vector3(side * 1.58f, 3.91f, 0), lit, edge, true,
+                    side < 0 ? new Color(.90f, .83f, .68f) : new Color(.73f, .83f, .84f), .88f, 5.9f);
             }
+            DressCabAtmosphere(cabin, true);
             var entry = BuildFreightPortal(cabin, -2.98f, true, mats);
             var exit = BuildFreightPortal(cabin, 2.98f, false, mats);
             var containment = CabinCollider(cabin, "Freight_Closing_Safety", new Vector3(0, 1.53f, -2.77f), new Vector3(3.21f, 3.06f, .12f));
@@ -147,6 +151,7 @@ namespace TheLastBell.Editor
             reach.ConfigurePhysicalContact(2.15f, .65f, HandGripProfile.Button);
             reach.ConfigureContactHousing(show.transform);
             reach.ConfigureGuidedTouch(.53f);
+            reach.ConfigureHandTiming(.74f, .10f, .84f, .80f);
             var buttonStand = CreateGroup("Freight_Button_Stand", cabin).transform;
             buttonStand.position = point.position + show.transform.forward * .62f;
             buttonStand.localPosition = new Vector3(buttonStand.localPosition.x, .01f, buttonStand.localPosition.z);
@@ -294,6 +299,7 @@ namespace TheLastBell.Editor
                 new Vector3(-.45f, 1.12f, -.66f), Quaternion.Euler(0, 180, 0), Vector3.one * .76f, true);
             ApplyCabMaterials(console, mats);
             DressFacilityV11(root, cabin, hall, desk);
+            DressReceptionAtmosphere(hall, desk);
             var service = BuildAdministration(hall, administrationPortal, desk, mats, lit, objective, nextRoute);
             var wing = BuildClassrooms(classroomPortal, mats, lit, objective);
             Transform reader = MakeCardReader(desk, mats, nextRoute);
@@ -409,14 +415,15 @@ namespace TheLastBell.Editor
             GameObjectUtility.SetStaticEditorFlags(quad, StaticEditorFlags.BatchingStatic);
         }
 
-        private static void AddPractical(Transform parent, Vector3 at, Material tube, Material body, bool powered)
+        private static void AddPractical(Transform parent, Vector3 at, Material tube, Material body, bool powered,
+            Color? tone = null, float intensity = 1.09f, float range = 6.70f)
         {
             BuildDetail("Enamel_Fluorescent_Pan", parent, at, new Vector3(1.31f, .085f, .27f), body);
             foreach (float side in new[] { -.079f, .079f })
                 Pipe(parent, "Fluorescent_Tube", at + new Vector3(-.59f, -.048f, side), at + new Vector3(.59f, -.048f, side), .018f, powered ? tube : body);
             if (powered)
             {
-                var light = CreateFinaleLight(parent, "Fluorescent_Practical", at + Vector3.down * .19f, new Color(.82f, .88f, .77f), 1.09f, 6.70f);
+                var light = CreateFinaleLight(parent, "Fluorescent_Practical", at + Vector3.down * .19f, tone ?? new Color(.82f, .88f, .77f), intensity, range);
                 light.shadows = LightShadows.None;
             }
         }

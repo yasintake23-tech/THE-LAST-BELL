@@ -158,7 +158,7 @@ namespace TheLastBell.Editor
                         if (dirty) mi.SaveAndReimport();
                     }
                 }
-                else if (low.EndsWith(".wav"))
+                else if (low.EndsWith(".wav") || (low.StartsWith("assets/audio/chapter2/atmosphere/") && low.EndsWith(".ogg")))
                 {
                     var ai = AssetImporter.GetAtPath(path) as AudioImporter;
                     if (ai != null)
@@ -166,7 +166,7 @@ namespace TheLastBell.Editor
                         bool dirty = false;
                         if (!ai.forceToMono) { ai.forceToMono = true; dirty = true; }
                         var def = ai.defaultSampleSettings;
-                        bool isAmbLoop = low.Contains("amb_") || low.Contains("loop") || low.Contains("drag_textile_concrete");
+                        bool isAmbLoop = low.EndsWith(".ogg") || low.Contains("amb_") || low.Contains("loop") || low.Contains("drag_textile_concrete");
                         var expectedLoad = isAmbLoop ? AudioClipLoadType.Streaming : AudioClipLoadType.DecompressOnLoad;
                         if (def.loadType != expectedLoad || def.compressionFormat != AudioCompressionFormat.Vorbis)
                         {
@@ -728,6 +728,8 @@ namespace TheLastBell.Editor
 
             // 4G. Dış Rüzgar ve İç Mekan Oda Sesi (Spatial 3D Ambience)
             BuildSpatialAudioZones(audioGroup.transform);
+            DressSchoolAtmosphere(intGroup.transform, puzzleGroup.transform, extGroup.transform);
+            WireRoomAtmosphere(prodRoot.transform);
             sysGroup.GetComponent<ChapterFinale>().ConfigurePreviousArea(new[]
             {
                 extGroup, intGroup, puzzleGroup, audioGroup, GameObject.Find("--- ENVIRONMENT ---"),
@@ -770,7 +772,7 @@ namespace TheLastBell.Editor
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogColor = new Color(0.145f, 0.140f, 0.131f);
-            RenderSettings.fogDensity = 0.0195f;
+            RenderSettings.fogDensity = 0.023f;
 
             // Alacakaranlık ay/ufuk yönlü ışığı (yumuşak gölgeli tek dış ana ışık)
             GameObject moonGo = GameObject.Find("Moonlight_Directional");

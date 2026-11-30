@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using UnityEngine;
 using TheLastBell.Player;
 
@@ -45,6 +46,8 @@ namespace TheLastBell.Interaction
         private AudioClip lostImpact;
         private bool lost;
         private float lastImpact;
+        private PhysicalContact floorContact;
+        private InteractionTarget floorTarget;
         public bool IsLost => lost;
 
         public void LoseInElevator(AudioClip impact)
@@ -122,6 +125,8 @@ namespace TheLastBell.Interaction
 
         private void OnDisable()
         {
+            if (floorContact != null) StopAllCoroutines();
+            EndFloorPickup();
             if (animController != null)
             {
                 animController.OnFlashlightReleaseEvent -= HandleAnimReleaseEvent;
@@ -294,7 +299,7 @@ namespace TheLastBell.Interaction
 
         private void HandleAnimGripEvent()
         {
-            if (lost) return;
+            if (lost || floorContact != null) return;
             if (currentState == FlashlightPhysicalState.DroppedPhysics)
             {
                 AttachToHand();
@@ -309,15 +314,71 @@ namespace TheLastBell.Interaction
 
         public bool CanInteract()
         {
-            return !lost && currentState == FlashlightPhysicalState.DroppedPhysics;
+            return !lost && floorContact == null && currentState == FlashlightPhysicalState.DroppedPhysics;
         }
 
         public void Interact(PlayerInteractor interactor)
         {
-            if (!CanInteract()) return;
-            // Only a physical recovery from the floor can use the legacy floor clip.
-            animController?.TriggerFlashlightPickup();
-            PickupAndReattach(attachToHandBone: true);
+            if (!CanInteract() || interactor == null) return;
+
+            var marker = new GameObject("Dropped_Torch_Grip");
+            marker.transform.SetPositionAndRotation(transform.position, transform.rotation);
+            floorTarget = marker.AddComponent<InteractionTarget>();
+            floorTarget.Configure(marker.transform, PreferredInteractionHand.Right, "", 1.45f, .67f, 1f);
+            floorTarget.ConfigurePhysicalContact(1.65f, .51f, HandGripProfile.Flashlight);
+            floorTarget.ConfigureApproach(null, null, posture: RequiredInteractionPosture.Crouching);
+            floorTarget.ConfigureContactHousing(transform);
+            floorTarget.ConfigureGuidedTouch(.93f);
+            floorTarget.ConfigureHandTiming(.84f, .15f, .82f, .76f);
+            floorContact = PhysicalContact.TryBegin(interactor.gameObject, floorTarget, this, allowOccupiedHand: true);
+            if (floorContact == null)
+            {
+                EndFloorPickup();
+                return;
+            }
+            StartCoroutine(PickupFromFloor(interactor));
+        }
+
+        private IEnumerator PickupFromFloor(PlayerInteractor interactor)
+        {
+            while (!floorContact.Ready && !floorContact.Failed)
+            {
+                floorTarget.transform.SetPositionAndRotation(transform.position, transform.rotation);
+                floorContact.Step(Time.deltaTime);
+                yield return null;
+            }
+            if (floorContact.Failed)
+            {
+                EndFloorPickup();
+                interactor.ShowStatusMessage(PhysicalContact.ObstructionMessage);
+                yield break;
+            }
+
+            floorContact.BeginExecution();
+            Transform grip = floorTarget.transform;
+            Transform actor = interactor.transform;
+            Vector3 start = grip.position;
+            Quaternion gripRotation = grip.rotation;
+            Vector3 close = actor.TransformPoint(new Vector3(.29f, .92f, .28f));
+            Quaternion carry = Quaternion.LookRotation(actor.forward + Vector3.up * .17f, actor.up);
+            AttachToHand();
+            for (float t = 0f; t < .66f; t += Time.deltaTime)
+            {
+                float u = Mathf.SmoothStep(0f, 1f, t / .66f);
+                grip.SetPositionAndRotation(Vector3.Lerp(start, close, u) + Vector3.up * (.09f * Mathf.Sin(u * Mathf.PI)),
+                    Quaternion.Slerp(gripRotation, carry, u));
+                floorContact.RefreshGrip();
+                yield return null;
+            }
+            EndFloorPickup();
+        }
+
+        private void EndFloorPickup()
+        {
+            floorContact?.End();
+            floorContact = null;
+            if (floorTarget != null) Destroy(floorTarget.gameObject);
+            floorTarget = null;
         }
         #endregion
     }

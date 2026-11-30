@@ -47,7 +47,6 @@ namespace TheLastBell.Player
         [SerializeField] private float thirdPersonShoulderOffset = 0.28f;
         [SerializeField] private float transitionSpeed = 12f;
         [SerializeField] private float collisionRadius = 0.22f;
-        [SerializeField] private float minWallDistance = 0.55f;
         [SerializeField] private LayerMask collisionMask = ~0;
 
         private bool finaleEyePose;
@@ -55,11 +54,17 @@ namespace TheLastBell.Player
         private Quaternion finaleEyeRotation;
         private Renderer[] characterRenderers;
         private Transform framedDoor;
+        private const float HandoffDuration = .44f;
+        private float handoffRemaining;
+        private bool handoffPosition;
+        private Vector3 handoffEye;
+        private Quaternion handoffRotation;
+        private readonly RaycastHit[] cameraClearanceHits = new RaycastHit[20];
         private float doorShotHeight;
         private Quaternion doorShotRotation;
         private readonly System.Collections.Generic.List<(Renderer renderer, bool wasHidden)> doorShotRenderers = new();
         public bool UsesRenderedTorchPose => !IsThirdPerson && currentBlend < .001f && !finaleEyePose &&
-            framedDoor == null && mainCamera != null && mainCamera.transform.parent == cameraPivot;
+            mainCamera != null && mainCamera.transform.parent == cameraPivot;
         private float currentBlend = 0f; // 0 = 1P, 1 = 3P/Orbit
         private float smoothedDistance;
         private float smoothedEyeY;
@@ -102,7 +107,7 @@ namespace TheLastBell.Player
 
         private void OnDestroy()
         {
-            ClearDoorShot();
+            ClearDoorShot(blendBack: false);
             SetNeutralInspectionLight(false);
             if (Instance == this) Instance = null;
         }
@@ -165,7 +170,8 @@ namespace TheLastBell.Player
 
         private void LateUpdate()
         {
-            StepCamera(Time.unscaledDeltaTime);
+            float dt = Time.unscaledDeltaTime;
+            StepCamera(dt);
             if (framedDoor != null && mainCamera != null && !finaleEyePose)
             {
                 Vector3 eye = mainCamera.transform.position;
@@ -174,7 +180,17 @@ namespace TheLastBell.Player
                     doorShotRotation = Quaternion.Slerp(doorShotRotation, Quaternion.LookRotation(facing, Vector3.up),
                         1f - Mathf.Exp(-12f * Time.unscaledDeltaTime));
                 mainCamera.transform.rotation = doorShotRotation;
-                return;
+            }
+            else if (!finaleEyePose && handoffRemaining > 0f && mainCamera != null)
+            {
+                float t = Mathf.SmoothStep(0f, 1f, 1f - handoffRemaining / HandoffDuration);
+                if (handoffPosition)
+                {
+                    Vector3 destination = mainCamera.transform.position;
+                    mainCamera.transform.position = LimitEyeMotion(destination, Vector3.Lerp(handoffEye, destination, t));
+                }
+                mainCamera.transform.rotation = Quaternion.Slerp(handoffRotation, mainCamera.transform.rotation, t);
+                handoffRemaining = Mathf.Max(0f, handoffRemaining - dt);
             }
             if (!finaleEyePose && currentBlend < 0.001f)
             {
@@ -192,7 +208,8 @@ namespace TheLastBell.Player
         public void SetDoorShot(Transform doorway, float height)
         {
             if (doorway == null) return;
-            ClearDoorShot();
+            ClearDoorShot(blendBack: false);
+            handoffRemaining = 0f;
             framedDoor = doorway;
             doorShotHeight = height;
             doorShotRotation = mainCamera != null ? mainCamera.transform.rotation : transform.rotation;
@@ -218,8 +235,9 @@ namespace TheLastBell.Player
             renderer.forceRenderingOff = true;
         }
 
-        public void ClearDoorShot()
+        public void ClearDoorShot(bool blendBack = true)
         {
+            if (blendBack && framedDoor != null && !finaleEyePose) StartHandoff(false);
             foreach (var entry in doorShotRenderers)
                 if (entry.renderer != null) entry.renderer.forceRenderingOff = entry.wasHidden;
             doorShotRenderers.Clear();
@@ -228,17 +246,32 @@ namespace TheLastBell.Player
 
         public void SetFinaleEyePose(Vector3 position, Quaternion rotation)
         {
+            handoffRemaining = 0f;
             finaleEyePose = true;
             finaleEyePosition = position;
             finaleEyeRotation = rotation;
         }
 
-        public void ClearFinaleEyePose()
+        public void ClearFinaleEyePose(bool blendBack = false)
         {
+            if (blendBack && finaleEyePose) StartHandoff(true);
+            else if (finaleEyePose) handoffRemaining = 0f;
             finaleEyePose = false;
             hasSmoothedEyeY = false;
             eyeFilterReady = false;
         }
+
+        private void StartHandoff(bool includePosition)
+        {
+            if (mainCamera == null) return;
+            handoffRemaining = HandoffDuration;
+            handoffPosition = includePosition;
+            handoffEye = mainCamera.transform.position;
+            handoffRotation = mainCamera.transform.rotation;
+        }
+
+        private Vector3 LimitEyeMotion(Vector3 origin, Vector3 desired) =>
+            BodyClearance.Sweep(origin, desired, .095f, transform, cameraClearanceHits, collisionMask);
 
         public void StepCamera(float dt)
         {
@@ -260,7 +293,8 @@ namespace TheLastBell.Player
 
             if (currentBlend <= 0.001f)
             {
-                mainCamera.transform.position = fpWorldPos;
+                Vector3 reference = cameraPivot.position;
+                mainCamera.transform.position = LimitEyeMotion(reference, fpWorldPos);
                 mainCamera.transform.rotation = fpWorldRot;
                 return;
             }
@@ -286,18 +320,13 @@ namespace TheLastBell.Player
             float desiredDist = desiredOffset.magnitude;
             Vector3 castDir = desiredDist > 0.001f ? desiredOffset / desiredDist : -transform.forward;
 
-            float targetDist = desiredDist;
-            if (Physics.SphereCast(pivotOrigin, collisionRadius, castDir, out RaycastHit hit, desiredDist, collisionMask, QueryTriggerInteraction.Ignore))
-            {
-                if (hit.collider != null && !hit.collider.transform.IsChildOf(transform))
-                {
-                    targetDist = Mathf.Max(minWallDistance, hit.distance - 0.12f);
-                }
-            }
-
-            smoothedDistance = Mathf.Lerp(smoothedDistance, targetDist, 1f - Mathf.Exp(-transitionSpeed * safeDt));
+            Vector3 safeEye = BodyClearance.Sweep(pivotOrigin, pivotOrigin + desiredOffset, collisionRadius,
+                transform, cameraClearanceHits, collisionMask);
+            float targetDist = Vector3.Distance(pivotOrigin, safeEye);
+            smoothedDistance = Mathf.Min(targetDist,
+                Mathf.Lerp(smoothedDistance, targetDist, 1f - Mathf.Exp(-transitionSpeed * safeDt)));
             Vector3 tpWorldPos = pivotOrigin + castDir * smoothedDistance;
-            Quaternion tpWorldRot = (currentMode == CameraViewMode.FreeInspectionOrbit)
+            Quaternion tpWorldRot = currentMode == CameraViewMode.FreeInspectionOrbit && smoothedDistance > .005f
                 ? Quaternion.LookRotation((pivotOrigin - tpWorldPos).normalized, Vector3.up)
                 : lookRot;
 
@@ -398,7 +427,6 @@ namespace TheLastBell.Player
             }
 
             ApplyMeshVisibility(thirdPerson);
-            EnsureFlashlightInHand();
 
             OnCameraModeChanged?.Invoke(currentMode);
             Debug.Log($"[CameraModeController] Kamera modu değiştirildi -> {currentMode}");

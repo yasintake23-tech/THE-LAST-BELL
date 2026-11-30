@@ -109,6 +109,7 @@ namespace TheLastBell.Editor
                 BuildDetail("Lift_Seal", threshold, new Vector3(side * 1.02f, 1.19f, -0.161f),
                     new Vector3(0.035f, 2.36f, 0.063f), mats["PanelDark"]);
             }
+            DressCabAtmosphere(threshold, false);
             var practical = CreateFinaleLight(threshold, "Cab_Practical_Fluorescent", new Vector3(0f, 2.24f, 1.4f),
                 new Color(0.71f, 0.78f, 0.73f), 1.23f, 3.6f);
 
@@ -379,6 +380,7 @@ namespace TheLastBell.Editor
                     CreateFinaleLight(r, "Weak_Industrial_Light_" + i, new Vector3(x, 2.47f, z), temperature, i == 4 ? 0.62f : 0.91f, 3.3f);
                 }
             }
+            DressDraggingAtmosphere(r);
             dragStart = CreateGroup("Dragging_Path_Start", r).transform;
             dragStart.localPosition = new Vector3(0f, 0.014f, -8.8f);
             room.SetActive(false);
@@ -409,6 +411,7 @@ namespace TheLastBell.Editor
             AssignPolyHavenMats(fixture, mats["mounted_fluorescent_lights"], mats["FluorescentTubeGlass"]);
             CreateFinaleLight(r, "Awakening_Practical", new Vector3(-0.55f, 2.45f, -1.25f),
                 new Color(0.79f, 0.72f, 0.59f), 1.12f, 5.4f);
+            DressAwakeningAtmosphere(r);
             awakening = CreateGroup("Awakening_Stand_Position", r).transform;
             awakening.localPosition = new Vector3(0f, 0.012f, 0.77f);
             awakening.localRotation = Quaternion.Euler(0f, 180f, 0f);
