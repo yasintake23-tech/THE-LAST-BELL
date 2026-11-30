@@ -54,6 +54,12 @@ namespace TheLastBell.Player
         private Vector3 finaleEyePosition;
         private Quaternion finaleEyeRotation;
         private Renderer[] characterRenderers;
+        private Transform framedDoor;
+        private float doorShotHeight;
+        private Quaternion doorShotRotation;
+        private readonly System.Collections.Generic.List<(Renderer renderer, bool wasHidden)> doorShotRenderers = new();
+        public bool UsesRenderedTorchPose => !IsThirdPerson && currentBlend < .001f && !finaleEyePose &&
+            framedDoor == null && mainCamera != null && mainCamera.transform.parent == cameraPivot;
         private float currentBlend = 0f; // 0 = 1P, 1 = 3P/Orbit
         private float smoothedDistance;
         private float smoothedEyeY;
@@ -96,6 +102,7 @@ namespace TheLastBell.Player
 
         private void OnDestroy()
         {
+            ClearDoorShot();
             SetNeutralInspectionLight(false);
             if (Instance == this) Instance = null;
         }
@@ -159,6 +166,16 @@ namespace TheLastBell.Player
         private void LateUpdate()
         {
             StepCamera(Time.unscaledDeltaTime);
+            if (framedDoor != null && mainCamera != null && !finaleEyePose)
+            {
+                Vector3 eye = mainCamera.transform.position;
+                Vector3 facing = framedDoor.position + Vector3.up * doorShotHeight - eye;
+                if (facing.sqrMagnitude > .004f)
+                    doorShotRotation = Quaternion.Slerp(doorShotRotation, Quaternion.LookRotation(facing, Vector3.up),
+                        1f - Mathf.Exp(-12f * Time.unscaledDeltaTime));
+                mainCamera.transform.rotation = doorShotRotation;
+                return;
+            }
             if (!finaleEyePose && currentBlend < 0.001f)
             {
                 if (mainCamera != null && freightVibration > 0f)
@@ -168,8 +185,45 @@ namespace TheLastBell.Player
                         (Vector3.up * (Mathf.Sin(t * 39f) * .007f + Mathf.Sin(t * 26f) * .0035f) +
                         mainCamera.transform.right * (Mathf.Sin(t * 31f) * .0035f));
                 }
-                proceduralController?.FrameEquippedFlashlight(mainCamera);
+                if (UsesRenderedTorchPose) proceduralController?.FrameEquippedFlashlight(mainCamera);
             }
+        }
+
+        public void SetDoorShot(Transform doorway, float height)
+        {
+            if (doorway == null) return;
+            ClearDoorShot();
+            framedDoor = doorway;
+            doorShotHeight = height;
+            doorShotRotation = mainCamera != null ? mainCamera.transform.rotation : transform.rotation;
+            foreach (var skin in GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                // The rig keeps solving contact. Only the upper-body and hand-bearing renderers leave this shot.
+                if (skin.name.IndexOf("shoe", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    skin.name.IndexOf("bottom", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    skin.name.IndexOf("pants", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                HideForDoorShot(skin);
+            }
+            foreach (var mesh in GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (mesh.GetComponentInParent<FlashlightPhysicalItem>() != null ||
+                    mesh.GetComponentInParent<FestekItem>() != null || mesh.GetComponentInParent<ElectricKeycard>() != null)
+                    HideForDoorShot(mesh);
+            }
+        }
+
+        private void HideForDoorShot(Renderer renderer)
+        {
+            doorShotRenderers.Add((renderer, renderer.forceRenderingOff));
+            renderer.forceRenderingOff = true;
+        }
+
+        public void ClearDoorShot()
+        {
+            foreach (var entry in doorShotRenderers)
+                if (entry.renderer != null) entry.renderer.forceRenderingOff = entry.wasHidden;
+            doorShotRenderers.Clear();
+            framedDoor = null;
         }
 
         public void SetFinaleEyePose(Vector3 position, Quaternion rotation)

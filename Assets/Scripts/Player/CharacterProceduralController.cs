@@ -472,8 +472,9 @@ namespace TheLastBell.Player
             bool flashlightInLeftHand = animController.IsLeftHandHoldingFlashlight && flashlightNotDropped;
             bool flashlightInRightHand = animController.IsFlashlightEquipped && !flashlightInLeftHand && flashlightNotDropped;
             bool holdingCustomRightItem = animController.IsRightHandHoldingCustomItem;
+            bool cameraOwnsTorch = CameraModeController.Instance?.UsesRenderedTorchPose == true;
 
-            if (flashlightInLeftHand && enableFlashlightAiming && animController.LeftHandFlashlightSocket != null)
+            if (flashlightInLeftHand && !cameraOwnsTorch && enableFlashlightAiming && animController.LeftHandFlashlightSocket != null)
             {
                 Vector3 hold = CarryRegion(gazeOrigin, cameraRay.direction, false);
                 SolveTorchWrist(animController.LeftHandFlashlightSocket, hold, aimPoint, cameraRay.direction, cameraUp, out var at, out var facing);
@@ -502,7 +503,7 @@ namespace TheLastBell.Player
                 return;
             }
 
-            if (!flashlightInRightHand || !enableFlashlightAiming)
+            if (!flashlightInRightHand || cameraOwnsTorch || !enableFlashlightAiming)
             {
                 computedRightHandIkWeight = 0f;
                 animController.SetRightHandAimIK(Vector3.zero, Quaternion.identity, 0f);
@@ -535,8 +536,8 @@ namespace TheLastBell.Player
             Transform actor = playerController.transform;
             float sign = right ? 1f : -1f;
             float sidestep = Mathf.Clamp(Vector3.Dot(direction, actor.right), -0.65f, 0.65f) * 0.065f;
-            float separation = Mathf.Clamp(0.275f + sidestep * sign, 0.23f, 0.34f);
-            float height = Mathf.Clamp(direction.y * 0.24f, -0.19f, 0.18f) - 0.135f;
+            float separation = Mathf.Clamp(0.299f + sidestep * sign, 0.25f, 0.36f);
+            float height = Mathf.Clamp(direction.y * 0.18f, -0.15f, 0.14f) - 0.162f;
             return new Vector3(actor.position.x, eye.y, actor.position.z) + actor.right * (sign * separation) +
                 actor.forward * Mathf.Lerp(0.44f, 0.17f, wallPullback01) + Vector3.up * height;
         }
@@ -597,18 +598,14 @@ namespace TheLastBell.Player
             Vector3 local = body.InverseTransformPoint(Vector3.Lerp(framed, CarryRegion(camera.transform.position, ray.direction, right),
                 wallPullback01));
             float side = right ? 1f : -1f;
-            local.x = side * Mathf.Clamp(local.x * side, 0.17f, 0.31f);
-            local.z = Mathf.Clamp(local.z, 0.22f, 0.62f);
-            Vector3 grip = KeepTorchClearOfDoorway(camera.transform.position, body.TransformPoint(local));
+            local.x = side * Mathf.Clamp(local.x * side, 0.25f, 0.36f);
+            local.y = Mathf.Clamp(local.y, playerController.IsCrouching ? .77f : 1.13f,
+                playerController.IsCrouching ? 1.16f : 1.48f);
+            local.z = Mathf.Clamp(local.z, 0.24f, 0.53f);
+            Vector3 grip = KeepTorchClearOfDoorway(camera.transform.position + body.right * (side * .16f), body.TransformPoint(local));
 
             SolveTorchWrist(mount, grip, target, ray.direction, camera.transform.up, out Vector3 at, out Quaternion facing);
             animController.PoseRenderedFlashlightArm(right, at, facing);
-            // If the framed point was beyond arm's reach, solve parallax from the real held position.
-            if ((mount.position - grip).sqrMagnitude > 0.000225f)
-            {
-                SolveTorchWrist(mount, mount.position, target, ray.direction, camera.transform.up, out at, out facing);
-                animController.PoseRenderedFlashlightArm(right, at, facing);
-            }
         }
 
         private Vector3 KeepTorchClearOfDoorway(Vector3 eye, Vector3 grip)

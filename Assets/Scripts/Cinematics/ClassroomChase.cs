@@ -57,6 +57,11 @@ namespace TheLastBell.Cinematics
         private Animator posedAnimator;
         private bool animationEvents;
         private Transform kickThigh, kickShin, kickFoot, kickToes;
+        [SerializeField] private SkinnedMeshRenderer kickShoe, kickTrouser;
+        private bool showKick;
+        private Vector3 kickBack;
+        private Vector3 kickImpactAt;
+        private float kickTime;
         private GameObject lockerOverlay;
         private Button leaveButton;
         private readonly RaycastHit[] viewHits = new RaycastHit[8];
@@ -84,6 +89,14 @@ namespace TheLastBell.Cinematics
             cabinetLanding != null && kickContact != null && kickRecoil != null && score != null && score.clip != null &&
             lockerSearchMark != null && lockerFoley != null && lockerBreath != null && lockerCloth != null;
         public int AuthoredTrackPoints => crawlRoute?.Length ?? 0;
+        public bool HasSingleKickShoe => kickShoe != null && kickShoe.sharedMesh != null &&
+            kickTrouser != null && kickTrouser.sharedMesh != null;
+
+        public void ConfigureKickLeg(SkinnedMeshRenderer shoe, SkinnedMeshRenderer trouser)
+        {
+            kickShoe = shoe;
+            kickTrouser = trouser;
+        }
 
         public void Configure(TifasCrawl mascot, Transform presence, Transform grille, Transform grilleGrip, Transform frame, Transform inside,
             Transform hinge, Transform outside, Transform retry, Transform[] route, DoorInteractable door, DoorInteractable[] doors,
@@ -207,6 +220,7 @@ namespace TheLastBell.Cinematics
 
         private void LateUpdate()
         {
+            if (showKick) ComposeKick();
             if (lockerOverlay != null)
                 lockerOverlay.SetActive(Time.timeScale > 0f && !(MobileControlsUI.Instance?.IsPaused ?? false));
             if (!hidden || !lockerSettled || actor == null) return;
@@ -277,7 +291,8 @@ namespace TheLastBell.Cinematics
             yield return RiseAndTurn(back);
             FinishCloseShot();
             travelTime = 0f;
-            routeIndex = 0;
+            float roomDepth = encounter.parent.InverseTransformPoint(robotPosition).z;
+            routeIndex = roomDepth <= .14f ? 2 : roomDepth <= 1.23f ? 1 : 0;
             effort = 0f;
             robot.ResetStride();
             stage = Stage.LeavingRoom;
@@ -319,16 +334,19 @@ namespace TheLastBell.Cinematics
             }
 
             // Wind the knee, drive the sole into the muzzle, and follow through as Tıfas loses the front support.
-            SetCloseShotSkin(true, showLegs: true);
+            SetCloseShotSkin(true, showLegs: kickShoe == null);
+            if (kickShoe != null) kickShoe.enabled = true;
+            if (kickTrouser != null) kickTrouser.enabled = true;
+            showKick = true;
+            kickBack = back;
+            // The face and jaw bones sit inside the shell. The sole stops at the outside of the muzzle.
+            kickImpactAt = Vector3.Lerp(robot.Face.position, robot.Mouth, .90f) + back * .29f +
+                actor.transform.right * .065f - Vector3.up * .12f;
             Vector3 contactBase = robotPosition;
-            Vector3 initialHeel = kickFoot != null ? kickFoot.position : actor.transform.position - back * .33f;
-            Vector3 contactPoint = Vector3.Lerp(robot.Face.position, robot.Mouth, .55f) + back * .055f;
             bool strikePlayed = false;
             for (float t = 0f; t < 1.28f; t += Time.deltaTime)
             {
-                float windup = Ease(t, .04f, .34f);
-                float extension = Ease(t, .31f, .51f);
-                float retract = Ease(t, .59f, 1.04f);
+                kickTime = t;
                 float knocked = Ease(t, .51f, 1.08f);
                 float settle = Ease(t, .78f, 1.27f);
                 float neckSnap = Ease(t, .51f, .66f) * (1f - Ease(t, .71f, 1.22f));
@@ -339,26 +357,43 @@ namespace TheLastBell.Cinematics
                     Palm(robotPosition,.48f,.76f,.09f + .16f * knocked * (1f - settle)),
                     Palm(robotPosition,-.47f,.66f,.10f), .42f, neckKick: neckSnap);
 
-                Sample(.999f);
-                RollHips(1f);
-                Vector3 chamber = actor.transform.position - back * .22f + actor.transform.right * .16f + Vector3.up * .34f;
-                Vector3 heel = Vector3.Lerp(Vector3.Lerp(initialHeel, chamber, windup), contactPoint, extension);
-                heel = Vector3.Lerp(heel, initialHeel, retract);
-                heel.y = Mathf.Max(heel.y, actor.transform.position.y + .107f);
-                PoseKickLeg(heel, back, extension * (1f - retract));
                 if (!strikePlayed && t >= .51f)
                 {
                     strikePlayed = true;
                     Tone(kickContact, .92f);
                     Tone(kickRecoil, .44f);
                 }
-                Vector3 eye = Eye(.32f) + back * .24f - actor.transform.right * .055f;
-                Vector3 heelInFrame = kickFoot != null ? kickFoot.position + Vector3.up * .072f : heel;
-                Vector3 focusPoint = Vector3.Lerp(robot.Face.position, heelInFrame,
-                    .36f + .12f * windup * (1f - retract));
-                SetView(eye, Quaternion.LookRotation(focusPoint - eye, Vector3.up) * Quaternion.Euler(0, 0, 5f));
                 yield return null;
             }
+            ClearKick();
+        }
+
+        private void ComposeKick()
+        {
+            Sample(.999f);
+            RollHips(1f);
+            float windup = Ease(kickTime, .02f, .33f);
+            float strike = Ease(kickTime, .31f, .52f);
+            float recover = Ease(kickTime, .58f, 1.09f);
+            Vector3 hip = kickThigh != null ? kickThigh.position : actor.transform.position;
+            Vector3 chamber = hip - kickBack * .26f + actor.transform.right * .175f + Vector3.up * .27f;
+            Vector3 heel = Vector3.Lerp(kickFoot != null ? kickFoot.position : hip, chamber, windup);
+            heel = Vector3.Lerp(heel, kickImpactAt, strike);
+            heel = Vector3.Lerp(heel, chamber - kickBack * .18f - Vector3.up * .10f, recover);
+            heel.y = Mathf.Max(heel.y, actor.transform.position.y + .11f);
+            PoseKickLeg(heel, kickBack, strike * (1f - recover));
+
+            Vector3 eye = Eye(.32f) + kickBack * .23f - actor.transform.right * .075f;
+            Vector3 boot = kickFoot != null ? kickFoot.position + Vector3.up * .065f : heel;
+            Vector3 focusPoint = Vector3.Lerp(robot.Face.position, boot, .42f);
+            SetView(eye, Quaternion.LookRotation(focusPoint - eye, Vector3.up));
+        }
+
+        private void ClearKick()
+        {
+            showKick = false;
+            if (kickShoe != null) kickShoe.enabled = false;
+            if (kickTrouser != null) kickTrouser.enabled = false;
         }
 
         private void LowEye(Vector3 back, float prone, float roll)
@@ -490,7 +525,8 @@ namespace TheLastBell.Cinematics
                 Vector3 advance = Vector3.ClampMagnitude(delta, speed * push * dt);
                 // Avoid translating sideways as the cabinet makes a hard ninety-degree turn out of a room.
                 float aligned = Vector3.Dot(advance.normalized, robotHeading);
-                if (aligned > .35f) robotPosition += SweepCabinet(advance * Mathf.Clamp01(aligned));
+                float requiredAlignment = bracing ? .997f : .45f;
+                if (aligned > requiredAlignment) robotPosition += SweepCabinet(advance * Mathf.Clamp01(aligned));
             }
 
             Vector3? grip = null;
@@ -540,14 +576,32 @@ namespace TheLastBell.Cinematics
                     break;
             }
 
-            decisionTime -= dt;
-            if (decisionTime <= 0f)
-            {
-                decisionTime = .19f;
-                destination = PursuitGoal(goal);
-            }
-            goal = destination;
+            goal = LockerLaneGoal(goal, searchBeat == SearchBeat.Depart);
             return false;
+        }
+
+        private Vector3 LockerLaneGoal(Vector3 objective, bool departing)
+        {
+            Transform hall = transform.parent;
+            Vector3 from = hall.InverseTransformPoint(robotPosition);
+            if (Mathf.Abs(from.x) >= 1.85f) return PursuitGoal(objective);
+
+            Vector3 end = hall.InverseTransformPoint(objective);
+            Vector3 lookAt = hall.InverseTransformPoint(lockerSearchMark.position);
+            if (departing)
+            {
+                // Keep the first run straight past the locker; ease back into the centre lane once clear.
+                end.x = Mathf.Lerp(lookAt.x, .06f, Ease(lookAt.z - from.z, .95f, 3.5f));
+                end.z = Mathf.Max(end.z, from.z - 2.25f);
+            }
+            else if (Mathf.Abs(from.z - lookAt.z) > 1.65f)
+            {
+                end.x = .15f;
+                end.z = Mathf.MoveTowards(from.z, lookAt.z, 2.15f);
+            }
+            Vector3 next = hall.TransformPoint(end);
+            return ClearMove(next) ? next :
+                hall.TransformPoint(new Vector3(.15f, .006f, Mathf.MoveTowards(from.z, end.z, 1.06f)));
         }
 
         private void HoldLockerPose(float glance, float pitch)
@@ -957,6 +1011,7 @@ namespace TheLastBell.Cinematics
 
         private void FinishCloseShot()
         {
+            ClearKick();
             ReleasePose();
             if (!closeShotActive) return;
             closeShotActive = false;
@@ -973,7 +1028,7 @@ namespace TheLastBell.Cinematics
             for (int i = 0; i < playerSkin.Length; i++)
             {
                 var renderer = playerSkin[i];
-                if (renderer == null || renderer.GetComponentInParent<FlashlightPhysicalItem>() != null ||
+                if (renderer == null || renderer == kickShoe || renderer == kickTrouser || renderer.GetComponentInParent<FlashlightPhysicalItem>() != null ||
                     renderer.GetComponentInParent<FestekItem>() != null) continue;
                 if (suppressed && !skinSuppressed) initialSkinFlags[i] = renderer.forceRenderingOff;
                 string name = renderer.name;

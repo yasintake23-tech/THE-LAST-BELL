@@ -121,7 +121,7 @@ namespace TheLastBell.Editor
                 trigger.size = new Vector3(.25f,.22f,.22f);
                 trigger.isTrigger = true;
                 var grip = MakeMarker(item,"Recovery_Finger_Contact",new Vector3(0,.031f,-.009f));
-                if (reward == 1) grip.SetPositionAndRotation(model.position, model.rotation);
+                grip.SetPositionAndRotation(model.position, model.rotation);
                 Vector3 standPoint = reward == 1 ? new Vector3(-.12f,.01f,-.29f) : new Vector3(0,.01f,-.38f);
                 var target = SetRouteContact(item,grip,MakeMarker(cabinet,"Reward_Stand",standPoint),
                     flashlight: reward == 1);
@@ -144,7 +144,7 @@ namespace TheLastBell.Editor
             BuildDetail("Card_Reader_Slot_Dark_Interior",reader,new Vector3(0,.063f,.017f),new Vector3(.090f,.014f,.008f),mats["PanelDark"]);
             BuildDetail("Card_Reader_Standby_Diode",reader,new Vector3(.054f,.092f,.049f),new Vector3(.008f,.009f,.022f),mats["PanelCopper"]);
             var mouth = MakeMarker(reader,"Electric_Card_Insertion",new Vector3(0,.063f,-.024f));
-            var hand = MakeMarker(reader,"Card_Pinch_Contact",new Vector3(0,.067f,-.074f),180);
+            var hand = MakeMarker(reader,"Card_Pinch_Contact",new Vector3(0,.063f,-.075f));
             var stand = MakeMarker(desk,"Electric_Reader_Stand",new Vector3(.70f,.006f,-1.44f));
             var hit = reader.gameObject.AddComponent<BoxCollider>();
             hit.center=new Vector3(0,.14f,-.095f); hit.size=new Vector3(.34f,.33f,.29f); hit.isTrigger=true;
@@ -157,9 +157,9 @@ namespace TheLastBell.Editor
         {
             var target = owner.gameObject.AddComponent<InteractionTarget>();
             target.Configure(hand,flashlight ? PreferredInteractionHand.Right : PreferredInteractionHand.Left,"",1.11f,.56f,1);
-            target.ConfigurePhysicalContact(1.85f,.56f,flashlight ? HandGripProfile.Flashlight : HandGripProfile.Paper);
-            target.ConfigureApproach(stand,null,posture: flashlight ? RequiredInteractionPosture.Standing : RequiredInteractionPosture.Any);
-            target.ConfigureGuidedTouch(flashlight ? 0f : .15f);
+            target.ConfigurePhysicalContact(1.85f,.56f,flashlight ? HandGripProfile.Flashlight : HandGripProfile.Card);
+            target.ConfigureApproach(stand,null,posture: RequiredInteractionPosture.Standing);
+            target.ConfigureGuidedTouch(0f);
             return target;
         }
 
@@ -371,7 +371,7 @@ namespace TheLastBell.Editor
                 MakeMarker(room,"Chase_Track_Landing",new Vector3(0,.006f,HatchCentreZ+.27f)),
                 MakeMarker(room,"Chase_Track_PreBrace",new Vector3(0,.006f,1.10f)),
                 MakeMarker(corridor,"Chase_Track_Doorway",new Vector3(2.42f,.006f,bay)),
-                MakeMarker(corridor,"Chase_Track_Clear_Jamb",new Vector3(1.38f,.006f,bay-.22f)),
+                MakeMarker(corridor,"Chase_Track_Clear_Jamb",new Vector3(1.12f,.006f,bay)),
                 MakeMarker(corridor,"Chase_Track_Corridor_Turn",new Vector3(.56f,.006f,bay-2.14f)),
                 MakeMarker(corridor,"Chase_Track_Pass_Locker",new Vector3(.50f,.006f,29.4f))
             };
@@ -405,7 +405,96 @@ namespace TheLastBell.Editor
                 ClassroomAudio("Tifas_Kick_Recoil.wav"),objectives);
             result.ConfigureLockerSearch(search, breath, FinaleAudio("Finale/Distressed_Breath_Foley"),
                 FinaleAudio("Finale/Drag_Textile_Concrete"));
+            var player = GameObject.Find("Player_Protagonist");
+            var animator = player != null ? player.GetComponentInChildren<Animator>(true) : null;
+            if (animator != null && animator.isHuman)
+            {
+                var thigh = animator.GetBoneTransform(HumanBodyBones.RightUpperLeg);
+                if (thigh != null)
+                    result.ConfigureKickLeg(BuildKickSkin(player.transform, thigh, "outfit_shoes", "Classroom_Right_Shoe"),
+                        BuildKickSkin(player.transform, thigh, "outfit_bottom", "Classroom_Right_Trouser"));
+            }
             return result;
+        }
+
+        private static SkinnedMeshRenderer BuildKickSkin(Transform player, Transform thigh, string outfit, string cue)
+        {
+            SkinnedMeshRenderer source = null;
+            foreach (var renderer in player.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (renderer.name == cue)
+                    UnityEngine.Object.DestroyImmediate(renderer.gameObject);
+                else if (renderer.name == outfit && renderer.sharedMesh != null)
+                    source = renderer;
+            }
+            if (source == null) return null;
+
+            var original = source.sharedMesh;
+            var bones = source.bones;
+            var weights = original.boneWeights;
+            var belongsToRight = new bool[bones.Length];
+            for (int i = 0; i < bones.Length; i++)
+                belongsToRight[i] = bones[i] != null && (bones[i] == thigh || bones[i].IsChildOf(thigh));
+            var rightVertex = new bool[weights.Length];
+            for (int i = 0; i < weights.Length; i++)
+            {
+                var weight = weights[i];
+                float total = Contribution(weight.boneIndex0, weight.weight0) + Contribution(weight.boneIndex1, weight.weight1) +
+                    Contribution(weight.boneIndex2, weight.weight2) + Contribution(weight.boneIndex3, weight.weight3);
+                rightVertex[i] = total > .49f;
+            }
+            float Contribution(int index, float weight) => index >= 0 && index < belongsToRight.Length && belongsToRight[index]
+                ? weight : 0f;
+
+            var shotMesh = UnityEngine.Object.Instantiate(original);
+            shotMesh.name = cue;
+            int visible = 0;
+            for (int sub = 0; sub < original.subMeshCount; sub++)
+            {
+                int[] indices = original.GetTriangles(sub);
+                var rightIndices = new List<int>();
+                for (int index = 0; index + 2 < indices.Length; index += 3)
+                {
+                    int u = indices[index], v = indices[index+1], w = indices[index+2];
+                    int right = (rightVertex[u] ? 1 : 0) + (rightVertex[v] ? 1 : 0) + (rightVertex[w] ? 1 : 0);
+                    if (right < 2) continue;
+                    rightIndices.Add(u);
+                    rightIndices.Add(v);
+                    rightIndices.Add(w);
+                    visible++;
+                }
+                shotMesh.SetTriangles(rightIndices, sub, false);
+            }
+            if (visible == 0)
+            {
+                UnityEngine.Object.DestroyImmediate(shotMesh);
+                return null;
+            }
+            string path = MAT_DIR + "/" + cue + ".asset";
+            var saved = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (saved == null)
+            {
+                AssetDatabase.CreateAsset(shotMesh, path);
+                saved = shotMesh;
+            }
+            else
+            {
+                EditorUtility.CopySerialized(shotMesh, saved);
+                UnityEngine.Object.DestroyImmediate(shotMesh);
+            }
+            var instance = new GameObject(cue).AddComponent<SkinnedMeshRenderer>();
+            instance.transform.SetParent(source.transform.parent, false);
+            instance.transform.SetLocalPositionAndRotation(source.transform.localPosition, source.transform.localRotation);
+            instance.transform.localScale = source.transform.localScale;
+            instance.sharedMesh = saved;
+            instance.sharedMaterials = source.sharedMaterials;
+            instance.bones = bones;
+            instance.rootBone = source.rootBone;
+            instance.localBounds = source.localBounds;
+            instance.updateWhenOffscreen = true;
+            instance.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            instance.enabled = false;
+            return instance;
         }
 
         private static AudioClip ClassroomAudio(string file)

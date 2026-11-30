@@ -25,7 +25,7 @@ namespace TheLastBell.Editor
             if (model == null) throw new InvalidOperationException("Missing electric access card production mesh.");
             var icon = AssetDatabase.LoadAssetAtPath<Texture2D>(RealPickups + "Electric_Card_Inventory.png");
             item.Configure("chapter2.electric-card", "Elektrik Kartı", "Resepsiyondaki elektrik kartı okuyucusunda kullan.",
-                null, model, HandGripProfile.Paper, true, icon, HandGripProfile.Paper);
+                null, model, HandGripProfile.Card, true, icon, HandGripProfile.Card);
             EditorUtility.SetDirty(item);
             return item;
         }

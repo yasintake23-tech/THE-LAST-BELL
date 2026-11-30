@@ -8,7 +8,7 @@ namespace TheLastBell.Interaction
 
     public enum GraspSurface { Authored, Flashlight, Festek }
 
-    public enum AuthoredGrip { Relaxed, Open, Flashlight, DoorLever, DoorPull, Switch, Pickup, Carry, Seat, Turn, Withdraw, Pocket, Release, Button, Paper }
+    public enum AuthoredGrip { Relaxed, Open, Flashlight, DoorLever, DoorPull, Switch, Pickup, Carry, Seat, Turn, Withdraw, Pocket, Release, Button, Paper, CardPinch }
 
     [Serializable]
     public struct HandGripProfile
@@ -27,6 +27,7 @@ namespace TheLastBell.Interaction
         public static HandGripProfile DoorLever => Make(AuthoredGrip.DoorLever, new Vector3(0.36f, 0.98f, 0.12f), 0.014f, 0.019f, 0.013f, 0.62f);
         public static HandGripProfile Lever => Make(AuthoredGrip.Switch, new Vector3(0.32f, 0.98f, 0.17f), 0.020f, 0.021f, 0.012f, 1f);
         public static HandGripProfile Button => Make(AuthoredGrip.Button, new Vector3(0.33f, 0.95f, 0.14f), 0.02f, 0f, 0f, 0f);
+        public static HandGripProfile Card => Make(AuthoredGrip.CardPinch, new Vector3(.34f,.99f,.14f), .012f, 0f, 0f, 0f);
         public static HandGripProfile Paper => Make(AuthoredGrip.Paper, new Vector3(.34f, .91f, .18f), .02f, 0f, 0f, 0f);
         public static HandGripProfile Flashlight => Make(AuthoredGrip.Flashlight, new Vector3(0.37f, 0.95f, 0.09f), 0.0225f, 0.023f, 0.013f, 0f, GraspSurface.Flashlight);
         public static HandGripProfile Device => Make(AuthoredGrip.Carry, new Vector3(0.34f, 0.94f, 0.12f), 0.017f, 0.024f, 0.015f, 0f, GraspSurface.Festek);
@@ -118,13 +119,14 @@ namespace TheLastBell.Interaction
             wasCrouching = movement != null && movement.IsCrouching;
         }
 
-        public static PhysicalContact TryBegin(GameObject actor, InteractionTarget target, Component owner, Transform device = null, bool allowOccupiedHand = false)
+        public static PhysicalContact TryBegin(GameObject actor, InteractionTarget target, Component owner, Transform device = null, bool allowOccupiedHand = false, Transform doorFrame = null)
         {
             if (actor == null || target == null) return null;
             var animation = actor.GetComponentInChildren<ProtagonistAnimationController>(true);
             if (animation == null || (!allowOccupiedHand && animation.IsHoldingFestek && target.PreferredHand != PreferredInteractionHand.Right)) return null;
             Transform grip = target.GetHandTarget(actor.transform.position);
             var focus = InteractionFocus.Begin(actor, grip, owner, reserveHeading: true);
+            if (doorFrame != null) focus?.FrameDoor(doorFrame);
             return focus == null ? null : new PhysicalContact(actor, target, focus, owner, grip, device);
         }
 
@@ -156,7 +158,6 @@ namespace TheLastBell.Interaction
                     // One shortest-arc turn. The deadline starts the reach without scheduling another walk or turn.
                     if (focus.HeadingError > 8f && phaseTime < 1.45f) return;
                     focus.FrameMovingContact();
-                    if (owner is DoorInteractable) animation.TriggerDoorInteract();
                     SetPhase(PhysicalContactPhase.Reach);
                     return;
                 case PhysicalContactPhase.Reach:
@@ -178,13 +179,13 @@ namespace TheLastBell.Interaction
             if (heldDevice == null)
             {
                 // Read the previous evaluated IK pose before letting the fingers close.
-                bool button = profile.Grip.pose == AuthoredGrip.Button || profile.Grip.pose == AuthoredGrip.Paper;
+                bool precise = profile.Grip.pose is AuthoredGrip.Button or AuthoredGrip.Paper or AuthoredGrip.CardPinch;
                 float gap = profile.Grip.surface == GraspSurface.Flashlight && animation.RightHandSocket != null
                     ? Vector3.Distance(animation.RightHandSocket.position, point.position)
                     : animation.GripDistance(hand, point.position);
-                bool touching = phaseTime > duration * 0.7f && gap <= (button ? 0.024f : 0.050f);
+                bool touching = phaseTime > duration * 0.7f && gap <= (precise ? 0.024f : 0.050f);
                 if (!touching && phaseTime < duration + 0.22f) closure = 0f;
-                if (button && !touching && phaseTime >= duration + 0.30f)
+                if (precise && !touching && phaseTime >= duration + 0.30f)
                 {
                     if (!profile.GuidedTouch || !InteractionApproach.HasClearReach(player, profile, point, report: true))
                     {
@@ -195,7 +196,7 @@ namespace TheLastBell.Interaction
                     closure = 1f;
                 }
                 Pose(extension, closure);
-                if ((button && !touching) || (closure < 0.99f && phaseTime < duration + 0.30f)) return;
+                if ((precise && !touching) || (closure < 0.99f && phaseTime < duration + 0.30f)) return;
             }
             else Pose(extension, closure);
             if (heldDevice != null) animation.SetLowReach(PickupWeight.Evaluate(progress));

@@ -130,7 +130,7 @@ namespace TheLastBell.Player
                     EquippedItem = next;
                     for (float t = 0f; t < next.Definition.PocketDuration; t += Time.deltaTime)
                     {
-                        pose.SetPhysicalWrist(PreferredInteractionHand.Left, pocketTarget.position, pocketTarget.rotation,
+                        pose.SetPhysicalWrist(PreferredInteractionHand.Left, pocketTarget.position, PocketWrist(pocketTarget, next.Definition),
                             next.Definition.PocketGrip, 1f - Mathf.SmoothStep(0f, 1f, t / next.Definition.PocketDuration));
                         yield return null;
                     }
@@ -178,6 +178,7 @@ namespace TheLastBell.Player
         {
             Vector3 from = transform.InverseTransformPoint(wrist.position);
             Quaternion fromRotation = Quaternion.Inverse(transform.rotation) * wrist.rotation;
+            Quaternion destination = PocketWrist(target, definition);
             Vector3 wayPoint = new Vector3(-0.33f, target.localPosition.y + 0.13f, 0.18f);
             float duration = definition.PocketDuration;
             for (float t = 0f; t < duration; t += Time.deltaTime)
@@ -186,12 +187,20 @@ namespace TheLastBell.Player
                 Vector3 path = Vector3.Lerp(Vector3.Lerp(from, wayPoint, blend),
                     Vector3.Lerp(wayPoint, target.localPosition, blend), blend);
                 pose.SetPhysicalWrist(PreferredInteractionHand.Left, transform.TransformPoint(path),
-                    Quaternion.Slerp(transform.rotation * fromRotation, target.rotation, blend), definition.PocketGrip, 1f);
+                    Quaternion.Slerp(transform.rotation * fromRotation, destination, blend), definition.PocketGrip, 1f);
                 yield return null;
             }
-            pose.SetPhysicalWrist(PreferredInteractionHand.Left, target.position, target.rotation, definition.PocketGrip, 1f);
+            pose.SetPhysicalWrist(PreferredInteractionHand.Left, target.position, destination, definition.PocketGrip, 1f);
             yield return null;
             yield return null;
+        }
+
+        private Quaternion PocketWrist(Transform point, InventoryItemDefinition definition)
+        {
+            if (definition.PocketGrip.pose != AuthoredGrip.CardPinch) return point.rotation;
+            Quaternion card = Quaternion.LookRotation(transform.forward * .76f - transform.up * .64f,
+                transform.up + transform.right * .18f);
+            return card * Quaternion.Inverse(pose.CardMountRotation);
         }
 
         private Transform GetPocket()

@@ -1,5 +1,6 @@
 using System.Collections;
 using TheLastBell.Gameplay;
+using TheLastBell.Player;
 using UnityEngine;
 
 namespace TheLastBell.Interaction
@@ -18,6 +19,7 @@ namespace TheLastBell.Interaction
         public void ConfigureFollowingSector(GameObject sector) => followingSector = sector;
         private bool authorized;
         private Vector3 closedPosition;
+        private InteractionFocus doorFocus;
 
         private void Awake()
         {
@@ -28,6 +30,7 @@ namespace TheLastBell.Interaction
         {
             if (!DeveloperTestSession.Active || narrativeLocked || leaf == null) return;
             StopAllCoroutines();
+            ReleaseDoorFrame();
             authorized = IsOpen = open;
             leaf.localPosition = open ? openPosition.localPosition : closedPosition;
             if (followingSector != null) followingSector.SetActive(open);
@@ -94,6 +97,16 @@ namespace TheLastBell.Interaction
             }
             if (motor != null && unlock != null) motor.PlayOneShot(unlock, 0.72f);
             yield return new WaitForSeconds(0.27f);
+            if (Application.isPlaying)
+            {
+                var player = FindAnyObjectByType<FirstPersonController>();
+                var activeFocus = player != null ? player.GetComponent<InteractionFocus>() : null;
+                // The socket keeps its existing shot through the Feştek hand-back.
+                for (float wait = 0; activeFocus?.IsFocused == true && wait < 2f; wait += Time.deltaTime)
+                    yield return null;
+                if (player != null && Vector3.Distance(player.transform.position, transform.position) < 4.2f)
+                    doorFocus = InteractionFocus.BeginDoor(player.gameObject, transform, this);
+            }
             if (motor != null && travel != null) motor.PlayOneShot(travel, 0.63f);
             Vector3 closed = leaf.localPosition;
             for (float t = 0f; t < 1.30f; t += Time.deltaTime)
@@ -103,7 +116,15 @@ namespace TheLastBell.Interaction
             }
             leaf.localPosition = openPosition.localPosition;
             IsOpen = true;
+            ReleaseDoorFrame();
             if (administration) HattesProgress.Commit(HattesProgress.Administration);
+        }
+        private void OnDisable() => ReleaseDoorFrame();
+
+        private void ReleaseDoorFrame()
+        {
+            if (doorFocus != null && doorFocus.IsOwnedBy(this)) doorFocus.End();
+            doorFocus = null;
         }
     }
 }

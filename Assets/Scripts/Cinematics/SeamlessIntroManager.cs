@@ -6,38 +6,22 @@ using TheLastBell.UI;
 
 namespace TheLastBell.Cinematics
 {
-    /// <summary>
-    /// THE LAST BELL - Kesintisiz Sahne İçi Sinematik Giriş Yöneticisi (Seamless Intro Manager).
-    /// Oyun başladığında video oynatmak yerine doğrudan oyun motoru içinde başlar:
-    /// Kamera başlangıçta okul binasını ve karakterin yüzünü/profilini çeken atmosferik bir dış açıda bekler (3 saniye).
-    /// Ardından yumuşak bir kamera uçuşuyla (2.5 saniye) karakterin kafa kemiğine ("Head") süzülerek göz hizasına girer.
-    /// Kamera kafaya yerleştiğinde True First Person kontrolleri ve oyun arayüzü (UI / Reticle) aktif hale gelir.
-    /// </summary>
+    // Starts with a standing portrait, then cuts directly to the player's eyes.
     public class SeamlessIntroManager : MonoBehaviour
     {
         [Header("--- Kamera & Karakter Referansları ---")]
         [SerializeField] private Camera mainCamera;
         [SerializeField] private Transform cameraPivot;
         [SerializeField] private Transform headBone;
-        [SerializeField] private Vector3 eyeLocalOffset = new Vector3(0f, 1.7f, 0.15f);
         [SerializeField] private FirstPersonController playerController;
         [SerializeField] private PlayerInteractor playerInteractor;
-        [SerializeField] private FlashlightController flashlight;
 
-        [Header("--- Sinematik Başlangıç Açısı ---")]
-        [Tooltip("Kameranın başlangıçta duracağı dış açı transformu (boş bırakılırsa otomatik hesaplanır)")]
-        [SerializeField] private Transform cinematicStartTransform;
-        [SerializeField] private Vector3 defaultStartOffset = new Vector3(2.5f, 0.8f, 3.2f); // Karakterin sağ-ön çaprazından yüzü ve okulu gösterir
-
-        [Header("--- Süreler ve Zamanlama ---")]
-        [SerializeField] private float holdDuration = 3.5f;        // Başlangıç açısında bekleme süresi (3.5 saniye)
-        [SerializeField] private float flightDuration = 2.0f;      // Kameranın Camera_Pivot'a uçuş süresi (2.0 saniye)
+        private const float PortraitDuration = 1.35f;
+        private const float PortraitDistance = .89f;
 
         [Header("--- UI & Atmosfer ---")]
         [SerializeField] private PlayerHUD playerHUD;
         [SerializeField] private CanvasGroup introCanvasGroup;    // Açılış siyah ekran geçişi (varsa)
-        [SerializeField] private AudioSource introAudioSource;
-        [SerializeField] private AudioClip windWhooshClip;
 
         private bool isIntroFinished = false;
 
@@ -49,7 +33,6 @@ namespace TheLastBell.Cinematics
             if (mainCamera == null) mainCamera = Camera.main;
             if (playerController == null) playerController = FindAnyObjectByType<FirstPersonController>();
             if (playerInteractor == null) playerInteractor = FindAnyObjectByType<PlayerInteractor>();
-            if (flashlight == null) flashlight = FindAnyObjectByType<FlashlightController>();
             if (playerHUD == null) playerHUD = FindAnyObjectByType<PlayerHUD>();
 
             // Başlangıçta kontrolleri kapat
@@ -89,7 +72,7 @@ namespace TheLastBell.Cinematics
             if (headBone == null)
             {
                 Animator anim = playerController.GetComponentInChildren<Animator>();
-                if (anim != null)
+                if (anim != null && anim.isHuman)
                 {
                     headBone = anim.GetBoneTransform(HumanBodyBones.Head);
                 }
@@ -102,97 +85,26 @@ namespace TheLastBell.Cinematics
                 yield break;
             }
 
-            // 2. Kamerayı dış dünyada bağımsız yap (uçuş için parent'ı null)
-            mainCamera.transform.parent = null;
-            mainCamera.nearClipPlane = 0.05f;
+            playerController.SetCrouch(false);
+            mainCamera.transform.SetParent(null, true);
+            mainCamera.nearClipPlane = .035f;
+            var mode = playerController.GetComponent<CameraModeController>();
+            if (mode != null) mode.ApplyMeshVisibility(true);
+            else SetHeadPartsShadowOnly(false);
 
-            // Giriş sinematiği sırasında yüz ve kafa mesh'lerinin kameraya görünür olmasını sağla
-            SetHeadPartsShadowOnly(false);
-
-            // 3. Başlangıç pozisyonunu belirle
-            Vector3 startPos;
-            Quaternion startRot;
-
-            if (cinematicStartTransform != null)
+            Vector3 face = headBone.position + Vector3.up * .027f;
+            Vector3 forward = Vector3.ProjectOnPlane(playerController.transform.forward, Vector3.up).normalized;
+            Vector3 eye = face + forward * PortraitDistance + Vector3.up * .018f;
+            mainCamera.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(face - eye, Vector3.up));
+            for (float t = 0; t < PortraitDuration; t += Time.deltaTime)
             {
-                startPos = cinematicStartTransform.position;
-                startRot = cinematicStartTransform.rotation;
-            }
-            else
-            {
-                // Karakterin ön-sağ çaprazından bakarak hem karakteri hem arka planı göster
-                Transform playerT = playerController.transform;
-                startPos = playerT.position + playerT.forward * defaultStartOffset.z + playerT.right * defaultStartOffset.x + Vector3.up * defaultStartOffset.y;
-                Vector3 lookTarget = headBone.position + Vector3.down * 0.1f;
-                startRot = Quaternion.LookRotation((lookTarget - startPos).normalized, Vector3.up);
-            }
-
-            mainCamera.transform.position = startPos;
-            mainCamera.transform.rotation = startRot;
-
-            // Siyah ekran açılış geçişi (varsa)
-            if (introCanvasGroup != null)
-            {
-                float fadeElapsed = 0f;
-                while (fadeElapsed < 1.0f)
-                {
-                    fadeElapsed += Time.deltaTime;
-                    introCanvasGroup.alpha = Mathf.Lerp(1f, 0f, fadeElapsed / 1.0f);
-                    yield return null;
-                }
-                introCanvasGroup.alpha = 0f;
-            }
-
-            // 4. Atmosferik Bekleme (Hold Phase - 3 saniye)
-            float holdElapsed = 0f;
-            while (holdElapsed < holdDuration)
-            {
-                holdElapsed += Time.deltaTime;
-                // Çok hafif, sinematik kamera süzülmesi (cinematic drift)
-                float driftFactor = holdElapsed / holdDuration;
-                mainCamera.transform.position = startPos + mainCamera.transform.right * (Mathf.Sin(driftFactor * Mathf.PI * 0.5f) * 0.2f);
+                if (introCanvasGroup != null) introCanvasGroup.alpha = 1f - Mathf.Clamp01(t / .28f);
                 yield return null;
             }
+            if (introCanvasGroup != null) introCanvasGroup.alpha = 0f;
 
-            // 5. Uçuş ve Göz Hizasına Giriş (Flight Phase - 2.5 saniye)
-            if (introAudioSource != null && windWhooshClip != null)
-            {
-                introAudioSource.PlayOneShot(windWhooshClip, 0.7f);
-            }
-
-            Vector3 flightStartPos = mainCamera.transform.position;
-            Quaternion flightStartRot = mainCamera.transform.rotation;
-
-            float flightElapsed = 0f;
-            bool maskedHead = false;
-            while (flightElapsed < flightDuration)
-            {
-                flightElapsed += Time.deltaTime;
-                float progress = Mathf.Clamp01(flightElapsed / flightDuration);
-                // Yumuşak hızlanma ve yavaşlama (SmoothStep S-Curve)
-                float t = Mathf.SmoothStep(0f, 1f, progress);
-
-                GetEyePose(out Vector3 targetPos, out Quaternion targetRot);
-                Vector3 route = Vector3.up * (Mathf.Sin(t * Mathf.PI) * 0.25f);
-                if (progress >= 0.7f && !maskedHead)
-                {
-                    SetHeadPartsShadowOnly(true);
-                    maskedHead = true;
-                }
-                mainCamera.transform.SetPositionAndRotation(
-                    Vector3.Lerp(flightStartPos, targetPos, t) + route,
-                    Quaternion.Slerp(flightStartRot, targetRot, t));
-
-                yield return null;
-            }
-
-            // A held finger from the cinematic cannot become a gameplay gesture.
-            while (Input.touchCount > 0 || Input.GetMouseButton(0))
-            {
-                GetEyePose(out Vector3 eye, out Quaternion view);
-                mainCamera.transform.SetPositionAndRotation(eye, view);
-                yield return null;
-            }
+            // Keep the portrait while an existing touch is down. The next shot enables game input.
+            while (Input.touchCount > 0 || Input.GetMouseButton(0)) yield return null;
             FinishIntroImmediately();
         }
 

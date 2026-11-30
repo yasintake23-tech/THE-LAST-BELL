@@ -1814,6 +1814,8 @@ namespace TheLastBell.Editor
                 failures.Add("Missing classroom entrance, Tıfas rig, fallback poses or chase track.");
                 return;
             }
+            if (wing.GetComponentInChildren<ClassroomChase>(true)?.HasSingleKickShoe != true)
+                failures.Add("The classroom close-up needs the isolated right shoe from the player mesh.");
             var rooms = wing.GetComponentsInChildren<Transform>(true)
                 .Where(node => node.name.StartsWith("Classroom_Room_", StringComparison.Ordinal)).ToArray();
             if (rooms.Length != 13) failures.Add("Expected thirteen classroom interiors.");
@@ -1860,6 +1862,9 @@ namespace TheLastBell.Editor
                     torchContact.RequiredPosture != RequiredInteractionPosture.Standing)
                     failures.Add("The cabinet flashlight must use a standing reach.");
                 var card = maintenance.GetComponentInChildren<ElectricKeycard>(true);
+                var cardTarget = card != null ? card.GetComponentInParent<InteractionTarget>(true) : null;
+                if (cardTarget == null || cardTarget.Grip.pose != AuthoredGrip.CardPinch)
+                    failures.Add("The recovery card needs its own plane-aligned thumb and index grip.");
                 Vector3 cardSize = card != null ? ElectricKeycard.CalculateBounds(card.transform).size : Vector3.zero;
                 if (Mathf.Abs(Mathf.Max(cardSize.x, Mathf.Max(cardSize.y, cardSize.z)) - ElectricKeycard.WidthMetres) > .002f)
                     failures.Add("The physical keycard failed its 85.6 mm mesh calibration.");
@@ -2133,6 +2138,20 @@ namespace TheLastBell.Editor
             InvokePrivate(interactor, "CheckForInteractable");
             if (interactor.CurrentInteractable != (IInteractable)entrance || !button.IsInteractable())
                 failures.Add("Closed entrance did not bind the mobile action button to the physical door.");
+
+            var view = player.GetComponent<CameraModeController>();
+            var handMesh = player.GetComponentsInChildren<SkinnedMeshRenderer>(true)
+                .FirstOrDefault(renderer => renderer.name.StartsWith("AvatarBody", StringComparison.Ordinal));
+            if (view == null || handMesh == null)
+                failures.Add("Entrance framing needs a camera owner and the hand-bearing skin.");
+            else
+            {
+                bool wasHidden = handMesh.forceRenderingOff;
+                view.SetDoorShot(entrance.transform, 1.52f);
+                if (!handMesh.forceRenderingOff) failures.Add("The entrance shot still renders the hand-bearing skin.");
+                view.ClearDoorShot();
+                if (handMesh.forceRenderingOff != wasHidden) failures.Add("The door shot did not restore the character renderer.");
+            }
 
             var pointer = new PointerEventData(uiEvent) { button = PointerEventData.InputButton.Left };
             int openedEvents = 0;

@@ -193,7 +193,7 @@ namespace TheLastBell.Interaction
                 var inventory = interactor.GetComponent<PlayerInventory>();
                 if (animation != null && animation.IsHoldingFestek && inventory != null && inventory.EquippedItem != null)
                     stow = inventory;
-                contact = PhysicalContact.TryBegin(interactor.gameObject, interactionTarget, this, allowOccupiedHand: stow != null);
+                contact = PhysicalContact.TryBegin(interactor.gameObject, interactionTarget, this, allowOccupiedHand: stow != null, doorFrame: transform);
                 if (contact == null)
                 {
                     interactor.ShowStatusMessage(PhysicalContact.ObstructionMessage);

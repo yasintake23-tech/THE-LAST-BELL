@@ -20,6 +20,7 @@ namespace TheLastBell.Player
         private bool steerGaze;
         private bool fixedHeading;
         private bool composeContact;
+        private Transform framedDoor;
         private float heading;
         private string diagnosticTarget, diagnosticPhase, failureReason;
         private Vector3 reservedStand;
@@ -47,6 +48,7 @@ namespace TheLastBell.Player
             focus.subject = target;
             focus.fixedHeading = reserveHeading;
             focus.composeContact = false;
+            focus.framedDoor = null;
             focus.heading = player.transform.eulerAngles.y;
             focus.diagnosticTarget = requester.name;
             focus.failureReason = "";
@@ -92,8 +94,8 @@ namespace TheLastBell.Player
 
             if (movement == null || !steerGaze) return;
             Vector3 eye = gameplayCamera != null ? gameplayCamera.transform.position : movement.transform.position + Vector3.up * 1.6f;
-            Vector3 point = subject.position;
-            if (composeContact)
+            Vector3 point = framedDoor != null ? framedDoor.position + Vector3.up * 1.52f : subject.position;
+            if (composeContact && framedDoor == null)
             {
                 // Use the standing eye reference instead of feeding a moving, animated camera back into its own aim.
                 eye = transform.position + Vector3.up * (movement.IsCrouching ? 1.06f : 1.62f) +
@@ -103,7 +105,7 @@ namespace TheLastBell.Player
                 point += towardsEye * 0.065f - Vector3.up * 0.035f;
             }
             Vector3 offset = point - eye;
-            if (fixedHeading && !composeContact)
+            if (fixedHeading && (!composeContact || framedDoor != null))
             {
                 // The animated eye drives pitch only. Its orbit around the capsule cannot feed back into body yaw.
                 float radius = Vector3.ProjectOnPlane(subject.position - transform.position, Vector3.up).magnitude;
@@ -116,7 +118,22 @@ namespace TheLastBell.Player
             movement.SetScriptedGazeOverride(true, yaw, gazePitch, 0.35f);
         }
 
-        public void FrameMovingContact() => composeContact = true;
+        public void FrameMovingContact() => composeContact = framedDoor == null;
+
+        public void FrameDoor(Transform doorway, float height = 1.52f)
+        {
+            if (!IsFocused || doorway == null) return;
+            framedDoor = doorway;
+            composeContact = false;
+            cameraMode?.SetDoorShot(doorway, height);
+        }
+
+        public static InteractionFocus BeginDoor(GameObject actor, Transform doorway, Component requester, float height = 1.52f)
+        {
+            var focus = Begin(actor, doorway, requester);
+            focus?.FrameDoor(doorway, height);
+            return focus;
+        }
 
         public void AlignOnce(Vector3 contact)
         {
@@ -167,6 +184,8 @@ namespace TheLastBell.Player
         {
             owner = null;
             subject = null;
+            cameraMode?.ClearDoorShot();
+            framedDoor = null;
             if (movement != null)
             {
                 ClearInput();

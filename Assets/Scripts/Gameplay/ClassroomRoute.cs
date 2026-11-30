@@ -103,7 +103,7 @@ namespace TheLastBell.Gameplay
                 if (!revealing && returning && position.z > 9.7f && position.z < 13.75f && Mathf.Abs(position.x) < 2.1f &&
                     HattesProgress.Has(HattesProgress.Software) && inventory != null && inventory.HasAvailableHattesDevice)
                 {
-                    var focus = InteractionFocus.Begin(actor.gameObject, serviceEntry, this);
+                    var focus = InteractionFocus.BeginDoor(actor.gameObject, serviceEntry, this, .25f);
                     if (focus != null) StartCoroutine(Reveal(focus));
                 }
                 return;

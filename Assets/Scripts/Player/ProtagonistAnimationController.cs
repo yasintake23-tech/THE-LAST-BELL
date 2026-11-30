@@ -159,6 +159,7 @@ namespace TheLastBell.Player
             public string id;
             public float[] joints;
             public float[] spread;
+            public float[] axialTwist;
         }
 
         [Serializable]
@@ -214,10 +215,11 @@ namespace TheLastBell.Player
         public Quaternion CardMountRotation => leftCalibration != null
             ? Quaternion.LookRotation(leftCalibration.along, -leftCalibration.inward) : Quaternion.identity;
         public bool IsPosingFestek { get; set; }
+        private static Vector3 CardCentre(HandCalibration hand) =>
+            hand.knuckles + hand.along * .040f + hand.across * .058f + hand.inward * .048f;
+
         public Vector3 CardGripPosition => leftCalibration != null
-            ? leftCalibration.wrist.position + leftCalibration.wrist.rotation *
-                (leftCalibration.knuckles + leftCalibration.along * .038f - leftCalibration.across * .017f +
-                    leftCalibration.inward * .011f)
+            ? leftCalibration.wrist.position + leftCalibration.wrist.rotation * CardCentre(leftCalibration)
             : LeftHandFestekSocket.position;
 
         public Transform LeftHandFlashlightSocket => leftHandFlashlightSocket;
@@ -474,6 +476,14 @@ namespace TheLastBell.Player
             InitializeIfNeeded();
             var hand = side == PreferredInteractionHand.Right ? rightCalibration : leftCalibration;
             if (hand == null) return;
+            if (profile.pose == AuthoredGrip.CardPinch)
+            {
+                // The card front is +Y in its calibrated wrapper. The fingertips reach along +Z with the palm above the card.
+                Quaternion mount = Quaternion.LookRotation(hand.along, -hand.inward);
+                Quaternion wrist = point.rotation * Quaternion.Inverse(mount);
+                SetPhysicalWrist(side, point.position - wrist * CardCentre(hand), wrist, profile, weight);
+                return;
+            }
             if (profile.pose == AuthoredGrip.Button || profile.pose == AuthoredGrip.Paper)
             {
                 Quaternion pointing = Quaternion.LookRotation(-point.forward, profile.pose == AuthoredGrip.Paper ? -point.up : -transform.root.up) *
@@ -492,8 +502,17 @@ namespace TheLastBell.Player
                 fingers = side == PreferredInteractionHand.Right ? -transform.root.right : transform.root.right;
             Quaternion positive = Quaternion.LookRotation(tangent, -outward) * Quaternion.Inverse(hand.cylinderFrame);
             Quaternion negative = Quaternion.LookRotation(-tangent, -outward) * Quaternion.Inverse(hand.cylinderFrame);
-            Quaternion rotation = Vector3.Dot(positive * hand.along, fingers) >= Vector3.Dot(negative * hand.along, fingers)
-                ? positive : negative;
+            WristContact previous = side == PreferredInteractionHand.Right ? rightContact : leftContact;
+            bool doorLatch = profile.pose is AuthoredGrip.DoorPull or AuthoredGrip.DoorLever;
+            float plus = Vector3.Dot(positive * hand.along, fingers);
+            float minus = Vector3.Dot(negative * hand.along, fingers);
+            // Carry the chosen side of the grip through the moving hinge rather than switching by 180 degrees.
+            if (doorLatch && previous.weight > .05f && previous.grip.pose == profile.pose)
+            {
+                plus += .80f * Mathf.Abs(Quaternion.Dot(positive, previous.rotation));
+                minus += .80f * Mathf.Abs(Quaternion.Dot(negative, previous.rotation));
+            }
+            Quaternion rotation = plus >= minus ? positive : negative;
             SetPhysicalWrist(side, point.position - rotation * CylinderOffset(hand, profile), rotation, profile, weight);
         }
 
@@ -502,7 +521,12 @@ namespace TheLastBell.Player
             var hand = side == PreferredInteractionHand.Right ? rightCalibration : leftCalibration;
             WristContact contact = side == PreferredInteractionHand.Right ? rightContact : leftContact;
             if (hand == null) return float.PositiveInfinity;
-            Vector3 offset = (contact.grip.pose == AuthoredGrip.Button || contact.grip.pose == AuthoredGrip.Paper) ? hand.indexTip : CylinderOffset(hand, contact.grip);
+            Vector3 offset = contact.grip.pose switch
+            {
+                AuthoredGrip.Button or AuthoredGrip.Paper => hand.indexTip,
+                AuthoredGrip.CardPinch => CardCentre(hand),
+                _ => CylinderOffset(hand, contact.grip)
+            };
             return Vector3.Distance(hand.wrist.position + hand.wrist.rotation * offset, centre);
         }
 
@@ -578,7 +602,8 @@ namespace TheLastBell.Player
                 float bend = Mathf.Clamp(Mathf.Lerp(open.joints[i],
                     shape != null ? shape.joints[i] : closed.joints[i], progress), 0f, limit);
                 float twist = shape != null && i == 0 ? shape.opposition : 0f;
-                if (shape?.axialTwist?.Length == 5 && i % 3 == 0) twist += shape.axialTwist[finger];
+                float[] axialTwist = shape != null ? shape.axialTwist : closed.axialTwist;
+                if (axialTwist?.Length == 5 && i % 3 == 0) twist += axialTwist[finger];
                 Quaternion opposition = twist != 0f
                     ? Quaternion.AngleAxis(twist * progress, hand.twistAxes[finger]) : Quaternion.identity;
                 Quaternion target = hand.bindRotations[i] * Quaternion.AngleAxis(spread, hand.spreadAxes[i]) *
@@ -614,7 +639,7 @@ namespace TheLastBell.Player
             else ApplyGrip(rightCalibration, new HandGripProfile { pose = AuthoredGrip.Relaxed }, 0f, AuthoredGrip.Relaxed);
 
             if (leftContact.weight > 0.001f) ApplyGrip(leftCalibration, leftContact.grip, 1f, AuthoredGrip.Open);
-            else if (IsHoldingElectricCard) ApplyGrip(leftCalibration, HandGripProfile.Paper, 1f, AuthoredGrip.Relaxed);
+            else if (IsHoldingElectricCard) ApplyGrip(leftCalibration, HandGripProfile.Card, 1f, AuthoredGrip.Relaxed);
             else if (IsHoldingFestek) ApplyGrip(leftCalibration, HandGripProfile.Device, 1f, AuthoredGrip.Relaxed);
             else if (leftHandHoldingFlashlight) ApplyGrip(leftCalibration, HandGripProfile.Flashlight, 1f, AuthoredGrip.Relaxed);
             else ApplyGrip(leftCalibration, new HandGripProfile { pose = AuthoredGrip.Relaxed }, 0f, AuthoredGrip.Relaxed);
@@ -691,6 +716,13 @@ namespace TheLastBell.Player
 
             // Share axial roll with the forearm while keeping the wrist on the same point.
             Vector3 forearmAxis = (hand.wrist.position - actualElbow).normalized;
+            if (contact.grip.surface == GraspSurface.Flashlight &&
+                (right ? rightContact.weight : leftContact.weight) < .001f)
+            {
+                Vector3 wanted = palm * hand.along;
+                Vector3 natural = Vector3.RotateTowards(forearmAxis, wanted, 61f * Mathf.Deg2Rad, 0f);
+                palm = Quaternion.FromToRotation(wanted, natural) * palm;
+            }
             Quaternion delta = palm * Quaternion.Inverse(hand.wrist.rotation);
             float twist = Mathf.DeltaAngle(0f, 2f * Mathf.Atan2(Vector3.Dot(
                 new Vector3(delta.x, delta.y, delta.z), forearmAxis), delta.w) * Mathf.Rad2Deg);
@@ -1204,8 +1236,9 @@ namespace TheLastBell.Player
                     var actor = transform.root;
                     bool crouched = animator.GetBool(HashIsCrouching);
                     Vector3 position = actor.TransformPoint(new Vector3(-.255f, crouched ? .98f : 1.25f, .405f));
-                    Quaternion wrist = Quaternion.LookRotation(actor.forward + actor.up * .32f, -actor.up) *
-                        Quaternion.Inverse(Quaternion.LookRotation(leftCalibration.along, leftCalibration.inward));
+                    Quaternion card = Quaternion.LookRotation(actor.forward + actor.up * .24f, actor.up);
+                    Quaternion wrist = card * Quaternion.Inverse(CardMountRotation);
+                    position -= wrist * CardCentre(leftCalibration);
                     animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, .87f);
                     animator.SetIKPosition(AvatarIKGoal.LeftHand, position);
                     animator.SetIKRotationWeight(AvatarIKGoal.LeftHand, .81f);

@@ -94,9 +94,12 @@ namespace TheLastBell.Interaction
             else
             {
                 var item = itemVisual.GetComponent<ElectricKeycard>();
-                contact.Recover();
                 if (route.CollectCard(item, inventory) && inventory.IsEquipped(item))
+                {
+                    yield return LiftCard(contact);
+                    contact.Recover();
                     yield return inventory.StoreEquippedForInteraction();
+                }
                 contact.End();
                 if (route.HasKeycard) gameObject.SetActive(false);
             }
@@ -129,21 +132,34 @@ namespace TheLastBell.Interaction
             contact.End();
         }
 
+        private IEnumerator LiftCard(PhysicalContact contact)
+        {
+            var point = target.HandTarget;
+            Vector3 shelf = point.position;
+            Quaternion flat = point.rotation;
+            Vector3 lift = shelf + Vector3.up * .12f - point.forward * .13f;
+            Quaternion raised = Quaternion.AngleAxis(-21f, point.right) * flat;
+            for (float t = 0; t < .44f; t += Time.deltaTime)
+            {
+                float u = Mathf.SmoothStep(0f, 1f, t / .44f);
+                point.SetPositionAndRotation(Vector3.Lerp(shelf, lift, u), Quaternion.Slerp(flat, raised, u));
+                contact.RefreshGrip();
+                yield return null;
+            }
+            point.SetPositionAndRotation(shelf, flat);
+        }
+
         private IEnumerator ReadCard(PhysicalContact contact, ElectricKeycard card, PlayerInventory inventory)
         {
-            Transform model = card.transform;
-            Vector3 from = model.position;
-            Quaternion initial = model.rotation;
             Transform pinch = target.HandTarget;
-            Vector3 pinchRest = pinch.localPosition;
-            Vector3 pinchStart = pinch.position;
-            // Slide the same card from the thumb toward the throat along the slot axis.
+            Vector3 from = pinch.position;
+            Quaternion initial = pinch.rotation;
+            Vector3 slot = readerSlot.position + readerSlot.forward * .021f;
+            // The mesh stays attached to the calibrated thumb/index grip throughout the reader motion.
             for (float t = 0f; t < .48f; t += Time.deltaTime)
             {
                 float u = Mathf.SmoothStep(0, 1, t / .48f);
-                model.SetPositionAndRotation(Vector3.Lerp(from, readerSlot.position + readerSlot.forward * .015f, u),
-                    Quaternion.Slerp(initial, readerSlot.rotation, Mathf.Clamp01(u * 1.4f)));
-                pinch.position = Vector3.Lerp(pinchStart, readerSlot.position - readerSlot.forward * .018f, u);
+                pinch.SetPositionAndRotation(Vector3.Lerp(from, slot, u), Quaternion.Slerp(initial, readerSlot.rotation, u));
                 contact.RefreshGrip();
                 yield return null;
             }
@@ -154,7 +170,7 @@ namespace TheLastBell.Interaction
                 contact.RefreshGrip();
                 yield return null;
             }
-            pinch.localPosition = pinchRest;
+            pinch.SetPositionAndRotation(from, initial);
         }
     }
 }

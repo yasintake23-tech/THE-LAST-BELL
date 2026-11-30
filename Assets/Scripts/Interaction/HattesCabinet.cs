@@ -11,6 +11,7 @@ namespace TheLastBell.Interaction
         [SerializeField] private AudioSource mechanism;
         [SerializeField] private GameObject contents;
         private bool open;
+        private InteractionFocus doorFocus;
 
         public void Configure(FestekDockEndpoint socket, Transform pivot, AudioSource audio, GameObject reward)
         {
@@ -25,6 +26,7 @@ namespace TheLastBell.Interaction
         private void OnDisable()
         {
             if (dock != null) dock.OnAuthorized -= Unlock;
+            ReleaseDoorFrame();
         }
         private void Unlock(FestekItem item)
         {
@@ -45,6 +47,11 @@ namespace TheLastBell.Interaction
             var actor = FindAnyObjectByType<FirstPersonController>();
             while (actor != null && !HasSwingClearance(actor.transform.position))
                 yield return null;
+            // Let the socket release its focus after the Feştek has returned to the hand.
+            var active = actor != null ? actor.GetComponent<InteractionFocus>() : null;
+            for (float wait = 0f; active?.IsFocused == true && wait < 1f; wait += Time.deltaTime) yield return null;
+            if (actor != null && Vector3.Distance(actor.transform.position, transform.position) < 3.3f)
+                doorFocus = InteractionFocus.BeginDoor(actor.gameObject, transform, this, 1.30f);
             if (mechanism != null) mechanism.Play();
             Quaternion rest = hinge.localRotation;
             Quaternion opened = rest * Quaternion.Euler(0, 82f, 0);
@@ -54,8 +61,14 @@ namespace TheLastBell.Interaction
                 yield return null;
             }
             hinge.localRotation = opened;
+            ReleaseDoorFrame();
             if (contents != null && contents.TryGetComponent(out ClassroomRoutePickup pickup))
                 contents.SetActive(pickup.CanInteract());
+        }
+        private void ReleaseDoorFrame()
+        {
+            if (doorFocus != null && doorFocus.IsOwnedBy(this)) doorFocus.End();
+            doorFocus = null;
         }
     }
 }

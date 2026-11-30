@@ -12233,18 +12233,10 @@ MonoBehaviour:
   mainCamera: {fileID: 1817908426}
   cameraPivot: {fileID: 111243366}
   headBone: {fileID: 1949899235}
-  eyeLocalOffset: {x: 0, y: 1.7, z: 0.15}
   playerController: {fileID: 1242973320}
   playerInteractor: {fileID: 1242973317}
-  flashlight: {fileID: 1185146456}
-  cinematicStartTransform: {fileID: 195638684}
-  defaultStartOffset: {x: 2.5, y: 0.8, z: 3.2}
-  holdDuration: 3.5
-  flightDuration: 2
   playerHUD: {fileID: 113012903}
   introCanvasGroup: {fileID: 0}
-  introAudioSource: {fileID: 0}
-  windWhooshClip: {fileID: 0}
 --- !u!4 &1228822683
 Transform:
   m_ObjectHideFlags: 0
