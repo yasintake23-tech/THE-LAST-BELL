@@ -24,8 +24,8 @@ namespace TheLastBell.Editor
                     fogDensity = density,
                     fogColor = tone
                 };
-            Color steel = new Color(.091f, .105f, .105f);
-            Color dust = new Color(.13f, .116f, .102f);
+            Color steel = new Color(.065f, .089f, .093f);
+            Color dust = new Color(.118f, .102f, .083f);
             atmosphere.Configure(new[]
             {
                 Zone("Elevator_Cab_Threshold", new Vector3(0, 1.2f, 1.24f), new Vector3(2.29f, 2.5f, 2.55f), .017f, steel),
@@ -33,7 +33,10 @@ namespace TheLastBell.Editor
                 Zone("Freight_Cabin", new Vector3(0, 2f, 0), new Vector3(6.9f, 4f, 5.96f), .019f, dust),
                 Zone("ChapterII_Service_Corridor", new Vector3(0, 1.8f, 34.1f), new Vector3(4.65f, 3.7f, 68.2f), .031f, steel),
                 Zone("Central_Reception", new Vector3(0, 2.6f, 13f), new Vector3(27.9f, 5.2f, 26f), .022f, dust),
-                Zone("Classroom_Interior", new Vector3(0, 1.8f, 27f), new Vector3(20f, 3.8f, 54f), .025f, dust),
+                Zone("Hattes_Maintenance_Archive", new Vector3(0,1.84f,4.18f), new Vector3(7.14f,3.68f,8.26f), .030f, steel),
+                Zone("East_Future_Clearance", new Vector3(0,1.84f,12f), new Vector3(4.50f,3.68f,23.75f), .032f, steel),
+                Zone("Chapter2_Awakening_Only", new Vector3(0,1.36f,0), new Vector3(3.99f,2.72f,5.18f), .017f, dust),
+                Zone("Classroom_Interior", new Vector3(0, 1.8f, 27f), new Vector3(20f, 3.8f, 54f), .030f, steel),
                 Zone("ChapterII_Conference_Hall", new Vector3(0, 4f, 17f), new Vector3(27.8f, 8f, 34f), .027f, steel),
                 Zone("ChapterII_Hattes_Workshop", new Vector3(0, 1.8f, 3.91f), new Vector3(4.1f, 3.6f, 7.8f), .017f, dust)
             });
@@ -124,6 +127,7 @@ namespace TheLastBell.Editor
             {
                 for (int slot = 0; slot < 5; slot++)
                 {
+                    if (slot == 2 || slot == 4) continue;
                     string asset = slot == 1 ? "industrial_caged_sconce" : slot == 3 ? "industrial_wall_sconce" : "utility_box_02";
                     float y = freight ? (slot == 1 || slot == 3 ? 2.95f : 2.14f) :
                         (slot == 1 || slot == 3 ? 2.08f : 1.91f);
@@ -137,6 +141,7 @@ namespace TheLastBell.Editor
         {
             for (int i = 0; i < 5; i++)
             {
+                if (i == 1 || i == 3) continue;
                 float z = -8.96f + i * 4.45f;
                 WallDressing(room, "industrial_wall_sconce", -1, 1.60f, 1.85f, z, .27f);
                 WallDressing(room, "utility_box_02", 1, 1.60f, 1.18f + (i % 2) * .41f, z + .46f, .37f);
@@ -186,12 +191,7 @@ namespace TheLastBell.Editor
                     ("plastic_crate_02", side * 8.85f, 0, 5.75f, .34f, -14, true),
                     ("dustpan", side * 8.90f, 0, 5.42f, .22f, 68, false),
                     ("bleach_bottle", side * 9.12f, 0, 5.69f, .24f, 25, true),
-                    ("painted_wooden_stool", side * 9.36f, 0, 5.31f, .41f, 19, true),
-                    ("decorative_book_set_01", side * 8.02f, 0, 5.46f, .22f, 52, false),
-                    ("clipboard", side * 7.71f, 0, 5.72f, .22f, 74, false),
-                    ("binder_notebook", side * 7.36f, 0, 5.37f, .18f, 15, false),
-                    ("garden_gloves_01", side * 7.01f, 0, 5.78f, .20f, 111, false),
-                    ("office_notepads", side * 6.65f, 0, 5.48f, .19f, 86, false));
+                    ("painted_wooden_stool", side * 9.36f, 0, 5.31f, .41f, 19, true));
             }
         }
 
@@ -232,7 +232,7 @@ namespace TheLastBell.Editor
                 ("decorative_book_set_01", -2.35f, 1.12f, -.69f, .24f, 9, false),
                 ("binder_notebook", 2.23f, 1.12f, -.62f, .24f, 159, false),
                 ("garden_gloves_01", 3.01f, 1.12f, .83f, .20f, 33, false));
-            AtmosphereBed(hall, new Vector3(12.1f, 4.1f, 20.1f), true, .13f, 15f);
+            AtmosphereBed(hall, new Vector3(12.1f, 4.1f, 20.1f), true, .17f, 13f);
         }
 
         private static void DressAwakeningAtmosphere(Transform room)
@@ -296,7 +296,7 @@ namespace TheLastBell.Editor
                 ("pipe_wrench", -.95f, top, 6.40f, .22f, 29, false));
             WallDressing(room, "industrial_caged_sconce", 1, 2.08f, 2.29f, 5.60f, .31f);
             WallDressing(room, "utility_box_02", -1, 2.08f, 2.07f, 5.76f, .28f);
-            AtmosphereBed(room, new Vector3(1.55f, 2.89f, 4.9f), true, .12f, 6.2f);
+            AtmosphereBed(room, new Vector3(1.55f, 2.89f, 4.9f), true, .18f, 5.2f);
         }
     }
 }

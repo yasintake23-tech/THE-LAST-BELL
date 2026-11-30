@@ -36,8 +36,14 @@ namespace TheLastBell.Editor
 
             var operation = CreateGroup("Administration_Switched_Lighting",portal);
             for (int axis = 0; axis < 4; axis++)
-                CreateFinaleLight(operation.transform,"Administration_Corridor_Operational",
-                    new Vector3(.48f,3.36f,3.0f + axis * 5.85f),new Color(.91f,.86f,.70f),1.3f,7.5f);
+            {
+                float z = 3f + axis * 5.85f;
+                var corridorLight = CreateFinaleLight(operation.transform, "Administration_Corridor_Operational",
+                    new Vector3(.48f,3.36f,z), new Color(.91f,.86f,.70f), 1.26f, 6.7f);
+                AimPracticalAtFloor(corridorLight);
+                BuildDetail("Administration_Operational_Diffuser", operation.transform,
+                    new Vector3(.48f,3.67f,z), new Vector3(1.1f,.06f,.19f), lit);
+            }
             for (int i = 0; i < 4; i++)
                 CreateFinaleLight(operation.transform,"Reception_Operational",
                     portal.InverseTransformPoint(reception.TransformPoint(new Vector3(i % 2 == 0 ? -5f : 5f,4.72f,i < 2 ? 7f : 19f))),
@@ -134,7 +140,8 @@ namespace TheLastBell.Editor
                     for (int rib=0; rib<4; rib++)
                         BuildDetail("Angled_Acoustic_Baffle",hall,new Vector3(side*13.82f,3.78f,z-2.46f+rib*1.64f),
                             new Vector3(.23f,3.29f,1.51f),section%2==0?mats["DarkWood"]:dark);
-                    AddPractical(hall,new Vector3(side*5.91f,7.65f,z),lit,dark,section!=2 || side>0);
+                    AddPractical(hall, new Vector3(side * 5.91f, 7.65f, z), lit, dark, section != 2 || side > 0,
+                        section == 4 ? new Color(.94f,.80f,.62f) : new Color(.72f,.81f,.82f), 1.3f, 11f, focused: true);
                 }
             }
             var chairs = ExistingProp(hall,"SchoolChair_01","Conference_Seat_Reference",new Vector3(-9.72f,0,6.4f),0,.91f,true);
@@ -223,8 +230,10 @@ namespace TheLastBell.Editor
                 Pipe(room,"Workshop_Overhead_Service",new Vector3(side*1.84f,3.33f,.1f),
                     new Vector3(side*1.84f,3.33f,7.73f),.058f,steel);
             }
-            AddPractical(room,new Vector3(-.7f,3.47f,2.8f),lit,dark,true);
-            AddPractical(room,new Vector3(.63f,3.47f,6.4f),lit,dark,true);
+            AddPractical(room, new Vector3(-.7f, 3.47f, 2.8f), lit, dark, true,
+                new Color(.71f,.80f,.79f), .8f, 5.8f, focused: true);
+            AddPractical(room, new Vector3(.63f, 3.47f, 6.4f), lit, dark, true,
+                new Color(.94f,.80f,.58f), 1.36f, 6.6f, focused: true);
             var bench = DecorV12(room,"metal_office_desk",0,0,6.8f,2.00f,180,true);
             Bounds benchBounds = BoundsIn(bench.transform);
             float top = room.InverseTransformPoint(bench.transform.TransformPoint(new Vector3(0, benchBounds.max.y, 0))).y;

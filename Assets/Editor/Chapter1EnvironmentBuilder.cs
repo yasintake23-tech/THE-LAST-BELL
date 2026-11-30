@@ -765,14 +765,14 @@ namespace TheLastBell.Editor
             }
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.225f, 0.223f, 0.235f);
-            RenderSettings.ambientEquatorColor = new Color(0.115f, 0.12f, 0.13f);
+            RenderSettings.ambientSkyColor = new Color(.177f, .191f, .193f);
+            RenderSettings.ambientEquatorColor = new Color(.106f, .115f, .113f);
             RenderSettings.ambientGroundColor = new Color(0.045f, 0.05f, 0.065f);
 
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogColor = new Color(0.145f, 0.140f, 0.131f);
-            RenderSettings.fogDensity = 0.023f;
+            RenderSettings.fogColor = new Color(.075f, .096f, .101f);
+            RenderSettings.fogDensity = 0.022f;
 
             // Alacakaranlık ay/ufuk yönlü ışığı (yumuşak gölgeli tek dış ana ışık)
             GameObject moonGo = GameObject.Find("Moonlight_Directional");

@@ -118,12 +118,17 @@ namespace TheLastBell.UI
 
         private void Start()
         {
-            if (actionButton != null) actionButton.onClick.AddListener(OnActionButtonClicked);
+            if (actionButton != null)
+            {
+                actionButton.onClick.AddListener(OnActionButtonClicked);
+                FacilityUI.Button((RectTransform)actionButton.transform, FacilityUI.Control);
+            }
             if (crouchButton != null) crouchButton.onClick.AddListener(OnCrouchButtonClicked);
             if (flashlightButton != null) flashlightButton.onClick.AddListener(OnFlashlightButtonClicked);
             if (pauseButton != null)
             {
-                pauseButton.onClick.AddListener(TogglePause);
+                FacilityUI.Button((RectTransform)pauseButton.transform, FacilityUI.Frame);
+                pauseButton.onClick.AddListener(() => { FacilityUI.Cue(pauseButton.transform); TogglePause(); });
                 if (DeveloperTestSession.MenuEnabled) DeveloperCheatMenu.Install(pauseButton, this, interactor);
             }
 
@@ -251,7 +256,8 @@ namespace TheLastBell.UI
             UpdateReportHint();
             if (lockerLookOnly && actionButton != null && actionButton.gameObject.activeSelf)
                 SetLockerControls(true);
-            if (!DeveloperCheatMenu.IsOpen && Input.GetKeyDown(KeyCode.Escape))
+            if (!DeveloperCheatMenu.IsOpen && (documentBag == null || !documentBag.gameObject.activeInHierarchy) &&
+                Input.GetKeyDown(KeyCode.Escape))
             {
                 if (PlayerHUD.Instance == null || !PlayerHUD.Instance.IsReadingNote)
                 {
@@ -643,12 +649,20 @@ namespace TheLastBell.UI
                 var canvas = GetComponentInParent<Canvas>();
                 if (canvas == null) return;
                 reportHint = CreateOverlayText(canvas.transform, "Belge yardımı",
-                    "Topladığın belgeleri çantandan okuyabilirsin.\nDuraklatma menüsünü aç.", 21,
-                    new Vector2(0,-156), new Vector2(680,67), new Color(.98f,.84f,.62f));
+                    "Topladığın belgeleri çantandan okuyabilirsin.\nÇanta’yı aç ve Notlar’a dokun.", 25,
+                    new Vector2(0,-172), new Vector2(760,88), FacilityUI.Ink);
+                var hintBacking = FacilityUI.Region(canvas.transform, "Belge yardımı çerçevesi",
+                    new Vector2(.5f,.5f), new Vector2(.5f,.5f));
+                hintBacking.anchoredPosition = reportHint.rectTransform.anchoredPosition;
+                hintBacking.sizeDelta = reportHint.rectTransform.sizeDelta;
+                FacilityUI.Surface(hintBacking.gameObject, FacilityUI.Recess);
+                FacilityUI.Rule(hintBacking, new Vector2(0,.96f), Vector2.one, FacilityUI.Accent);
+                reportHint.rectTransform.SetParent(hintBacking, false);
+                reportHint.rectTransform.anchoredPosition = Vector2.zero;
                 reportHint.raycastTarget = false;
                 hintShown = true;
             }
-            if (reportHint != null) reportHint.gameObject.SetActive(pending && !isPaused);
+            if (reportHint != null) reportHint.transform.parent.gameObject.SetActive(pending && !isPaused);
             ReportTutorial.Highlight(pauseButton, pending && !isPaused);
             ReportTutorial.Highlight(tutorialBagButton, pending && isPaused);
             if (reportBagHint != null) reportBagHint.gameObject.SetActive(pending && isPaused);
@@ -679,6 +693,7 @@ namespace TheLastBell.UI
             isPaused = paused;
             if (isPaused)
             {
+                if (reportHint != null) reportHint.transform.parent.gameObject.SetActive(false);
                 ResetAllTouchInput();
                 BuildPauseOverlayIfNeeded();
                 if (pauseOverlayRoot != null) pauseOverlayRoot.SetActive(true);
@@ -736,11 +751,12 @@ namespace TheLastBell.UI
             RectTransform cardRt = card.GetComponent<RectTransform>();
             cardRt.anchorMin = new Vector2(0.5f, 0.5f);
             cardRt.anchorMax = new Vector2(0.5f, 0.5f);
-            cardRt.sizeDelta = new Vector2(440f, 470f);
-            card.GetComponent<Image>().color = new Color(0.08f, 0.09f, 0.11f, 0.96f);
+            cardRt.sizeDelta = new Vector2(552f, 550f);
+            FacilityUI.Surface(card, FacilityUI.Frame);
+            FacilityUI.Rule(card.transform, new Vector2(0,.99f), Vector2.one, FacilityUI.Accent);
 
             // Başlık
-            CreateOverlayText(card.transform, "Title", "DURAKLATILDI", 28, new Vector2(0f, 187f), new Vector2(360f, 44f), new Color(0.92f, 0.90f, 0.86f, 1f));
+            CreateOverlayText(card.transform, "Title", "DURAKLATILDI", 38, new Vector2(0f, 211f), new Vector2(476f, 55f), FacilityUI.Ink);
 
             // Hassasiyet Etiketi
             float currentSens = touchLookZone != null ? touchLookZone.LookSensitivity : PlayerPrefs.GetFloat(TouchLookZone.PREF_LOOK_SENSITIVITY, 0.18f);
@@ -783,30 +799,44 @@ namespace TheLastBell.UI
             }
 
             // Devam Et Butonu
-            Button resumeBtn = CreateOverlayButton(card.transform, "ResumeBtn", "DEVAM ET", new Vector2(0f, -88f), new Vector2(280f, 48f), new Color(0.18f, 0.24f, 0.30f, 0.95f));
+            Button resumeBtn = CreateOverlayButton(card.transform, "ResumeBtn", "DEVAM ET", new Vector2(0f, -88f), new Vector2(365f, 56f), FacilityUI.Control);
             resumeBtn.onClick.AddListener(ResumeGame);
 
             // Ana Menü Butonu
-            Button menuBtn = CreateOverlayButton(card.transform, "MenuBtn", "ANA MENÜ", new Vector2(0f, -148f), new Vector2(280f, 44f), new Color(0.26f, 0.11f, 0.11f, 0.92f));
+            Button menuBtn = CreateOverlayButton(card.transform, "MenuBtn", "ANA MENÜ", new Vector2(0f, -148f), new Vector2(365f, 50f), new Color(.23f, .15f, .139f));
             menuBtn.onClick.AddListener(ReturnToMainMenu);
-            var bagButton = CreateOverlayButton(card.transform, "Bag", "Çanta", new Vector2(0f, -201f),
-                new Vector2(280f, 44f), new Color(.18f, .23f, .20f, .95f));
+            var bagButton = CreateOverlayButton(card.transform, "Bag", "ÇANTA", new Vector2(0f, -211f),
+                new Vector2(365f, 58f), FacilityUI.Selected);
             tutorialBagButton = bagButton;
             reportBagHint = CreateOverlayText(card.transform, "Çanta yardımı", "Çanta bölümünü aç.", 15,
-                new Vector2(0,-228), new Vector2(300,24), new Color(.98f,.84f,.62f));
+                new Vector2(0,-255), new Vector2(360,27), new Color(.98f,.84f,.62f));
             reportBagHint.raycastTarget = false;
             reportBagHint.gameObject.SetActive(ReportTutorial.Pending);
-            bagButton.onClick.AddListener(() =>
+            bagButton.onClick.AddListener(() => OpenBag(true));
+        }
+
+        public void OpenBag(bool fromPause)
+        {
+            if (fromPause)
             {
                 if (!isPaused) return;
-                if (documentBag == null)
-                {
-                    var panel = new GameObject("Document_Bag", typeof(RectTransform));
-                    panel.transform.SetParent(pauseOverlayRoot.transform, false);
-                    documentBag = panel.AddComponent<DocumentBag>();
-                }
-                documentBag.Open();
-            });
+            }
+            else if (isPaused || lockerLookOnly || Time.timeScale <= 0f || fpsController == null || !fpsController.AllowMovement)
+                return;
+            if (!fromPause) SetPaused(true);
+            if (pauseOverlayRoot == null) return;
+            if (documentBag == null)
+            {
+                var panel = new GameObject("Document_Bag", typeof(RectTransform));
+                panel.transform.SetParent(pauseOverlayRoot.transform, false);
+                documentBag = panel.AddComponent<DocumentBag>();
+            }
+            var inventory = fpsController != null ? fpsController.GetComponent<PlayerInventory>() : null;
+            documentBag.Open(inventory, fromPause && ReportTutorial.Pending, () =>
+            {
+                if (fromPause) documentBag.gameObject.SetActive(false);
+                else ResumeGame();
+            }, ResumeGame);
         }
 
         private TextMeshProUGUI CreateOverlayText(Transform parent, string name, string text, int fontSize, Vector2 pos, Vector2 size, Color color)
@@ -837,10 +867,9 @@ namespace TheLastBell.UI
             rt.anchoredPosition = pos;
             rt.sizeDelta = size;
 
-            go.GetComponent<Image>().color = bgColor;
-            Button btn = go.GetComponent<Button>();
-
-            CreateOverlayText(go.transform, "Label", label, 18, Vector2.zero, size, Color.white);
+            Button btn = FacilityUI.Button(rt, bgColor);
+            btn.onClick.AddListener(() => FacilityUI.Cue(btn.transform));
+            CreateOverlayText(go.transform, "Label", label, 24, Vector2.zero, size, FacilityUI.Ink).raycastTarget = false;
             return btn;
         }
 

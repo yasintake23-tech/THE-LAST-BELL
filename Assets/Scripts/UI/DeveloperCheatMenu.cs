@@ -34,7 +34,7 @@ namespace TheLastBell.UI
         private float averageFrame;
         private string selectedTarget;
         private static readonly Color Accent = new(.96f, .76f, .42f);
-        private static readonly Color Surface = new(.12f, .19f, .20f);
+
 
         public static void Install(Button pause, MobileControlsUI controls, PlayerInteractor interactor)
         {
@@ -375,11 +375,8 @@ namespace TheLastBell.UI
         private Button Button(Transform parent, string title, UnityEngine.Events.UnityAction action, int size)
         {
             var rect = Rect(parent, title, Vector2.zero, Vector2.one);
-            var image = rect.gameObject.AddComponent<Image>();
-            image.color = Surface;
-            var button = rect.gameObject.AddComponent<Button>();
-            button.targetGraphic = image;
-            button.onClick.AddListener(action);
+            var button = FacilityUI.Button(rect, FacilityUI.Control);
+            button.onClick.AddListener(() => { FacilityUI.Cue(rect); action(); });
             var label = Label(rect, title, size, Color.white);
             SetRect(label.rectTransform, new(.04f,.07f), new(.96f,.93f));
             return button;

@@ -67,10 +67,42 @@ namespace TheLastBell.UI
             if (statusContainer != null) statusContainer.SetActive(false);
             if (notePanelRoot != null) notePanelRoot.SetActive(false);
 
+            StylePrompt(promptContainer, promptText, 32f, 460f, 68f);
+            StylePrompt(statusContainer, statusText, 29f, 780f, 88f);
+            reticleInteractColor = FacilityUI.Accent;
+            if (noteTitleText != null)
+            {
+                noteTitleText.color = FacilityUI.Accent;
+                noteTitleText.fontSize = 34;
+            }
+            if (noteContentText != null)
+            {
+                noteContentText.color = FacilityUI.Ink;
+                noteContentText.fontSize = 27;
+            }
             if (noteCloseButton != null)
             {
+                FacilityUI.Button((RectTransform)noteCloseButton.transform, FacilityUI.Control);
                 noteCloseButton.onClick.AddListener(CloseNoteUI);
             }
+        }
+
+        private static void StylePrompt(GameObject panel, TextMeshProUGUI label, float size, float width, float height)
+        {
+            if (panel == null || label == null) return;
+            if (panel.transform != label.transform)
+            {
+                FacilityUI.Surface(panel, FacilityUI.Recess);
+                FacilityUI.Rule(panel.transform, new Vector2(.02f,.93f), new Vector2(.98f,.97f), FacilityUI.Selected);
+            }
+            if (panel.transform is RectTransform rect && rect.anchorMin == rect.anchorMax)
+                rect.sizeDelta = new Vector2(width, height);
+            label.color = FacilityUI.Ink;
+            label.fontSize = size;
+            label.enableAutoSizing = true;
+            label.fontSizeMin = size - 6;
+            label.fontSizeMax = size;
+            label.margin = new Vector4(18, 8, 18, 8);
         }
 
         private void Start()
@@ -118,7 +150,8 @@ namespace TheLastBell.UI
             else
             {
                 if (promptContainer != null) promptContainer.SetActive(true);
-                if (promptText != null) promptText.text = text;
+                bool touch = Application.isMobilePlatform || MobileControlManager.Instance?.IsMobileActive == true;
+                if (promptText != null) promptText.text = touch && text.StartsWith("[E] - ") ? text.Substring(6) : text;
                 if (reticleDot != null)
                 {
                     reticleDot.color = reticleInteractColor;
@@ -185,6 +218,7 @@ namespace TheLastBell.UI
             if (notePanelRoot != null) notePanelRoot.SetActive(true);
             if (noteTitleText != null) noteTitleText.text = title;
             if (noteContentText != null) noteContentText.text = content;
+            FacilityUI.Cue(transform);
 
             // Not okurken imleci gster
             Cursor.lockState = CursorLockMode.None;

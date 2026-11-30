@@ -791,10 +791,8 @@ namespace TheLastBell.Cinematics
             rect.pivot = new Vector2(1, 0);
             rect.anchoredPosition = new Vector2(-54, 52);
             rect.sizeDelta = new Vector2(218, 85);
-            var background = button.GetComponent<Image>();
-            background.color = new Color(.17f, .15f, .12f, .94f);
-            leaveButton = button.GetComponent<Button>();
-            leaveButton.targetGraphic = background;
+            leaveButton = FacilityUI.Button(rect, FacilityUI.Selected);
+            FacilityUI.Rule(rect, new Vector2(0, .96f), Vector2.one, FacilityUI.Accent);
             leaveButton.onClick.AddListener(RequestLockerExit);
             AddCaption(button.transform, "Çık", 34);
             objective.SetFinaleObjective("Tıfas uzaklaştı. Hazır olduğunda dolaptan çık.");

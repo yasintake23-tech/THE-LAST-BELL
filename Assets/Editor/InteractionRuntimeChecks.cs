@@ -93,6 +93,7 @@ namespace TheLastBell.Editor
                     "Gameplay did not start in first person.");
                 yield return VerifyRenderedFlashlight(player);
                 yield return VerifyDoorCameraReturn(player);
+                yield return VerifyBagNavigation();
             }
             PlaceFixture(player, new Vector3(0f, 0.04f, -1.6f), Vector3.forward);
             yield return TapWhenOffered(input, entrance);
@@ -392,6 +393,27 @@ namespace TheLastBell.Editor
             var pose = target.GetComponent<InteractionTarget>();
             var stand = pose.StandAnchor.position;
             PlaceFixture(player, stand, pose.HandTarget.position - stand);
+        }
+
+        private static IEnumerator VerifyBagNavigation()
+        {
+            yield return Until(() => GameObject.Find("Inventory_Open") != null, 3f, "Bag HUD button");
+            Click(GameObject.Find("Inventory_Open"));
+            Require(Time.timeScale <= 0f && GameObject.Find("Envanter sayfası") != null &&
+                GameObject.Find("Notlar sayfası") == null, "Opening the HUD bag did not show the inventory on pause.");
+            Click(GameObject.Find("NOTLAR"));
+            Require(GameObject.Find("Notlar sayfası") != null && GameObject.Find("Envanter sayfası") == null,
+                "Notes and inventory are both visible.");
+            Click(GameObject.Find("KAPAT"));
+            Require(Time.timeScale > 0f && GameObject.Find("Document_Bag") == null, "Closing the HUD bag left gameplay paused.");
+
+            MobileControlsUI.Instance.SetPaused(true);
+            Click(GameObject.Find("Bag"));
+            Require(GameObject.Find("Document_Bag") != null, "The pause menu did not open the shared bag.");
+            Click(GameObject.Find("KAPAT"));
+            Require(Time.timeScale <= 0f && GameObject.Find("Document_Bag") == null,
+                "Closing a bag opened from pause resumed gameplay.");
+            MobileControlsUI.Instance.ResumeGame();
         }
 
         private static IEnumerator VerifyDoorCameraReturn(FirstPersonController player)

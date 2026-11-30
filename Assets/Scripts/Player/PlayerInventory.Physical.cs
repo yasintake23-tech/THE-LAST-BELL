@@ -45,7 +45,7 @@ namespace TheLastBell.Player
         public event Action PhysicalItemsChanged;
         public event Action<InventoryItemDefinition> PhysicalItemStored;
 
-        private void Start() => MobileInventoryPanel.Create(this);
+        private void Start() => MobileInventoryPanel.Create();
 
         public bool CanCollectEquipped(InventoryItemDefinition definition, IInventoryPhysicalItem item) =>
             definition != null && item != null && !string.IsNullOrWhiteSpace(definition.ItemId) && EquippedItem == null &&

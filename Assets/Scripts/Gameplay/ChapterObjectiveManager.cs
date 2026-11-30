@@ -157,15 +157,20 @@ namespace TheLastBell.Gameplay
             Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
             objectiveHudGroup = MakeHudGroup("Chapter_Objective_Tracker", safeArea,
-                new Vector2(0f, 1f), new Vector2(28f, -27f), new Vector2(370f, 94f));
+                new Vector2(0f, 1f), new Vector2(28f, -27f), new Vector2(485f, 138f));
             var background = objectiveHudGroup.gameObject.AddComponent<Image>();
-            background.color = new Color(0.035f, 0.047f, 0.055f, 0.87f);
+            background.color = FacilityUI.Recess;
+            FacilityUI.Rule(objectiveHudGroup.transform, new Vector2(0,0), new Vector2(.009f,1), FacilityUI.Accent);
             background.raycastTarget = false;
-            objectiveHeader = MakeLabel("Objective_Header", objectiveHudGroup.transform, font, 17,
-                TextAnchor.MiddleLeft, new Vector2(15, 54), new Vector2(-13, -6), "GÖREV");
-            objectiveHeader.color = new Color(0.84f, 0.75f, 0.58f);
-            objectiveHudText = MakeLabel("Objective_Label", objectiveHudGroup.transform, font, 26,
-                TextAnchor.MiddleLeft, new Vector2(15, 4), new Vector2(-13, -29), "");
+            objectiveHeader = MakeLabel("Objective_Header", objectiveHudGroup.transform, font, 21,
+                TextAnchor.MiddleLeft, new Vector2(22, 92), new Vector2(-18, -8), "GÖREV");
+            objectiveHeader.color = FacilityUI.Accent;
+            objectiveHeader.fontStyle = FontStyle.Bold;
+            objectiveHudText = MakeLabel("Objective_Label", objectiveHudGroup.transform, font, 32,
+                TextAnchor.MiddleLeft, new Vector2(22, 9), new Vector2(-18, -42), "");
+            objectiveHudText.resizeTextForBestFit = true;
+            objectiveHudText.resizeTextMinSize = 25;
+            objectiveHudText.resizeTextMaxSize = 32;
 
             introGroup = MakeHudGroup("Chapter_Introduction", safeArea, new Vector2(0.5f, 1f),
                 new Vector2(0f, -67f), new Vector2(250f, 90f));
@@ -408,7 +413,7 @@ namespace TheLastBell.Gameplay
             {
                 case ChapterObjectiveState.OperateElectricalPanel: return "Panoya yaklaş ve etkileşim düğmesine dokun.";
                 case ChapterObjectiveState.PickUpFestek: return "Feştek’e yaklaş ve Al düğmesine dokun.";
-                case ChapterObjectiveState.LocateFestekSocket: return "Feştek elinde. Eline almak için Envanter’i de kullanabilirsin.";
+                case ChapterObjectiveState.LocateFestekSocket: return "Feştek elinde. Kuşanmak için Çanta’daki Envanter sekmesini kullanabilirsin.";
                 case ChapterObjectiveState.InsertFestek: return "Yuvaya yaklaş ve Yerleştir düğmesine dokun.";
                 default: return null;
             }

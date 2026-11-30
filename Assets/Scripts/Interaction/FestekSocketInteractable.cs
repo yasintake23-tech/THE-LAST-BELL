@@ -492,7 +492,7 @@ namespace TheLastBell.Interaction
 
             SetTurn(target);
             int detent = Mathf.FloorToInt(Mathf.Abs(turn) / 22.5f);
-            if (detent != notch && detent < 4) Play(buttonClickClip, 0.22f);
+            if (detent != notch && detent < 4) Play(buttonClickClip, 0.31f);
             notch = detent;
             if (turn < RequiredTurn) return;
 
@@ -507,7 +507,9 @@ namespace TheLastBell.Interaction
                 return;
             }
             socketState = FestekSocketState.Activated;
-            Play(buttonClickClip, 0.92f);
+            Play(buttonClickClip, 0.74f);
+            if (Application.isPlaying)
+                SecurityTerminalAudio.Play(socketAudioSource, SecurityTerminalAudio.Cue.Confirm, .18f);
             if (statusLensRenderer != null)
             {
                 var properties = new MaterialPropertyBlock();

@@ -242,12 +242,12 @@ namespace TheLastBell.UI
         private void RefreshCameraToggleLabel()
         {
             if (cameraToggleLabel == null) return;
-            if (cameraModeController == null) { cameraToggleLabel.text = "CAM: 1P"; return; }
+            if (cameraModeController == null) { cameraToggleLabel.text = "KAM: 1Ş"; return; }
             switch (cameraModeController.CurrentMode)
             {
-                case CameraViewMode.FirstPerson: cameraToggleLabel.text = "CAM: 1P"; break;
-                case CameraViewMode.ThirdPerson: cameraToggleLabel.text = "CAM: 3P"; break;
-                case CameraViewMode.FreeInspectionOrbit: cameraToggleLabel.text = "CAM: ORB"; break;
+                case CameraViewMode.FirstPerson: cameraToggleLabel.text = "KAM: 1Ş"; break;
+                case CameraViewMode.ThirdPerson: cameraToggleLabel.text = "KAM: 3Ş"; break;
+                case CameraViewMode.FreeInspectionOrbit: cameraToggleLabel.text = "KAM: SERBEST"; break;
             }
         }
 
@@ -423,15 +423,15 @@ namespace TheLastBell.UI
             rootRt.offsetMin = Vector2.zero;
             rootRt.offsetMax = Vector2.zero;
 
-            // Üst Sol: "ANIM" Aç/Kapa Butonu
-            var animBtn = CreateActionButton(hudToggleRoot.transform, "Mobile_AnimDebugButton", "ANIM",
+            // Üst Sol: "ANİM." Aç/Kapa Butonu
+            var animBtn = CreateActionButton(hudToggleRoot.transform, "Mobile_AnimDebugButton", "ANİM.",
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(40f, -150f), new Vector2(138f, 64f),
+                new Vector2(28f, -178f), new Vector2(138f, 64f),
                 new Color(0.10f, 0.12f, 0.16f, 0.78f), () => SetPanelOpen(!isPanelOpen));
             AddBorderOutline(animBtn.gameObject, new Color(0.85f, 0.65f, 0.22f, 0.75f));
 
-            // Üst Sağ: "CAM: 1P / 3P" Butonu
-            var camBtn = CreateActionButton(hudToggleRoot.transform, "Mobile_CameraToggleButton", "CAM: 1P",
+            // Üst Sağ: "KAM: 1Ş / 3P" Butonu
+            var camBtn = CreateActionButton(hudToggleRoot.transform, "Mobile_CameraToggleButton", "KAM: 1Ş",
                 new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
                 new Vector2(-170f, -38f), new Vector2(156f, 68f),
                 new Color(0.10f, 0.14f, 0.18f, 0.80f), ToggleCameraMode);

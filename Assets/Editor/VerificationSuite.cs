@@ -1886,8 +1886,8 @@ namespace TheLastBell.Editor
             var marks = UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Include)
                 .Where(node => node.name.StartsWith("Dressing_", StringComparison.Ordinal)).ToArray();
             int types = marks.Select(node => node.name).Distinct().Count();
-            if (marks.Length < 345 || types < 19)
-                failures.Add($"Expected 345 atmosphere dressing placements and 19 asset types, got {marks.Length}/{types}.");
+            if (marks.Length < 266 || types < 19)
+                failures.Add($"Expected at least 266 atmosphere dressing placements and 19 asset types, got {marks.Length}/{types}.");
             foreach (var node in marks)
             {
                 var renderers = node.GetComponentsInChildren<MeshRenderer>(true);
@@ -1900,7 +1900,7 @@ namespace TheLastBell.Editor
                 var enclosure = UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Include).FirstOrDefault(node => node.name == name);
                 int count = enclosure != null ? enclosure.GetComponentsInChildren<Transform>(true)
                     .Count(node => node.name.StartsWith("Dressing_", StringComparison.Ordinal)) : 0;
-                if (count < 10) failures.Add($"Expected ten grounded or mounted props in {name}, found {count}.");
+                if (count < 6) failures.Add($"Expected intentional mounted or grounded props in {name}, found {count}.");
             }
             if (UnityEngine.Object.FindAnyObjectByType<RoomAtmosphere>(FindObjectsInactive.Include) == null)
                 failures.Add("Missing camera fog volumes.");

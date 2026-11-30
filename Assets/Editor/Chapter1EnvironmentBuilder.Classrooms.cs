@@ -63,8 +63,10 @@ namespace TheLastBell.Editor
                     Quaternion.Euler(0f,180f,0f),Vector3.one*.74f,true);
                 ApplyCabMaterials(monitor,mats);
             }
-            AddPractical(room,new Vector3(-.95f,3.61f,3.0f),tube,dark,true);
-            AddPractical(room,new Vector3(1.12f,3.61f,6.1f),tube,dark,true);
+            AddPractical(room, new Vector3(-.95f,3.61f,3.0f), tube, dark, true,
+                new Color(.72f,.83f,.79f), .88f, 5.9f, focused: true);
+            AddPractical(room, new Vector3(1.12f,3.61f,6.1f), tube, dark, true,
+                new Color(.93f,.80f,.59f), 1.16f, 6.6f, focused: true);
             DressArchiveAtmosphere(room);
             FacilitySign(room,new Vector3(0,2.55f,-.133f),0,"HATTES / BAKIM",.056f,dark);
             var audio = CreateAudioEmitter(room,"Maintenance_Door_Track",new Vector3(0,1.15f,0),.83f,10f,"Interactions");
@@ -143,15 +145,18 @@ namespace TheLastBell.Editor
             foreach (float y in new[]{.044f,.083f})
                 BuildDetail("Card_Reader_Slot_Lip",reader,new Vector3(0,y,-.003f),new Vector3(.139f,.025f,.046f),mats["PanelSteel"]);
             BuildDetail("Card_Reader_Slot_Dark_Interior",reader,new Vector3(0,.063f,.017f),new Vector3(.090f,.014f,.008f),mats["PanelDark"]);
-            BuildDetail("Card_Reader_Standby_Diode",reader,new Vector3(.054f,.092f,.049f),new Vector3(.008f,.009f,.022f),mats["PanelCopper"]);
+            var standby = CreateSimpleStandardMat("Card_Reader_Amber_Standby", new Color(.49f,.29f,.12f), .05f, .38f,
+                new Color(.32f,.155f,.04f));
+            BuildDetail("Card_Reader_Standby_Diode", reader, new Vector3(.054f,.092f,.049f),
+                new Vector3(.008f,.009f,.022f), standby);
             var mouth = MakeMarker(reader,"Electric_Card_Insertion",new Vector3(0,.063f,-.024f));
             var hand = MakeMarker(reader,"Card_Pinch_Contact",new Vector3(0,.063f,-.075f));
             var stand = MakeMarker(desk,"Electric_Reader_Stand",new Vector3(.70f,.006f,-1.44f));
             var hit = reader.gameObject.AddComponent<BoxCollider>();
             hit.center=new Vector3(0,.14f,-.095f); hit.size=new Vector3(.34f,.33f,.29f); hit.isTrigger=true;
-            var target = SetRouteContact(reader,hand,stand);
+            var target = SetRouteContact(reader, hand, stand);
             target.ConfigureHandTiming(.64f, .11f, .77f, .72f);
-            reader.gameObject.AddComponent<ClassroomRoutePickup>().Configure(route,target,
+            reader.gameObject.AddComponent<ClassroomRoutePickup>().Configure(route, target,
                 ClassroomRoutePickup.ItemKind.Reader,null,mouth);
             return reader;
         }
@@ -210,7 +215,13 @@ namespace TheLastBell.Editor
                     new Vector3(.22f,3.72f,1.20f),concrete,true);
                 Pipe(vestibule,"School_Wall_Surface_Conduit",new Vector3(side*2.46f,3.53f,.28f),new Vector3(side*2.46f,3.53f,53.99f),.061f,mats["RustedMetal"]);
             }
-            for (int j=0;j<8;j++) AddPractical(vestibule,new Vector3((j%2==0?-.78f:.78f),3.64f,2.2f+6.88f*j),lit,dark,j!=6);
+            for (int j = 0; j < 8; j++)
+            {
+                Color tone = j % 3 == 0 ? new Color(.91f,.79f,.62f) : new Color(.71f,.82f,.81f);
+                AddPractical(vestibule, new Vector3(j % 2 == 0 ? -.62f : .62f, 3.64f, 2.2f + 6.88f * j),
+                    lit, dark, j != 6, tone, j == 5 ? 1.12f : .83f, 6.55f, focused: true);
+            }
+            AtmosphereBed(vestibule, new Vector3(-1.95f, 2.8f, 34.1f), true, .14f, 14f);
 
             for (int i=0;i<6;i++)
             {
@@ -264,7 +275,8 @@ namespace TheLastBell.Editor
                 float x = side * (1.91f + (j%2)*.31f);
                 float z = 1.56f+j*1.23f;
                 var desk = ExistingProp(room,"SchoolDesk_01","Classroom_Student_Desk",new Vector3(x,0,z),0,1.06f,true);
-                if (desk != null) OnDesk(room, desk.transform, number + 2 * j + (side > 0 ? 1 : 0), .13f * side, .12f);
+                if (desk != null && (number + j + (side > 0 ? 1 : 0)) % 2 == 0)
+                    OnDesk(room, desk.transform, number + 2 * j + (side > 0 ? 1 : 0), .13f * side, .12f);
                 ExistingProp(room,"SchoolChair_01","Classroom_Student_Chair",new Vector3(x,.003f,z-.50f),0,.86f,true);
             }
             var teacher = ExistingProp(room,"WoodenTable_01","Classroom_Teacher_Desk",new Vector3(2.11f,0,6.21f),180,1.44f,true);
@@ -272,7 +284,7 @@ namespace TheLastBell.Editor
             AddPractical(room, new Vector3(-1.75f, 3.59f, 3.52f), tube, dark, !unusual,
                 new Color(.73f, .83f, .82f), .65f, 5.6f);
             AddPractical(room, new Vector3(1.73f, 3.59f, 4.46f), tube, dark, true,
-                new Color(.89f, .81f, .66f), unusual ? .92f : .76f, 5.15f);
+                new Color(.89f, .81f, .66f), unusual ? 1.1f : .95f, 6.1f, focused: true);
             return door;
         }
 
