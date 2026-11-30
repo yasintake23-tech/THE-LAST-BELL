@@ -149,8 +149,9 @@ namespace TheLastBell.Editor
             var stand = MakeMarker(desk,"Electric_Reader_Stand",new Vector3(.70f,.006f,-1.44f));
             var hit = reader.gameObject.AddComponent<BoxCollider>();
             hit.center=new Vector3(0,.14f,-.095f); hit.size=new Vector3(.34f,.33f,.29f); hit.isTrigger=true;
+            var target = SetRouteContact(reader,hand,stand);
             target.ConfigureHandTiming(.64f, .11f, .77f, .72f);
-            reader.gameObject.AddComponent<ClassroomRoutePickup>().Configure(route,SetRouteContact(reader,hand,stand),
+            reader.gameObject.AddComponent<ClassroomRoutePickup>().Configure(route,target,
                 ClassroomRoutePickup.ItemKind.Reader,null,mouth);
             return reader;
         }
