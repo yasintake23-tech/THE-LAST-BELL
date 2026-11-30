@@ -537,7 +537,7 @@ namespace TheLastBell.Player
             Transform actor = playerController.transform;
             float sign = right ? 1f : -1f;
             float sidestep = Mathf.Clamp(Vector3.Dot(direction, actor.right), -0.65f, 0.65f) * 0.065f;
-            float separation = Mathf.Clamp(0.299f + sidestep * sign, 0.25f, 0.36f);
+            float separation = Mathf.Clamp(0.299f + sidestep * sign, 0.28f, 0.39f);
             float height = Mathf.Clamp(direction.y * 0.18f, -0.15f, 0.14f) - 0.162f;
             return new Vector3(actor.position.x, eye.y, actor.position.z) + actor.right * (sign * separation) +
                 actor.forward * Mathf.Lerp(0.44f, 0.17f, wallPullback01) + Vector3.up * height;
@@ -571,7 +571,7 @@ namespace TheLastBell.Player
                     upright = Vector3.ProjectOnPlane(playerController.transform.up, axis);
                 if (upright.sqrMagnitude < 0.04f) upright = inward;
                 // Independent forearm roll. The lateral bias cannot cancel the upright basis.
-                Vector3 vertical = upright.normalized * 0.46f + Vector3.ClampMagnitude(inward, 1f) * 0.89f;
+                Vector3 vertical = upright.normalized * 0.78f + Vector3.ClampMagnitude(inward, 1f) * 0.48f;
                 facing = Quaternion.LookRotation(beam, vertical) * Quaternion.Inverse(wristToOptics);
                 facing = animController.FitFlashlightWristRoll(right, grip, axis, facing);
                 beam = ResolveOpticalDirection(grip + facing * gripToLens, target, cameraForward);
@@ -596,7 +596,7 @@ namespace TheLastBell.Player
             Transform body = playerController.transform;
             Ray ray = camera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
             Vector3 target = FindCrosshairTarget(ray);
-            Vector3 framed = camera.ViewportToWorldPoint(new Vector3(right ? 0.73f : 0.27f, 0.30f, 0.59f));
+            Vector3 framed = camera.ViewportToWorldPoint(new Vector3(right ? 0.78f : 0.22f, 0.24f, 0.65f));
             Vector3 local = body.InverseTransformPoint(Vector3.Lerp(framed, CarryRegion(camera.transform.position, ray.direction, right),
                 wallPullback01));
             float side = right ? 1f : -1f;
