@@ -112,13 +112,11 @@ namespace TheLastBell.Interaction
             Vector3 shelf = grip.position;
             Quaternion onShelf = grip.rotation;
             var eyes = Camera.main != null ? Camera.main.transform : actor;
-            Vector3 chest = actor.position + actor.right * .24f + actor.forward * .36f +
-                Vector3.up * 1.36f;
+            Vector3 chest = eyes.position + eyes.right * .36f + eyes.forward * .16f - eyes.up * .55f;
             Quaternion carry = Quaternion.LookRotation(eyes.forward, -actor.right + Vector3.up * .35f);
 
             // Exchange the shelf visual for the playable torch while the wrist still owns the shelf contact.
             itemVisual.gameObject.SetActive(false);
-            route.CollectTorch();
             for (float t = 0; t < .58f; t += Time.deltaTime)
             {
                 float move = Mathf.SmoothStep(0f, 1f, t / .58f);
@@ -130,6 +128,7 @@ namespace TheLastBell.Interaction
             }
             grip.SetPositionAndRotation(shelf, onShelf);
             contact.End();
+            route.CollectTorch();
         }
 
         private IEnumerator LiftCard(PhysicalContact contact)
