@@ -372,16 +372,26 @@ namespace TheLastBell.Cinematics
             float strike = Ease(kickTime, .31f, .52f);
             float recover = Ease(kickTime, .58f, 1.09f);
             Vector3 hip = kickThigh != null ? kickThigh.position : actor.transform.position;
-            Vector3 chamber = hip - kickBack * .25f + actor.transform.right * .18f + Vector3.up * .21f;
+            Vector3 chamber = hip - kickBack * .43f + actor.transform.right * .20f + Vector3.up * .15f;
             Vector3 heel = Vector3.Lerp(kickFoot != null ? kickFoot.position : hip, chamber, windup);
             heel = Vector3.Lerp(heel, kickImpactAt, strike);
-            heel = Vector3.Lerp(heel, chamber - kickBack * .18f - Vector3.up * .10f, recover);
+            heel = Vector3.Lerp(heel, chamber - kickBack * .10f - Vector3.up * .10f, recover);
             heel.y = Mathf.Max(heel.y, actor.transform.position.y + .11f);
             PoseKickLeg(heel, kickBack, strike * (1f - recover));
 
-            Vector3 eye = Eye(.32f) + kickBack * .23f - actor.transform.right * .075f;
+            Vector3 eye = Eye(.36f) + kickBack * .34f - actor.transform.right * .075f;
             Vector3 boot = kickFoot != null ? kickFoot.position + Vector3.up * .065f : heel;
-            Vector3 focusPoint = Vector3.Lerp(robot.Face.position, boot, .33f);
+            Vector3 focusPoint = Vector3.Lerp(robot.Face.position, boot, .18f);
+            // Keep the close-shot eye outside the posed leg, including the windup.
+            Vector3 knee = kickShin != null ? kickShin.position : boot;
+            for (int pass = 0; pass < 3; pass++)
+            {
+                Vector3 segment = boot - knee;
+                Vector3 nearest = knee + segment * Mathf.Clamp01(Vector3.Dot(eye - knee, segment) / Mathf.Max(.0001f, segment.sqrMagnitude));
+                float distance = Vector3.Distance(eye, nearest);
+                if (distance >= .24f) break;
+                eye += kickBack * (.24f - distance + .035f);
+            }
             SetView(eye, Quaternion.LookRotation(focusPoint - eye, Vector3.up));
         }
 
