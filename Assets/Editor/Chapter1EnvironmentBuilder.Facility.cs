@@ -614,11 +614,11 @@ namespace TheLastBell.Editor
 
         private const float TifasStandingHeight = 2.95f;
 
-        private static void FitTifasModel(GameObject model, SkinnedMeshRenderer render)
+        private static void FitTifasModel(GameObject model, SkinnedMeshRenderer render, float height = TifasStandingHeight)
         {
             float standingHeight = render.bounds.size.y;
             if (standingHeight <= .001f) throw new InvalidOperationException("Tıfas has invalid standing bounds.");
-            model.transform.localScale *= TifasStandingHeight / standingHeight;
+            model.transform.localScale *= height / standingHeight;
         }
 
         private static FacilityMascot BuildFacilityMascot(Transform cabin, ChapterDialogue voices)

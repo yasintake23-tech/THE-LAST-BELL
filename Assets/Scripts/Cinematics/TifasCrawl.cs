@@ -4,7 +4,7 @@ namespace TheLastBell.Cinematics
 {
     public sealed class TifasCrawl : MonoBehaviour
     {
-        [SerializeField] private Transform model, head, jaw;
+        [SerializeField] private Transform model, neck, head, jaw;
         [SerializeField] private Transform upperA, elbowA, handA, upperB, elbowB, handB;
         [SerializeField] private Transform[] fingersA, fingersB;
         [SerializeField] private Vector3 cabinetMin, cabinetMax;
@@ -24,15 +24,16 @@ namespace TheLastBell.Cinematics
         public Vector3 MouthForward => mouthForward;
         private Vector3 mouthForward;
         private Vector3 faceAxis;
-        public bool IsConfigured => model != null && head != null && jaw != null && upperA != null && elbowA != null &&
+        public bool IsConfigured => model != null && neck != null && head != null && jaw != null && upperA != null && elbowA != null &&
             handA != null && upperB != null && elbowB != null && handB != null &&
             fingersA?.Length == 15 && fingersB?.Length == 15;
 
-        public void Configure(Transform skeleton, Transform look, Transform lowerJaw, Transform a0, Transform a1, Transform a2,
+        public void Configure(Transform skeleton, Transform neckJoint, Transform look, Transform lowerJaw, Transform a0, Transform a1, Transform a2,
             Transform b0, Transform b1, Transform b2, Transform[] aFingers, Transform[] bFingers,
             Vector3 min, Vector3 max, AudioSource contactAudio, AudioClip contactClip)
         {
             model = skeleton;
+            neck = neckJoint;
             head = look;
             jaw = lowerJaw;
             upperA = a0; elbowA = a1; handA = a2;
@@ -46,7 +47,7 @@ namespace TheLastBell.Cinematics
 
         private void Awake()
         {
-            joints = new[] { head, jaw, upperA, elbowA, handA, upperB, elbowB, handB };
+            joints = new[] { neck, head, jaw, upperA, elbowA, handA, upperB, elbowB, handB };
             rests = new Quaternion[joints.Length];
             for (int i = 0; i < joints.Length; i++) rests[i] = joints[i].localRotation;
             faceAxis = head.InverseTransformDirection(transform.forward);
@@ -90,9 +91,9 @@ namespace TheLastBell.Cinematics
 
         // Cinematic contact poses use world-space marks. The same skeleton, cabinet and digit chains drive gameplay.
         public void Perform(Vector3 floor, Vector3 forward, float height, float tilt, float pitch, float yaw,
-            float gape, Vector3? palmA, Vector3? palmB, float fingers, bool braceA = false, bool braceB = false)
+            float gape, Vector3? palmA, Vector3? palmB, float fingers, bool braceA = false, bool braceB = false, float neckKick = 0f)
         {
-            Quaternion aim = SetBase(floor, forward, height, tilt, pitch, yaw, gape);
+            Quaternion aim = SetBase(floor, forward, height, tilt, pitch, yaw, gape, neckKick);
             if (palmA.HasValue) ContactArm(upperA, elbowA, handA, fingersA, fingerRestsA, fingerAxesA,
                 palmA.Value, .48f, aim, fingers, braceA);
             if (palmB.HasValue) ContactArm(upperB, elbowB, handB, fingersB, fingerRestsB, fingerAxesB,
@@ -100,7 +101,7 @@ namespace TheLastBell.Cinematics
         }
 
         private Quaternion SetBase(Vector3 floor, Vector3 forward, float height, float tilt, float pitch,
-            float yaw, float gape)
+            float yaw, float gape, float neckKick = 0f)
         {
             Vector3 heading = Vector3.ProjectOnPlane(forward, Vector3.up).normalized;
             if (heading.sqrMagnitude < .5f) heading = Vector3.forward;
@@ -116,6 +117,7 @@ namespace TheLastBell.Cinematics
                 bottom = Mathf.Min(bottom, model.TransformPoint(corner).y);
             }
             transform.position += Vector3.up * (floor.y - bottom + .018f + height);
+            neck.rotation = Quaternion.AngleAxis(-17f * neckKick, aim * Vector3.right) * neck.rotation;
             head.rotation = Quaternion.AngleAxis(yaw, Vector3.up) *
                 Quaternion.AngleAxis(pitch, aim * Vector3.right) * head.rotation;
             mouthForward = head.TransformDirection(faceAxis);

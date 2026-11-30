@@ -15,6 +15,9 @@ namespace TheLastBell.Editor
         private const float ClassroomBay = 7.40f;
         private const float ClassroomHallLength = 54.10f;
         private const int AmbushBay = 5;
+        private const float HatchHalfWidth = 1.43f;
+        private const float HatchCentreZ = 4.30f;
+        private const float HatchHalfLength = 1.96f;
 
         private static (Transform entry, Transform hinge, AudioSource audio) BuildMaintenanceRoom(Transform administration,
             Dictionary<string, Material> mats, Material tube, ClassroomRoute route)
@@ -228,13 +231,17 @@ namespace TheLastBell.Editor
             BuildDetail("Classroom_Tile_Slab",room,new Vector3(0,-.11f,3.56f),new Vector3(7.42f,.22f,7.32f),mats["FloorTiles"],true);
             if (unusual)
             {
+                const float ceilingHalfWidth = 3.73f;
+                const float ceilingBack = 7.23f;
                 foreach (int side in new[]{-1,1})
-                    BuildDetail("Ambush_Hatch_Ceiling_Return",room,new Vector3(side*2.404f,3.83f,4.27f),
-                        new Vector3(2.661f,.24f,2.35f),wall,true);
-                BuildDetail("Ambush_Ceiling_Doorway_Section",room,new Vector3(0,3.83f,1.505f),
-                    new Vector3(7.46f,.24f,3.2f),wall,true);
-                BuildDetail("Ambush_Ceiling_Back_Section",room,new Vector3(0,3.83f,6.335f),
-                    new Vector3(7.46f,.24f,1.78f),wall,true);
+                    BuildDetail("Ambush_Hatch_Ceiling_Return",room,new Vector3(side*(HatchHalfWidth+ceilingHalfWidth)*.5f,3.83f,HatchCentreZ),
+                        new Vector3(ceilingHalfWidth-HatchHalfWidth,.24f,2f*HatchHalfLength),wall,true);
+                float frontEdge = HatchCentreZ-HatchHalfLength;
+                float rearEdge = HatchCentreZ+HatchHalfLength;
+                BuildDetail("Ambush_Ceiling_Doorway_Section",room,new Vector3(0,3.83f,(frontEdge-.095f)*.5f),
+                    new Vector3(7.46f,.24f,frontEdge+.095f),wall,true);
+                BuildDetail("Ambush_Ceiling_Back_Section",room,new Vector3(0,3.83f,(rearEdge+ceilingBack)*.5f),
+                    new Vector3(7.46f,.24f,ceilingBack-rearEdge),wall,true);
             }
             else BuildDetail("Classroom_Ceiling_Slab",room,new Vector3(0,3.83f,3.56f),new Vector3(7.46f,.24f,7.35f),wall,true);
             BuildDetail("Classroom_Teaching_Wall",room,new Vector3(0,1.86f,7.15f),new Vector3(7.46f,3.72f,.24f),shell,true);
@@ -286,7 +293,12 @@ namespace TheLastBell.Editor
             foreach(int sign in new[]{-1,1})
                 BuildDetail("Locker_Door_Stile",hinge,new Vector3(cx+sign*width*.395f,1.286f,0),new Vector3(width*.13f,.60f,.044f),steel,true);
             for(int l=0;l<8;l++)
-                BuildDetail("Locker_Louvre",hinge,new Vector3(cx,1.035f+l*.072f,0),new Vector3(width*.674f,.032f,.062f),hiding ? dark : steel,true);
+            {
+                // The hiding door has an inspection slit between the lower and upper banks.
+                float height = hiding ? (l < 2 ? 1.027f + .065f*l : 1.253f + .052f*(l-2)) : 1.035f + .072f*l;
+                BuildDetail("Locker_Louvre",hinge,new Vector3(cx,height,0),
+                    new Vector3(width*.674f,.032f,.062f),hiding ? dark : steel,true);
+            }
             BuildDetail("Locker_Latch",hinge,new Vector3(cx-width*.36f,.90f,-.035f),new Vector3(.07f,.16f,.057f),edge);
             if (!hiding) return default;
             SetMoving(hinge);
@@ -300,20 +312,32 @@ namespace TheLastBell.Editor
         private static ClassroomChase BuildClassroomChase(Transform corridor, Transform room, DoorInteractable door,
             (Transform inside, Transform hinge, Transform outside) hiding, Dictionary<string,Material> mats, Material lit, ChapterObjectiveManager objectives)
         {
-            var grilleBasis=MakeMarker(room,"Ambush_Ceiling_Duct",new Vector3(0,3.61f,4.32f));
+            var grilleBasis = MakeMarker(room, "Ambush_Ceiling_Duct", new Vector3(0,3.62f,HatchCentreZ));
             foreach (int side in new[]{-1,1})
             {
-                BuildDetail("Ambush_Grate_Rim_Long",grilleBasis,new Vector3(side*1.065f,.08f,-.05f),new Vector3(.15f,.15f,2.47f),mats["PanelDark"]);
-                BuildDetail("Ambush_Grate_Rim_Short",grilleBasis,new Vector3(0,.08f,side*1.16f-.05f),new Vector3(2.11f,.15f,.14f),mats["PanelDark"]);
-                BuildDetail("Ambush_Duct_Inside_Wall",grilleBasis,new Vector3(side*1.08f,.92f,-.05f),new Vector3(.16f,1.8f,2.47f),mats["PanelDark"]);
-                BuildDetail("Ambush_Duct_Inside_End",grilleBasis,new Vector3(0,.92f,side*1.18f-.05f),new Vector3(2.11f,1.8f,.14f),mats["PanelDark"]);
+                BuildDetail("Ambush_Grate_Side_Frame", grilleBasis, new Vector3(side*HatchHalfWidth,.017f,0),
+                    new Vector3(.10f,.15f,HatchHalfLength*2f+.13f),mats["PanelDark"]);
+                BuildDetail("Ambush_Grate_End_Frame", grilleBasis, new Vector3(0,.017f,side*HatchHalfLength),
+                    new Vector3(HatchHalfWidth*2f,.15f,.10f),mats["PanelDark"]);
+                BuildDetail("Ambush_Duct_Inside_Wall", grilleBasis, new Vector3(side*(HatchHalfWidth+.065f),1.23f,0),
+                    new Vector3(.16f,2.46f,HatchHalfLength*2f+.13f),mats["PanelDark"]);
+                BuildDetail("Ambush_Duct_Inside_End", grilleBasis, new Vector3(0,1.23f,side*(HatchHalfLength+.065f)),
+                    new Vector3(HatchHalfWidth*2f,.16f+2.3f,.16f),mats["PanelDark"]);
             }
-            BuildDetail("Ambush_Duct_Occluding_Top",grilleBasis,new Vector3(0,2.1f,-.05f),new Vector3(2.3f,.20f,2.43f),mats["PanelDark"]);
-            var grille=MakeMarker(grilleBasis,"Ambush_Vent_Grille_Hinge",new Vector3(0,-.057f,1.10f));
-            for(int slat=0;slat<14;slat++)
-                BuildDetail("Ambush_Grate_Slat",grille,new Vector3(0,0,-.157f*slat),new Vector3(2.05f,.058f,.081f),mats["RustedMetal"]);
-            BuildDetail("Ambush_Hatch_Dust_Shield",grille,new Vector3(0,.038f,-.94f),
-                new Vector3(1.96f,.040f,1.74f),mats["PanelDark"]);
+            BuildDetail("Ambush_Duct_Occluding_Top",grilleBasis,new Vector3(0,2.51f,0),
+                new Vector3(3.12f,.20f,HatchHalfLength*2f+.25f),mats["PanelDark"]);
+            float hingeX = HatchHalfWidth - .035f;
+            var grille = MakeMarker(grilleBasis,"Ambush_Vent_Grille_Hinge",new Vector3(hingeX,-.063f,0));
+            float leafWidth = 2f * (HatchHalfWidth - .08f);
+            float leafDepth = 2f * (HatchHalfLength - .08f);
+            BuildDetail("Ambush_Hatch_Dust_Shield",grille,new Vector3(-leafWidth*.5f,.012f,0),
+                new Vector3(leafWidth,.044f,leafDepth),mats["PanelDark"]);
+            for(int rib=0; rib<19; rib++)
+                BuildDetail("Ambush_Grate_Rib",grille,new Vector3(-leafWidth*.5f,-.023f,(rib-9)*.205f),
+                    new Vector3(leafWidth,.040f,.061f),mats["RustedMetal"]);
+            foreach (float span in new[] {-1.06f, 1.06f})
+                Pipe(grilleBasis,"Ambush_Grate_Hinge_Barrel",
+                    new Vector3(hingeX,-.05f,span-.13f),new Vector3(hingeX,-.05f,span+.13f),.055f,mats["RustedMetal"]);
             SetMoving(grille);
             var controller=MakeMarker(corridor,"Classroom_Chase_Director",Vector3.zero);
             var actor=MakeMarker(controller,"Tifas_Crawl_Mechanical_Base",Vector3.zero);
@@ -325,7 +349,7 @@ namespace TheLastBell.Editor
             render.sharedMaterial.SetFloat("_GlossMapScale",.95f);
             render.quality=SkinQuality.Bone4;
             render.updateWhenOffscreen=false;
-            FitTifasModel(model, render);
+            FitTifasModel(model, render, 3.16f);
             Bounds cullBounds = render.localBounds;
             cullBounds.Expand(cullBounds.size.y * .7f);
             render.localBounds = cullBounds;
@@ -333,7 +357,7 @@ namespace TheLastBell.Editor
             var robot=actor.gameObject.AddComponent<TifasCrawl>();
             var fa=new Transform[15]; var fb=new Transform[15];
             for(int i=0;i<15;i++) { fa[i]=FindDeep(model.transform,$"bone_{10+i}"); fb[i]=FindDeep(model.transform,$"bone_{29+i}"); }
-            robot.Configure(model.transform,FindDeep(model.transform,"MascotHead"),FindDeep(model.transform,"MascotJaw"),
+            robot.Configure(model.transform,FindDeep(model.transform,"MascotNeck"),FindDeep(model.transform,"MascotHead"),FindDeep(model.transform,"MascotJaw"),
                 FindDeep(model.transform,"UpperA"),FindDeep(model.transform,"ElbowA"),FindDeep(model.transform,"WristA"),
                 FindDeep(model.transform,"UpperB"),FindDeep(model.transform,"ElbowB"),FindDeep(model.transform,"WristB"),
                 fa,fb,new Vector3(-.1758f,-.5000f,-.1649f),new Vector3(.1758f,-.2032f,.1496f),
@@ -344,7 +368,7 @@ namespace TheLastBell.Editor
             float bay = 4.90f + ClassroomBay*AmbushBay;
             var track=new[]
             {
-                MakeMarker(room,"Chase_Track_Landing",new Vector3(0,.006f,4.18f)),
+                MakeMarker(room,"Chase_Track_Landing",new Vector3(0,.006f,HatchCentreZ+.27f)),
                 MakeMarker(room,"Chase_Track_PreBrace",new Vector3(0,.006f,1.10f)),
                 MakeMarker(corridor,"Chase_Track_Doorway",new Vector3(2.42f,.006f,bay)),
                 MakeMarker(corridor,"Chase_Track_Clear_Jamb",new Vector3(1.38f,.006f,bay-.22f)),
@@ -352,7 +376,7 @@ namespace TheLastBell.Editor
                 MakeMarker(corridor,"Chase_Track_Pass_Locker",new Vector3(.50f,.006f,29.4f))
             };
             var brace=MakeMarker(room,"Tifas_Physical_Jamb_Contact",new Vector3(.585f,.62f,.035f));
-            var lip=MakeMarker(grilleBasis,"Tifas_Grille_Hand_Contact",new Vector3(-.37f,-.045f,-1.06f));
+            var lip=MakeMarker(grilleBasis,"Tifas_Grille_Hand_Contact",new Vector3(-.65f,.23f,-.55f));
             var alert=MakeMarker(room,"Ambush_Floor_Trigger",new Vector3(0,0,1.60f));
             var checkpoint=MakeMarker(corridor,"Classrooms_Retry_Checkpoint",new Vector3(0,.018f,1.51f));
             var music=CreateAudioEmitter(controller,"Classrooms_Chase_Score",Vector3.zero,.80f,5f,"Music");
@@ -360,6 +384,15 @@ namespace TheLastBell.Editor
             music.clip=ClassroomAudio("Tifas_Classroom_Pursuit.ogg");
             music.volume=.64f;
             music.loop=true;
+            music.gameObject.AddComponent<AudioLowPassFilter>().cutoffFrequency = 22000f;
+            motor.gameObject.AddComponent<AudioLowPassFilter>().cutoffFrequency = 22000f;
+            AddPolishAmbience(room,new Vector3(.35f,3.38f,HatchCentreZ),"Facility_Airflow",.26f,12.5f);
+            AddFacilityAmbience(corridor,new Vector3(-1.5f,2.05f,27f),"Amb_Interior_RoomTone",.29f,17f);
+            AddPolishAmbience(corridor,new Vector3(1.45f,2.88f,45f),"Facility_Airflow",.18f,20f);
+            var breath=CreateAudioEmitter(controller,"Hiding_Cloth_and_Breath",Vector3.zero,1f,1f,"Interactions");
+            breath.spatialBlend=0f;
+            var search=MakeMarker(corridor,"Tifas_Face_Locker_Mark",
+                new Vector3(-.54f,.006f,corridor.InverseTransformPoint(hiding.outside.position).z+.06f));
             var result=controller.gameObject.AddComponent<ClassroomChase>();
             var scream=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Chapter2/Tifas_Chase_Stinger.wav");
             var roar=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Chapter2/Tifas_Classroom_Roar.wav");
@@ -370,6 +403,8 @@ namespace TheLastBell.Editor
                 ClassroomAudio("Tifas_Vent_Scrape.wav"),scream,roar,FinaleAudio("Finale/Collapse_Impact"),
                 ClassroomAudio("Tifas_Cabinet_Landing.wav"),ClassroomAudio("Tifas_Kick_Contact.wav"),
                 ClassroomAudio("Tifas_Kick_Recoil.wav"),objectives);
+            result.ConfigureLockerSearch(search, breath, FinaleAudio("Finale/Distressed_Breath_Foley"),
+                FinaleAudio("Finale/Drag_Textile_Concrete"));
             return result;
         }
 

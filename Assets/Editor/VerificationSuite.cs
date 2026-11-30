@@ -1830,9 +1830,15 @@ namespace TheLastBell.Editor
                 ClassroomChase.LockerExitAvailable(21f, false, 12f) ||
                 ClassroomChase.LockerExitAvailable(18f, true, 0f) ||
                 !ClassroomChase.LockerExitAvailable(18f, true, 8f) ||
-                !ClassroomChase.LockerExitAvailable(21f, true, 0f))
+                ClassroomChase.LockerExitAvailable(23.99f, true, 0f) ||
+                !ClassroomChase.LockerExitAvailable(24f, true, 0f))
                 failures.Add("The classroom locker release needs a settled player, a wait, and a blocked-path fallback.");
 
+            if (ClassroomChase.HatchAngle(0f) != 0f ||
+                ClassroomChase.HatchAngle(ClassroomChase.VentDropStart) < 100f ||
+                ClassroomChase.HatchClearTime >= ClassroomChase.VentDropStart ||
+                ClassroomChase.VentDropStart >= ClassroomChase.VentLandingTime)
+                failures.Add("The side-hinged vent must park clear before Tıfas begins falling.");
             int lockers = wing.GetComponentsInChildren<Transform>(true)
                 .Count(node => node.name == "Classroom_Student_Locker" || node.name == "Classroom_Hiding_Locker");
             if (lockers != 26) failures.Add("Expected exactly 26 student lockers.");
@@ -2134,8 +2140,10 @@ namespace TheLastBell.Editor
             ExecuteEvents.Execute(button.gameObject, pointer, ExecuteEvents.pointerClickHandler);
             ExecuteEvents.Execute(button.gameObject, pointer, ExecuteEvents.pointerClickHandler);
             entrance.StepDoor(0.70f);
-            if (Quaternion.Angle(closedL, left.localRotation) < 1f || Quaternion.Angle(closedR, right.localRotation) < 1f)
-                failures.Add("Both physical entrance leaves must rotate during the press-triggered swing.");
+            float leftTravel = Quaternion.Angle(closedL, left.localRotation);
+            float rightTravel = Quaternion.Angle(closedR, right.localRotation);
+            if (leftTravel < 1f || rightTravel < 1f || Mathf.Abs(leftTravel - rightTravel) < 2f)
+                failures.Add("The entrance handle leaf must lead the linked leaf during the mobile press-triggered swing.");
 
             // A component interruption must finish an accepted opening and release the blocker.
             InvokePrivate(entrance, "OnDisable");

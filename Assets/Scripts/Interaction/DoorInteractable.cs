@@ -47,7 +47,17 @@ namespace TheLastBell.Interaction
         private Vector3 latchStart;
         private Vector3 oppositeStart;
         [SerializeField] private bool classroomDoor;
-        private const float ContactDelay = 0.42f;
+        [SerializeField] private bool schoolEntrance;
+        private float ContactDelay => schoolEntrance ? .24f : classroomRouteGate ? .32f : .42f;
+        private static readonly AnimationCurve EntranceSwing = new(
+            new Keyframe(0f, 0f, 0f, 0f), new Keyframe(.24f, .12f, .93f, .93f),
+            new Keyframe(.66f, .83f, 1.1f, 1.1f), new Keyframe(1f, 1f, 0f, 0f));
+        private static readonly AnimationCurve ClassroomSwing = new(
+            new Keyframe(0f, 0f, 0f, 0f), new Keyframe(.29f, .24f, 1.5f, 1.5f),
+            new Keyframe(.71f, .86f, .86f, .86f), new Keyframe(1f, 1f, 0f, 0f));
+        private static readonly AnimationCurve PortalSwing = new(
+            new Keyframe(0f, 0f, 0f, 0f), new Keyframe(.31f, .16f, 1.13f, 1.13f),
+            new Keyframe(.76f, .90f, .8f, .8f), new Keyframe(1f, 1f, 0f, 0f));
         private bool isAnimating;
         private bool stowingItem;
         private PhysicalContact contact;
@@ -58,11 +68,17 @@ namespace TheLastBell.Interaction
         private bool poseInitialized;
         private float elapsed;
         private Transform interactionActor;
+        private Vector3 sweepRetreatStart;
+        private bool retreatFromLeaf;
 
         public InteractionTarget DoorInteractionTarget => interactionTarget;
         public bool IsOpen => isOpen;
         [SerializeField] private bool classroomRouteGate;
-        public void RequireClassroomCard() => classroomRouteGate = true;
+        public void RequireClassroomCard()
+        {
+            classroomRouteGate = true;
+            transitionDuration = 1.27f;
+        }
         public bool IsPermanentlyLocked => isLocked && string.IsNullOrEmpty(requiredKeyId);
         public event System.Action<bool> OnDoorStateChanged;
 
@@ -188,6 +204,7 @@ namespace TheLastBell.Interaction
             InitializePose();
             targetOpen = !lockedAttempt && !isOpen;
             interactionActor = interactor != null ? interactor.transform : null;
+            retreatFromLeaf = false;
             elapsed = 0f;
             latchPlayed = false;
             swingStarted = false;
@@ -238,7 +255,7 @@ namespace TheLastBell.Interaction
             {
                 float jiggle = Mathf.Sin(Mathf.Clamp01(elapsed / 0.57f) * Mathf.PI) *
                     (0.72f + Mathf.Sin(elapsed * 34f) * 0.28f);
-                if (classroomDoor) SetLatch(-12f * jiggle);
+                if (classroomDoor) SetLatch(12f * jiggle);
                 contact?.FadeContact(1f - Mathf.InverseLerp(0.33f, 0.65f, elapsed));
                 contact?.RefreshGrip();
                 if (elapsed >= 0.65f)
@@ -254,7 +271,7 @@ namespace TheLastBell.Interaction
                 if (classroomDoor && latchGrip != null)
                 {
                     float depress = Mathf.Sin(Mathf.Clamp01(elapsed / ContactDelay) * Mathf.PI * 0.5f);
-                    SetLatch(-20f * depress);
+                    SetLatch(20f * depress);
                     contact?.RefreshGrip();
                 }
                 return;
@@ -272,13 +289,39 @@ namespace TheLastBell.Interaction
             if (!swingStarted)
             {
                 swingStarted = true;
+                if (targetOpen && contact != null && interactionActor != null)
+                {
+                    sweepRetreatStart = interactionActor.position;
+                    retreatFromLeaf = (classroomDoor || schoolEntrance) &&
+                        transform.InverseTransformPoint(sweepRetreatStart).z > .14f;
+                }
                 PlayDoorSound(targetOpen ? openHingeClip : closeHingeClip, 0.90f);
             }
 
             float progress = Mathf.Clamp01((elapsed - ContactDelay) / Mathf.Max(0.01f, transitionDuration));
-            contact?.FadeContact(1f - Mathf.InverseLerp(0.72f, 0.97f, progress));
-            if (classroomDoor) SetLatch(-20f * (1f - Mathf.InverseLerp(0.15f, 0.52f, progress)));
-            ApplyPose(Mathf.SmoothStep(0f, 1f, targetOpen ? progress : 1f - progress));
+            if (retreatFromLeaf && progress <= .58f)
+            {
+                float retreat = Mathf.SmoothStep(0, .32f, Mathf.InverseLerp(0f, .48f, progress));
+                contact?.Focus.MoveTowards(sweepRetreatStart + transform.forward * retreat, .9f, deltaTime);
+            }
+
+            AnimationCurve curve = schoolEntrance ? EntranceSwing : classroomRouteGate ? PortalSwing : ClassroomSwing;
+            float swing = schoolEntrance || classroomDoor ? curve.Evaluate(progress) : Mathf.SmoothStep(0f, 1f, progress);
+            float opening = targetOpen ? swing : 1f - swing;
+            if (schoolEntrance)
+            {
+                float following = EntranceSwing.Evaluate(Mathf.InverseLerp(.10f, 1f, progress));
+                if (!targetOpen) following = 1f - following;
+                bool gripOnRight = doorLeafRight != null && latchGrip != null && latchGrip.IsChildOf(doorLeafRight);
+                ApplyLeafPair(gripOnRight ? following : opening, gripOnRight ? opening : following);
+            }
+            else ApplyPose(opening);
+
+            float release = schoolEntrance ? Mathf.InverseLerp(.54f, .85f, progress) : classroomDoor
+                ? Mathf.InverseLerp(targetOpen ? .38f : .71f, targetOpen ? .70f : .96f, progress)
+                : Mathf.InverseLerp(.72f, .97f, progress);
+            if (classroomDoor) SetLatch(20f * (1f - Mathf.InverseLerp(.16f, .49f, progress)));
+            contact?.FadeContact(1f - release);
             contact?.RefreshGrip();
             if (progress >= 1f) FinishDoor(targetOpen);
         }
@@ -300,14 +343,16 @@ namespace TheLastBell.Interaction
             }
         }
 
-        private void ApplyPose(float openness)
+        private void ApplyPose(float openness) => ApplyLeafPair(openness, openness);
+
+        private void ApplyLeafPair(float left, float right)
         {
             if (doorLeafLeft != null)
-                doorLeafLeft.localRotation = Quaternion.Slerp(closedRotL, openRotL, openness);
+                doorLeafLeft.localRotation = Quaternion.Slerp(closedRotL, openRotL, left);
             if (doorLeafRight != null)
-                doorLeafRight.localRotation = Quaternion.Slerp(closedRotR, openRotR, openness);
+                doorLeafRight.localRotation = Quaternion.Slerp(closedRotR, openRotR, right);
             if (blockerCollider != null)
-                blockerCollider.enabled = openness < 0.8f;
+                blockerCollider.enabled = Mathf.Min(left, right) < .80f;
         }
 
         private void FinishDoor(bool open)
@@ -341,6 +386,7 @@ namespace TheLastBell.Interaction
             if (!classroomDoor || classroomRouteGate || isAnimating || isLocked || isOpen) return;
             InitializePose();
             targetOpen = true;
+            retreatFromLeaf = false;
             elapsed = 0f;
             latchPlayed = swingStarted = lockedAttempt = false;
             isAnimating = true;
@@ -361,6 +407,13 @@ namespace TheLastBell.Interaction
             doorLeafRight = right;
             blockerCollider = blocker;
             poseInitialized = false;
+        }
+
+        public void ConfigureSchoolEntrance()
+        {
+            schoolEntrance = true;
+            openAngle = 96f;
+            transitionDuration = 1.43f;
         }
 
         public void ConfigureClassroomDoor()

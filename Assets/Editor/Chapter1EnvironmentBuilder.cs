@@ -1477,12 +1477,13 @@ namespace TheLastBell.Editor
                 var interiorGrip = handleRenderers.FirstOrDefault(r => r.name.EndsWith("HandleGrip_Int", StringComparison.Ordinal));
                 handTarget.position = exteriorGrip != null ? exteriorGrip.bounds.center : importedHandle != null ?
                     importedHandle.position : handlePivot.TransformPoint(new Vector3(0.44f, 0.95f, -0.09f));
-                handTarget.rotation = Quaternion.LookRotation(-doorway.transform.forward, doorway.transform.up);
+                handTarget.rotation = EntranceGripFrame(doorway.transform, exteriorGrip, -doorway.transform.forward);
                 if (interiorGrip != null)
                 {
                     var insideTarget = new GameObject("Door_Handle_Opposite").transform;
                     insideTarget.SetParent(handlePivot, false);
-                    insideTarget.SetPositionAndRotation(interiorGrip.bounds.center, Quaternion.LookRotation(doorway.transform.forward, doorway.transform.up));
+                    insideTarget.SetPositionAndRotation(interiorGrip.bounds.center,
+                        EntranceGripFrame(doorway.transform, interiorGrip, doorway.transform.forward));
                 }
 
                 foreach (string oldVisual in new[] { "Door_Visual_L", "Door_Visual_R" })
@@ -1503,6 +1504,7 @@ namespace TheLastBell.Editor
                 if (rightVisual != null) rightVisual.gameObject.SetActive(true);
                 doorInteract.Configure(legacyLeft, legacyRight, blocker);
             }
+            doorInteract.ConfigureSchoolEntrance();
             doorInteract.SetLockState(false, "", "Kilitli");
 
             AudioSource doorAudio = doorway.GetComponent<AudioSource>();
@@ -1515,6 +1517,15 @@ namespace TheLastBell.Editor
             doorInteract.ConfigureAudio(doorAudio, latchClip, openClip, closeClip);
 
             return doorInteract;
+        }
+
+        private static Quaternion EntranceGripFrame(Transform doorway, Renderer hardware, Vector3 normal)
+        {
+            Vector3 arm = hardware != null ? ElectricalPanelInteractable.GripAxis(hardware.localBounds.size, hardware.transform) : doorway.right;
+            Vector3 axis = Vector3.ProjectOnPlane(arm, normal);
+            if (axis.sqrMagnitude < .03f) axis = doorway.right;
+            if (Vector3.Dot(axis, doorway.right) < 0f) axis = -axis;
+            return Quaternion.LookRotation(normal, Vector3.Cross(normal, axis));
         }
 
         private static Transform MountEntranceLeaf(Transform doorway, Transform leaf, bool left)

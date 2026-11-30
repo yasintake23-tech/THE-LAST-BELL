@@ -124,17 +124,24 @@ namespace TheLastBell.Gameplay
             HattesProgress.Commit(Revealed);
             SetObjective("Açılan odaya gir.");
             actor.GetComponentInChildren<ProtagonistAnimationController>()?.TriggerImpactFlinch();
-            if (serviceDoorAudio != null) serviceDoorAudio.Play();
             Quaternion origin = serviceHinge.localRotation;
-            Vector3 retreat = administration.forward * .56f;
+            Vector3 awayFromDoor = Vector3.ProjectOnPlane(actor.transform.position - serviceEntry.position, Vector3.up).normalized;
+            if (awayFromDoor.sqrMagnitude < .1f) awayFromDoor = -serviceEntry.forward;
             float walked = 0f;
-            for (float t = 0f; t < 1.35f; t += Time.deltaTime)
+            bool latchReleased = false;
+            for (float t = 0f; t < 1.85f; t += Time.deltaTime)
             {
-                float fraction = Mathf.SmoothStep(0, 1, t / 1.05f);
-                float step = (fraction - walked);
-                if (step > 0f) actor.MoveForInteraction(retreat * step, Time.deltaTime);
-                walked = fraction;
-                serviceHinge.localRotation = Quaternion.Slerp(origin, Quaternion.Euler(0, 102f, 0), fraction);
+                float retreat = .43f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.12f, .72f, t));
+                actor.MoveForInteraction(awayFromDoor * (retreat - walked), Time.deltaTime);
+                walked = retreat;
+                if (!latchReleased && t >= .23f)
+                {
+                    latchReleased = true;
+                    serviceDoorAudio?.Play();
+                }
+                float open = .09f * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.23f, .49f, t)) +
+                    .91f * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.50f, 1.79f, t));
+                serviceHinge.localRotation = Quaternion.Slerp(origin, Quaternion.Euler(0, 102f, 0), open);
                 yield return null;
             }
             serviceHinge.localRotation = Quaternion.Euler(0, 102f, 0);

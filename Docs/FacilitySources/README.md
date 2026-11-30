@@ -110,3 +110,9 @@ The service flashlight stem was calibrated to its 22.9 mm rib radius with separa
 | Recoil servo | [Servos Pitched Two Variations Sci Fi Robotics](https://freesound.org/people/Derrick_Espino/sounds/687150/), Derrick_Espino. |
 
 All six sources are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The five effects use high-quality previews edited for duration, filtered, faded and downmixed to mono 44.1 kHz WAV. The offline clips are local to the classroom encounter.
+
+### Side-hinged classroom vent and locker blocking
+
+The classroom version of Tıfas has a 3.16 m standing-reference scale. The lift mascot retains its own 2.95 m reference scale. The classroom's ceiling aperture is 2.86 × 3.92 m. The steel leaf swings down on a side hinge and parks at 107° before the cabinet begins to drop. The [Blender contact sheet](../validation/chapter2-vent-kick-locker.jpg) uses the production Tıfas and protagonist meshes. An offline vertex test sampled 57 reconstructed poses against the moving shield and ceiling aperture. These checks do not exercise Unity physics, mobile input or the Animator's live transition.
+
+The classroom now uses the project's existing `Facility_Airflow` and `Amb_Interior_RoomTone` at separate emitters. The locker reuses `Distressed_Breath_Foley` and `Drag_Textile_Concrete`, and filters the exterior sound as the door settles. These recordings keep their existing project provenance. This revision adds no external recordings or models.
