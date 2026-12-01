@@ -109,7 +109,7 @@ namespace TheLastBell.Editor
                 Pipe(cabin, "Freight_Hydraulic_Line", new Vector3(side * 3.27f, 3.66f, -2.92f), new Vector3(side * 3.27f, 3.66f, 2.92f), .075f, mats["RustedMetal"]);
                 Louver(cabin, new Vector3(side * 3.43f, 2.95f, 1.24f), -side * 90f, .85f, .41f, edge, steel);
                 AddPractical(freightLighting, new Vector3(side * 1.58f, 3.91f, 0), lit, edge, true,
-                    side < 0 ? new Color(.90f, .83f, .68f) : new Color(.73f, .83f, .84f), 1.05f, 6.2f, focused: true);
+                    side < 0 ? new Color(.90f, .83f, .68f) : new Color(.73f, .83f, .84f), 1.42f, 6.8f, focused: true);
             }
             DressCabAtmosphere(cabin, true);
             var entry = BuildFreightPortal(cabin, -2.98f, true, mats);
@@ -446,7 +446,8 @@ namespace TheLastBell.Editor
             {
                 var light = CreateFinaleLight(parent, "Fluorescent_Practical", at + Vector3.up * Mathf.Min(-.19f,tubeY-.055f), tone ?? new Color(.82f, .88f, .77f), intensity, range);
                 AimPracticalAtFloor(light, focused ? 108f : 96f, 56f);
-                light.shadows = LightShadows.Hard;
+                light.shadows = LightShadows.Soft;
+                light.shadowResolution = UnityEngine.Rendering.LightShadowResolution.Low;
             }
         }
 
@@ -454,8 +455,9 @@ namespace TheLastBell.Editor
         {
             light.type = LightType.Spot;
             light.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            light.spotAngle = opening;
-            light.innerSpotAngle = inner;
+            light.renderMode = LightRenderMode.ForcePixel;
+            light.spotAngle = Mathf.Min(opening, 115f);
+            light.innerSpotAngle = Mathf.Min(inner, 50f);
         }
 
         private static GameObject Pipe(Transform parent, string name, Vector3 a, Vector3 b, float radius, Material material)

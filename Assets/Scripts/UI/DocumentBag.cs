@@ -55,7 +55,7 @@ namespace TheLastBell.UI
             FacilityUI.Rule(frame, new Vector2(0,.989f), Vector2.one, FacilityUI.Accent);
             var heading = FacilityUI.Text(frame, "Başlık", "ÇANTA", new Vector2(.036f,.82f), new Vector2(.64f,.985f), 43);
             heading.fontStyle = FontStyle.Bold;
-            var dismiss = Command(frame, "KAPAT", new Vector2(.80f,.842f), new Vector2(.963f,.965f), () => close());
+            var dismiss = Command(frame, "ÇIK", new Vector2(.80f,.842f), new Vector2(.963f,.965f), () => close());
             dismiss.image.color = FacilityUI.Frame;
             dismissButton = dismiss;
             inventoryTab = Command(frame, "ENVANTER", new Vector2(.036f,.663f), new Vector2(.345f,.802f), () => SelectTab(false));
@@ -128,9 +128,15 @@ namespace TheLastBell.UI
         {
             readingTutorialReport = data.id == CollectedDocument.ReceptionId && ReportTutorial.Pending;
             Clear(notesPage);
-            var back = Command(notesPage, "GERİ", new Vector2(0,.76f), new Vector2(.17f,1), () =>
+            var back = Command(notesPage, readingTutorialReport ? "ÇIK" : "GERİ", new Vector2(0,.76f), new Vector2(.17f,1), () =>
             {
-                if (readingTutorialReport) HattesProgress.Commit(HattesProgress.Tutorial);
+                if (readingTutorialReport)
+                {
+                    HattesProgress.Commit(HattesProgress.Tutorial);
+                    readingTutorialReport = false;
+                    resume();
+                    return;
+                }
                 readingTutorialReport = false;
                 ShowNotes();
             });

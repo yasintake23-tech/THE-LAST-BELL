@@ -8,13 +8,14 @@ namespace TheLastBell.Player
     /// Kameray doal bir gecikmeyle (sway/lag) takip eder, a/kapa klik sesleri,
     /// pil tketimi, dk pil titremesi ve yeniden pil doldurma mekaniklerini ynetir.
     /// </summary>
+    [DefaultExecutionOrder(130)]
     public class FlashlightController : MonoBehaviour
     {
         [Header("--- Işık Kaynağı (Spot Light) ---")]
         [SerializeField] private Light flashlightLight;
         [SerializeField] private Texture spotCookie;
         [SerializeField] private float baseIntensity = 4.2f;
-        private float BeamIntensity => Mathf.Max(6.8f, baseIntensity * 1.75f);
+        private float BeamIntensity => Mathf.Max(5.1f, baseIntensity * 1.32f);
         [SerializeField] private bool isOn = true;
 
         [Header("--- Montaj & Kamera Takibi (Sway) ---")]
@@ -41,6 +42,28 @@ namespace TheLastBell.Player
 
         public event Action<float> OnBatteryChanged;
         public event Action<bool> OnFlashlightToggled;
+
+        private Transform cinematicTarget;
+        private Vector3 fixedDirection;
+        private bool cinematicAim, fixedAim;
+        private Quaternion normalLensRotation;
+        public void AimForSequence(Transform target, Vector3 direction, bool locked)
+        {
+            if (!cinematicAim && flashlightLight != null) normalLensRotation=flashlightLight.transform.localRotation;
+            cinematicAim=true; cinematicTarget=target; fixedDirection=direction; fixedAim=locked;
+        }
+        public void ClearSequenceAim()
+        {
+            if (cinematicAim && flashlightLight!=null) flashlightLight.transform.localRotation=normalLensRotation;
+            cinematicAim=false; cinematicTarget=null;
+        }
+        private void LateUpdate()
+        {
+            if (!cinematicAim || flashlightLight==null) return;
+            var lens=flashlightLight.transform;
+            Vector3 direction=fixedAim ? fixedDirection : cinematicTarget!=null ? cinematicTarget.position-lens.position : lens.forward;
+            if(direction.sqrMagnitude>.001f) lens.rotation=Quaternion.LookRotation(direction,Vector3.up);
+        }
 
         public const float LensOffset = 0.122f;
         public bool IsOn => isOn;
@@ -87,8 +110,8 @@ namespace TheLastBell.Player
             flashlightLight.type = LightType.Spot;
             flashlightLight.renderMode = LightRenderMode.ForcePixel;
             flashlightLight.range = Application.isMobilePlatform ? 27f : 32f;
-            flashlightLight.spotAngle = 82f;
-            flashlightLight.innerSpotAngle = 43f;
+            flashlightLight.spotAngle = 74f;
+            flashlightLight.innerSpotAngle = 36f;
             flashlightLight.intensity = BeamIntensity;
             flashlightLight.shadows = LightShadows.Soft;
             flashlightLight.shadowResolution = Application.isMobilePlatform

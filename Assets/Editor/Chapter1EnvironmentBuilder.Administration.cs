@@ -51,11 +51,11 @@ namespace TheLastBell.Editor
                 Vector3 at = reception.TransformPoint(new Vector3(side * 5.08f, 5.32f, 4.3f + 5.89f * bay));
                 var lamp = CreateFinaleLight(operation.transform, "Reception_Operational_Practical",
                     operation.transform.InverseTransformPoint(at - Vector3.up * .19f),
-                    side < 0 ? new Color(.74f,.83f,.82f) : new Color(.91f,.83f,.68f), 1.15f, 9.2f);
+                    side < 0 ? new Color(.74f,.83f,.82f) : new Color(.91f,.83f,.68f), 1.65f, 10.1f);
                 AimPracticalAtFloor(lamp, 105f, 57f);
                 BuildDetail("Reception_Powered_Diffuser", operation.transform,
                     operation.transform.InverseTransformPoint(at - Vector3.up * .080f),
-                    new Vector3(.19f,.022f,1.12f), lit);
+                    new Vector3(1.04f,.022f,.15f), lit);
             }
             operation.SetActive(false);
             var computer = MakeHattesTerminal(desk,new Vector3(-.46f,1.12f,-.72f),null,objective, FindDeep(desk, "Reception_Offline_Monitor"));
@@ -106,7 +106,8 @@ namespace TheLastBell.Editor
             DecorV12(portal,"portable_welding_cart",1.87f,0,22.58f,.86f,-90,true);
             FacilitySign(portal,new Vector3(0,2.72f,.44f),0,"İDARE / RESEPSİYON",.071f,dark);
             AddPolishAmbience(portal,new Vector3(-2f,3f,12f),"Facility_Airflow",.17f,15f);
-            CreateFinaleLight(portal,"Emergency_Navigation",new Vector3(1.4f,2.7f,22.3f),new Color(.91f,.44f,.29f),.12f,2.4f);
+            var emergencyNavigation=CreateFinaleLight(portal,"Emergency_Navigation",new Vector3(1.4f,2.7f,22.3f),new Color(.91f,.44f,.29f),.12f,2.4f);
+            AddEmergencyLampLens(emergencyNavigation,mats);
             DressAdministrationV121(portal, mats);
             computer.ConfigureWorkshop(BuildConferenceV12(portal,mats,lit,objective));
             return BuildMaintenanceRoom(portal,mats,lit,route);

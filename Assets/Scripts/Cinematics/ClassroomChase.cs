@@ -59,6 +59,7 @@ namespace TheLastBell.Cinematics
         private Transform kickThigh, kickShin, kickFoot, kickToes;
         [SerializeField] private SkinnedMeshRenderer kickShoe, kickTrouser;
         private bool showKick;
+        private FlashlightController sequenceTorch;
         private Vector3 kickBack;
         private Vector3 kickImpactAt;
         private float kickTime;
@@ -218,6 +219,17 @@ namespace TheLastBell.Cinematics
         private void LateUpdate()
         {
             if (showKick) ComposeKick();
+            if (actor != null)
+            {
+                if (sequenceTorch == null) sequenceTorch=actor.GetComponentInChildren<FlashlightController>(true);
+                if(sequenceTorch!=null)
+                {
+                    if(hidden || stage==Stage.Locker) sequenceTorch.AimForSequence(null,locker.forward,true);
+                    else if(stage==Stage.Reveal || stage==Stage.LeavingRoom || stage==Stage.Pursuit || stage==Stage.Captured)
+                        sequenceTorch.AimForSequence(robot.Face,Vector3.zero,false);
+                    else sequenceTorch.ClearSequenceAim();
+                }
+            }
             if (lockerOverlay != null)
                 lockerOverlay.SetActive(Time.timeScale > 0f && !(MobileControlsUI.Instance?.IsPaused ?? false));
             if (!hidden || !lockerSettled || actor == null) return;
@@ -372,14 +384,14 @@ namespace TheLastBell.Cinematics
             float strike = Ease(kickTime, .31f, .52f);
             float recover = Ease(kickTime, .58f, 1.09f);
             Vector3 hip = kickThigh != null ? kickThigh.position : actor.transform.position;
-            Vector3 chamber = hip - kickBack * .43f + actor.transform.right * .20f + Vector3.up * .15f;
+            Vector3 chamber = hip - kickBack * .54f + actor.transform.right * .24f + Vector3.up * .10f;
             Vector3 heel = Vector3.Lerp(kickFoot != null ? kickFoot.position : hip, chamber, windup);
             heel = Vector3.Lerp(heel, kickImpactAt, strike);
             heel = Vector3.Lerp(heel, chamber - kickBack * .10f - Vector3.up * .10f, recover);
             heel.y = Mathf.Max(heel.y, actor.transform.position.y + .11f);
             PoseKickLeg(heel, kickBack, strike * (1f - recover));
 
-            Vector3 eye = Eye(.36f) + kickBack * .34f - actor.transform.right * .075f;
+            Vector3 eye = Eye(.43f) + kickBack * .44f - actor.transform.right * .12f;
             Vector3 boot = kickFoot != null ? kickFoot.position + Vector3.up * .065f : heel;
             Vector3 focusPoint = Vector3.Lerp(robot.Face.position, boot, .18f);
             // Keep the close-shot eye outside the posed leg, including the windup.
@@ -393,6 +405,18 @@ namespace TheLastBell.Cinematics
                 eye += kickBack * (.24f - distance + .035f);
             }
             SetView(eye, Quaternion.LookRotation(focusPoint - eye, Vector3.up));
+            // If wall collision constrains the camera, do not render a near-plane intersecting leg.
+            // Keep the shoe visible whenever its actual mesh is outside the protected eye volume.
+            if (kickTrouser != null) kickTrouser.enabled = !KickIntersectsEye(kickTrouser, eye);
+            if (kickShoe != null) kickShoe.enabled = !KickIntersectsEye(kickShoe, eye);
+        }
+
+        private static bool KickIntersectsEye(Renderer mesh,Vector3 eye)
+        {
+            if(mesh==null) return false;
+            var bounds=mesh.bounds;
+            bounds.Expand(.28f);
+            return bounds.Contains(eye);
         }
 
         private void ClearKick()
@@ -971,6 +995,7 @@ namespace TheLastBell.Cinematics
 
         private void OnDisable()
         {
+            if(sequenceTorch!=null) sequenceTorch.ClearSequenceAim();
             StopAllCoroutines();
             ClearBlackout();
             ClearLockerOverlay();

@@ -256,7 +256,8 @@ namespace TheLastBell.UI
             UpdateReportHint();
             if (ReportTutorial.Pending && !isPaused && !DeveloperCheatMenu.IsOpen && Time.timeScale > 0f && fpsController != null && fpsController.AllowMovement)
             {
-                ResetAllTouchInput(); SetPaused(true); return;
+                ResetAllTouchInput();
+                // Guide the existing gameplay ÇANTA button instead of forcing the settings screen.
             }
             if (lockerLookOnly && actionButton != null && actionButton.gameObject.activeSelf)
                 SetLockerControls(true);
@@ -681,7 +682,7 @@ namespace TheLastBell.UI
                 hintShown = true;
             }
             if (reportHint != null) reportHint.transform.parent.gameObject.SetActive(pending && !isPaused);
-            ReportTutorial.Highlight(pauseButton, pending && !isPaused);
+            ReportTutorial.Highlight(pauseButton, false);
             ReportTutorial.Highlight(tutorialBagButton, pending && isPaused);
             if (reportBagHint != null) reportBagHint.gameObject.SetActive(pending && isPaused);
         }
@@ -703,6 +704,7 @@ namespace TheLastBell.UI
 
         public void TogglePause()
         {
+            if (ReportTutorial.Pending && !isPaused) { OpenBag(false); return; }
             SetPaused(!isPaused);
         }
 
@@ -853,7 +855,7 @@ namespace TheLastBell.UI
                 documentBag = panel.AddComponent<DocumentBag>();
             }
             var inventory = fpsController != null ? fpsController.GetComponent<PlayerInventory>() : null;
-            documentBag.Open(inventory, fromPause && ReportTutorial.Pending, () =>
+            documentBag.Open(inventory, ReportTutorial.Pending, () =>
             {
                 if (fromPause) documentBag.gameObject.SetActive(false);
                 else ResumeGame();

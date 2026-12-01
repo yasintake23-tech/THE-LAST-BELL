@@ -2313,6 +2313,7 @@ namespace TheLastBell.Editor
             rp.resolution = 64;
             rp.size = size;
             rp.intensity = intensity;
+            rp.boxProjection = true;
         }
 
         private static void ConfigureSpatialAudioSource(AudioSource src, float minDist, float maxDist, string bus = "Interactions")

@@ -44,7 +44,7 @@ namespace TheLastBell.Player
         private Mesh dustMesh;
         private MeshRenderer dustRenderer;
         private Material dustMaterial;
-        private const int DustCount = 24;
+        private const int DustCount = 38;
         private readonly Vector3[] dustVertices = new Vector3[DustCount * 4];
         private readonly RaycastHit[] dustHits = new RaycastHit[8];
         public void ConfigureHaze(Shader shader) => hazeShader = shader;
@@ -66,10 +66,11 @@ namespace TheLastBell.Player
             practicals = FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             originalPixels = QualitySettings.pixelLightCount;
             originalShadowDistance = QualitySettings.shadowDistance;
-            QualitySettings.pixelLightCount = 3;
+            QualitySettings.pixelLightCount = Mathf.Max(4, originalPixels);
+            foreach (var lamp in practicals) if (lamp != null && lamp.type != LightType.Directional) lamp.renderMode = LightRenderMode.ForcePixel;
             QualitySettings.shadowDistance = Mathf.Min(24f, originalShadowDistance);
             initialized = true;
-            CreateHaze();
+            // Crossed transparent planes looked like moving geometric wedges. Use only true light and dust.
             CreateDust();
         }
 
@@ -81,8 +82,8 @@ namespace TheLastBell.Player
                 averagedFrame = Mathf.Lerp(averagedFrame, dt, Mathf.Min(1f, dt*2f));
                 lowTime = averagedFrame > .032f ? lowTime + dt : 0f;
                 highTime = averagedFrame < .024f ? highTime + dt : 0f;
-                if (!reduced && lowTime > 1.5f) { reduced = true; QualitySettings.pixelLightCount = 2; }
-                else if (reduced && highTime > 6f) { reduced = false; QualitySettings.pixelLightCount = 3; }
+                if (!reduced && lowTime > 1.5f) { reduced = true; }
+                else if (reduced && highTime > 6f) { reduced = false; }
             }
             Color color = outdoorFog;
             float density = outdoorDensity;
@@ -105,7 +106,7 @@ namespace TheLastBell.Player
             RenderSettings.ambientSkyColor = interior ? new Color(.105f,.112f,.120f) : sky;
             RenderSettings.ambientEquatorColor = interior ? new Color(.071f,.075f,.080f) : equator;
             RenderSettings.ambientGroundColor = interior ? new Color(.042f,.045f,.050f) : ground;
-            RenderSettings.reflectionIntensity = interior ? .09f : reflection;
+            RenderSettings.reflectionIntensity = interior ? .16f : reflection;
             if (moon != null) moon.enabled = !interior && moonInitiallyEnabled;
             if (viewCamera != null)
             {
@@ -134,14 +135,7 @@ namespace TheLastBell.Player
                 if (d < first) { second = first; selected[1] = selected[0]; first = d; selected[0] = light; }
                 else if (d < second) { second = d; selected[1] = light; }
             }
-            foreach (var light in practicals)
-            {
-                if (light == null || light.type != LightType.Spot || !light.name.Contains("Practical")) continue;
-                bool nearest = light == selected[0] || (!reduced && light == selected[1]);
-                light.shadows = nearest ? LightShadows.Hard : LightShadows.None;
-                light.renderMode = nearest ? LightRenderMode.ForcePixel : LightRenderMode.Auto;
-            }
-            UpdateHaze();
+            // Never change the lighting algorithm or shadow state as the player walks.
         }
 
         private void CreateHaze()
@@ -227,19 +221,20 @@ namespace TheLastBell.Player
             }
             var lens=torch!=null?torch.Lens:null;
             if(lens!=null && (torchLight==null || torchLight.transform!=lens)) torchLight=lens.GetComponent<Light>();
-            if(reduced || torch==null || !torch.isActiveAndEnabled || !torch.IsOn || torchLight==null || !torchLight.isActiveAndEnabled)
+            if(torch==null || !torch.isActiveAndEnabled || !torch.IsOn || torchLight==null || !torchLight.isActiveAndEnabled)
             { dustRenderer.enabled=false; return; }
             if(Time.unscaledTime<nextDust) return;
             nextDust=Time.unscaledTime+.12f;
             Vector3 origin=lens.position+lens.forward*.13f,forward=lens.forward;
             Vector3 right=transform.right,up=transform.up;
             float cutoff=Mathf.Cos(torchLight.spotAngle*.45f*Mathf.Deg2Rad);
-            const float cell=1.15f;
+            const float cell=.95f;
             int cx=Mathf.FloorToInt(origin.x/cell),cy=Mathf.FloorToInt(origin.y/cell),cz=Mathf.FloorToInt(origin.z/cell);
-            int count=0, rayBudget=48;
-            for(int x=cx-5;x<=cx+5 && count<DustCount && rayBudget>0;x++)
-            for(int z=cz-5;z<=cz+5 && count<DustCount && rayBudget>0;z++)
-            for(int y=cy-2;y<=cy+2 && count<DustCount && rayBudget>0;y++)
+            int count=0, rayBudget=reduced ? 30 : 64;
+            int dustLimit=reduced ? 16 : DustCount;
+            for(int x=cx-5;x<=cx+5 && count<dustLimit && rayBudget>0;x++)
+            for(int z=cz-5;z<=cz+5 && count<dustLimit && rayBudget>0;z++)
+            for(int y=cy-2;y<=cy+2 && count<dustLimit && rayBudget>0;y++)
             {
                 float seed=DustHash(x,y,z,1), t=Time.time*.42f+seed*6.283f;
                 Vector3 point=new Vector3((x+seed)*cell,(y+DustHash(x,y,z,2))*cell,(z+DustHash(x,y,z,3))*cell);

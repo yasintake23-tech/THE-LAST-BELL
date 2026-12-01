@@ -111,7 +111,7 @@ namespace TheLastBell.Editor
             }
             DressCabAtmosphere(threshold, false);
             var practical = CreateFinaleLight(threshold, "Cab_Practical_Fluorescent", new Vector3(0f, 2.24f, 1.4f),
-                new Color(.77f, .82f, .71f), 1.31f, 3.6f);
+                new Color(.77f, .82f, .71f), 1.55f, 4.1f);
             AimPracticalAtFloor(practical, 133f, 79f);
 
             var emergency = CreateFinaleLight(threshold, "Cab_Amber_Emergency", new Vector3(-0.93f, 2.12f, 0.40f),
@@ -224,6 +224,7 @@ namespace TheLastBell.Editor
             var root = CreateGroup(name, parent);
             root.transform.localPosition = position;
             var light = root.AddComponent<Light>();
+            light.renderMode = LightRenderMode.ForcePixel;
             light.color = color;
             light.intensity = intensity;
             light.range = range;
@@ -380,7 +381,8 @@ namespace TheLastBell.Editor
                 if (!dead)
                 {
                     Color temperature = i % 2 == 0 ? new Color(0.81f, 0.67f, 0.49f) : new Color(0.63f, 0.75f, 0.68f);
-                    CreateFinaleLight(r, "Weak_Industrial_Light_" + i, new Vector3(x, 2.47f, z), temperature, i == 4 ? .34f : .54f, 3.4f);
+                    var industrial=CreateFinaleLight(r, "Weak_Industrial_Practical_" + i, new Vector3(x, 2.47f, z), temperature, i == 4 ? .34f : .54f, 3.4f);
+                    AimPracticalAtFloor(industrial,104f,48f);
                 }
             }
             DressDraggingAtmosphere(r);
