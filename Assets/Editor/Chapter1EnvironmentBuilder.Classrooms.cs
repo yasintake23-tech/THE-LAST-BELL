@@ -149,6 +149,8 @@ namespace TheLastBell.Editor
                 new Color(.32f,.155f,.04f));
             BuildDetail("Card_Reader_Standby_Diode", reader, new Vector3(.054f,.092f,.049f),
                 new Vector3(.008f,.009f,.022f), standby);
+            var readerGlow = CreateFinaleLight(reader, "Card_Reader_Pulse", new Vector3(.054f,.105f,-.02f), new Color(1f,.53f,.12f), 0f, .65f);
+            readerGlow.shadows = LightShadows.Hard;
             var mouth = MakeMarker(reader,"Electric_Card_Insertion",new Vector3(0,.063f,-.024f));
             var hand = MakeMarker(reader,"Card_Pinch_Contact",new Vector3(0,.063f,-.075f));
             var stand = MakeMarker(desk,"Electric_Reader_Stand",new Vector3(.70f,.006f,-1.44f));
@@ -182,7 +184,7 @@ namespace TheLastBell.Editor
             entrance.RequireClassroomCard();
             BuildWallPair(vestibule,5.48f,3.72f,1.48f,mats);
             FacilitySign(vestibule,new Vector3(0,2.67f,-.335f),0,"DERSLİKLER",.098f,dark);
-            var lamp = CreateFinaleLight(vestibule,"Derslikler_Access_Light",new Vector3(.84f,2.62f,-.58f),new Color(.55f,1f,.72f),2.1f,6.2f);
+            var lamp = CreateFinaleLight(vestibule,"Derslikler_Access_Light",new Vector3(.84f,2.62f,-.58f),new Color(.55f,1f,.72f),.52f,2.8f);
             lamp.enabled = false;
             BuildDetail("Derslikler_Marked_Access_Fitting",vestibule,new Vector3(.84f,2.63f,-.27f),new Vector3(.20f,.115f,.17f),mats["PanelSteel"]);
             Transform sector = MakeMarker(vestibule,"Classroom_Interior",Vector3.zero);
@@ -219,7 +221,7 @@ namespace TheLastBell.Editor
             {
                 Color tone = j % 3 == 0 ? new Color(.91f,.79f,.62f) : new Color(.71f,.82f,.81f);
                 AddPractical(vestibule, new Vector3(j % 2 == 0 ? -.62f : .62f, 3.64f, 2.2f + 6.88f * j),
-                    lit, dark, j != 6, tone, j == 5 ? 1.12f : .83f, 6.55f, focused: true);
+                    lit, dark, j == 0 || j == 5, tone, .17f, 4.1f, focused: true);
             }
             AtmosphereBed(vestibule, new Vector3(-1.95f, 2.8f, 34.1f), true, .14f, 14f);
 
@@ -281,10 +283,10 @@ namespace TheLastBell.Editor
             }
             var teacher = ExistingProp(room,"WoodenTable_01","Classroom_Teacher_Desk",new Vector3(2.11f,0,6.21f),180,1.44f,true);
             DressClassroomDetails(room, teacher != null ? teacher.transform : null, number);
-            AddPractical(room, new Vector3(-1.75f, 3.59f, 3.52f), tube, dark, !unusual,
+            AddPractical(room, new Vector3(-1.75f, 3.59f, 3.52f), tube, dark, false,
                 new Color(.73f, .83f, .82f), .65f, 5.6f);
-            AddPractical(room, new Vector3(1.73f, 3.59f, 4.46f), tube, dark, true,
-                new Color(.89f, .81f, .66f), unusual ? 1.1f : .95f, 6.1f, focused: true);
+            AddPractical(room, new Vector3(1.73f, 3.59f, 4.46f), tube, dark, unusual,
+                 new Color(.89f, .81f, .66f), .24f, 4.6f, focused: true);
             return door;
         }
 
@@ -327,7 +329,7 @@ namespace TheLastBell.Editor
             if (!hiding) return default;
             SetMoving(hinge);
             FacilitySign(shell,new Vector3(0,2.15f,-.085f),0,"SAKLAN",.078f,dark);
-            CreateFinaleLight(shell,"Locker_Guidance_Amber",new Vector3(0,2.01f,-.28f),new Color(.98f,.55f,.20f),.88f,3.3f);
+            CreateFinaleLight(shell,"Locker_Guidance_Amber",new Vector3(0,2.01f,-.28f),new Color(.98f,.55f,.20f),.22f,1.8f);
             var inside=MakeMarker(shell,"Locker_Look_Anchor",new Vector3(0,.147f,.38f),180);
             var outside=MakeMarker(shell,"Locker_Entry_Anchor",new Vector3(0,.012f,-.77f),180);
             return (inside,hinge,outside);

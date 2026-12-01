@@ -14,6 +14,42 @@ namespace TheLastBell.Interaction
         [SerializeField] private Transform readerSlot;
         [SerializeField] private ItemKind kind;
         private bool reserved;
+        private Light readerGlow;
+        private Renderer readerDiode;
+        private MaterialPropertyBlock diodeBlock;
+        private Renderer[] pickupRenderers;
+        private bool[] pickupFlags;
+        private void Awake()
+        {
+            if (kind != ItemKind.Reader) return;
+            foreach (var lamp in GetComponentsInChildren<Light>(true)) if (lamp.name == "Card_Reader_Pulse") readerGlow = lamp;
+            foreach (var renderer in GetComponentsInChildren<Renderer>(true)) if (renderer.name == "Card_Reader_Standby_Diode") readerDiode = renderer;
+        }
+        private void Update()
+        {
+            if (kind != ItemKind.Reader || route == null) return;
+            float pulse = route.HasKeycard && !route.AccessGranted ? .10f + .90f * Mathf.Pow(.5f + .5f * Mathf.Sin(Time.time * 5f), 3f) : 0f;
+            if (readerGlow != null) readerGlow.intensity = pulse * .34f;
+            if (readerDiode != null)
+            {
+                diodeBlock ??= new MaterialPropertyBlock(); readerDiode.GetPropertyBlock(diodeBlock);
+                diodeBlock.SetColor("_EmissionColor", new Color(1f,.48f,.08f) * pulse);
+                readerDiode.SetPropertyBlock(diodeBlock);
+            }
+        }
+        private void HidePickupBody(Transform actor)
+        {
+            pickupRenderers = actor.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            pickupFlags = new bool[pickupRenderers.Length];
+            for (int i = 0; i < pickupRenderers.Length; i++) { pickupFlags[i] = pickupRenderers[i].forceRenderingOff; pickupRenderers[i].forceRenderingOff = true; }
+        }
+        private void RestorePickupBody()
+        {
+            if (pickupRenderers == null) return;
+            for (int i = 0; i < pickupRenderers.Length; i++) if (pickupRenderers[i] != null) pickupRenderers[i].forceRenderingOff = pickupFlags[i];
+            pickupRenderers = null; pickupFlags = null;
+        }
+        private void OnDisable() { RestorePickupBody(); }
 
         public void Configure(ClassroomRoute progression, InteractionTarget reach, ItemKind action, Transform model, Transform slot = null)
         {
@@ -57,6 +93,7 @@ namespace TheLastBell.Interaction
             var contact = PhysicalContact.TryBegin(interactor.gameObject, target, this, allowOccupiedHand: true);
             if (contact == null) return;
             reserved = true;
+            if (flashlight) HidePickupBody(interactor.transform);
             StartCoroutine(Use(contact, inventory, card, interactor));
         }
 
@@ -75,6 +112,7 @@ namespace TheLastBell.Interaction
             {
                 contact.End();
                 interactor.ShowStatusMessage(PhysicalContact.ObstructionMessage);
+                RestorePickupBody();
                 reserved = false;
                 yield break;
             }
@@ -89,6 +127,7 @@ namespace TheLastBell.Interaction
             else if (kind == ItemKind.Flashlight)
             {
                 yield return LiftTorch(contact, interactor.transform);
+                RestorePickupBody();
                 gameObject.SetActive(false);
             }
             else

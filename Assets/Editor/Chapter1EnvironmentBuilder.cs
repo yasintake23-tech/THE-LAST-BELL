@@ -765,9 +765,9 @@ namespace TheLastBell.Editor
             }
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(.177f, .191f, .193f);
-            RenderSettings.ambientEquatorColor = new Color(.106f, .115f, .113f);
-            RenderSettings.ambientGroundColor = new Color(0.045f, 0.05f, 0.065f);
+            RenderSettings.ambientSkyColor = new Color(.045f, .056f, .077f);
+            RenderSettings.ambientEquatorColor = new Color(.023f, .029f, .041f);
+            RenderSettings.ambientGroundColor = new Color(.009f, .012f, .019f);
 
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
@@ -783,7 +783,7 @@ namespace TheLastBell.Editor
                 if (dirLight != null)
                 {
                     dirLight.color = new Color(0.72f, 0.75f, 0.81f);
-                    dirLight.intensity = 0.81f;
+                    dirLight.intensity = .25f;
                     dirLight.shadows = LightShadows.Soft;
                     dirLight.shadowStrength = 0.78f;
                 }
@@ -798,10 +798,9 @@ namespace TheLastBell.Editor
                 if (l != null)
                 {
                     l.color = new Color(0.92f, 0.72f, 0.46f);
-                    l.intensity = 1.45f;
+                    l.intensity = 0f;
                     l.range = 8.5f;
-                    l.shadows = LightShadows.None;
-                    l.enabled = true;
+                    l.enabled = false;
                 }
             }
 
@@ -810,7 +809,7 @@ namespace TheLastBell.Editor
             DisableOrMuteLight("Light_Elevator_EerieRed", true, 0.18f); // Sadece acil durum zayıf pil ledi
             DisableOrMuteLight("Light_Entrance_Hallway", false, 0f);
             DisableOrMuteLight("Light_Mid_Corridor", false, 0f);
-            DisableOrMuteLight("Light_Staircase_Dim", true, 0.16f); // Merdiven penceresinden sızan loş mavi alacakaranlık
+            DisableOrMuteLight("Light_Staircase_Dim", false, 0f); // Merdiven penceresinden sızan loş mavi alacakaranlık
 
             var stairL = GameObject.Find("Light_Staircase_Dim")?.GetComponent<Light>();
             if (stairL != null) stairL.color = new Color(0.38f, 0.48f, 0.68f);
@@ -2226,13 +2225,13 @@ namespace TheLastBell.Editor
             AssignPolyHavenMats(fixGo, mats["mounted_fluorescent_lights"], mats["FluorescentTubeGlass"]);
             Renderer rend = fixGo.GetComponentInChildren<Renderer>();
 
-            var lightGo = new GameObject(name + "_FillLight");
+            var lightGo = new GameObject(name + "_Practical");
             lightGo.transform.SetParent(fixGo.transform, false);
             lightGo.transform.localPosition = new Vector3(0f, -0.18f, 0f);
             var pt = lightGo.AddComponent<Light>();
-            pt.type = LightType.Point;
+            AimPracticalAtFloor(pt, 108f, 57f);
             pt.color = new Color(0.84f, 0.91f, 0.94f);
-            pt.range = 8.2f;
+            pt.range = 5.4f;
             pt.intensity = 0f;
             pt.shadows = LightShadows.None; // Mobil GPU dostu (gölge el fenerinde!)
             pt.enabled = false;
@@ -2245,7 +2244,7 @@ namespace TheLastBell.Editor
                 fixtureRenderer = rend,
                 emissiveMaterialIndex = 1,
                 pointOrSpotLight = pt,
-                targetIntensity = intensity,
+                targetIntensity = intensity * .68f,
                 emissionColor = new Color(0.80f, 0.90f, 0.94f) * 1.35f,
                 brokenStaysDim = brokenDim,
                 ballastAudioSource = humSrc
@@ -2296,7 +2295,8 @@ namespace TheLastBell.Editor
             l.type = LightType.Point;
             l.color = new Color(0.36f, 0.46f, 0.68f);
             l.range = range;
-            l.intensity = intensity;
+            l.intensity = 0f;
+            l.enabled = false;
             l.shadows = LightShadows.None;
         }
 
@@ -2308,8 +2308,8 @@ namespace TheLastBell.Editor
             var rp = go.AddComponent<ReflectionProbe>();
             rp.mode = ReflectionProbeMode.Realtime;
             rp.refreshMode = ReflectionProbeRefreshMode.OnAwake;
-            rp.timeSlicingMode = ReflectionProbeTimeSlicingMode.AllFacesAtOnce;
-            rp.resolution = 128;
+            rp.timeSlicingMode = ReflectionProbeTimeSlicingMode.IndividualFaces;
+            rp.resolution = 64;
             rp.size = size;
             rp.intensity = intensity;
         }

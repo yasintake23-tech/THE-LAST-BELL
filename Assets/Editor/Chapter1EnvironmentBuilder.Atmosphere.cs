@@ -24,6 +24,7 @@ namespace TheLastBell.Editor
                     fogDensity = density,
                     fogColor = tone
                 };
+            atmosphere.ConfigureEntrance(GameObject.Find("SchoolEntrance_Doorway")?.transform);
             Color steel = new Color(.065f, .089f, .093f);
             Color dust = new Color(.118f, .102f, .083f);
             atmosphere.Configure(new[]

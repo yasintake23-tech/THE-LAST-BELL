@@ -17,6 +17,26 @@ namespace TheLastBell.Interaction
         [SerializeField] private Transform[] outLeaves;
         [SerializeField] private FacilityFloorIndicator indicator;
         [SerializeField] private Light[] emergency;
+        [SerializeField] private Transform operationalLighting;
+        private Light[] operationalLights;
+        private Renderer[] operationalTubes;
+        private MaterialPropertyBlock tubeBlock;
+        public void ConfigureOperationalLighting(Transform fixtures) => operationalLighting = fixtures;
+        private void SetOperationalLighting(bool powered)
+        {
+            if (operationalLighting == null) return;
+            operationalLights ??= operationalLighting.GetComponentsInChildren<Light>(true);
+            operationalTubes ??= operationalLighting.GetComponentsInChildren<Renderer>(true);
+            foreach (var lamp in operationalLights) if (lamp != null) lamp.enabled = powered;
+            tubeBlock ??= new MaterialPropertyBlock();
+            foreach (var tube in operationalTubes)
+            {
+                if (tube == null || !tube.name.Contains("Fluorescent_Tube")) continue;
+                tube.GetPropertyBlock(tubeBlock);
+                tubeBlock.SetColor("_EmissionColor", powered ? new Color(.37f,.47f,.37f) : Color.black);
+                tube.SetPropertyBlock(tubeBlock);
+            }
+        }
         [SerializeField] private AudioSource machinery, rails;
         [SerializeField] private AudioClip latch, drive, stop;
         [SerializeField] private FacilityMascot mascot;
@@ -66,6 +86,7 @@ namespace TheLastBell.Interaction
             entryOpen = new[] { inLeaves[0].localPosition, inLeaves[1].localPosition };
             exitClosed = new[] { outLeaves[0].localPosition, outLeaves[1].localPosition };
             power.OnAuthorized += Restore;
+            SetOperationalLighting(false);
         }
 
         private void OnDestroy()
@@ -101,6 +122,7 @@ namespace TheLastBell.Interaction
             energizedWith = null;
             button.localPosition = buttonRest;
             phase = arrived ? Phase.Arrived : Phase.AwaitPower;
+            SetOperationalLighting(arrived);
             indicator.SetFloor(arrived ? 6 : 1);
             shown = null;
         }
@@ -110,6 +132,7 @@ namespace TheLastBell.Interaction
             if ((int)phase >= (int)Phase.Powered) return;
             energizedWith = item;
             phase = Phase.Powered;
+            SetOperationalLighting(true);
             indicator.SetFloor(1);
             Play(latch, 0.64f);
         }

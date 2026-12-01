@@ -39,15 +39,24 @@ namespace TheLastBell.Editor
             {
                 float z = 3f + axis * 5.85f;
                 var corridorLight = CreateFinaleLight(operation.transform, "Administration_Corridor_Operational",
-                    new Vector3(.48f,3.36f,z), new Color(.91f,.86f,.70f), 1.26f, 6.7f);
+                    new Vector3(.48f,3.36f,z), new Color(.91f,.86f,.70f), .83f, 5.6f);
                 AimPracticalAtFloor(corridorLight);
                 BuildDetail("Administration_Operational_Diffuser", operation.transform,
                     new Vector3(.48f,3.67f,z), new Vector3(1.1f,.06f,.19f), lit);
             }
-            for (int i = 0; i < 4; i++)
-                CreateFinaleLight(operation.transform,"Reception_Operational",
-                    portal.InverseTransformPoint(reception.TransformPoint(new Vector3(i % 2 == 0 ? -5f : 5f,4.72f,i < 2 ? 7f : 19f))),
-                    new Color(.95f,.87f,.65f),1.24f,12f);
+            for (int bay = 0; bay < 4; bay++)
+            foreach (int side in new[] { -1, 1 })
+            {
+                if (bay == 2 && side < 0) continue;
+                Vector3 at = reception.TransformPoint(new Vector3(side * 5.08f, 5.32f, 4.3f + 5.89f * bay));
+                var lamp = CreateFinaleLight(operation.transform, "Reception_Operational_Practical",
+                    operation.transform.InverseTransformPoint(at - Vector3.up * .19f),
+                    side < 0 ? new Color(.74f,.83f,.82f) : new Color(.91f,.83f,.68f), .85f, 8.1f);
+                AimPracticalAtFloor(lamp, 105f, 57f);
+                BuildDetail("Reception_Powered_Diffuser", operation.transform,
+                    operation.transform.InverseTransformPoint(at - Vector3.up * .080f),
+                    new Vector3(.19f,.022f,1.12f), lit);
+            }
             operation.SetActive(false);
             var computer = MakeHattesTerminal(desk,new Vector3(-.46f,1.12f,-.72f),null,objective, FindDeep(desk, "Reception_Offline_Monitor"));
             computer.ConfigureSystems(operation,door,authorization.gameObject,portal);
@@ -97,7 +106,7 @@ namespace TheLastBell.Editor
             DecorV12(portal,"portable_welding_cart",1.87f,0,22.58f,.86f,-90,true);
             FacilitySign(portal,new Vector3(0,2.72f,.44f),0,"İDARE / RESEPSİYON",.071f,dark);
             AddPolishAmbience(portal,new Vector3(-2f,3f,12f),"Facility_Airflow",.17f,15f);
-            CreateFinaleLight(portal,"Emergency_Navigation",new Vector3(1.4f,2.7f,22.3f),new Color(.91f,.44f,.29f),.51f,7f);
+            CreateFinaleLight(portal,"Emergency_Navigation",new Vector3(1.4f,2.7f,22.3f),new Color(.91f,.44f,.29f),.12f,2.4f);
             DressAdministrationV121(portal, mats);
             computer.ConfigureWorkshop(BuildConferenceV12(portal,mats,lit,objective));
             return BuildMaintenanceRoom(portal,mats,lit,route);
@@ -141,7 +150,7 @@ namespace TheLastBell.Editor
                         BuildDetail("Angled_Acoustic_Baffle",hall,new Vector3(side*13.82f,3.78f,z-2.46f+rib*1.64f),
                             new Vector3(.23f,3.29f,1.51f),section%2==0?mats["DarkWood"]:dark);
                     AddPractical(hall, new Vector3(side * 5.91f, 7.65f, z), lit, dark, section != 2 || side > 0,
-                        section == 4 ? new Color(.94f,.80f,.62f) : new Color(.72f,.81f,.82f), 1.3f, 11f, focused: true);
+                        section == 4 ? new Color(.94f,.80f,.62f) : new Color(.72f,.81f,.82f), .85f, 10.2f, focused: true);
                 }
             }
             var chairs = ExistingProp(hall,"SchoolChair_01","Conference_Seat_Reference",new Vector3(-9.72f,0,6.4f),0,.91f,true);
@@ -186,8 +195,8 @@ namespace TheLastBell.Editor
                 BuildDetail("Conference_Column_Speaker",hall,new Vector3(side*9.85f,4.81f,31.08f),
                     new Vector3(.74f,1.98f,.48f),dark);
                 Louver(hall,new Vector3(side*9.85f,4.81f,30.837f),0,.64f,1.86f,dark,steel);
-                CreateFinaleLight(hall,"Stage_Warm_Wash",new Vector3(side*5.6f,6.12f,25.3f),
-                    new Color(.96f,.79f,.61f),1.06f,9f);
+                AddPractical(hall, new Vector3(side*5.6f,7.65f,25.3f), lit, dark, true,
+                    new Color(.96f,.79f,.61f), .62f, 9.5f, focused: true);
             }
             DecorV12(hall,"classic_laptop",4.82f,.58f,28.33f,.40f,0);
             DecorV12(hall,"painted_wooden_bench",-11.75f,0,4.54f,1.80f,90,true);
@@ -281,6 +290,8 @@ namespace TheLastBell.Editor
             var glass=CreateGroup("Monitor_Camera_Target",station).transform;
             glass.position = housing.TransformPoint(new Vector3(0,.402f,.225f));
             glass.rotation = housing.rotation * Quaternion.Euler(0,180,0);
+            var glow = CreateFinaleLight(station, "Monitor_Green_Glow", station.InverseTransformPoint(glass.position - glass.forward * .10f), new Color(.24f,.88f,.48f), dock == null ? .38f : .18f, 1.35f);
+            glow.shadows = LightShadows.Hard;
             var hit=station.gameObject.AddComponent<BoxCollider>();
             hit.center=station.InverseTransformPoint(glass.position); hit.size=new Vector3(.59f,.37f,.08f); hit.isTrigger=true;
             var reach=station.gameObject.AddComponent<InteractionTarget>();

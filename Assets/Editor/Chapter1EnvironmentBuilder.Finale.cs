@@ -378,7 +378,7 @@ namespace TheLastBell.Editor
                 if (!dead)
                 {
                     Color temperature = i % 2 == 0 ? new Color(0.81f, 0.67f, 0.49f) : new Color(0.63f, 0.75f, 0.68f);
-                    CreateFinaleLight(r, "Weak_Industrial_Light_" + i, new Vector3(x, 2.47f, z), temperature, i == 4 ? 0.62f : 0.91f, 3.3f);
+                    CreateFinaleLight(r, "Weak_Industrial_Light_" + i, new Vector3(x, 2.47f, z), temperature, i == 4 ? .20f : .32f, 2.7f);
                 }
             }
             DressDraggingAtmosphere(r);

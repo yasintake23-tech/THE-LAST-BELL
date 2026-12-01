@@ -59,8 +59,8 @@ namespace TheLastBell.Editor
                         BuildSealedPortal(recess, mats, $"{bay + 2:00}{(side < 0 ? "A" : "B")}", 1.23f, 2.18f);
                     }
                 }
-                AddPractical(service, new Vector3((bay % 2 == 0 ? -.72f : .72f), 3.69f, z), lit, edge, bay != 7,
-                    bay % 3 == 0 ? new Color(.90f, .83f, .66f) : new Color(.76f, .85f, .83f), .97f, 6.7f, focused: true);
+                AddPractical(service, new Vector3((bay % 2 == 0 ? -.72f : .72f), 3.69f, z), lit, edge, bay == 10,
+                    bay % 3 == 0 ? new Color(.90f, .83f, .66f) : new Color(.76f, .85f, .83f), .23f, 5.5f, focused: true);
                 if (bay % 2 == 0)
                     MountWallProp(service, "security_camera_02", new Vector3(-2.12f, 3.03f, z - 2.2f), 34f + bay * 6f, .38f, 2.34f, steel);
                 if (bay % 3 == 0)
@@ -100,6 +100,7 @@ namespace TheLastBell.Editor
             cabin.localPosition = new Vector3(0, 0, liftZ);
             BuildDetail("Freight_Floor", cabin, new Vector3(0, -.11f, 0), new Vector3(7.20f, .22f, 6.08f), steel, true);
             BuildDetail("Freight_Roof", cabin, new Vector3(0, 4.05f, 0), new Vector3(7.22f, .22f, 6.07f), edge, true);
+            var freightLighting = CreateGroup("Freight_Operational_Lighting", cabin).transform;
             foreach (int side in new[] { -1, 1 })
             {
                 BuildDetail("Freight_Steel_Wall", cabin, new Vector3(side * 3.54f, 2, 0), new Vector3(.18f, 4, 6.04f), steel, true);
@@ -107,8 +108,8 @@ namespace TheLastBell.Editor
                     BuildDetail("Freight_Gusset", cabin, new Vector3(side * 3.42f, 1.94f, offset), new Vector3(.14f, 3.88f, .20f), edge);
                 Pipe(cabin, "Freight_Hydraulic_Line", new Vector3(side * 3.27f, 3.66f, -2.92f), new Vector3(side * 3.27f, 3.66f, 2.92f), .075f, mats["RustedMetal"]);
                 Louver(cabin, new Vector3(side * 3.43f, 2.95f, 1.24f), -side * 90f, .85f, .41f, edge, steel);
-                AddPractical(cabin, new Vector3(side * 1.58f, 3.91f, 0), lit, edge, true,
-                    side < 0 ? new Color(.90f, .83f, .68f) : new Color(.73f, .83f, .84f), .95f, 5.9f, focused: true);
+                AddPractical(freightLighting, new Vector3(side * 1.58f, 3.91f, 0), lit, edge, true,
+                    side < 0 ? new Color(.90f, .83f, .68f) : new Color(.73f, .83f, .84f), .74f, 5.4f, focused: true);
             }
             DressCabAtmosphere(cabin, true);
             var entry = BuildFreightPortal(cabin, -2.98f, true, mats);
@@ -162,10 +163,7 @@ namespace TheLastBell.Editor
             var amberA = CreateFinaleLight(cabin, "Cabin_Emergency_A", new Vector3(2.9f, 2.99f, -2.20f), new Color(.93f, .49f, .19f), .36f, 4.5f);
             var amberB = CreateFinaleLight(cabin, "Cabin_Emergency_B", new Vector3(-2.9f, 2.99f, 2.20f), new Color(.93f, .49f, .19f), .34f, 4.5f);
             var motor = CreateAudioEmitter(cabin, "Freight_Shaft_Motor", new Vector3(0, 3.35f, .85f), 1.8f, 13f, "Environment");
-            CreateFinaleLight(cabin, "Tifas_Warm_Key", new Vector3(-1.31f, 2.85f, -1.24f),
-                new Color(1f, .87f, .68f), .78f, 4.5f);
-            CreateFinaleLight(cabin, "Tifas_Neutral_Fill", new Vector3(1.61f, 2.48f, .12f),
-                new Color(.74f, .82f, .88f), .38f, 4.2f);
+            // Mascot lighting comes from its powered physical cabin fixtures.
             var rails = CreateAudioEmitter(cabin, "Rail_Load", new Vector3(-3.03f, .7f, 1.4f), 2f, 9f, "Environment");
             rails.clip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Chapter2/Lift_Rail_Load.wav");
             rails.loop = true;
@@ -173,6 +171,7 @@ namespace TheLastBell.Editor
             controller.Configure(access, power, reach, cap.transform, entry, exit, floors, new[] { amberA, amberB }, motor, rails,
                 FinaleAudio("Finale/Cab_Door_Shut"), AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Chapter2/Freight_Motor.wav"),
                 FinaleAudio("Finale/Cab_Lock_Bolt"), show, objective, cabin, containment);
+            controller.ConfigureOperationalLighting(freightLighting);
             var receptionInterlock = CabinCollider(cabin, "Reception_Closing_Interlock",
                 new Vector3(0, 1.60f, 3.067f), new Vector3(3.24f,3.20f,.12f));
             receptionInterlock.enabled = false;
@@ -256,7 +255,7 @@ namespace TheLastBell.Editor
                     BuildDetail("Reception_Column", hall, new Vector3(side * 7.75f, 2.70f, p), new Vector3(.78f, 5.40f, .87f), concrete, true);
                     BuildDetail("Steel_Column_Boot", hall, new Vector3(side * 7.75f, .18f, p), new Vector3(.93f, .36f, .95f), steel);
                     BuildDetail("Structural_Truss", hall, new Vector3(side * 7.10f, 5.06f, p), new Vector3(13.81f, .32f, .27f), steel);
-                    AddPractical(hall, new Vector3(side * 5.08f, 5.32f, p), lit, dark, bay != 2 || side > 0,
+                    AddPractical(hall, new Vector3(side * 5.08f, 5.32f, p), lit, dark, false,
                         side < 0 ? new Color(.74f,.83f,.82f) : new Color(.91f,.83f,.68f), 1.07f, 8.4f, focused: true);
                     Pipe(hall, "Reception_Electrical_Main", new Vector3(side * 13.6f, 4.84f, p - 2.80f), new Vector3(side * 13.6f, 4.84f, p + 3.0f), .057f, mats["RustedMetal"]);
                     if (bay < 3)
@@ -329,9 +328,7 @@ namespace TheLastBell.Editor
             FloorMark(hall, new Vector3(-7.2f, .004f, 15.2f), new Vector2(3.1f, 2.10f), 37f, stain);
             FloorMark(hall, new Vector3(8.4f, .004f, 6.7f), new Vector2(2.5f, 1.6f), -13f, stain);
             FloorMark(hall, new Vector3(4.65f, .005f, 19.18f), new Vector2(3.4f, 2f), 12f, crack);
-            var deskLight = CreateFinaleLight(hall, "Reception_Amber_Desk_Fill", new Vector3(0, 3.31f, 11.4f),
-                new Color(.97f, .80f, .58f), 1.45f, 5.7f);
-            AimPracticalAtFloor(deskLight, 127f, 82f);
+            // Reception starts with the terminal as its local guide.
             return hall;
         }
 
@@ -427,8 +424,8 @@ namespace TheLastBell.Editor
             if (powered)
             {
                 var light = CreateFinaleLight(parent, "Fluorescent_Practical", at + Vector3.down * .19f, tone ?? new Color(.82f, .88f, .77f), intensity, range);
-                if (focused) AimPracticalAtFloor(light);
-                light.shadows = LightShadows.None;
+                AimPracticalAtFloor(light, focused ? 108f : 96f, 56f);
+                light.shadows = LightShadows.Hard;
             }
         }
 
