@@ -302,7 +302,7 @@ namespace TheLastBell.Interaction
                     playerCamera?.SetFreightVibration(Mathf.Clamp01(fraction * 15f) * (1f - Mathf.InverseLerp(.89f, 1f, fraction)));
                     indicator.SetFloor(Mathf.Clamp(1 + Mathf.FloorToInt(fraction * 5f), 1, 6));
                     for (int i = 0; i < emergency.Length; i++)
-                        emergency[i].intensity = .36f + .12f * Mathf.Sin(fraction * (180f + 16f * i));
+                        emergency[i].intensity = .64f + .16f * Mathf.Sin(fraction * (180f + 16f * i));
                 }
                 yield return null;
             }

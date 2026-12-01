@@ -14,6 +14,7 @@ namespace TheLastBell.Player
         [SerializeField] private Light flashlightLight;
         [SerializeField] private Texture spotCookie;
         [SerializeField] private float baseIntensity = 4.2f;
+        private float BeamIntensity => Mathf.Max(6.8f, baseIntensity * 1.75f);
         [SerializeField] private bool isOn = true;
 
         [Header("--- Montaj & Kamera Takibi (Sway) ---")]
@@ -85,10 +86,10 @@ namespace TheLastBell.Player
 
             flashlightLight.type = LightType.Spot;
             flashlightLight.renderMode = LightRenderMode.ForcePixel;
-            flashlightLight.range = Application.isMobilePlatform ? 21f : 26f;
-            flashlightLight.spotAngle = 57f;
-            flashlightLight.innerSpotAngle = 23f;
-            flashlightLight.intensity = baseIntensity;
+            flashlightLight.range = Application.isMobilePlatform ? 27f : 32f;
+            flashlightLight.spotAngle = 82f;
+            flashlightLight.innerSpotAngle = 43f;
+            flashlightLight.intensity = BeamIntensity;
             flashlightLight.shadows = LightShadows.Soft;
             flashlightLight.shadowResolution = Application.isMobilePlatform
                 ? UnityEngine.Rendering.LightShadowResolution.Medium
@@ -185,12 +186,12 @@ namespace TheLastBell.Player
                 {
                     flickerTimer = UnityEngine.Random.Range(0.08f, 0.35f);
                     bool flickerOff = UnityEngine.Random.value < 0.25f;
-                    flashlightLight.intensity = flickerOff ? baseIntensity * 0.2f : baseIntensity * UnityEngine.Random.Range(0.7f, 1.0f);
+                    flashlightLight.intensity = flickerOff ? BeamIntensity * 0.2f : BeamIntensity * UnityEngine.Random.Range(0.7f, 1.0f);
                 }
             }
             else if (flashlightLight != null)
             {
-                flashlightLight.intensity = baseIntensity;
+                flashlightLight.intensity = BeamIntensity;
             }
         }
 

@@ -221,7 +221,7 @@ namespace TheLastBell.Editor
             {
                 Color tone = j % 3 == 0 ? new Color(.91f,.79f,.62f) : new Color(.71f,.82f,.81f);
                 AddPractical(vestibule, new Vector3(j % 2 == 0 ? -.62f : .62f, 3.64f, 2.2f + 6.88f * j),
-                    lit, dark, j == 0 || j == 5, tone, .17f, 4.1f, focused: true);
+                    lit, dark, true, tone, j % 2 == 0 ? .48f : .29f, 6.9f, focused: true);
             }
             AtmosphereBed(vestibule, new Vector3(-1.95f, 2.8f, 34.1f), true, .14f, 14f);
 
@@ -285,8 +285,8 @@ namespace TheLastBell.Editor
             DressClassroomDetails(room, teacher != null ? teacher.transform : null, number);
             AddPractical(room, new Vector3(-1.75f, 3.59f, 3.52f), tube, dark, false,
                 new Color(.73f, .83f, .82f), .65f, 5.6f);
-            AddPractical(room, new Vector3(1.73f, 3.59f, 4.46f), tube, dark, unusual,
-                 new Color(.89f, .81f, .66f), .24f, 4.6f, focused: true);
+            AddPractical(room, new Vector3(1.73f, 3.59f, 4.46f), tube, dark, true,
+                new Color(.89f, .81f, .66f), unusual ? .47f : .32f, 5.8f, focused: true);
             return door;
         }
 

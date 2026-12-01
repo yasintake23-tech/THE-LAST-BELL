@@ -77,6 +77,28 @@ namespace TheLastBell.Editor
             return computer;
         }
 
+        private static void AddSocketTaskLamp(Transform socket,Transform mouth,Dictionary<string,Material> mats)
+        {
+            var guide=CreateGroup("Socket_Task_Lamp",socket).transform;
+            Vector3 s=socket.lossyScale;
+            guide.localScale=new Vector3(1f/Mathf.Max(.01f,Mathf.Abs(s.x)),1f/Mathf.Max(.01f,Mathf.Abs(s.y)),1f/Mathf.Max(.01f,Mathf.Abs(s.z)));
+            guide.SetPositionAndRotation(mouth.position+Vector3.up*.19f-mouth.forward*.035f,Quaternion.LookRotation(-mouth.forward,Vector3.up));
+            BuildDetail("Task_Lamp_Metal_Housing",guide,new Vector3(0,.018f,-.012f),new Vector3(.12f,.045f,.065f),mats["PanelDark"]);
+            var glass=CreateSimpleStandardMat("Socket_Task_Lamp_Diffuser",new Color(.69f,.66f,.52f),.04f,.45f,new Color(.72f,.67f,.49f)*.65f);
+            BuildDetail("Task_Lamp_Diffuser",guide,new Vector3(0,-.010f,.012f),new Vector3(.09f,.014f,.035f),glass);
+            var lamp=CreateFinaleLight(guide,"Socket_Task_Practical",new Vector3(0,-.028f,.045f),new Color(.93f,.86f,.66f),.62f,2.05f);
+            lamp.type=LightType.Spot;lamp.spotAngle=114f;lamp.innerSpotAngle=65f;
+            lamp.transform.rotation=Quaternion.LookRotation(Vector3.down-mouth.forward*.55f,Vector3.up);
+        }
+
+        private static void AddEmergencyLampLens(Light light,Dictionary<string,Material> mats)
+        {
+            var marker=CreateGroup("Red_Emergency_Fitting",light.transform).transform;
+            BuildDetail("Emergency_Lamp_Metal_Cage",marker,new Vector3(0,.09f,0),new Vector3(.24f,.10f,.17f),mats["PanelDark"]);
+            var glass=CreateSimpleStandardMat("Emergency_Red_Emissive_Glass",new Color(.52f,.035f,.015f),.06f,.46f,new Color(.95f,.045f,.012f)*.72f);
+            BuildDetail("Emergency_Lamp_Red_Glass",marker,new Vector3(0,.026f,0),new Vector3(.18f,.035f,.12f),glass);
+        }
+
         private static void AddTerminalCable(Transform room, Material skin, params Vector3[] points)
         {
             var cable = CreateGroup("Terminal_Shielded_Lead", room).AddComponent<LineRenderer>();
@@ -106,6 +128,7 @@ namespace TheLastBell.Editor
             socket.Configure(seat, FindDeep(model.transform, "Socket_StatusLens")?.GetComponent<Renderer>(),
                 null, audio, FinaleAudio("SFX_Festek_SocketInsert"), FinaleAudio("SFX_Festek_ButtonClick"));
             socket.ConfigureMouth(mouth);
+            AddSocketTaskLamp(model.transform,mouth,mats);
             var stand = CreateGroup(name + "_Stand", room).transform;
             stand.localPosition = new Vector3(position.x, 0.01f, position.z + (access == null ? 0.60f : 0.69f));
             model.GetComponent<InteractionTarget>().ConfigureApproach(stand, null);

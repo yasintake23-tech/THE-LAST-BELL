@@ -765,9 +765,9 @@ namespace TheLastBell.Editor
             }
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(.045f, .056f, .077f);
-            RenderSettings.ambientEquatorColor = new Color(.023f, .029f, .041f);
-            RenderSettings.ambientGroundColor = new Color(.009f, .012f, .019f);
+            RenderSettings.ambientSkyColor = new Color(.085f, .100f, .125f);
+            RenderSettings.ambientEquatorColor = new Color(.049f, .060f, .080f);
+            RenderSettings.ambientGroundColor = new Color(.025f, .030f, .042f);
 
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
@@ -783,7 +783,7 @@ namespace TheLastBell.Editor
                 if (dirLight != null)
                 {
                     dirLight.color = new Color(0.72f, 0.75f, 0.81f);
-                    dirLight.intensity = .25f;
+                    dirLight.intensity = .43f;
                     dirLight.shadows = LightShadows.Soft;
                     dirLight.shadowStrength = 0.78f;
                 }
@@ -1883,6 +1883,7 @@ namespace TheLastBell.Editor
                 lensRend.sharedMaterial = socketLens;
             }
             Transform seatAnchor = BuildSocketAnchors(socketGo.transform, out Transform mouthAnchor);
+            AddSocketTaskLamp(socketGo.transform, mouthAnchor, mats);
             socketInteract.ConfigureMouth(mouthAnchor);
             socketInteract.Configure(
                 seatAnchor,
@@ -2231,7 +2232,7 @@ namespace TheLastBell.Editor
             var pt = lightGo.AddComponent<Light>();
             AimPracticalAtFloor(pt, 108f, 57f);
             pt.color = new Color(0.84f, 0.91f, 0.94f);
-            pt.range = 5.4f;
+            pt.range = 6.8f;
             pt.intensity = 0f;
             pt.shadows = LightShadows.None; // Mobil GPU dostu (gölge el fenerinde!)
             pt.enabled = false;
@@ -2244,7 +2245,7 @@ namespace TheLastBell.Editor
                 fixtureRenderer = rend,
                 emissiveMaterialIndex = 1,
                 pointOrSpotLight = pt,
-                targetIntensity = intensity * .68f,
+                targetIntensity = intensity * .92f,
                 emissionColor = new Color(0.80f, 0.90f, 0.94f) * 1.35f,
                 brokenStaysDim = brokenDim,
                 ballastAudioSource = humSrc

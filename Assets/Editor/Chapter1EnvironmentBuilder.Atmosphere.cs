@@ -118,6 +118,12 @@ namespace TheLastBell.Editor
             float thickness = Mathf.Abs((turn * Vector3.right).x) * bounds.extents.x +
                 Mathf.Abs((turn * Vector3.forward).x) * bounds.extents.z;
             prop.localPosition -= Vector3.right * side * (thickness * prop.localScale.x + .004f);
+            if(id.Contains("sconce") && (room.name.Contains("Awakening") || room.name.Contains("Maintenance") || room.name.Contains("Workshop") || room.name.Contains("Dragging")))
+            {
+                var lamp=CreateFinaleLight(room,"Wall_Sconce_Practical",prop.localPosition-Vector3.right*side*.14f+Vector3.up*(size*.42f),new Color(.87f,.76f,.58f),.24f,2.65f);
+                lamp.type=LightType.Spot;lamp.spotAngle=105f;lamp.innerSpotAngle=55f;
+                lamp.transform.localRotation=Quaternion.LookRotation(Vector3.down-Vector3.right*side*.35f,Vector3.up);
+            }
         }
 
         private static void DressCabAtmosphere(Transform room, bool freight)

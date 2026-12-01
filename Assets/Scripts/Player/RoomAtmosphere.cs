@@ -38,6 +38,15 @@ namespace TheLastBell.Player
         private readonly MeshRenderer[] haze = new MeshRenderer[2];
         private float averagedFrame = .0167f, lowTime, highTime;
         private bool reduced;
+        private FlashlightController torch;
+        private Light torchLight;
+        private float nextDust, nextTorchLookup;
+        private Mesh dustMesh;
+        private MeshRenderer dustRenderer;
+        private Material dustMaterial;
+        private const int DustCount = 24;
+        private readonly Vector3[] dustVertices = new Vector3[DustCount * 4];
+        private readonly RaycastHit[] dustHits = new RaycastHit[8];
         public void ConfigureHaze(Shader shader) => hazeShader = shader;
         public void ConfigureEntrance(Transform doorway) => entrance = doorway;
 
@@ -61,6 +70,7 @@ namespace TheLastBell.Player
             QualitySettings.shadowDistance = Mathf.Min(24f, originalShadowDistance);
             initialized = true;
             CreateHaze();
+            CreateDust();
         }
 
         private void LateUpdate()
@@ -91,11 +101,11 @@ namespace TheLastBell.Player
                 }
             }
             float blend = 1f - Mathf.Exp(-3.5f * Time.unscaledDeltaTime);
-            RenderSettings.fogColor = Color.Lerp(RenderSettings.fogColor, interior ? color * .055f : color, blend);
-            RenderSettings.ambientSkyColor = interior ? Color.black : sky;
-            RenderSettings.ambientEquatorColor = interior ? Color.black : equator;
-            RenderSettings.ambientGroundColor = interior ? Color.black : ground;
-            RenderSettings.reflectionIntensity = interior ? .015f : reflection;
+            RenderSettings.fogColor = Color.Lerp(RenderSettings.fogColor, interior ? color * .24f : color, blend);
+            RenderSettings.ambientSkyColor = interior ? new Color(.105f,.112f,.120f) : sky;
+            RenderSettings.ambientEquatorColor = interior ? new Color(.071f,.075f,.080f) : equator;
+            RenderSettings.ambientGroundColor = interior ? new Color(.042f,.045f,.050f) : ground;
+            RenderSettings.reflectionIntensity = interior ? .09f : reflection;
             if (moon != null) moon.enabled = !interior && moonInitiallyEnabled;
             if (viewCamera != null)
             {
@@ -108,6 +118,7 @@ namespace TheLastBell.Player
                 UpdateShadowBudget();
             }
             RenderSettings.fogDensity = Mathf.Lerp(RenderSettings.fogDensity, density, blend);
+            UpdateDust();
         }
 
         private void UpdateShadowBudget()
@@ -170,8 +181,94 @@ namespace TheLastBell.Player
             }
         }
 
+        private void CreateDust()
+        {
+            if (hazeShader == null || !hazeShader.isSupported) return;
+            dustMaterial = new Material(hazeShader);
+            dustMaterial.SetFloat("_Dust", 1f);
+            dustMaterial.SetColor("_Tint", new Color(.27f,.24f,.19f,1f));
+            dustMesh = new Mesh { name = "Torch_Lit_Dust_Billboards" };
+            dustMesh.MarkDynamic();
+            var uv = new Vector2[DustCount * 4];
+            var indices = new int[DustCount * 6];
+            for(int i=0;i<DustCount;i++)
+            {
+                int v=i*4,t=i*6;
+                uv[v]=Vector2.zero; uv[v+1]=Vector2.right; uv[v+2]=Vector2.up; uv[v+3]=Vector2.one;
+                indices[t]=v; indices[t+1]=v+2; indices[t+2]=v+1;
+                indices[t+3]=v+1; indices[t+4]=v+2; indices[t+5]=v+3;
+            }
+            dustMesh.vertices=dustVertices; dustMesh.uv=uv; dustMesh.triangles=indices;
+            var go=new GameObject("Torch_Lit_Dust");
+            go.AddComponent<MeshFilter>().sharedMesh=dustMesh;
+            dustRenderer=go.AddComponent<MeshRenderer>(); dustRenderer.sharedMaterial=dustMaterial;
+            dustRenderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            dustRenderer.receiveShadows=false; dustRenderer.enabled=false;
+        }
+
+        private static float DustHash(int x,int y,int z,int salt)
+        {
+            unchecked
+            {
+                uint h=(uint)(x*73856093 ^ y*19349663 ^ z*83492791 ^ salt*1640531527);
+                h ^= h >> 13; h *= 1274126177u; h ^= h >> 16;
+                return (h & 65535u)/65535f;
+            }
+        }
+
+        private void UpdateDust()
+        {
+            if(dustRenderer==null) return;
+            if(torch==null && Time.unscaledTime>=nextTorchLookup)
+            {
+                nextTorchLookup=Time.unscaledTime+.5f;
+                torch=FindFirstObjectByType<FlashlightController>(FindObjectsInactive.Include);
+                torchLight=null;
+            }
+            var lens=torch!=null?torch.Lens:null;
+            if(lens!=null && (torchLight==null || torchLight.transform!=lens)) torchLight=lens.GetComponent<Light>();
+            if(reduced || torch==null || !torch.isActiveAndEnabled || !torch.IsOn || torchLight==null || !torchLight.isActiveAndEnabled)
+            { dustRenderer.enabled=false; return; }
+            if(Time.unscaledTime<nextDust) return;
+            nextDust=Time.unscaledTime+.12f;
+            Vector3 origin=lens.position+lens.forward*.13f,forward=lens.forward;
+            Vector3 right=transform.right,up=transform.up;
+            float cutoff=Mathf.Cos(torchLight.spotAngle*.45f*Mathf.Deg2Rad);
+            const float cell=1.15f;
+            int cx=Mathf.FloorToInt(origin.x/cell),cy=Mathf.FloorToInt(origin.y/cell),cz=Mathf.FloorToInt(origin.z/cell);
+            int count=0, rayBudget=48;
+            for(int x=cx-5;x<=cx+5 && count<DustCount && rayBudget>0;x++)
+            for(int z=cz-5;z<=cz+5 && count<DustCount && rayBudget>0;z++)
+            for(int y=cy-2;y<=cy+2 && count<DustCount && rayBudget>0;y++)
+            {
+                float seed=DustHash(x,y,z,1), t=Time.time*.42f+seed*6.283f;
+                Vector3 point=new Vector3((x+seed)*cell,(y+DustHash(x,y,z,2))*cell,(z+DustHash(x,y,z,3))*cell);
+                point+=new Vector3(Mathf.Sin(t)*.055f,Mathf.Cos(t*.73f)*.038f,Mathf.Sin(t*.57f)*.05f);
+                Vector3 delta=point-origin; float d=delta.magnitude;
+                if(d<.65f || d>6.2f || Vector3.Dot(delta/d,forward)<cutoff) continue;
+                rayBudget--;
+                int hits=Physics.RaycastNonAlloc(origin,delta/d,dustHits,d,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+                bool blocked=false;
+                for(int h=0;h<hits;h++)
+                {
+                    var col=dustHits[h].collider;
+                    if(col!=null && !col.transform.IsChildOf(torch.transform.root)) { blocked=true;break; }
+                }
+                if(blocked) continue;
+                float radius=.004f+seed*.004f;int i=count++*4;
+                dustVertices[i]=point-right*radius-up*radius;dustVertices[i+1]=point+right*radius-up*radius;
+                dustVertices[i+2]=point-right*radius+up*radius;dustVertices[i+3]=point+right*radius+up*radius;
+            }
+            for(int i=count*4;i<dustVertices.Length;i++)dustVertices[i]=origin;
+            dustMesh.vertices=dustVertices;dustMesh.RecalculateBounds();
+            dustRenderer.enabled=count>0;
+        }
+
         private void OnDestroy()
         {
+            if(dustRenderer!=null) Destroy(dustRenderer.gameObject);
+            if(dustMesh!=null) Destroy(dustMesh);
+            if(dustMaterial!=null) Destroy(dustMaterial);
             if (hazeMesh != null) Destroy(hazeMesh);
             if (hazeMaterial != null) Destroy(hazeMaterial);
         }
@@ -180,6 +277,7 @@ namespace TheLastBell.Player
         {
             if (!initialized) return;
             foreach (var effect in haze) if (effect != null) effect.enabled = false;
+            if (dustRenderer != null) dustRenderer.enabled = false;
             RenderSettings.ambientSkyColor = sky; RenderSettings.ambientEquatorColor = equator; RenderSettings.ambientGroundColor = ground;
             RenderSettings.reflectionIntensity = reflection;
             QualitySettings.pixelLightCount = originalPixels; QualitySettings.shadowDistance = originalShadowDistance;

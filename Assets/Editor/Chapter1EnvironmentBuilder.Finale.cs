@@ -115,7 +115,8 @@ namespace TheLastBell.Editor
             AimPracticalAtFloor(practical, 133f, 79f);
 
             var emergency = CreateFinaleLight(threshold, "Cab_Amber_Emergency", new Vector3(-0.93f, 2.12f, 0.40f),
-                new Color(1f, 0.34f, 0.13f), 0f, 3.4f);
+                new Color(1f, 0.16f, 0.065f), .13f, 3.4f);
+            AddEmergencyLampLens(emergency,mats);
             foreach (float z in new[] { 0.30f, 2.37f })
             {
                 BuildDetail("Recessed_Elevator_Vent", threshold, new Vector3(-0.79f, 2.31f, z),
@@ -141,6 +142,7 @@ namespace TheLastBell.Editor
             liftSocket.Configure(insert, FindDeep(socket.transform, "Socket_StatusLens")?.GetComponent<Renderer>(), null,
                 socketAudio, FinaleAudio("SFX_Festek_SocketInsert"), FinaleAudio("SFX_Festek_ButtonClick"));
             liftSocket.ConfigureMouth(mouth);
+            AddSocketTaskLamp(socket.transform,mouth,mats);
             liftSocket.ConfigureElevatorSocket();
 
             foreach (Renderer renderer in threshold.GetComponentsInChildren<Renderer>(true))
@@ -378,7 +380,7 @@ namespace TheLastBell.Editor
                 if (!dead)
                 {
                     Color temperature = i % 2 == 0 ? new Color(0.81f, 0.67f, 0.49f) : new Color(0.63f, 0.75f, 0.68f);
-                    CreateFinaleLight(r, "Weak_Industrial_Light_" + i, new Vector3(x, 2.47f, z), temperature, i == 4 ? .20f : .32f, 2.7f);
+                    CreateFinaleLight(r, "Weak_Industrial_Light_" + i, new Vector3(x, 2.47f, z), temperature, i == 4 ? .34f : .54f, 3.4f);
                 }
             }
             DressDraggingAtmosphere(r);
@@ -411,7 +413,7 @@ namespace TheLastBell.Editor
                 "Awakening_Ceiling_Fitting", r, new Vector3(-0.55f, 2.68f, -1.25f), Quaternion.identity, Vector3.one, true);
             AssignPolyHavenMats(fixture, mats["mounted_fluorescent_lights"], mats["FluorescentTubeGlass"]);
             var awakeLamp = CreateFinaleLight(r, "Awakening_Practical", new Vector3(-0.55f, 2.45f, -1.25f),
-                new Color(0.79f, 0.72f, 0.59f), .22f, 3.2f);
+                new Color(0.79f, 0.72f, 0.59f), .82f, 4.6f);
             AimPracticalAtFloor(awakeLamp, 94f, 52f);
             DressAwakeningAtmosphere(r);
             awakening = CreateGroup("Awakening_Stand_Position", r).transform;

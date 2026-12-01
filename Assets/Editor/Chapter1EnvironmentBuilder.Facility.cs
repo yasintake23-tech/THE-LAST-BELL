@@ -59,8 +59,8 @@ namespace TheLastBell.Editor
                         BuildSealedPortal(recess, mats, $"{bay + 2:00}{(side < 0 ? "A" : "B")}", 1.23f, 2.18f);
                     }
                 }
-                AddPractical(service, new Vector3((bay % 2 == 0 ? -.72f : .72f), 3.69f, z), lit, edge, bay == 10,
-                    bay % 3 == 0 ? new Color(.90f, .83f, .66f) : new Color(.76f, .85f, .83f), .23f, 5.5f, focused: true);
+                AddPractical(service, new Vector3((bay % 2 == 0 ? -.72f : .72f), 3.69f, z), lit, edge, true,
+                    bay % 3 == 0 ? new Color(.90f, .83f, .66f) : new Color(.76f, .85f, .83f), bay == 10 ? .80f : (bay % 2 == 0 ? .57f : .38f), 7.5f, focused: true);
                 if (bay % 2 == 0)
                     MountWallProp(service, "security_camera_02", new Vector3(-2.12f, 3.03f, z - 2.2f), 34f + bay * 6f, .38f, 2.34f, steel);
                 if (bay % 3 == 0)
@@ -109,7 +109,7 @@ namespace TheLastBell.Editor
                 Pipe(cabin, "Freight_Hydraulic_Line", new Vector3(side * 3.27f, 3.66f, -2.92f), new Vector3(side * 3.27f, 3.66f, 2.92f), .075f, mats["RustedMetal"]);
                 Louver(cabin, new Vector3(side * 3.43f, 2.95f, 1.24f), -side * 90f, .85f, .41f, edge, steel);
                 AddPractical(freightLighting, new Vector3(side * 1.58f, 3.91f, 0), lit, edge, true,
-                    side < 0 ? new Color(.90f, .83f, .68f) : new Color(.73f, .83f, .84f), .74f, 5.4f, focused: true);
+                    side < 0 ? new Color(.90f, .83f, .68f) : new Color(.73f, .83f, .84f), 1.05f, 6.2f, focused: true);
             }
             DressCabAtmosphere(cabin, true);
             var entry = BuildFreightPortal(cabin, -2.98f, true, mats);
@@ -143,7 +143,9 @@ namespace TheLastBell.Editor
             buttonMount.localPosition = box.center + new Vector3(.34f, box.size.y * .5f + .065f, box.size.z * .49f);
             buttonMount.localRotation = Quaternion.Euler(90,0,0);
             BuildDetail("Cast_Start_Plate", buttonMount, Vector3.zero, new Vector3(.27f, .34f, .12f), steel);
-            var cap = Pipe(buttonMount, "Red_Start_Cap", new Vector3(0, 0, -.12f), new Vector3(0, 0, -.054f), .072f, red);
+            var illuminatedRed=CreateSimpleStandardMat("Freight_Start_Luminous_Red",new Color(.78f,.075f,.035f),.06f,.42f,new Color(.95f,.065f,.025f)*.85f);
+            var cap = Pipe(buttonMount, "Red_Start_Cap", new Vector3(0, 0, -.12f), new Vector3(0, 0, -.054f), .072f, illuminatedRed);
+            CreateFinaleLight(buttonMount,"Start_Button_Red_Glow",new Vector3(0,0,-.17f),new Color(1f,.12f,.04f),.38f,.85f);
             var point = CreateGroup("Button_Grip_Contact", cap.transform).transform;
             point.position = buttonMount.TransformPoint(new Vector3(0, 0, -.121f));
             point.rotation = buttonMount.rotation * Quaternion.Euler(0, 180, 0);
@@ -160,8 +162,10 @@ namespace TheLastBell.Editor
             var prompt = buttonMount.gameObject.AddComponent<BoxCollider>();
             prompt.center = new Vector3(0,0,-.19f); prompt.size = new Vector3(.45f, .51f, .48f); prompt.isTrigger = true;
             FacilitySign(show.transform, box.center + new Vector3(.34f, box.size.y * .5f - .12f, box.size.z * .5f + .012f), 180, "HAREKET", .045f, edge);
-            var amberA = CreateFinaleLight(cabin, "Cabin_Emergency_A", new Vector3(2.9f, 2.99f, -2.20f), new Color(.93f, .49f, .19f), .36f, 4.5f);
-            var amberB = CreateFinaleLight(cabin, "Cabin_Emergency_B", new Vector3(-2.9f, 2.99f, 2.20f), new Color(.93f, .49f, .19f), .34f, 4.5f);
+            var amberA = CreateFinaleLight(cabin, "Cabin_Emergency_A", new Vector3(2.9f, 2.99f, -2.20f), new Color(1f, .21f, .10f), .65f, 4.5f);
+            var amberB = CreateFinaleLight(cabin, "Cabin_Emergency_B", new Vector3(-2.9f, 2.99f, 2.20f), new Color(1f, .21f, .10f), .61f, 4.5f);
+            AddEmergencyLampLens(amberA,mats);
+            AddEmergencyLampLens(amberB,mats);
             var motor = CreateAudioEmitter(cabin, "Freight_Shaft_Motor", new Vector3(0, 3.35f, .85f), 1.8f, 13f, "Environment");
             // Mascot lighting comes from its powered physical cabin fixtures.
             var rails = CreateAudioEmitter(cabin, "Rail_Load", new Vector3(-3.03f, .7f, 1.4f), 2f, 9f, "Environment");
@@ -255,8 +259,8 @@ namespace TheLastBell.Editor
                     BuildDetail("Reception_Column", hall, new Vector3(side * 7.75f, 2.70f, p), new Vector3(.78f, 5.40f, .87f), concrete, true);
                     BuildDetail("Steel_Column_Boot", hall, new Vector3(side * 7.75f, .18f, p), new Vector3(.93f, .36f, .95f), steel);
                     BuildDetail("Structural_Truss", hall, new Vector3(side * 7.10f, 5.06f, p), new Vector3(13.81f, .32f, .27f), steel);
-                    AddPractical(hall, new Vector3(side * 5.08f, 5.32f, p), lit, dark, false,
-                        side < 0 ? new Color(.74f,.83f,.82f) : new Color(.91f,.83f,.68f), 1.07f, 8.4f, focused: true);
+                    AddPractical(hall, new Vector3(side * 5.08f, 5.32f, p), lit, dark, bay == 0 || bay == 3,
+                        side < 0 ? new Color(.74f,.83f,.82f) : new Color(.91f,.83f,.68f), .29f, 8.4f, focused: true);
                     Pipe(hall, "Reception_Electrical_Main", new Vector3(side * 13.6f, 4.84f, p - 2.80f), new Vector3(side * 13.6f, 4.84f, p + 3.0f), .057f, mats["RustedMetal"]);
                     if (bay < 3)
                         AddProp(hall, "painted_wooden_bench", new Vector3(side * 11.43f, 0, p + 2.23f), side * 90f, 1.72f, true);
@@ -418,12 +422,29 @@ namespace TheLastBell.Editor
         private static void AddPractical(Transform parent, Vector3 at, Material tube, Material body, bool powered,
             Color? tone = null, float intensity = 1.09f, float range = 6.70f, bool focused = false)
         {
-            BuildDetail("Enamel_Fluorescent_Pan", parent, at, new Vector3(1.31f, .085f, .27f), body);
-            foreach (float side in new[] { -.079f, .079f })
-                Pipe(parent, "Fluorescent_Tube", at + new Vector3(-.59f, -.048f, side), at + new Vector3(.59f, -.048f, side), .018f, powered ? tube : body);
+            var fitting = InstantiateFbx("Assets/Environment/External/Models/mounted_fluorescent_lights/mounted_fluorescent_lights.fbx",
+                "Mounted_Ceiling_Fluorescent", parent, at, Quaternion.identity, Vector3.one, true);
+            float tubeY=-.048f;
+            if(fitting!=null)
+            {
+                var shape=BoundsIn(fitting.transform);
+                var yaw=Quaternion.Euler(0,shape.size.z>shape.size.x?90f:0f,0);
+                float scale=1.22f/Mathf.Max(.01f,Mathf.Max(shape.size.x,shape.size.z));
+                fitting.transform.localRotation=yaw;fitting.transform.localScale=Vector3.one*scale;
+                fitting.transform.localPosition=at+Vector3.up*.04f-yaw*new Vector3(shape.center.x,shape.max.y,shape.center.z)*scale;
+                tubeY=.04f-shape.size.y*scale-.026f;
+                foreach(var renderer in fitting.GetComponentsInChildren<Renderer>(true))
+                {
+                    renderer.sharedMaterial=body;
+                    renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+                }
+            }
+            else BuildDetail("Enamel_Fluorescent_Pan",parent,at,new Vector3(1.31f,.085f,.27f),body);
+            foreach(float side in new[]{-.063f,.063f})
+                Pipe(parent,"Fluorescent_Tube",at+new Vector3(-.52f,tubeY,side),at+new Vector3(.52f,tubeY,side),.018f,powered?tube:body);
             if (powered)
             {
-                var light = CreateFinaleLight(parent, "Fluorescent_Practical", at + Vector3.down * .19f, tone ?? new Color(.82f, .88f, .77f), intensity, range);
+                var light = CreateFinaleLight(parent, "Fluorescent_Practical", at + Vector3.up * Mathf.Min(-.19f,tubeY-.055f), tone ?? new Color(.82f, .88f, .77f), intensity, range);
                 AimPracticalAtFloor(light, focused ? 108f : 96f, 56f);
                 light.shadows = LightShadows.Hard;
             }
