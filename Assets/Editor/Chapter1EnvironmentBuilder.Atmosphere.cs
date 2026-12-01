@@ -25,6 +25,7 @@ namespace TheLastBell.Editor
                     fogColor = tone
                 };
             atmosphere.ConfigureEntrance(GameObject.Find("SchoolEntrance_Doorway")?.transform);
+            atmosphere.ConfigureHaze(AssetDatabase.LoadAssetAtPath<Shader>("Assets/FacilityLocalizedHaze.shader"));
             Color steel = new Color(.065f, .089f, .093f);
             Color dust = new Color(.118f, .102f, .083f);
             atmosphere.Configure(new[]
@@ -32,7 +33,7 @@ namespace TheLastBell.Editor
                 Zone("Elevator_Cab_Threshold", new Vector3(0, 1.2f, 1.24f), new Vector3(2.29f, 2.5f, 2.55f), .017f, steel),
                 Zone("Chapter2_Dragging_Corridor", new Vector3(0, 1.35f, 0), new Vector3(3.2f, 2.7f, 21f), .035f, steel),
                 Zone("Freight_Cabin", new Vector3(0, 2f, 0), new Vector3(6.9f, 4f, 5.96f), .019f, dust),
-                Zone("ChapterII_Service_Corridor", new Vector3(0, 1.8f, 34.1f), new Vector3(4.65f, 3.7f, 68.2f), .031f, steel),
+                Zone("ChapterII_Service_Corridor", new Vector3(0, 1.8f, 34.1f), new Vector3(4.65f, 3.7f, 68.2f), .009f, steel),
                 Zone("Central_Reception", new Vector3(0, 2.6f, 13f), new Vector3(27.9f, 5.2f, 26f), .022f, dust),
                 Zone("Hattes_Maintenance_Archive", new Vector3(0,1.84f,4.18f), new Vector3(7.14f,3.68f,8.26f), .030f, steel),
                 Zone("East_Future_Clearance", new Vector3(0,1.84f,12f), new Vector3(4.50f,3.68f,23.75f), .032f, steel),

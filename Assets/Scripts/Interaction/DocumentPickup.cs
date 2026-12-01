@@ -16,14 +16,24 @@ namespace TheLastBell.Interaction
         private Quaternion restRotation;
         private Renderer paper;
         private MaterialPropertyBlock pulse;
+        [SerializeField] private Renderer[] corners;
+        private Transform viewer;
+        private float nextViewerCheck;
+        public void ConfigureCorners(Renderer[] markers) => corners = markers;
 
         private void Update()
         {
-            if (paper == null || contact != null) return;
-            float glow = FacilityLift.ReceptionEnteredThisSession ? .015f + .09f * (.5f + .5f * Mathf.Sin(Time.time * 2.8f)) : 0f;
+            if (corners == null) return;
+            if (viewer == null && Time.unscaledTime >= nextViewerCheck)
+            {
+                nextViewerCheck = Time.unscaledTime + .5f;
+                var cam = Camera.main; if (cam != null) viewer = cam.transform;
+            }
+            bool nearby = contact == null && FacilityLift.ReceptionEnteredThisSession && viewer != null && (viewer.position - transform.position).sqrMagnitude < 6.25f;
+            float glow = .20f + .75f * (.5f + .5f * Mathf.Sin(Time.time * 3f));
             pulse ??= new MaterialPropertyBlock();
-            pulse.SetColor("_EmissionColor", new Color(.8f,.59f,.28f) * glow);
-            paper.SetPropertyBlock(pulse);
+            pulse.SetColor("_EmissionColor", new Color(1f,.73f,.27f) * glow);
+            foreach (var corner in corners) if (corner != null) { corner.enabled = nearby; if (nearby) corner.SetPropertyBlock(pulse); }
         }
         public CollectedDocument Document => document;
 
@@ -76,6 +86,7 @@ namespace TheLastBell.Interaction
             }
 
             contact.BeginExecution();
+            if (corners != null) foreach (var corner in corners) if (corner != null) corner.enabled = false;
             paper?.SetPropertyBlock(null);
             if (rustle != null) rustle.Play();
             Vector3 start = wrist.position;

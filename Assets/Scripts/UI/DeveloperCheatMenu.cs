@@ -55,7 +55,7 @@ namespace TheLastBell.UI
 
         private void Open()
         {
-            if (overlay != null) return;
+            if (overlay != null || ReportTutorial.Pending) return;
             player = interactor.GetComponent<FirstPersonController>();
             capsule = interactor.GetComponent<CharacterController>();
             inventory = interactor.GetComponent<PlayerInventory>();

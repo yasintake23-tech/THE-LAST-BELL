@@ -410,8 +410,9 @@ namespace TheLastBell.Editor
             var fixture = InstantiateFbx("Assets/Environment/External/Models/mounted_fluorescent_lights/mounted_fluorescent_lights.fbx",
                 "Awakening_Ceiling_Fitting", r, new Vector3(-0.55f, 2.68f, -1.25f), Quaternion.identity, Vector3.one, true);
             AssignPolyHavenMats(fixture, mats["mounted_fluorescent_lights"], mats["FluorescentTubeGlass"]);
-            CreateFinaleLight(r, "Awakening_Practical", new Vector3(-0.55f, 2.45f, -1.25f),
-                new Color(0.79f, 0.72f, 0.59f), 1.12f, 5.4f);
+            var awakeLamp = CreateFinaleLight(r, "Awakening_Practical", new Vector3(-0.55f, 2.45f, -1.25f),
+                new Color(0.79f, 0.72f, 0.59f), .22f, 3.2f);
+            AimPracticalAtFloor(awakeLamp, 94f, 52f);
             DressAwakeningAtmosphere(r);
             awakening = CreateGroup("Awakening_Stand_Position", r).transform;
             awakening.localPosition = new Vector3(0f, 0.012f, 0.77f);

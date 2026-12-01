@@ -127,7 +127,24 @@ namespace TheLastBell.Editor
             reach.ConfigureApproach(stand, null);
             var rustle = CreateAudioEmitter(desk, "Rapor_Hışırtı", report.localPosition, .4f, 3f, "Interactions");
             rustle.clip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Chapter2/Reception_Paper.wav");
-            report.gameObject.AddComponent<DocumentPickup>().Configure(data, reach, page.transform, rustle);
+            var pickup = report.gameObject.AddComponent<DocumentPickup>();
+            pickup.Configure(data, reach, page.transform, rustle);
+            var markerMaterial = CreateSimpleStandardMat("Report_Corner_Indicator", Color.black, 0f, 0f, new Color(1f,.73f,.27f));
+            var markers = new System.Collections.Generic.List<Renderer>();
+            foreach (int x in new[] { -1, 1 })
+            foreach (int z in new[] { -1, 1 })
+            {
+                foreach (bool horizontal in new[] { true, false })
+                {
+                    var marker = BuildDetail("Report_Corner_Indicator", report,
+                        horizontal ? new Vector3(x*.090f,.007f,z*.143f) : new Vector3(x*.106f,.007f,z*.127f),
+                        horizontal ? new Vector3(.035f,.0015f,.003f) : new Vector3(.003f,.0015f,.034f), markerMaterial);
+                    var renderer = marker.GetComponent<Renderer>();
+                    renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    renderer.enabled = false; markers.Add(renderer);
+                }
+            }
+            pickup.ConfigureCorners(markers.ToArray());
         }
     }
 }

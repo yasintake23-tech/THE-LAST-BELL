@@ -254,6 +254,10 @@ namespace TheLastBell.UI
         private void Update()
         {
             UpdateReportHint();
+            if (ReportTutorial.Pending && !isPaused && !DeveloperCheatMenu.IsOpen && Time.timeScale > 0f && fpsController != null && fpsController.AllowMovement)
+            {
+                ResetAllTouchInput(); SetPaused(true); return;
+            }
             if (lockerLookOnly && actionButton != null && actionButton.gameObject.activeSelf)
                 SetLockerControls(true);
             if (!DeveloperCheatMenu.IsOpen && (documentBag == null || !documentBag.gameObject.activeInHierarchy) &&
@@ -638,12 +642,26 @@ namespace TheLastBell.UI
         #region Duraklatma (Pause) & Hassasiyet Menüsü
         private DocumentBag documentBag;
         private Button tutorialBagButton;
+        private Selectable[] tutorialPauseControls;
+        private bool[] tutorialPauseOriginal;
+        private bool tutorialPauseLocked;
         private TextMeshProUGUI reportHint, reportBagHint;
         private bool hintShown;
 
         private void UpdateReportHint()
         {
             bool pending = ReportTutorial.Pending;
+            if (tutorialPauseControls != null && pending != tutorialPauseLocked)
+            {
+                for (int i = 0; i < tutorialPauseControls.Length; i++)
+                {
+                    var control = tutorialPauseControls[i];
+                    if (control == null || control == tutorialBagButton) continue;
+                    if (pending) { tutorialPauseOriginal[i] = control.interactable; control.interactable = false; }
+                    else control.interactable = tutorialPauseOriginal[i];
+                }
+                tutorialPauseLocked = pending;
+            }
             if (pending && !hintShown && pauseButton != null)
             {
                 var canvas = GetComponentInParent<Canvas>();
@@ -690,6 +708,7 @@ namespace TheLastBell.UI
 
         public void SetPaused(bool paused)
         {
+            if (!paused && isPaused && ReportTutorial.Pending) return;
             isPaused = paused;
             if (isPaused)
             {
@@ -808,6 +827,8 @@ namespace TheLastBell.UI
             var bagButton = CreateOverlayButton(card.transform, "Bag", "ÇANTA", new Vector2(0f, -211f),
                 new Vector2(365f, 58f), FacilityUI.Selected);
             tutorialBagButton = bagButton;
+            tutorialPauseControls = card.GetComponentsInChildren<Selectable>(true);
+            tutorialPauseOriginal = new bool[tutorialPauseControls.Length];
             reportBagHint = CreateOverlayText(card.transform, "Çanta yardımı", "Çanta bölümünü aç.", 15,
                 new Vector2(0,-255), new Vector2(360,27), new Color(.98f,.84f,.62f));
             reportBagHint.raycastTarget = false;

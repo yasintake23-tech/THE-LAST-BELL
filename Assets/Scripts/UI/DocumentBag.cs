@@ -13,6 +13,8 @@ namespace TheLastBell.UI
         private Button inventoryTab, notesTab;
         private PlayerInventory inventory;
         private Action close, resume;
+        private bool readingTutorialReport;
+        private Button dismissButton;
         private MobileInventoryPanel itemPanel;
 
         public void Open(PlayerInventory owner, bool showNotes, Action closeBag, Action resumeGameplay)
@@ -22,7 +24,8 @@ namespace TheLastBell.UI
             resume = resumeGameplay;
             if (safe == null) Build();
             gameObject.SetActive(true);
-            SelectTab(showNotes);
+            readingTutorialReport = false;
+            SelectTab(showNotes && !ReportTutorial.Pending);
             group.alpha = 0;
             FacilityUI.Cue(transform);
         }
@@ -32,7 +35,9 @@ namespace TheLastBell.UI
             group.alpha = Mathf.MoveTowards(group.alpha, 1f, Time.unscaledDeltaTime * 8f);
             if (tabTransition != null && tabTransition.alpha < 1f)
                 tabTransition.alpha = Mathf.MoveTowards(tabTransition.alpha, 1f, Time.unscaledDeltaTime * 4f);
-            if (Input.GetKeyDown(KeyCode.Escape)) close();
+            if (dismissButton != null) dismissButton.interactable = !ReportTutorial.Pending;
+            if (inventoryTab != null) inventoryTab.interactable = !ReportTutorial.Pending;
+            if (Input.GetKeyDown(KeyCode.Escape) && !ReportTutorial.Pending) close();
         }
 
         private void Build()
@@ -52,6 +57,7 @@ namespace TheLastBell.UI
             heading.fontStyle = FontStyle.Bold;
             var dismiss = Command(frame, "KAPAT", new Vector2(.80f,.842f), new Vector2(.963f,.965f), () => close());
             dismiss.image.color = FacilityUI.Frame;
+            dismissButton = dismiss;
             inventoryTab = Command(frame, "ENVANTER", new Vector2(.036f,.663f), new Vector2(.345f,.802f), () => SelectTab(false));
             notesTab = Command(frame, "NOTLAR", new Vector2(.354f,.663f), new Vector2(.663f,.802f), () => SelectTab(true));
             FacilityUI.Rule(frame, new Vector2(.036f,.646f), new Vector2(.963f,.650f), FacilityUI.Selected);
@@ -63,6 +69,17 @@ namespace TheLastBell.UI
 
         private void SelectTab(bool notes)
         {
+            if (ReportTutorial.Pending && readingTutorialReport) return;
+            if (ReportTutorial.Pending && !notes)
+            {
+                inventoryTab.image.color = FacilityUI.Control; notesTab.image.color = FacilityUI.Selected;
+                inventoryPage.gameObject.SetActive(false); notesPage.gameObject.SetActive(true);
+                Clear(notesPage);
+                FacilityUI.Text(notesPage, "Öğretici", "NOTLAR sekmesine dokun.", new Vector2(.04f,.22f), new Vector2(.96f,.78f), 30);
+                ReportTutorial.Highlight(notesTab, true);
+                return;
+            }
+            ReportTutorial.Highlight(notesTab, false);
             inventoryTab.image.color = notes ? FacilityUI.Control : FacilityUI.Selected;
             notesTab.image.color = notes ? FacilityUI.Selected : FacilityUI.Control;
             inventoryPage.gameObject.SetActive(!notes);
@@ -90,7 +107,7 @@ namespace TheLastBell.UI
             int count = 0;
             foreach (var data in documents)
             {
-                if (!data.IsCollected) continue;
+                if (!data.IsCollected || (ReportTutorial.Pending && data.id != CollectedDocument.ReceptionId)) continue;
                 var row = FacilityUI.Region(list, data.id, Vector2.zero, Vector2.one);
                 row.gameObject.AddComponent<LayoutElement>().preferredHeight = 104;
                 var entry = FacilityUI.Button(row, FacilityUI.Control);
@@ -109,10 +126,15 @@ namespace TheLastBell.UI
 
         private void Read(CollectedDocument data)
         {
-            if (data.id == CollectedDocument.ReceptionId && ReportTutorial.Pending)
-                HattesProgress.Commit(HattesProgress.Tutorial);
+            readingTutorialReport = data.id == CollectedDocument.ReceptionId && ReportTutorial.Pending;
             Clear(notesPage);
-            Command(notesPage, "GERİ", new Vector2(0,.76f), new Vector2(.17f,1), ShowNotes);
+            var back = Command(notesPage, "GERİ", new Vector2(0,.76f), new Vector2(.17f,1), () =>
+            {
+                if (readingTutorialReport) HattesProgress.Commit(HattesProgress.Tutorial);
+                readingTutorialReport = false;
+                ShowNotes();
+            });
+            ReportTutorial.Highlight(back, readingTutorialReport);
             if (data.page != null)
             {
                 var display = FacilityUI.Region(notesPage, "Basılı rapor", new Vector2(.19f,0), new Vector2(.46f,1));

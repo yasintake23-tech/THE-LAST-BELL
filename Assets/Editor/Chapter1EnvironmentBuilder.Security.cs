@@ -40,6 +40,9 @@ namespace TheLastBell.Editor
             screen.localPosition = new Vector3(-1.18f, 1.222f, -1.909f);
             screen.localRotation = Quaternion.Euler(0f, 180f, 0f);
             var glow = CreateFinaleLight(room, "Security_Monitor_Green_Glow", screen.localPosition + new Vector3(0,0,.10f), new Color(.23f,.78f,.43f), .34f, 1.35f);
+            glow.type = LightType.Spot;
+            glow.transform.rotation = Quaternion.LookRotation(-screen.forward + Vector3.down * .4f, Vector3.up);
+            glow.spotAngle = 110f; glow.innerSpotAngle = 70f;
             glow.shadows = LightShadows.Hard;
             var consoleTrigger = screen.gameObject.AddComponent<BoxCollider>();
             consoleTrigger.size = new Vector3(0.78f, 0.49f, 0.018f);

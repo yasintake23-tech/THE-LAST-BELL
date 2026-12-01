@@ -291,6 +291,9 @@ namespace TheLastBell.Editor
             glass.position = housing.TransformPoint(new Vector3(0,.402f,.225f));
             glass.rotation = housing.rotation * Quaternion.Euler(0,180,0);
             var glow = CreateFinaleLight(station, "Monitor_Green_Glow", station.InverseTransformPoint(glass.position - glass.forward * .10f), new Color(.24f,.88f,.48f), dock == null ? .38f : .18f, 1.35f);
+            glow.type = LightType.Spot;
+            glow.transform.rotation = Quaternion.LookRotation(-glass.forward + Vector3.down * .4f, Vector3.up);
+            glow.spotAngle = 110f; glow.innerSpotAngle = 70f;
             glow.shadows = LightShadows.Hard;
             var hit=station.gameObject.AddComponent<BoxCollider>();
             hit.center=station.InverseTransformPoint(glass.position); hit.size=new Vector3(.59f,.37f,.08f); hit.isTrigger=true;
