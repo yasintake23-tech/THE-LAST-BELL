@@ -77,26 +77,42 @@ namespace TheLastBell.Editor
             return computer;
         }
 
+        // CC0 Poly Haven industrial sconces already imported with PBR maps.
+        // Keep the authored mesh and its finish, rather than replacing it with a box.
+        private static void MountLicensedLamp(Transform parent,string asset,Vector3 at,float span)
+        {
+            var model=AddProp(parent,asset,at,0f,span,false);
+            if(model==null) throw new System.InvalidOperationException("Missing licensed lamp: "+asset);
+            model.transform.localPosition += at-parent.InverseTransformPoint(model.GetComponentInChildren<Renderer>().bounds.center);
+            foreach(var part in model.GetComponentsInChildren<Transform>(true))
+                GameObjectUtility.SetStaticEditorFlags(part.gameObject,0);
+            foreach(var collider in model.GetComponentsInChildren<Collider>(true)) collider.enabled=false;
+            foreach(var renderer in model.GetComponentsInChildren<Renderer>(true))
+                renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
         private static void AddSocketTaskLamp(Transform socket,Transform mouth,Dictionary<string,Material> mats)
         {
             var guide=CreateGroup("Socket_Task_Lamp",socket).transform;
             Vector3 s=socket.lossyScale;
             guide.localScale=new Vector3(1f/Mathf.Max(.01f,Mathf.Abs(s.x)),1f/Mathf.Max(.01f,Mathf.Abs(s.y)),1f/Mathf.Max(.01f,Mathf.Abs(s.z)));
-            guide.SetPositionAndRotation(mouth.position+Vector3.up*.19f-mouth.forward*.035f,Quaternion.LookRotation(-mouth.forward,Vector3.up));
-            BuildDetail("Task_Lamp_Metal_Housing",guide,new Vector3(0,.018f,-.012f),new Vector3(.12f,.045f,.065f),mats["PanelDark"]);
-            var glass=CreateSimpleStandardMat("Socket_Task_Lamp_Diffuser",new Color(.69f,.66f,.52f),.04f,.45f,new Color(.72f,.67f,.49f)*.65f);
-            BuildDetail("Task_Lamp_Diffuser",guide,new Vector3(0,-.010f,.012f),new Vector3(.09f,.014f,.035f),glass);
-            var lamp=CreateFinaleLight(guide,"Socket_Task_Practical",new Vector3(0,-.028f,.045f),new Color(.93f,.86f,.66f),.62f,2.05f);
-            lamp.type=LightType.Spot;lamp.spotAngle=114f;lamp.innerSpotAngle=65f;
-            lamp.transform.rotation=Quaternion.LookRotation(Vector3.down-mouth.forward*.55f,Vector3.up);
+            guide.SetPositionAndRotation(mouth.position+Vector3.up*.24f-mouth.forward*.075f,Quaternion.LookRotation(-mouth.forward,Vector3.up));
+            MountLicensedLamp(guide,"industrial_wall_sconce",Vector3.zero,.17f);
+            var lamp=CreateFinaleLight(guide,"Socket_Task_Practical",new Vector3(0,-.065f,.065f),new Color(.93f,.86f,.66f),.68f,2.15f);
+            lamp.type=LightType.Spot; lamp.spotAngle=94f; lamp.innerSpotAngle=43f;
+            lamp.transform.rotation=Quaternion.LookRotation(Vector3.down-mouth.forward*.4f,Vector3.up);
         }
 
         private static void AddEmergencyLampLens(Light light,Dictionary<string,Material> mats)
         {
-            var marker=CreateGroup("Red_Emergency_Fitting",light.transform).transform;
-            BuildDetail("Emergency_Lamp_Metal_Cage",marker,new Vector3(0,.09f,0),new Vector3(.24f,.10f,.17f),mats["PanelDark"]);
-            var glass=CreateSimpleStandardMat("Emergency_Red_Emissive_Glass",new Color(.52f,.035f,.015f),.06f,.46f,new Color(.95f,.045f,.012f)*.72f);
-            BuildDetail("Emergency_Lamp_Red_Glass",marker,new Vector3(0,.026f,0),new Vector3(.18f,.035f,.12f),glass);
+            // The fixture must not rotate when the optical axis changes.
+            var parent=light.transform.parent;
+            var marker=CreateGroup("Caged_Emergency_Fitting",parent).transform;
+            marker.localPosition=light.transform.localPosition+Vector3.up*.10f;
+            MountLicensedLamp(marker,"industrial_caged_sconce",Vector3.zero,.30f);
+            light.type=LightType.Spot;
+            light.spotAngle=105f; light.innerSpotAngle=48f;
+            light.transform.rotation=Quaternion.LookRotation(Vector3.down+parent.forward*.16f,Vector3.forward);
         }
 
         private static void AddTerminalCable(Transform room, Material skin, params Vector3[] points)

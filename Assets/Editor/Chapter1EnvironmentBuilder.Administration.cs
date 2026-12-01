@@ -38,24 +38,22 @@ namespace TheLastBell.Editor
             for (int axis = 0; axis < 4; axis++)
             {
                 float z = 3f + axis * 5.85f;
-                var corridorLight = CreateFinaleLight(operation.transform, "Administration_Corridor_Operational_Practical",
-                    new Vector3(.48f,3.36f,z), new Color(.91f,.86f,.70f), 1.08f, 7f);
-                AimPracticalAtFloor(corridorLight);
-                BuildDetail("Administration_Operational_Diffuser", operation.transform,
-                    new Vector3(.48f,3.67f,z), new Vector3(1.1f,.06f,.19f), lit);
+                AddPractical(operation.transform,new Vector3(.48f,3.67f,z),lit,dark,true,
+                    new Color(.91f,.86f,.70f),1.08f,7f,true);
             }
             for (int bay = 0; bay < 4; bay++)
             foreach (int side in new[] { -1, 1 })
             {
                 if (bay == 2 && side < 0) continue;
                 Vector3 at = reception.TransformPoint(new Vector3(side * 5.08f, 5.32f, 4.3f + 5.89f * bay));
-                var lamp = CreateFinaleLight(operation.transform, "Reception_Operational_Practical",
-                    operation.transform.InverseTransformPoint(at - Vector3.up * .19f),
-                    side < 0 ? new Color(.74f,.83f,.82f) : new Color(.91f,.83f,.68f), 1.65f, 10.1f);
-                AimPracticalAtFloor(lamp, 105f, 57f);
-                BuildDetail("Reception_Powered_Diffuser", operation.transform,
-                    operation.transform.InverseTransformPoint(at - Vector3.up * .080f),
-                    new Vector3(1.04f,.022f,.15f), lit);
+                // The existing ceiling fixture remains visible before power-up.
+                // The powered component occupies its measured centre, not an independent fill position.
+                var lamp = CreateFinaleLight(operation.transform,"Reception_Operational_Practical",
+                    operation.transform.InverseTransformPoint(at-Vector3.up*.19f),
+                    side<0?new Color(.74f,.83f,.82f):new Color(.91f,.83f,.68f),1.45f,9.2f);
+                AimPracticalAtFloor(lamp,105f,48f);
+                lamp.shadows=LightShadows.Soft;
+                lamp.shadowResolution=UnityEngine.Rendering.LightShadowResolution.Low;
             }
             operation.SetActive(false);
             var computer = MakeHattesTerminal(desk,new Vector3(-.46f,1.12f,-.72f),null,objective, FindDeep(desk, "Reception_Offline_Monitor"));

@@ -259,8 +259,8 @@ namespace TheLastBell.Editor
                     BuildDetail("Reception_Column", hall, new Vector3(side * 7.75f, 2.70f, p), new Vector3(.78f, 5.40f, .87f), concrete, true);
                     BuildDetail("Steel_Column_Boot", hall, new Vector3(side * 7.75f, .18f, p), new Vector3(.93f, .36f, .95f), steel);
                     BuildDetail("Structural_Truss", hall, new Vector3(side * 7.10f, 5.06f, p), new Vector3(13.81f, .32f, .27f), steel);
-                    AddPractical(hall, new Vector3(side * 5.08f, 5.32f, p), lit, dark, bay == 0 || bay == 3,
-                        side < 0 ? new Color(.74f,.83f,.82f) : new Color(.91f,.83f,.68f), .29f, 8.4f, focused: true);
+                    AddPractical(hall, new Vector3(side * 5.08f, 5.32f, p), lit, dark, true,
+                        side < 0 ? new Color(.74f,.83f,.82f) : new Color(.91f,.83f,.68f), .42f, 8.4f, focused: true);
                     Pipe(hall, "Reception_Electrical_Main", new Vector3(side * 13.6f, 4.84f, p - 2.80f), new Vector3(side * 13.6f, 4.84f, p + 3.0f), .057f, mats["RustedMetal"]);
                     if (bay < 3)
                         AddProp(hall, "painted_wooden_bench", new Vector3(side * 11.43f, 0, p + 2.23f), side * 90f, 1.72f, true);
@@ -435,11 +435,11 @@ namespace TheLastBell.Editor
                 tubeY=.04f-shape.size.y*scale-.026f;
                 foreach(var renderer in fitting.GetComponentsInChildren<Renderer>(true))
                 {
-                    renderer.sharedMaterial=body;
+                    // Preserve the original textured lamp housing material.
                     renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
                 }
             }
-            else BuildDetail("Enamel_Fluorescent_Pan",parent,at,new Vector3(1.31f,.085f,.27f),body);
+            else throw new System.InvalidOperationException("Missing licensed ceiling fluorescent fixture");
             foreach(float side in new[]{-.063f,.063f})
                 Pipe(parent,"Fluorescent_Tube",at+new Vector3(-.52f,tubeY,side),at+new Vector3(.52f,tubeY,side),.018f,powered?tube:body);
             if (powered)

@@ -103,9 +103,9 @@ namespace TheLastBell.Player
             }
             float blend = 1f - Mathf.Exp(-3.5f * Time.unscaledDeltaTime);
             RenderSettings.fogColor = Color.Lerp(RenderSettings.fogColor, interior ? color * .24f : color, blend);
-            RenderSettings.ambientSkyColor = interior ? new Color(.105f,.112f,.120f) : sky;
-            RenderSettings.ambientEquatorColor = interior ? new Color(.071f,.075f,.080f) : equator;
-            RenderSettings.ambientGroundColor = interior ? new Color(.042f,.045f,.050f) : ground;
+            RenderSettings.ambientSkyColor = interior ? Color.black : sky;
+            RenderSettings.ambientEquatorColor = interior ? Color.black : equator;
+            RenderSettings.ambientGroundColor = interior ? Color.black : ground;
             RenderSettings.reflectionIntensity = interior ? .16f : reflection;
             if (moon != null) moon.enabled = !interior && moonInitiallyEnabled;
             if (viewCamera != null)

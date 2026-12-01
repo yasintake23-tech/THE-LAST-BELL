@@ -112,7 +112,8 @@ namespace TheLastBell.Editor
             DressCabAtmosphere(threshold, false);
             var practical = CreateFinaleLight(threshold, "Cab_Practical_Fluorescent", new Vector3(0f, 2.24f, 1.4f),
                 new Color(.77f, .82f, .71f), 1.55f, 4.1f);
-            AimPracticalAtFloor(practical, 133f, 79f);
+            AimPracticalAtFloor(practical, 108f, 49f);
+            MountLicensedLamp(threshold,"industrial_caged_sconce",new Vector3(0f,2.35f,1.4f),.34f);
 
             var emergency = CreateFinaleLight(threshold, "Cab_Amber_Emergency", new Vector3(-0.93f, 2.12f, 0.40f),
                 new Color(1f, 0.16f, 0.065f), .13f, 3.4f);

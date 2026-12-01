@@ -186,7 +186,8 @@ namespace TheLastBell.Editor
             FacilitySign(vestibule,new Vector3(0,2.67f,-.335f),0,"DERSLİKLER",.098f,dark);
             var lamp = CreateFinaleLight(vestibule,"Derslikler_Access_Light",new Vector3(.84f,2.62f,-.58f),new Color(.55f,1f,.72f),.52f,2.8f);
             lamp.enabled = false;
-            BuildDetail("Derslikler_Marked_Access_Fitting",vestibule,new Vector3(.84f,2.63f,-.27f),new Vector3(.20f,.115f,.17f),mats["PanelSteel"]);
+            MountLicensedLamp(vestibule,"industrial_caged_sconce",new Vector3(.84f,2.70f,-.34f),.25f);
+            AimPracticalAtFloor(lamp,100f,48f);
             Transform sector = MakeMarker(vestibule,"Classroom_Interior",Vector3.zero);
             vestibule = sector;
             BuildDetail("Classroom_Hall_Floor",vestibule,new Vector3(0,-.11f,26.92f),new Vector3(5.46f,.22f,54.4f),floor,true);
@@ -329,7 +330,9 @@ namespace TheLastBell.Editor
             if (!hiding) return default;
             SetMoving(hinge);
             FacilitySign(shell,new Vector3(0,2.15f,-.085f),0,"SAKLAN",.078f,dark);
-            CreateFinaleLight(shell,"Locker_Guidance_Amber",new Vector3(0,2.01f,-.28f),new Color(.98f,.55f,.20f),.22f,1.8f);
+            MountLicensedLamp(shell,"industrial_wall_sconce",new Vector3(0,2.12f,-.20f),.19f);
+            var lockerLamp=CreateFinaleLight(shell,"Locker_Guidance_Amber",new Vector3(0,2.01f,-.28f),new Color(.98f,.55f,.20f),.22f,1.8f);
+            AimPracticalAtFloor(lockerLamp,92f,43f);
             var inside=MakeMarker(shell,"Locker_Look_Anchor",new Vector3(0,.147f,.38f),180);
             var outside=MakeMarker(shell,"Locker_Entry_Anchor",new Vector3(0,.012f,-.77f),180);
             return (inside,hinge,outside);
