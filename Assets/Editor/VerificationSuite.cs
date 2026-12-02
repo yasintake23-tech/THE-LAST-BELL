@@ -56,6 +56,7 @@ namespace TheLastBell.Editor
                 VerifyContactObstruction(sb, failures);
                 VerifyDeveloperConfiguration(sb, failures);
                 VerifyAtmosphereDressing(sb, failures);
+                VerifyLightingBalance(sb, failures);
             }
             catch (Exception ex)
             {
@@ -1907,6 +1908,61 @@ namespace TheLastBell.Editor
             if (UnityEngine.Object.FindAnyObjectByType<RoomAtmosphere>(FindObjectsInactive.Include) == null)
                 failures.Add("Missing camera fog volumes.");
             log.AppendLine($"  Atmosphere dressing: {marks.Length} instances, {types} distinct models.");
+        }
+
+        private static void VerifyLightingBalance(StringBuilder log, List<string> failures)
+        {
+            var sceneLights = UnityEngine.Object.FindObjectsByType<Light>(FindObjectsInactive.Include);
+            Light[] LightsIn(string area, string name, bool prefix = false)
+            {
+                var room = UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Include)
+                    .FirstOrDefault(node => node.name == area);
+                return room == null ? Array.Empty<Light>() : sceneLights.Where(light => light.transform.IsChildOf(room) &&
+                    (prefix ? light.name.StartsWith(name, StringComparison.Ordinal) : light.name == name)).ToArray();
+            }
+            void Check(string area, string name, float[] levels, bool prefix = false)
+            {
+                var actual = LightsIn(area, name, prefix).Select(light => light.intensity).OrderBy(level => level).ToArray();
+                if (actual.Length != levels.Length || actual.Where((level, i) => Mathf.Abs(level - levels[i]) > .0001f).Any())
+                    failures.Add($"Unexpected light intensity in {area}/{name}: {string.Join(", ", actual)}.");
+            }
+
+            Check("Chapter2_Dragging_Corridor", "Weak_Industrial_Practical_",
+                new[] { .5655f, .8845f, .8845f, .8845f, .8845f }, prefix: true);
+            Check("Chapter2_Dragging_Corridor", "Wall_Sconce_Practical", new[] { .406f, .406f, .406f });
+            Check("ChapterII_Service_Corridor", "Fluorescent_Practical",
+                Enumerable.Repeat(.60648f, 5).Concat(Enumerable.Repeat(.90972f, 5)).Append(1.2768f).ToArray());
+            Check("Freight_Cabin", "Fluorescent_Practical", new[] { 1.6188f, 1.6188f });
+            Check("Freight_Cabin", "Cabin_Emergency_", new[] { .61f, .65f }, prefix: true);
+            Check("Freight_Cabin", "Socket_Task_Practical", new[] { .68f });
+            Check("Freight_Cabin", "Start_Button_Red_Glow", new[] { .38f });
+            Check("Central_Reception", "Reception_Operational_Practical", Enumerable.Repeat(2.226f, 7).ToArray());
+
+            var reception = UnityEngine.Object.FindObjectsByType<HattesTerminal>(FindObjectsInactive.Include)
+                .Select(terminal => new SerializedObject(terminal))
+                .FirstOrDefault(terminal => terminal.FindProperty("receptionSpots").arraySize > 0);
+            if (reception == null)
+            {
+                failures.Add("Reception practical fixtures are missing from the system activation binding.");
+                return;
+            }
+
+            var spots = reception.FindProperty("receptionSpots");
+            var tubes = reception.FindProperty("receptionTubes");
+            var boost = reception.FindProperty("receptionPoweredGain").floatValue;
+            var standby = reception.FindProperty("receptionStandbyIntensity").floatValue;
+            if (spots.arraySize != 8 || tubes.arraySize != 16 || Mathf.Abs(standby - .4788f) > .0001f ||
+                Mathf.Abs(boost - 1.4f) > .0001f)
+                failures.Add("Reception fixture standby and powered outputs are incorrectly bound.");
+            var baseLights = Enumerable.Range(0, spots.arraySize)
+                .Select(i => spots.GetArrayElementAtIndex(i).objectReferenceValue as Light).ToArray();
+            var operational = LightsIn("Central_Reception", "Reception_Operational_Practical");
+            if (baseLights.Any(spot => spot == null) || operational.Any(powered =>
+                powered.gameObject.activeInHierarchy || !baseLights.Any(standbyLamp =>
+                    (standbyLamp.transform.position - powered.transform.position).sqrMagnitude < .0001f &&
+                    Vector3.Dot(standbyLamp.transform.forward, powered.transform.forward) > .999f)))
+                failures.Add("Reception switched lighting must start off and share the modeled fixture positions.");
+            log.AppendLine("  Practical lighting: dragging, service corridor, switched reception and unchanged freight cabin.");
         }
 
         private static void VerifyDeveloperConfiguration(StringBuilder log, List<string> failures)

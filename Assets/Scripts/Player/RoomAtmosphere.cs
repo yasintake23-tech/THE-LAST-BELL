@@ -14,6 +14,7 @@ namespace TheLastBell.Player
             public Bounds space;
             public Color fogColor;
             public float fogDensity;
+            public bool practicalDust;
         }
 
         [SerializeField] private Zone[] zones;
@@ -41,6 +42,7 @@ namespace TheLastBell.Player
         private FlashlightController torch;
         private Light torchLight;
         private float nextDust, nextTorchLookup;
+        private bool dustUsesPractical;
         private Mesh dustMesh;
         private MeshRenderer dustRenderer;
         private Material dustMaterial;
@@ -88,6 +90,7 @@ namespace TheLastBell.Player
             }
             Color color = outdoorFog;
             float density = outdoorDensity;
+            bool practicalDust = false;
             bool interior = entrance != null && (transform.position.z >= entrance.position.z + .08f || transform.position.y < entrance.position.y - 1.5f);
             if (zones != null)
             {
@@ -99,6 +102,7 @@ namespace TheLastBell.Player
                     interior = true;
                     color = zone.fogColor;
                     density = zone.fogDensity;
+                    practicalDust = zone.practicalDust;
                     break;
                 }
             }
@@ -120,7 +124,7 @@ namespace TheLastBell.Player
                 UpdateShadowBudget();
             }
             RenderSettings.fogDensity = Mathf.Lerp(RenderSettings.fogDensity, density * FogDensityScale, blend);
-            UpdateDust();
+            UpdateDust(practicalDust);
         }
 
         private void UpdateShadowBudget()
@@ -211,7 +215,7 @@ namespace TheLastBell.Player
             }
         }
 
-        private void UpdateDust()
+        private void UpdateDust(bool practicalDust)
         {
             if(dustRenderer==null) return;
             if(torch==null && Time.unscaledTime>=nextTorchLookup)
@@ -222,13 +226,33 @@ namespace TheLastBell.Player
             }
             var lens=torch!=null?torch.Lens:null;
             if(lens!=null && (torchLight==null || torchLight.transform!=lens)) torchLight=lens.GetComponent<Light>();
-            if(torch==null || !torch.isActiveAndEnabled || !torch.IsOn || torchLight==null || !torchLight.isActiveAndEnabled)
-            { dustRenderer.enabled=false; return; }
+            bool torchLit = torch != null && torch.isActiveAndEnabled && torch.IsOn &&
+                torchLight != null && torchLight.isActiveAndEnabled;
+            Light source = torchLit ? torchLight : null;
+            if (practicalDust && !torchLit)
+            {
+                foreach (var spot in selected)
+                {
+                    if (spot == null || !spot.isActiveAndEnabled ||
+                        !spot.name.StartsWith("Weak_Industrial_Practical_", StringComparison.Ordinal)) continue;
+                    source = spot;
+                    break;
+                }
+            }
+            if (source == null) { dustRenderer.enabled = false; return; }
             if(Time.unscaledTime<nextDust) return;
             nextDust=Time.unscaledTime+.12f;
-            Vector3 origin=lens.position+lens.forward*.13f,forward=lens.forward;
+            Transform emitter = source.transform;
+            Vector3 forward = emitter.forward, origin = emitter.position + forward * .13f;
             Vector3 right=transform.right,up=transform.up;
-            float cutoff=Mathf.Cos(torchLight.spotAngle*.45f*Mathf.Deg2Rad);
+            float cutoff = Mathf.Cos(source.spotAngle * .45f * Mathf.Deg2Rad);
+            float dustRange = torchLit ? 6.2f : Mathf.Min(2.8f, source.range - .13f);
+            Transform player = torchLit ? torch.transform.root : null;
+            if (dustUsesPractical == torchLit)
+            {
+                dustUsesPractical = !torchLit;
+                dustMaterial.SetColor("_Tint", torchLit ? new Color(.27f,.24f,.19f,1f) : new Color(.16f,.14f,.11f,1f));
+            }
             const float cell=.86f;
             int cx=Mathf.FloorToInt(origin.x/cell),cy=Mathf.FloorToInt(origin.y/cell),cz=Mathf.FloorToInt(origin.z/cell);
             int count=0, rayBudget=reduced ? 30 : 64;
@@ -241,14 +265,14 @@ namespace TheLastBell.Player
                 Vector3 point=new Vector3((x+seed)*cell,(y+DustHash(x,y,z,2))*cell,(z+DustHash(x,y,z,3))*cell);
                 point+=new Vector3(Mathf.Sin(t)*.055f,Mathf.Cos(t*.73f)*.038f,Mathf.Sin(t*.57f)*.05f);
                 Vector3 delta=point-origin; float d=delta.magnitude;
-                if(d<.65f || d>6.2f || Vector3.Dot(delta/d,forward)<cutoff) continue;
+                if(d<.65f || d>dustRange || Vector3.Dot(delta/d,forward)<cutoff) continue;
                 rayBudget--;
                 int hits=Physics.RaycastNonAlloc(origin,delta/d,dustHits,d,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
                 bool blocked=false;
                 for(int h=0;h<hits;h++)
                 {
                     var col=dustHits[h].collider;
-                    if(col!=null && !col.transform.IsChildOf(torch.transform.root)) { blocked=true;break; }
+                    if(col!=null && (player == null || !col.transform.IsChildOf(player))) { blocked=true;break; }
                 }
                 if(blocked) continue;
                 float radius=.004f+seed*.004f;int i=count++*4;

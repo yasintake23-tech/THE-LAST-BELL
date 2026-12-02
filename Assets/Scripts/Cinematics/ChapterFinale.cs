@@ -29,6 +29,7 @@ namespace TheLastBell.Cinematics
         [SerializeField] private Transform dragStart, awakening;
         [SerializeField] private GameObject awakeningRoom, draggingCorridor;
         [SerializeField] private Light cabinPractical, emergencyLight;
+        [SerializeField] private float cabinLightingGain = 1f;
         [SerializeField] private AudioSource alarmSource;
         [SerializeField] private AudioClip alarm, lockingBolt, malfunction;
         [SerializeField] private Shader eyelidShader;
@@ -87,11 +88,12 @@ namespace TheLastBell.Cinematics
 
         public void ConfigureSecurityTerminal(FestekSecurityTerminal terminal) => securityTerminal = terminal;
 
-        public void ConfigureAtmosphere(GameObject corridor, Light practical, Light emergency, AudioSource source, AudioClip clip, AudioClip bolt, AudioClip motorFault)
+        public void ConfigureAtmosphere(GameObject corridor, Light practical, Light emergency, AudioSource source, AudioClip clip, AudioClip bolt, AudioClip motorFault, float lightingGain)
         {
             draggingCorridor = corridor;
             cabinPractical = practical;
             emergencyLight = emergency;
+            cabinLightingGain = lightingGain;
             alarmSource = source;
             alarm = clip;
             lockingBolt = bolt;
@@ -329,7 +331,7 @@ namespace TheLastBell.Cinematics
             for (float t = 0f; t < 0.55f; t += Delta)
             {
                 cabinPractical.intensity = Mathf.Lerp(normalIntensity, normalIntensity * 0.3f, t / 0.55f);
-                emergencyLight.intensity = Mathf.Lerp(0f, 0.84f, t / 0.55f);
+                emergencyLight.intensity = Mathf.Lerp(0f, 0.84f * cabinLightingGain, t / 0.55f);
                 yield return null;
             }
             gas.Play(true);
@@ -342,7 +344,7 @@ namespace TheLastBell.Cinematics
                 float strain = Mathf.SmoothStep(0f, 1f, t / exposureDuration);
                 float flicker = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.27f, 0.68f, Mathf.PerlinNoise(t * 1.85f, 2.8f)));
                 cabinPractical.intensity = normalIntensity * Mathf.Lerp(0.12f, 0.74f, flicker);
-                emergencyLight.intensity = 0.70f + Mathf.Sin(t * 2.4f) * 0.19f;
+                emergencyLight.intensity = (0.70f + Mathf.Sin(t * 2.4f) * 0.19f) * cabinLightingGain;
                 animation?.SetFearLevel(Mathf.Lerp(0.46f, 0.93f, strain));
                 float knees = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.8f, 5.9f, t));
                 float breath = (Mathf.PerlinNoise(t * (1.8f + knees * 1.2f), 1.7f) - 0.5f) * (0.04f + 0.22f * knees);
@@ -383,8 +385,8 @@ namespace TheLastBell.Cinematics
             }
             SetEyes(0f);
             gas.Stop(true, ParticleSystemStopBehavior.StopEmitting);
-            cabinPractical.intensity = 0.07f;
-            emergencyLight.intensity = 0.40f;
+            cabinPractical.intensity = 0.07f * cabinLightingGain;
+            emergencyLight.intensity = 0.40f * cabinLightingGain;
             Play(cabinSound, descent, 0.89f);
             Play(music, score, 0.35f);
             Vector3 stopped = elevatorThreshold.localPosition;

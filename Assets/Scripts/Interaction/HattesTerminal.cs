@@ -19,6 +19,11 @@ namespace TheLastBell.Interaction
         [SerializeField] private GameObject administrationSocket;
         [SerializeField] private SecurityAccessDoor administration;
         [SerializeField] private Transform administrationRoute;
+        [SerializeField] private Light[] receptionSpots;
+        [SerializeField] private Renderer[] receptionTubes;
+        [SerializeField] private float receptionStandbyIntensity;
+        [SerializeField] private float receptionPoweredGain = 1f;
+        private static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
         private bool IsUpgrade => dock != null;
         private InteractionFocus focus;
         private CameraModeController cameraOwner;
@@ -63,6 +68,14 @@ namespace TheLastBell.Interaction
             operational = lights; administration = door; administrationSocket = socket; administrationRoute = route;
         }
 
+        public void ConfigureReceptionFixtures(Light[] spots, Renderer[] tubes, float poweredGain)
+        {
+            receptionSpots = spots;
+            receptionTubes = tubes;
+            receptionStandbyIntensity = spots[0].intensity;
+            receptionPoweredGain = poweredGain;
+        }
+
         private void Start()
         {
             if (!IsUpgrade) SyncSystems();
@@ -91,6 +104,22 @@ namespace TheLastBell.Interaction
         {
             bool started = HattesProgress.Has(HattesProgress.Started);
             if (operational != null) operational.SetActive(started);
+            float gain = started ? receptionPoweredGain : 1f;
+            if (receptionSpots != null)
+                foreach (var spot in receptionSpots)
+                    if (spot != null) spot.intensity = receptionStandbyIntensity * gain;
+
+            if (receptionTubes != null && receptionTubes.Length > 0)
+            {
+                var properties = new MaterialPropertyBlock();
+                foreach (var tube in receptionTubes)
+                {
+                    if (tube == null) continue;
+                    tube.GetPropertyBlock(properties);
+                    properties.SetColor(EmissionColor, tube.sharedMaterial.GetColor(EmissionColor) * gain);
+                    tube.SetPropertyBlock(properties);
+                }
+            }
             if (administrationSocket != null) administrationSocket.SetActive(started);
         }
 

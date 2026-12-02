@@ -783,7 +783,7 @@ namespace TheLastBell.Editor
                 if (dirLight != null)
                 {
                     dirLight.color = new Color(0.72f, 0.75f, 0.81f);
-                    dirLight.intensity = .43f;
+                    dirLight.intensity = .43f * GeneralLightingGain;
                     dirLight.shadows = LightShadows.Soft;
                     dirLight.shadowStrength = 0.78f;
                 }
@@ -806,7 +806,7 @@ namespace TheLastBell.Editor
 
             // Doğaüstü / aşırı renkli prototip ışıklarını kapat, iç mekan ışıklarını elektrik gelene kadar kapalı tut
             DisableOrMuteLight("Light_C103_OccultGlow", false, 0f);
-            DisableOrMuteLight("Light_Elevator_EerieRed", true, 0.18f); // Sadece acil durum zayıf pil ledi
+            DisableOrMuteLight("Light_Elevator_EerieRed", false, 0f); // The modeled cabin emergency lamp replaces this bare placeholder.
             DisableOrMuteLight("Light_Entrance_Hallway", false, 0f);
             DisableOrMuteLight("Light_Mid_Corridor", false, 0f);
             DisableOrMuteLight("Light_Staircase_Dim", false, 0f); // Merdiven penceresinden sızan loş mavi alacakaranlık
@@ -1883,7 +1883,7 @@ namespace TheLastBell.Editor
                 lensRend.sharedMaterial = socketLens;
             }
             Transform seatAnchor = BuildSocketAnchors(socketGo.transform, out Transform mouthAnchor);
-            AddSocketTaskLamp(socketGo.transform, mouthAnchor, mats);
+            AddSocketTaskLamp(socketGo.transform, mouthAnchor, GeneralLightingGain);
             socketInteract.ConfigureMouth(mouthAnchor);
             socketInteract.Configure(
                 seatAnchor,
@@ -2245,7 +2245,7 @@ namespace TheLastBell.Editor
                 fixtureRenderer = rend,
                 emissiveMaterialIndex = 1,
                 pointOrSpotLight = pt,
-                targetIntensity = intensity * 1.04f,
+                targetIntensity = intensity * 1.04f * GeneralLightingGain,
                 emissionColor = new Color(0.80f, 0.90f, 0.94f) * 1.35f,
                 brokenStaysDim = brokenDim,
                 ballastAudioSource = humSrc

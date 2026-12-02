@@ -16,13 +16,14 @@ namespace TheLastBell.Editor
             Camera camera = Camera.main;
             if (camera == null) return;
             var atmosphere = camera.GetComponent<RoomAtmosphere>() ?? camera.gameObject.AddComponent<RoomAtmosphere>();
-            RoomAtmosphere.Zone Zone(string name, Vector3 center, Vector3 size, float density, Color tone) =>
+            RoomAtmosphere.Zone Zone(string name, Vector3 center, Vector3 size, float density, Color tone, bool practicalDust = false) =>
                 new RoomAtmosphere.Zone
                 {
                     room = FindDeep(root, name),
                     space = new Bounds(center, size),
                     fogDensity = density,
-                    fogColor = tone
+                    fogColor = tone,
+                    practicalDust = practicalDust
                 };
             atmosphere.ConfigureEntrance(GameObject.Find("SchoolEntrance_Doorway")?.transform);
             atmosphere.ConfigureHaze(AssetDatabase.LoadAssetAtPath<Shader>("Assets/FacilityLocalizedHaze.shader"));
@@ -31,7 +32,7 @@ namespace TheLastBell.Editor
             atmosphere.Configure(new[]
             {
                 Zone("Elevator_Cab_Threshold", new Vector3(0, 1.2f, 1.24f), new Vector3(2.29f, 2.5f, 2.55f), .017f, steel),
-                Zone("Chapter2_Dragging_Corridor", new Vector3(0, 1.35f, 0), new Vector3(3.2f, 2.7f, 21f), .035f, steel),
+                Zone("Chapter2_Dragging_Corridor", new Vector3(0, 1.35f, 0), new Vector3(3.2f, 2.7f, 21f), .035f, steel, practicalDust: true),
                 Zone("Freight_Cabin", new Vector3(0, 2f, 0), new Vector3(6.9f, 4f, 5.96f), .019f, dust),
                 Zone("ChapterII_Service_Corridor", new Vector3(0, 1.8f, 34.1f), new Vector3(4.65f, 3.7f, 68.2f), .009f, steel),
                 Zone("Central_Reception", new Vector3(0, 2.6f, 13f), new Vector3(27.9f, 5.2f, 26f), .022f, dust),
@@ -120,7 +121,7 @@ namespace TheLastBell.Editor
             prop.localPosition -= Vector3.right * side * (thickness * prop.localScale.x + .004f);
             if(id.Contains("sconce") && (room.name.Contains("Awakening") || room.name.Contains("Maintenance") || room.name.Contains("Workshop") || room.name.Contains("Dragging")))
             {
-                var lamp=CreateFinaleLight(room,"Wall_Sconce_Practical",prop.localPosition-Vector3.right*side*.14f+Vector3.up*(size*.42f),new Color(.87f,.76f,.58f),.28f,2.75f);
+                var lamp=CreateFinaleLight(room,"Wall_Sconce_Practical",prop.localPosition-Vector3.right*side*.14f+Vector3.up*(size*.42f),new Color(.87f,.76f,.58f),.28f * (room.name.Contains("Dragging") ? DraggingLightingGain : GeneralLightingGain),2.75f);
                 lamp.type=LightType.Spot;lamp.spotAngle=105f;lamp.innerSpotAngle=55f;
                 lamp.transform.localRotation=Quaternion.LookRotation(Vector3.down-Vector3.right*side*.35f,Vector3.up);
             }

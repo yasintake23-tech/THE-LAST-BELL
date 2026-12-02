@@ -10,7 +10,7 @@ namespace TheLastBell.Editor
     public static partial class Chapter1EnvironmentBuilder
     {
         private static (Transform entry, Transform hinge, AudioSource audio) BuildAdministration(Transform reception, Transform portal, Transform desk,
-            Dictionary<string, Material> mats, Material lit, ChapterObjectiveManager objective, ClassroomRoute route)
+            Dictionary<string, Material> mats, Material lit, ChapterObjectiveManager objective, ClassroomRoute route, List<Light> receptionSpots, List<Renderer> receptionTubes)
         {
             Material concrete = mats["Concrete"];
             Material metal = mats["PanelSteel"];
@@ -45,12 +45,11 @@ namespace TheLastBell.Editor
             foreach (int side in new[] { -1, 1 })
             {
                 if (bay == 2 && side < 0) continue;
-                Vector3 at = reception.TransformPoint(new Vector3(side * 5.08f, 5.32f, 4.3f + 5.89f * bay));
-                // The existing ceiling fixture remains visible before power-up.
-                // The powered component occupies its measured centre, not an independent fill position.
+                // BuildReception emits fixtures a side at a time. Share the exact optical origin.
+                var fixture = receptionSpots[bay + (side < 0 ? 0 : 4)];
                 var lamp = CreateFinaleLight(operation.transform,"Reception_Operational_Practical",
-                    operation.transform.InverseTransformPoint(at-Vector3.up*.19f),
-                    side<0?new Color(.74f,.83f,.82f):new Color(.91f,.83f,.68f),1.59f,9.35f);
+                    operation.transform.InverseTransformPoint(fixture.transform.position),
+                    side<0?new Color(.74f,.83f,.82f):new Color(.91f,.83f,.68f),1.59f * ReceptionLightingGain,9.35f);
                 AimPracticalAtFloor(lamp,105f,48f);
                 lamp.shadows=LightShadows.Soft;
                 lamp.shadowResolution=UnityEngine.Rendering.LightShadowResolution.Low;
@@ -58,6 +57,7 @@ namespace TheLastBell.Editor
             operation.SetActive(false);
             var computer = MakeHattesTerminal(desk,new Vector3(-.46f,1.12f,-.72f),null,objective, FindDeep(desk, "Reception_Offline_Monitor"));
             computer.ConfigureSystems(operation,door,authorization.gameObject,portal);
+            computer.ConfigureReceptionFixtures(receptionSpots.ToArray(), receptionTubes.ToArray(), ReceptionLightingGain);
             computer.SetFollowingRoute(route);
             FacilitySign(desk,new Vector3(-.46f,.82f,-.956f),0,"MERKEZİ KONTROL SİSTEMİ",.025f,dark);
 
@@ -104,7 +104,7 @@ namespace TheLastBell.Editor
             DecorV12(portal,"portable_welding_cart",1.87f,0,22.58f,.86f,-90,true);
             FacilitySign(portal,new Vector3(0,2.72f,.44f),0,"İDARE / RESEPSİYON",.071f,dark);
             AddPolishAmbience(portal,new Vector3(-2f,3f,12f),"Facility_Airflow",.17f,15f);
-            var emergencyNavigation=CreateFinaleLight(portal,"Emergency_Navigation",new Vector3(1.4f,2.7f,22.3f),new Color(.91f,.44f,.29f),.14f,2.5f);
+            var emergencyNavigation=CreateFinaleLight(portal,"Emergency_Navigation",new Vector3(1.4f,2.7f,22.3f),new Color(.91f,.44f,.29f),.14f * GeneralLightingGain,2.5f);
             AddEmergencyLampLens(emergencyNavigation,mats);
             DressAdministrationV121(portal, mats);
             computer.ConfigureWorkshop(BuildConferenceV12(portal,mats,lit,objective));
@@ -289,7 +289,7 @@ namespace TheLastBell.Editor
             var glass=CreateGroup("Monitor_Camera_Target",station).transform;
             glass.position = housing.TransformPoint(new Vector3(0,.402f,.225f));
             glass.rotation = housing.rotation * Quaternion.Euler(0,180,0);
-            var glow = CreateFinaleLight(station, "Monitor_Green_Glow", station.InverseTransformPoint(glass.position - glass.forward * .10f), new Color(.24f,.88f,.48f), dock == null ? .38f : .18f, 1.35f);
+            var glow = CreateFinaleLight(station, "Monitor_Green_Glow", station.InverseTransformPoint(glass.position - glass.forward * .10f), new Color(.24f,.88f,.48f), dock == null ? .38f : .18f * GeneralLightingGain, 1.35f);
             glow.type = LightType.Spot;
             glow.transform.rotation = Quaternion.LookRotation(-glass.forward + Vector3.down * .4f, Vector3.up);
             glow.spotAngle = 110f; glow.innerSpotAngle = 70f;

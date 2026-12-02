@@ -61,6 +61,9 @@ namespace TheLastBell.Cinematics
         private bool showKick;
         private FlashlightController sequenceTorch;
         private bool revealTorch, lockerAfterChase;
+        private bool captureTorch;
+        private Vector3 captureOpening, captureOutward;
+        private float captureMouthBlend;
         private Vector3 activeLockerSearch;
         private float lockerDeparture;
         private Vector3 kickBack;
@@ -232,6 +235,8 @@ namespace TheLastBell.Cinematics
                 {
                     if (hidden)
                         sequenceTorch.AimForSequence(null, locker.position + Vector3.up * .984f + locker.forward * .10f, locker.forward);
+                    else if (captureTorch)
+                        sequenceTorch.AimForCapture(robot.Face, captureOpening, captureOutward, captureMouthBlend);
                     else if (revealTorch)
                         sequenceTorch.AimForSequence(robot.Face, Vector3.zero, Vector3.zero);
                     else sequenceTorch.ClearSequenceAim();
@@ -926,6 +931,8 @@ namespace TheLastBell.Cinematics
             if (session == null) yield break;
             focus = session;
             stage = Stage.Captured;
+            captureTorch = true;
+            captureMouthBlend = 0f;
             BeginCloseShot();
             SetCloseShotSkin(true);
             Vector3 approach = Planar(actor.transform.position - robotPosition).normalized;
@@ -986,6 +993,9 @@ namespace TheLastBell.Cinematics
                 Vector3 axis = (outward - Vector3.up * .22f).normalized;
                 // The jaw hinge is behind and above the lower lip of this sculpted head.
                 Vector3 opening = robot.Mouth - robot.MouthForward * .115f + outward * .45f - Vector3.up * .29f;
+                captureOpening = opening;
+                captureOutward = outward;
+                captureMouthBlend = drawNear;
                 Vector3 nearLip = opening + axis * .26f;
                 Vector3 insideMouth = opening - axis * .16f;
                 Vector3 eye = Vector3.Lerp(Vector3.Lerp(lastEye, nearLip, drawNear), insideMouth, enter);
@@ -994,6 +1004,8 @@ namespace TheLastBell.Cinematics
                 yield return null;
             }
 
+            captureTorch = false;
+            sequenceTorch?.ClearSequenceAim();
             score?.Stop();
             Text line = CreateBlackout();
             line.text = "Sorun değil.";
@@ -1108,6 +1120,7 @@ namespace TheLastBell.Cinematics
         private void FinishCloseShot(bool blendBack = false)
         {
             revealTorch = false;
+            captureTorch = false;
             sequenceTorch?.ClearSequenceAim();
             ClearKick();
             ReleasePose();

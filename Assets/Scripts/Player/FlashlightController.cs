@@ -47,12 +47,18 @@ namespace TheLastBell.Player
         private Vector3 fixedOrigin, fixedDirection, normalLensPosition;
         private Quaternion normalLensRotation;
         private bool cinematicAim;
+        private bool captureAim;
+        private Vector3 captureOpening, captureOutward;
+        private float captureMouthBlend, normalRange;
+        private Quaternion captureRotation;
+        private bool captureRotationReady;
         public bool HasSequenceAim => cinematicAim;
 
         public void AimForSequence(Transform target, Vector3 position, Vector3 direction)
         {
             if (flashlightLight == null || !isAttachedToHand || isPhysicsDropped) return;
             var lens = flashlightLight.transform;
+            if (captureAim) ClearSequenceAim();
             if (!cinematicAim)
             {
                 normalLensRotation = lens.localRotation;
@@ -64,10 +70,37 @@ namespace TheLastBell.Player
             fixedDirection = direction;
         }
 
+        public void AimForCapture(Transform face, Vector3 opening, Vector3 outward, float mouthBlend)
+        {
+            if (flashlightLight == null || !isAttachedToHand || isPhysicsDropped || !isActiveAndEnabled) return;
+            if (!captureAim)
+            {
+                ClearSequenceAim();
+                AimForSequence(face, Vector3.zero, Vector3.zero);
+                normalRange = flashlightLight.range;
+                flashlightLight.range = Mathf.Min(normalRange, 6f);
+                captureAim = true;
+                captureRotationReady = false;
+            }
+            captureOpening = opening;
+            captureOutward = outward;
+            captureMouthBlend = mouthBlend;
+            // Hold one steady beam for the shot without changing the saved switch or battery state.
+            flashlightLight.enabled = true;
+            flashlightLight.intensity = BeamIntensity;
+        }
+
         public void ClearSequenceAim()
         {
             if (cinematicAim && flashlightLight != null)
                 flashlightLight.transform.SetLocalPositionAndRotation(normalLensPosition, normalLensRotation);
+            if (captureAim && flashlightLight != null)
+            {
+                transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+                flashlightLight.range = normalRange;
+                flashlightLight.enabled = isOn;
+            }
+            captureAim = false;
             cinematicAim = false;
             cinematicTarget = null;
         }
@@ -82,6 +115,29 @@ namespace TheLastBell.Player
                 var view = camera != null ? camera.transform : cameraTarget;
                 if (view == null) return;
                 Vector3 origin = view.position - Vector3.up * .13f;
+                if (captureAim)
+                {
+                    // Keep the same lens on the near side of the mouth as the eye camera crosses it.
+                    float setback = Mathf.Max(0f, .40f - Vector3.Dot(origin - captureOpening, captureOutward));
+                    origin += captureOutward * (setback * captureMouthBlend);
+                    Vector3 target = Vector3.Lerp(cinematicTarget.position, captureOpening, captureMouthBlend);
+                    Vector3 aim = target - origin;
+                    if (aim.sqrMagnitude > .001f)
+                    {
+                        Quaternion desired = Quaternion.LookRotation(aim, view.up);
+                        captureRotation = captureRotationReady
+                            ? Quaternion.Slerp(captureRotation, desired, 1f - Mathf.Exp(-18f * Time.deltaTime))
+                            : desired;
+                        captureRotationReady = true;
+                    }
+                    if (captureRotationReady)
+                    {
+                        // Move the physical torch as a unit. Its light stays in the calibrated lens socket.
+                        transform.rotation = captureRotation * Quaternion.Inverse(normalLensRotation);
+                        transform.position += origin - lens.position;
+                    }
+                    return;
+                }
                 Vector3 direction = cinematicTarget.position - origin;
                 if (direction.sqrMagnitude > .001f)
                     lens.SetPositionAndRotation(origin, Quaternion.LookRotation(direction, Vector3.up));
@@ -268,7 +324,7 @@ namespace TheLastBell.Player
 
             if (flashlightLight != null)
             {
-                flashlightLight.enabled = isOn;
+                flashlightLight.enabled = isOn || captureAim;
             }
 
             PlayClick(isOn);

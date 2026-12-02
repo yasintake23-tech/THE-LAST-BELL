@@ -39,7 +39,7 @@ namespace TheLastBell.Editor
             Transform screen = CreateGroup("Terminal_Physical_Glass_Surface", room).transform;
             screen.localPosition = new Vector3(-1.18f, 1.222f, -1.909f);
             screen.localRotation = Quaternion.Euler(0f, 180f, 0f);
-            var glow = CreateFinaleLight(room, "Security_Monitor_Green_Glow", screen.localPosition + new Vector3(0,0,.10f), new Color(.23f,.78f,.43f), .34f, 1.35f);
+            var glow = CreateFinaleLight(room, "Security_Monitor_Green_Glow", screen.localPosition + new Vector3(0,0,.10f), new Color(.23f,.78f,.43f), .34f * GeneralLightingGain, 1.35f);
             glow.type = LightType.Spot;
             glow.transform.rotation = Quaternion.LookRotation(-screen.forward + Vector3.down * .4f, Vector3.up);
             glow.spotAngle = 110f; glow.innerSpotAngle = 70f;
@@ -91,14 +91,14 @@ namespace TheLastBell.Editor
                 renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
         }
 
-        private static void AddSocketTaskLamp(Transform socket,Transform mouth,Dictionary<string,Material> mats)
+        private static void AddSocketTaskLamp(Transform socket, Transform mouth, float lightGain)
         {
             var guide=CreateGroup("Socket_Task_Lamp",socket).transform;
             Vector3 s=socket.lossyScale;
             guide.localScale=new Vector3(1f/Mathf.Max(.01f,Mathf.Abs(s.x)),1f/Mathf.Max(.01f,Mathf.Abs(s.y)),1f/Mathf.Max(.01f,Mathf.Abs(s.z)));
             guide.SetPositionAndRotation(mouth.position+Vector3.up*.24f-mouth.forward*.075f,Quaternion.LookRotation(-mouth.forward,Vector3.up));
             MountLicensedLamp(guide,"industrial_wall_sconce",Vector3.zero,.17f);
-            var lamp=CreateFinaleLight(guide,"Socket_Task_Practical",new Vector3(0,-.065f,.065f),new Color(.93f,.86f,.66f),.68f,2.15f);
+            var lamp=CreateFinaleLight(guide,"Socket_Task_Practical",new Vector3(0,-.065f,.065f),new Color(.93f,.86f,.66f),.68f * lightGain,2.15f);
             lamp.type=LightType.Spot; lamp.spotAngle=94f; lamp.innerSpotAngle=43f;
             lamp.transform.rotation=Quaternion.LookRotation(Vector3.down-mouth.forward*.4f,Vector3.up);
         }
@@ -128,7 +128,7 @@ namespace TheLastBell.Editor
         }
 
         private static FestekDockEndpoint BuildAccessDock(Dictionary<string, Material> mats, Transform room,
-            string name, Vector3 position, float scale, string prompt, SecurityAccessDoor access = null)
+            string name, Vector3 position, float scale, string prompt, SecurityAccessDoor access = null, float taskLightGain = GeneralLightingGain)
         {
             var model = InstantiateFbx("Assets/Environment/Original/Electrical/FestekSocket_Unit.fbx", name, room,
                 position, Quaternion.identity, Vector3.one * scale, false);
@@ -144,7 +144,7 @@ namespace TheLastBell.Editor
             socket.Configure(seat, FindDeep(model.transform, "Socket_StatusLens")?.GetComponent<Renderer>(),
                 null, audio, FinaleAudio("SFX_Festek_SocketInsert"), FinaleAudio("SFX_Festek_ButtonClick"));
             socket.ConfigureMouth(mouth);
-            AddSocketTaskLamp(model.transform,mouth,mats);
+            AddSocketTaskLamp(model.transform, mouth, taskLightGain);
             var stand = CreateGroup(name + "_Stand", room).transform;
             stand.localPosition = new Vector3(position.x, 0.01f, position.z + (access == null ? 0.60f : 0.69f));
             model.GetComponent<InteractionTarget>().ConfigureApproach(stand, null);

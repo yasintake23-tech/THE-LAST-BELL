@@ -111,12 +111,12 @@ namespace TheLastBell.Editor
             }
             DressCabAtmosphere(threshold, false);
             var practical = CreateFinaleLight(threshold, "Cab_Practical_Fluorescent", new Vector3(0f, 2.24f, 1.4f),
-                new Color(.77f, .82f, .71f), 1.69f, 4.2f);
+                new Color(.77f, .82f, .71f), 1.69f * GeneralLightingGain, 4.2f);
             AimPracticalAtFloor(practical, 108f, 49f);
             MountLicensedLamp(threshold,"industrial_caged_sconce",new Vector3(0f,2.35f,1.4f),.34f);
 
             var emergency = CreateFinaleLight(threshold, "Cab_Amber_Emergency", new Vector3(-0.93f, 2.12f, 0.40f),
-                new Color(1f, 0.16f, 0.065f), .13f, 3.4f);
+                new Color(1f, 0.16f, 0.065f), .13f * GeneralLightingGain, 3.4f);
             AddEmergencyLampLens(emergency,mats);
             foreach (float z in new[] { 0.30f, 2.37f })
             {
@@ -143,7 +143,7 @@ namespace TheLastBell.Editor
             liftSocket.Configure(insert, FindDeep(socket.transform, "Socket_StatusLens")?.GetComponent<Renderer>(), null,
                 socketAudio, FinaleAudio("SFX_Festek_SocketInsert"), FinaleAudio("SFX_Festek_ButtonClick"));
             liftSocket.ConfigureMouth(mouth);
-            AddSocketTaskLamp(socket.transform,mouth,mats);
+            AddSocketTaskLamp(socket.transform, mouth, GeneralLightingGain);
             liftSocket.ConfigureElevatorSocket();
 
             foreach (Renderer renderer in threshold.GetComponentsInChildren<Renderer>(true))
@@ -178,7 +178,7 @@ namespace TheLastBell.Editor
             director.ConfigureSecurityTerminal(terminal);
             director.ConfigureRailLoad(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Chapter2/Lift_Rail_Load.wav"));
             director.ConfigureAtmosphere(dragging, practical, emergency, alarmEmitter, FinaleAudio("Finale/Cab_Recorded_Warning"),
-                FinaleAudio("Finale/Cab_Lock_Bolt"), FinaleAudio("Finale/Cab_Motor_Fault"));
+                FinaleAudio("Finale/Cab_Lock_Bolt"), FinaleAudio("Finale/Cab_Motor_Fault"), GeneralLightingGain);
             if (!director.AssetsReady)
                 throw new InvalidOperationException("Chapter I finale media, animation or geometry references are incomplete.");
         }
@@ -368,6 +368,8 @@ namespace TheLastBell.Editor
                     pipe.GetComponent<Renderer>().sharedMaterial = mats["RustedMetal"];
                 }
             }
+            var diffuser = CreateSimpleStandardMat("Dragging_Active_Diffuser",
+                new Color(.53f, .55f, .49f), .1f, .65f, new Color(.34f, .32f, .24f));
             float[] fixtures = { -8.5f, -6.05f, -2.6f, 0.45f, 4.15f, 6.35f, 9.2f };
             for (int i = 0; i < fixtures.Length; i++)
             {
@@ -378,11 +380,11 @@ namespace TheLastBell.Editor
                 var fixture = InstantiateFbx("Assets/Environment/External/Models/mounted_fluorescent_lights/mounted_fluorescent_lights.fbx",
                     "Industrial_Ceiling_Fitting_" + i, r, new Vector3(x, 2.68f, z), Quaternion.identity, Vector3.one, true);
                 bool dead = i == 2 || i == 5;
-                AssignPolyHavenMats(fixture, mats["mounted_fluorescent_lights"], mats[dead ? "PanelDark" : "FluorescentTubeGlass"]);
+                AssignPolyHavenMats(fixture, mats["mounted_fluorescent_lights"], (dead ? mats["PanelDark"] : diffuser));
                 if (!dead)
                 {
                     Color temperature = i % 2 == 0 ? new Color(0.81f, 0.67f, 0.49f) : new Color(0.63f, 0.75f, 0.68f);
-                    var industrial=CreateFinaleLight(r, "Weak_Industrial_Practical_" + i, new Vector3(x, 2.47f, z), temperature, i == 4 ? .39f : .61f, 3.4f);
+                    var industrial=CreateFinaleLight(r, "Weak_Industrial_Practical_" + i, new Vector3(x, 2.47f, z), temperature, (i == 4 ? .39f : .61f) * DraggingLightingGain, 3.4f);
                     AimPracticalAtFloor(industrial,104f,48f);
                 }
             }
@@ -416,7 +418,7 @@ namespace TheLastBell.Editor
                 "Awakening_Ceiling_Fitting", r, new Vector3(-0.55f, 2.68f, -1.25f), Quaternion.identity, Vector3.one, true);
             AssignPolyHavenMats(fixture, mats["mounted_fluorescent_lights"], mats["FluorescentTubeGlass"]);
             var awakeLamp = CreateFinaleLight(r, "Awakening_Practical", new Vector3(-0.55f, 2.45f, -1.25f),
-                new Color(0.79f, 0.72f, 0.59f), .91f, 4.65f);
+                new Color(0.79f, 0.72f, 0.59f), .91f * GeneralLightingGain, 4.65f);
             AimPracticalAtFloor(awakeLamp, 94f, 52f);
             DressAwakeningAtmosphere(r);
             awakening = CreateGroup("Awakening_Stand_Position", r).transform;
