@@ -471,7 +471,8 @@ namespace TheLastBell.Player
             bool flashlightInLeftHand = animController.IsLeftHandHoldingFlashlight && flashlightNotDropped;
             bool flashlightInRightHand = animController.IsFlashlightEquipped && !flashlightInLeftHand && flashlightNotDropped;
             bool holdingCustomRightItem = animController.IsRightHandHoldingCustomItem;
-            bool cameraOwnsTorch = CameraModeController.Instance?.UsesRenderedTorchPose == true;
+            if (aimedTorch == null && flashlightPhysical != null) aimedTorch = flashlightPhysical.GetComponent<FlashlightController>();
+            bool cameraOwnsTorch = CameraModeController.Instance?.UsesRenderedTorchPose == true || aimedTorch?.HasSequenceAim == true;
             Vector3 aimPoint = !cameraOwnsTorch && enableFlashlightAiming && (flashlightInLeftHand || flashlightInRightHand)
                 ? FindCrosshairTarget(cameraRay) : cameraRay.GetPoint(28f);
 
@@ -587,7 +588,7 @@ namespace TheLastBell.Player
                 flashlightPhysical.CurrentState == FlashlightPhysicalState.DroppedPhysics) return;
             if (aimedTorch == null) aimedTorch = flashlightPhysical.GetComponent<FlashlightController>();
             Transform lens = aimedTorch != null ? aimedTorch.Lens : null;
-            if (lens == null) return;
+            if (lens == null || aimedTorch.HasSequenceAim) return;
             Transform mount = animController.RightHandSocket;
             bool right = mount != null && lens.IsChildOf(mount);
             if (!right) mount = animController.LeftHandFlashlightSocket;

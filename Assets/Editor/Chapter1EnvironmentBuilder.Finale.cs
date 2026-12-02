@@ -111,7 +111,7 @@ namespace TheLastBell.Editor
             }
             DressCabAtmosphere(threshold, false);
             var practical = CreateFinaleLight(threshold, "Cab_Practical_Fluorescent", new Vector3(0f, 2.24f, 1.4f),
-                new Color(.77f, .82f, .71f), 1.55f, 4.1f);
+                new Color(.77f, .82f, .71f), 1.69f, 4.2f);
             AimPracticalAtFloor(practical, 108f, 49f);
             MountLicensedLamp(threshold,"industrial_caged_sconce",new Vector3(0f,2.35f,1.4f),.34f);
 
@@ -382,7 +382,7 @@ namespace TheLastBell.Editor
                 if (!dead)
                 {
                     Color temperature = i % 2 == 0 ? new Color(0.81f, 0.67f, 0.49f) : new Color(0.63f, 0.75f, 0.68f);
-                    var industrial=CreateFinaleLight(r, "Weak_Industrial_Practical_" + i, new Vector3(x, 2.47f, z), temperature, i == 4 ? .34f : .54f, 3.4f);
+                    var industrial=CreateFinaleLight(r, "Weak_Industrial_Practical_" + i, new Vector3(x, 2.47f, z), temperature, i == 4 ? .39f : .61f, 3.4f);
                     AimPracticalAtFloor(industrial,104f,48f);
                 }
             }
@@ -416,7 +416,7 @@ namespace TheLastBell.Editor
                 "Awakening_Ceiling_Fitting", r, new Vector3(-0.55f, 2.68f, -1.25f), Quaternion.identity, Vector3.one, true);
             AssignPolyHavenMats(fixture, mats["mounted_fluorescent_lights"], mats["FluorescentTubeGlass"]);
             var awakeLamp = CreateFinaleLight(r, "Awakening_Practical", new Vector3(-0.55f, 2.45f, -1.25f),
-                new Color(0.79f, 0.72f, 0.59f), .82f, 4.6f);
+                new Color(0.79f, 0.72f, 0.59f), .91f, 4.65f);
             AimPracticalAtFloor(awakeLamp, 94f, 52f);
             DressAwakeningAtmosphere(r);
             awakening = CreateGroup("Awakening_Stand_Position", r).transform;

@@ -60,6 +60,9 @@ namespace TheLastBell.Cinematics
         [SerializeField] private SkinnedMeshRenderer kickShoe, kickTrouser;
         private bool showKick;
         private FlashlightController sequenceTorch;
+        private bool revealTorch, lockerAfterChase;
+        private Vector3 activeLockerSearch;
+        private float lockerDeparture;
         private Vector3 kickBack;
         private Vector3 kickImpactAt;
         private float kickTime;
@@ -67,6 +70,7 @@ namespace TheLastBell.Cinematics
         private Button leaveButton;
         private readonly RaycastHit[] viewHits = new RaycastHit[8];
         public const float LockerWaitSeconds = 18f;
+        private const float LockerEyeHeight = .997f;
         public const float VentRevealSeconds = 6.65f;
         public const float HatchClearTime = 1.49f;
         public const float VentDropStart = 1.24f;
@@ -82,7 +86,9 @@ namespace TheLastBell.Cinematics
         private bool lockerTest;
         private bool pursuitTest;
         private readonly RaycastHit[] crawlHits = new RaycastHit[16];
-        private bool IsNearLocker => Planar(actor.transform.position - lockerExit.position).sqrMagnitude < .82f * .82f;
+        private Transform testLocker, testLockerHinge, testLockerExit;
+        private bool IsNearLocker => testLockerExit != null &&
+            Planar(actor.transform.position - testLockerExit.position).sqrMagnitude < .82f * .82f;
         public bool OwnsObjective => stage != Stage.Waiting;
         public bool IsConfigured => robot != null && robot.IsConfigured && crawlRoute?.Length >= 5 &&
             checkpoint != null && locker != null && ventGrip != null && roomDoors?.Length == 13 &&
@@ -121,6 +127,9 @@ namespace TheLastBell.Cinematics
 
         private void Awake()
         {
+            testLocker = locker;
+            testLockerHinge = lockerHinge;
+            testLockerExit = lockerExit;
             CaptureVentRest();
             outsideFilter = effects != null ? effects.GetComponent<AudioLowPassFilter>() : null;
             musicFilter = score != null ? score.GetComponent<AudioLowPassFilter>() : null;
@@ -167,7 +176,7 @@ namespace TheLastBell.Cinematics
                 travelTime = 0f;
                 robot.ResetStride();
                 score?.Play();
-                StartCoroutine(Hide());
+                BeginLocker(testLocker, testLockerHinge, testLockerExit);
                 return;
             }
             if (stage == Stage.Cleared) return;
@@ -187,12 +196,14 @@ namespace TheLastBell.Cinematics
             }
             if (stage != Stage.LeavingRoom && stage != Stage.Pursuit && stage != Stage.Locker) return;
 
-            AdvanceRobot();
+            if (!hidden || !lockerAfterChase) AdvanceRobot();
             if (stage == Stage.Locker)
             {
                 if (lockerSettled) lockerTime += Time.deltaTime;
-                if (leaveButton == null && LockerExitAvailable(lockerTime, lockerSettled, searchBeat == SearchBeat.Depart ?
-                    transform.parent.InverseTransformVector(lockerExit.position - robotPosition).z : 0f))
+                bool canLeave = lockerAfterChase ? lockerSettled && lockerTime >= .75f :
+                    LockerExitAvailable(lockerTime, lockerSettled, searchBeat == SearchBeat.Depart ?
+                        transform.parent.InverseTransformVector(robotPosition - lockerExit.position).z * lockerDeparture : 0f);
+                if (leaveButton == null && canLeave)
                 {
                     score?.Stop();
                     ShowLockerExit();
@@ -202,11 +213,6 @@ namespace TheLastBell.Cinematics
                     leaveButton.interactable = lockerSettled && !(MobileControlsUI.Instance?.IsPaused ?? false);
                     if (Input.GetKeyDown(KeyCode.E)) RequestLockerExit();
                 }
-                return;
-            }
-            if (IsNearLocker && actor.AllowMovement)
-            {
-                StartCoroutine(Hide());
                 return;
             }
             if (stage == Stage.Pursuit && travelTime > 1.3f && Mathf.Abs(actor.transform.position.y - robotPosition.y) < 1.3f &&
@@ -221,19 +227,20 @@ namespace TheLastBell.Cinematics
             if (showKick) ComposeKick();
             if (actor != null)
             {
-                if (sequenceTorch == null) sequenceTorch=actor.GetComponentInChildren<FlashlightController>(true);
-                if(sequenceTorch!=null)
+                if (sequenceTorch == null) sequenceTorch = actor.GetComponentInChildren<FlashlightController>(true);
+                if (sequenceTorch != null)
                 {
-                    if(hidden || stage==Stage.Locker) sequenceTorch.AimForSequence(null,locker.forward,true);
-                    else if(stage==Stage.Reveal || stage==Stage.LeavingRoom || stage==Stage.Pursuit || stage==Stage.Captured)
-                        sequenceTorch.AimForSequence(robot.Face,Vector3.zero,false);
+                    if (hidden)
+                        sequenceTorch.AimForSequence(null, locker.position + Vector3.up * .984f + locker.forward * .10f, locker.forward);
+                    else if (revealTorch)
+                        sequenceTorch.AimForSequence(robot.Face, Vector3.zero, Vector3.zero);
                     else sequenceTorch.ClearSequenceAim();
                 }
             }
             if (lockerOverlay != null)
                 lockerOverlay.SetActive(Time.timeScale > 0f && !(MobileControlsUI.Instance?.IsPaused ?? false));
             if (!hidden || !lockerSettled || actor == null) return;
-            Vector3 eye = locker.position + Vector3.up * 1.11f + locker.forward * .16f;
+            Vector3 eye = locker.position + Vector3.up * LockerEyeHeight + locker.forward * .16f;
             Quaternion look = Quaternion.Euler(actor.DesiredLookPitch, actor.DesiredLookYaw, 0f);
             cameraOwner?.SetFinaleEyePose(eye, look);
         }
@@ -241,6 +248,7 @@ namespace TheLastBell.Cinematics
         private IEnumerator Ambush()
         {
             stage = Stage.Reveal;
+            revealTorch = true;
             objective.SetFinaleObjective("Havalandırmaya bak.");
             ambushDoor.RequestClassroomChaseOpening();
             BeginCloseShot();
@@ -368,6 +376,8 @@ namespace TheLastBell.Cinematics
                 if (!strikePlayed && t >= .51f)
                 {
                     strikePlayed = true;
+                    revealTorch = false;
+                    sequenceTorch?.ClearSequenceAim();
                     Tone(kickContact, .92f);
                     Tone(kickRecoil, .44f);
                 }
@@ -391,32 +401,32 @@ namespace TheLastBell.Cinematics
             heel.y = Mathf.Max(heel.y, actor.transform.position.y + .11f);
             PoseKickLeg(heel, kickBack, strike * (1f - recover));
 
-            Vector3 eye = Eye(.43f) + kickBack * .44f - actor.transform.right * .12f;
+            Vector3 eye = Eye(.48f) + kickBack * .56f - actor.transform.right * .16f;
             Vector3 boot = kickFoot != null ? kickFoot.position + Vector3.up * .065f : heel;
-            Vector3 focusPoint = Vector3.Lerp(robot.Face.position, boot, .18f);
-            // Keep the close-shot eye outside the posed leg, including the windup.
             Vector3 knee = kickShin != null ? kickShin.position : boot;
-            for (int pass = 0; pass < 3; pass++)
-            {
-                Vector3 segment = boot - knee;
-                Vector3 nearest = knee + segment * Mathf.Clamp01(Vector3.Dot(eye - knee, segment) / Mathf.Max(.0001f, segment.sqrMagnitude));
-                float distance = Vector3.Distance(eye, nearest);
-                if (distance >= .24f) break;
-                eye += kickBack * (.24f - distance + .035f);
-            }
-            SetView(eye, Quaternion.LookRotation(focusPoint - eye, Vector3.up));
-            // If wall collision constrains the camera, do not render a near-plane intersecting leg.
-            // Keep the shoe visible whenever its actual mesh is outside the protected eye volume.
-            if (kickTrouser != null) kickTrouser.enabled = !KickIntersectsEye(kickTrouser, eye);
-            if (kickShoe != null) kickShoe.enabled = !KickIntersectsEye(kickShoe, eye);
+            Vector3 focusPoint = Vector3.Lerp(robot.Face.position, Vector3.Lerp(knee, boot, .67f), .37f);
+            eye = ClipEyeAgainstWorld(eye);
+            // Move the shot around the posed thigh and calf, then re-check the wall-constrained eye.
+            for (int attempt = 0; attempt < 3 && NearKickLeg(eye, hip, knee, boot); attempt++)
+                eye = ClipEyeAgainstWorld(eye + Vector3.up * .09f - actor.transform.right * .07f + kickBack * .09f);
+            Quaternion shot = Quaternion.LookRotation(focusPoint - eye, Vector3.up);
+            cameraOwner?.SetFinaleEyePose(eye, shot);
+
+            // A skinned renderer's culling bounds contain empty space. Test the posed limb instead.
+            Vector3 nearPlane = eye + shot * Vector3.forward * .067f;
+            if (kickTrouser != null) kickTrouser.enabled = !NearKickLeg(nearPlane, hip, knee, boot);
+            if (kickShoe != null) kickShoe.enabled = (nearPlane - boot).sqrMagnitude >= .16f * .16f;
         }
 
-        private static bool KickIntersectsEye(Renderer mesh,Vector3 eye)
+        private static bool NearKickLeg(Vector3 eye, Vector3 hip, Vector3 knee, Vector3 boot) =>
+            DistanceFromSegmentSquared(eye, hip, knee) < .21f * .21f ||
+            DistanceFromSegmentSquared(eye, knee, boot) < .15f * .15f;
+
+        private static float DistanceFromSegmentSquared(Vector3 point, Vector3 start, Vector3 end)
         {
-            if(mesh==null) return false;
-            var bounds=mesh.bounds;
-            bounds.Expand(.28f);
-            return bounds.Contains(eye);
+            Vector3 segment = end - start;
+            float along = Mathf.Clamp01(Vector3.Dot(point - start, segment) / Mathf.Max(.0001f, segment.sqrMagnitude));
+            return (point - (start + segment * along)).sqrMagnitude;
         }
 
         private void ClearKick()
@@ -564,11 +574,11 @@ namespace TheLastBell.Cinematics
         {
             searchAge += dt;
             Vector3 towardsDoor = Planar(locker.position - robotPosition).normalized;
-            Vector3 awayDownHall = -transform.parent.forward;
+            Vector3 awayDownHall = transform.parent.forward * lockerDeparture;
             scan = 0f;
             speed = searchBeat == SearchBeat.Approach ? 2.04f : 1.62f;
-            goal = searchBeat == SearchBeat.Approach ? lockerSearchMark.position :
-                transform.parent.TransformPoint(new Vector3(.05f, .006f, 2.9f));
+            goal = searchBeat == SearchBeat.Approach ? activeLockerSearch :
+                transform.parent.TransformPoint(new Vector3(.05f, .006f, lockerDeparture < 0f ? 2.9f : 50f));
 
             switch (searchBeat)
             {
@@ -611,12 +621,12 @@ namespace TheLastBell.Cinematics
             if (Mathf.Abs(from.x) >= 1.85f) return PursuitGoal(objective);
 
             Vector3 end = hall.InverseTransformPoint(objective);
-            Vector3 lookAt = hall.InverseTransformPoint(lockerSearchMark.position);
+            Vector3 lookAt = hall.InverseTransformPoint(activeLockerSearch);
             if (departing)
             {
                 // Keep the first run straight past the locker; ease back into the centre lane once clear.
-                end.x = Mathf.Lerp(lookAt.x, .06f, Ease(lookAt.z - from.z, .95f, 3.5f));
-                end.z = Mathf.Max(end.z, from.z - 2.25f);
+                end.x = Mathf.Lerp(lookAt.x, .06f, Ease((from.z - lookAt.z) * lockerDeparture, .95f, 3.5f));
+                end.z = Mathf.MoveTowards(from.z, end.z, 2.25f);
             }
             else if (Mathf.Abs(from.z - lookAt.z) > 1.65f)
             {
@@ -746,6 +756,37 @@ namespace TheLastBell.Cinematics
             if (DeveloperTestSession.Active) lockerTest = true;
         }
 
+        public bool CanUseLocker(Transform entry) =>
+            actor != null && !hidden && actor.AllowMovement && Time.timeScale > 0f &&
+            (stage == Stage.LeavingRoom || stage == Stage.Pursuit || stage == Stage.Cleared) &&
+            Mathf.Abs(actor.transform.position.y - entry.position.y) < .7f &&
+            Vector3.Dot(actor.transform.position - entry.position, entry.forward) > -.69f &&
+            Planar(actor.transform.position - entry.position).sqrMagnitude < 1.05f * 1.05f;
+
+        public void UseLocker(Transform inside, Transform hinge, Transform entry)
+        {
+            if (inside == null || hinge == null || entry == null || !CanUseLocker(entry)) return;
+            BeginLocker(inside, hinge, entry);
+        }
+
+        private void BeginLocker(Transform inside, Transform hinge, Transform entry)
+        {
+            lockerAfterChase = stage == Stage.Cleared;
+            if (entry == testLockerExit)
+                activeLockerSearch = lockerSearchMark.position;
+            else
+            {
+                Transform hall = transform.parent;
+                Vector3 local = hall.InverseTransformPoint(entry.position);
+                activeLockerSearch = hall.TransformPoint(new Vector3(Mathf.Sign(local.x) * .54f, .006f, local.z));
+            }
+            lockerDeparture = transform.parent.InverseTransformPoint(entry.position).z < 13f ? 1f : -1f;
+            locker = inside;
+            lockerHinge = hinge;
+            lockerExit = entry;
+            StartCoroutine(Hide());
+        }
+
         private IEnumerator Hide()
         {
             stage = Stage.Locker;
@@ -753,7 +794,7 @@ namespace TheLastBell.Cinematics
             lockerTime = 0f;
             SetSearchBeat(SearchBeat.Approach);
             if (lockerFoley != null && lockerCloth != null) lockerFoley.PlayOneShot(lockerCloth, .31f);
-            objective.SetFinaleObjective("Saklan. Tıfas uzaklaşana kadar bekle.");
+            if (!lockerAfterChase) objective.SetFinaleObjective("Saklan. Tıfas uzaklaşana kadar bekle.");
             LockInside();
             Quaternion shut = lockerHinge.localRotation;
             Quaternion wide = Quaternion.Euler(0, -107f, 0);
@@ -763,9 +804,16 @@ namespace TheLastBell.Cinematics
                 lockerHinge.localRotation = Quaternion.Slerp(shut, wide, Mathf.SmoothStep(0, 1, t / .23f));
                 yield return null;
             }
+            var camera = Camera.main;
+            Vector3 eyeBefore = camera != null ? camera.transform.position : Eye(1.57f);
+            Quaternion lookBefore = camera != null ? camera.transform.rotation : actor.transform.rotation;
+            Vector3 lockerEye = locker.position + Vector3.up * LockerEyeHeight + locker.forward * .16f;
             for (float t = 0f; t < .28f; t += Time.deltaTime)
             {
-                actor.transform.position = Vector3.Lerp(from, locker.position, Mathf.SmoothStep(0, 1, t / .28f));
+                float blend = Mathf.SmoothStep(0, 1, t / .28f);
+                actor.transform.position = Vector3.Lerp(from, locker.position, blend);
+                cameraOwner?.SetFinaleEyePose(Vector3.Lerp(eyeBefore, lockerEye, blend),
+                    Quaternion.Slerp(lookBefore, locker.rotation, blend));
                 yield return null;
             }
             actor.SetStoryPosition(locker.position, locker.rotation);
@@ -819,7 +867,7 @@ namespace TheLastBell.Cinematics
             FacilityUI.Rule(rect, new Vector2(0, .96f), Vector2.one, FacilityUI.Accent);
             leaveButton.onClick.AddListener(RequestLockerExit);
             AddCaption(button.transform, "Çık", 34);
-            objective.SetFinaleObjective("Tıfas uzaklaştı. Hazır olduğunda dolaptan çık.");
+            if (!lockerAfterChase) objective.SetFinaleObjective("Tıfas uzaklaştı. Hazır olduğunda dolaptan çık.");
         }
 
         private void RequestLockerExit()
@@ -857,16 +905,19 @@ namespace TheLastBell.Cinematics
             {
                 float fraction = Mathf.SmoothStep(0, 1, t / .36f);
                 actor.transform.position = Vector3.Lerp(from, lockerExit.position, fraction);
-                cameraOwner?.SetFinaleEyePose(Eye(Mathf.Lerp(1.10f, 1.57f, fraction)),
-                    Quaternion.Euler(actor.DesiredLookPitch * (1f - fraction), actor.DesiredLookYaw, 0f));
+                cameraOwner?.SetFinaleEyePose(Eye(Mathf.Lerp(LockerEyeHeight, 1.57f, fraction)) +
+                    locker.forward * (.16f * (1f - fraction)), Quaternion.Euler(actor.DesiredLookPitch * (1f - fraction), actor.DesiredLookYaw, 0f));
                 yield return null;
             }
             actor.SetStoryPosition(lockerExit.position, lockerExit.rotation);
             lockerHinge.localRotation = Quaternion.identity;
             UnlockInside();
             MobileControlManager.Instance?.SetInteractionFocus(false);
-            HattesProgress.Commit(ClassroomRoute.Finished);
-            objective.SetFinaleObjective("Dolaptan çıktın. Derslikler artık sessiz.");
+            if (!lockerAfterChase)
+            {
+                HattesProgress.Commit(ClassroomRoute.Finished);
+                objective.SetFinaleObjective("Dolaptan çıktın. Derslikler artık sessiz.");
+            }
         }
 
         private IEnumerator Capture()
@@ -995,12 +1046,18 @@ namespace TheLastBell.Cinematics
 
         private void OnDisable()
         {
-            if(sequenceTorch!=null) sequenceTorch.ClearSequenceAim();
+            bool interruptedLocker = hidden;
             StopAllCoroutines();
             ClearBlackout();
             ClearLockerOverlay();
             FinishCloseShot();
             UnlockInside();
+            if (interruptedLocker)
+            {
+                if (robot != null) robot.gameObject.SetActive(false);
+                score?.Stop();
+                stage = HattesProgress.Has(ClassroomRoute.Finished) ? Stage.Cleared : Stage.Waiting;
+            }
         }
 
         private void ClearBlackout()
@@ -1013,6 +1070,8 @@ namespace TheLastBell.Cinematics
         {
             if (!hidden || actor == null) return;
             hidden = false;
+            sequenceTorch?.ClearSequenceAim();
+            if (lockerHinge != null) lockerHinge.localRotation = Quaternion.identity;
             lockerSettled = false;
             cameraOwner?.ClearFinaleEyePose(stage == Stage.Cleared);
             cameraOwner?.SetCameraMode(previousMode);
@@ -1048,6 +1107,8 @@ namespace TheLastBell.Cinematics
 
         private void FinishCloseShot(bool blendBack = false)
         {
+            revealTorch = false;
+            sequenceTorch?.ClearSequenceAim();
             ClearKick();
             ReleasePose();
             if (!closeShotActive) return;
@@ -1084,7 +1145,10 @@ namespace TheLastBell.Cinematics
                 SetView(eye, Quaternion.LookRotation(target - eye, Vector3.up));
         }
 
-        private void SetView(Vector3 eye, Quaternion orientation)
+        private void SetView(Vector3 eye, Quaternion orientation) =>
+            cameraOwner?.SetFinaleEyePose(ClipEyeAgainstWorld(eye), orientation);
+
+        private Vector3 ClipEyeAgainstWorld(Vector3 eye)
         {
             Vector3 origin = Eye(Mathf.Max(.21f, eye.y - actor.transform.position.y));
             Vector3 offset = eye - origin;
@@ -1102,7 +1166,7 @@ namespace TheLastBell.Cinematics
                 }
                 eye = origin + direction * distance;
             }
-            cameraOwner?.SetFinaleEyePose(eye, orientation);
+            return eye;
         }
         private void Tone(AudioClip clip, float gain)
         {

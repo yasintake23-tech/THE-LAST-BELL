@@ -322,19 +322,22 @@ namespace TheLastBell.Editor
             for(int l=0;l<8;l++)
             {
                 // The hiding door has an inspection slit between the lower and upper banks.
-                float height = hiding ? (l < 2 ? 1.027f + .065f*l : 1.253f + .052f*(l-2)) : 1.035f + .072f*l;
+                float height = l < 2 ? 1.027f + .065f*l : 1.253f + .052f*(l-2);
                 BuildDetail("Locker_Louvre",hinge,new Vector3(cx,height,0),
                     new Vector3(width*.674f,.032f,.062f),hiding ? dark : steel,true);
             }
             BuildDetail("Locker_Latch",hinge,new Vector3(cx-width*.36f,.90f,-.035f),new Vector3(.07f,.16f,.057f),edge);
-            if (!hiding) return default;
             SetMoving(hinge);
-            FacilitySign(shell,new Vector3(0,2.15f,-.085f),0,"SAKLAN",.078f,dark);
-            MountLicensedLamp(shell,"industrial_wall_sconce",new Vector3(0,2.12f,-.20f),.19f);
-            var lockerLamp=CreateFinaleLight(shell,"Locker_Guidance_Amber",new Vector3(0,2.01f,-.28f),new Color(.98f,.55f,.20f),.22f,1.8f);
-            AimPracticalAtFloor(lockerLamp,92f,43f);
-            var inside=MakeMarker(shell,"Locker_Look_Anchor",new Vector3(0,.147f,.38f),180);
+            if (hiding)
+            {
+                FacilitySign(shell,new Vector3(0,2.15f,-.085f),0,"SAKLAN",.078f,dark);
+                MountLicensedLamp(shell,"industrial_wall_sconce",new Vector3(0,2.12f,-.20f),.19f);
+                var lockerLamp=CreateFinaleLight(shell,"Locker_Guidance_Amber",new Vector3(0,2.01f,-.28f),new Color(.98f,.55f,.20f),.25f,1.9f);
+                AimPracticalAtFloor(lockerLamp,92f,43f);
+            }
+            var inside=MakeMarker(shell,"Locker_Look_Anchor",new Vector3(0,.147f,depth-.16f),180);
             var outside=MakeMarker(shell,"Locker_Entry_Anchor",new Vector3(0,.012f,-.77f),180);
+            shell.gameObject.AddComponent<ClassroomLocker>().Configure(inside, hinge, outside);
             return (inside,hinge,outside);
         }
 
@@ -432,6 +435,8 @@ namespace TheLastBell.Editor
                 AtmosphereAudio("Classroom_Metal_Hatch.wav") ?? ClassroomAudio("Tifas_Vent_Scrape.wav"),scream,roar,FinaleAudio("Finale/Collapse_Impact"),
                 ClassroomAudio("Tifas_Cabinet_Landing.wav"),ClassroomAudio("Tifas_Kick_Contact.wav"),
                 ClassroomAudio("Tifas_Kick_Recoil.wav"),objectives);
+            foreach (var usableLocker in corridor.GetComponentsInChildren<ClassroomLocker>(true))
+                usableLocker.Bind(result);
             result.ConfigureLockerSearch(search, breath, FinaleAudio("Finale/Distressed_Breath_Foley"),
                 FinaleAudio("Finale/Drag_Textile_Concrete"));
             var player = GameObject.Find("Player_Protagonist");

@@ -1845,6 +1845,8 @@ namespace TheLastBell.Editor
             int lockers = wing.GetComponentsInChildren<Transform>(true)
                 .Count(node => node.name == "Classroom_Student_Locker" || node.name == "Classroom_Hiding_Locker");
             if (lockers != 26) failures.Add("Expected exactly 26 student lockers.");
+            if (wing.GetComponentsInChildren<ClassroomLocker>(true).Length != lockers)
+                failures.Add("A classroom locker has no hide interaction.");
             var maintenance = reception.GetComponentsInChildren<Transform>(true)
                 .FirstOrDefault(node => node.name == "Hattes_Maintenance_Archive");
             if (maintenance != null)

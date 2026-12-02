@@ -50,7 +50,7 @@ namespace TheLastBell.Editor
                 // The powered component occupies its measured centre, not an independent fill position.
                 var lamp = CreateFinaleLight(operation.transform,"Reception_Operational_Practical",
                     operation.transform.InverseTransformPoint(at-Vector3.up*.19f),
-                    side<0?new Color(.74f,.83f,.82f):new Color(.91f,.83f,.68f),1.45f,9.2f);
+                    side<0?new Color(.74f,.83f,.82f):new Color(.91f,.83f,.68f),1.59f,9.35f);
                 AimPracticalAtFloor(lamp,105f,48f);
                 lamp.shadows=LightShadows.Soft;
                 lamp.shadowResolution=UnityEngine.Rendering.LightShadowResolution.Low;
@@ -104,7 +104,7 @@ namespace TheLastBell.Editor
             DecorV12(portal,"portable_welding_cart",1.87f,0,22.58f,.86f,-90,true);
             FacilitySign(portal,new Vector3(0,2.72f,.44f),0,"İDARE / RESEPSİYON",.071f,dark);
             AddPolishAmbience(portal,new Vector3(-2f,3f,12f),"Facility_Airflow",.17f,15f);
-            var emergencyNavigation=CreateFinaleLight(portal,"Emergency_Navigation",new Vector3(1.4f,2.7f,22.3f),new Color(.91f,.44f,.29f),.12f,2.4f);
+            var emergencyNavigation=CreateFinaleLight(portal,"Emergency_Navigation",new Vector3(1.4f,2.7f,22.3f),new Color(.91f,.44f,.29f),.14f,2.5f);
             AddEmergencyLampLens(emergencyNavigation,mats);
             DressAdministrationV121(portal, mats);
             computer.ConfigureWorkshop(BuildConferenceV12(portal,mats,lit,objective));

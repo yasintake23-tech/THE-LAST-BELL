@@ -2245,7 +2245,7 @@ namespace TheLastBell.Editor
                 fixtureRenderer = rend,
                 emissiveMaterialIndex = 1,
                 pointOrSpotLight = pt,
-                targetIntensity = intensity * .92f,
+                targetIntensity = intensity * 1.04f,
                 emissionColor = new Color(0.80f, 0.90f, 0.94f) * 1.35f,
                 brokenStaysDim = brokenDim,
                 ballastAudioSource = humSrc

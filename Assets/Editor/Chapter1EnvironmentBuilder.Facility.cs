@@ -444,7 +444,7 @@ namespace TheLastBell.Editor
                 Pipe(parent,"Fluorescent_Tube",at+new Vector3(-.52f,tubeY,side),at+new Vector3(.52f,tubeY,side),.018f,powered?tube:body);
             if (powered)
             {
-                var light = CreateFinaleLight(parent, "Fluorescent_Practical", at + Vector3.up * Mathf.Min(-.19f,tubeY-.055f), tone ?? new Color(.82f, .88f, .77f), intensity, range);
+                var light = CreateFinaleLight(parent, "Fluorescent_Practical", at + Vector3.up * Mathf.Min(-.19f,tubeY-.055f), tone ?? new Color(.82f, .88f, .77f), intensity * 1.14f, range * 1.04f);
                 AimPracticalAtFloor(light, focused ? 108f : 96f, 56f);
                 light.shadows = LightShadows.Soft;
                 light.shadowResolution = UnityEngine.Rendering.LightShadowResolution.Low;

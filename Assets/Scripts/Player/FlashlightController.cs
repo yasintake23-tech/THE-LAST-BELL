@@ -44,25 +44,50 @@ namespace TheLastBell.Player
         public event Action<bool> OnFlashlightToggled;
 
         private Transform cinematicTarget;
-        private Vector3 fixedDirection;
-        private bool cinematicAim, fixedAim;
+        private Vector3 fixedOrigin, fixedDirection, normalLensPosition;
         private Quaternion normalLensRotation;
-        public void AimForSequence(Transform target, Vector3 direction, bool locked)
+        private bool cinematicAim;
+        public bool HasSequenceAim => cinematicAim;
+
+        public void AimForSequence(Transform target, Vector3 position, Vector3 direction)
         {
-            if (!cinematicAim && flashlightLight != null) normalLensRotation=flashlightLight.transform.localRotation;
-            cinematicAim=true; cinematicTarget=target; fixedDirection=direction; fixedAim=locked;
+            if (flashlightLight == null || !isAttachedToHand || isPhysicsDropped) return;
+            var lens = flashlightLight.transform;
+            if (!cinematicAim)
+            {
+                normalLensRotation = lens.localRotation;
+                normalLensPosition = lens.localPosition;
+            }
+            cinematicAim = true;
+            cinematicTarget = target;
+            fixedOrigin = position;
+            fixedDirection = direction;
         }
+
         public void ClearSequenceAim()
         {
-            if (cinematicAim && flashlightLight!=null) flashlightLight.transform.localRotation=normalLensRotation;
-            cinematicAim=false; cinematicTarget=null;
+            if (cinematicAim && flashlightLight != null)
+                flashlightLight.transform.SetLocalPositionAndRotation(normalLensPosition, normalLensRotation);
+            cinematicAim = false;
+            cinematicTarget = null;
         }
+
         private void LateUpdate()
         {
-            if (!cinematicAim || flashlightLight==null) return;
-            var lens=flashlightLight.transform;
-            Vector3 direction=fixedAim ? fixedDirection : cinematicTarget!=null ? cinematicTarget.position-lens.position : lens.forward;
-            if(direction.sqrMagnitude>.001f) lens.rotation=Quaternion.LookRotation(direction,Vector3.up);
+            if (!cinematicAim || flashlightLight == null) return;
+            var lens = flashlightLight.transform;
+            if (cinematicTarget != null)
+            {
+                var camera = Camera.main;
+                var view = camera != null ? camera.transform : cameraTarget;
+                if (view == null) return;
+                Vector3 origin = view.position - Vector3.up * .13f;
+                Vector3 direction = cinematicTarget.position - origin;
+                if (direction.sqrMagnitude > .001f)
+                    lens.SetPositionAndRotation(origin, Quaternion.LookRotation(direction, Vector3.up));
+            }
+            else if (fixedDirection.sqrMagnitude > .001f)
+                lens.SetPositionAndRotation(fixedOrigin, Quaternion.LookRotation(fixedDirection, Vector3.up));
         }
 
         public const float LensOffset = 0.122f;
@@ -73,11 +98,13 @@ namespace TheLastBell.Player
 
         public void SetPhysicsDropped(bool dropped)
         {
+            if (dropped) ClearSequenceAim();
             isPhysicsDropped = dropped;
         }
 
         public void SetAttachedToHand(bool attachedToHand)
         {
+            if (!attachedToHand) ClearSequenceAim();
             isAttachedToHand = attachedToHand;
         }
 
@@ -188,7 +215,13 @@ namespace TheLastBell.Player
 
         private void HandleBattery()
         {
-            if (!useBattery || !isOn) return;
+            if (!isOn) return;
+            if (cinematicAim)
+            {
+                if (flashlightLight != null) flashlightLight.intensity = BeamIntensity;
+                return;
+            }
+            if (!useBattery) return;
 
             currentBattery = Mathf.Max(0f, currentBattery - drainRatePerSecond * Time.deltaTime);
             OnBatteryChanged?.Invoke(BatteryPercent);

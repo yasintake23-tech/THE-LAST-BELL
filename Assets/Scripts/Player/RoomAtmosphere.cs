@@ -44,7 +44,8 @@ namespace TheLastBell.Player
         private Mesh dustMesh;
         private MeshRenderer dustRenderer;
         private Material dustMaterial;
-        private const int DustCount = 38;
+        private const int DustCount = 53;
+        private const float FogDensityScale = 1.4f;
         private readonly Vector3[] dustVertices = new Vector3[DustCount * 4];
         private readonly RaycastHit[] dustHits = new RaycastHit[8];
         public void ConfigureHaze(Shader shader) => hazeShader = shader;
@@ -118,7 +119,7 @@ namespace TheLastBell.Player
                 nextBudget = Time.unscaledTime + .35f;
                 UpdateShadowBudget();
             }
-            RenderSettings.fogDensity = Mathf.Lerp(RenderSettings.fogDensity, density, blend);
+            RenderSettings.fogDensity = Mathf.Lerp(RenderSettings.fogDensity, density * FogDensityScale, blend);
             UpdateDust();
         }
 
@@ -228,7 +229,7 @@ namespace TheLastBell.Player
             Vector3 origin=lens.position+lens.forward*.13f,forward=lens.forward;
             Vector3 right=transform.right,up=transform.up;
             float cutoff=Mathf.Cos(torchLight.spotAngle*.45f*Mathf.Deg2Rad);
-            const float cell=.95f;
+            const float cell=.86f;
             int cx=Mathf.FloorToInt(origin.x/cell),cy=Mathf.FloorToInt(origin.y/cell),cz=Mathf.FloorToInt(origin.z/cell);
             int count=0, rayBudget=reduced ? 30 : 64;
             int dustLimit=reduced ? 16 : DustCount;

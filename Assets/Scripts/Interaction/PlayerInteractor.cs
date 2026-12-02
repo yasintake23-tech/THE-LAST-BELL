@@ -164,7 +164,7 @@ namespace TheLastBell.Interaction
 
             lastInteractTime = Time.time;
             // DoorInteractable owns the handle animation and starts its own physical motion.
-            if (!(component.GetComponent<InteractionTarget>() != null || selected is TelevisionScreening))
+            if (!(component.GetComponent<InteractionTarget>() != null || selected is TelevisionScreening or ClassroomLocker))
             {
                 if (tps != null)
                 {
