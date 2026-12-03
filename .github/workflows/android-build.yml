@@ -171,8 +171,19 @@ jobs:
             exit 1
           fi
           echo "Unity license secret configuration detected."
+          python3 Docs/FacilitySources/build_printed_art.py --transit-only --check
+
+      - name: Measure Unity Android workspace capacity
+        id: disk-capacity
+        run: |
+          available_kib=$(df -Pk "$GITHUB_WORKSPACE" | awk 'NR == 2 {print $4}')
+          echo "Workspace available before Unity and Library restore: $((available_kib / 1024 / 1024)) GiB"
+          needs_cleanup=false
+          if (( available_kib < 75 * 1024 * 1024 )); then needs_cleanup=true; fi
+          echo "needs_cleanup=$needs_cleanup" >> "$GITHUB_OUTPUT"
 
       - name: Free disk space for Unity Android container
+        if: steps.disk-capacity.outputs.needs_cleanup == 'true'
         uses: jlumbroso/free-disk-space@v1.3.1
 
       - name: Cache Unity Library

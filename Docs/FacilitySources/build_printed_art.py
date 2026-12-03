@@ -1,12 +1,11 @@
 """Generate the physical enamel signs and the reception report."""
 from pathlib import Path
+import argparse
 import hashlib
 import random
-from PIL import Image, ImageDraw, ImageFont
 
 root = Path(__file__).resolve().parents[2] / 'Assets/Environment/Original/Facility'
 signs = root / 'Signs'
-signs.mkdir(exist_ok=True)
 sans = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
 mono = '/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf'
 captions = [
@@ -22,6 +21,41 @@ captions = [
     '—', *(f'−{i}' for i in range(1, 7)),
     *(f'{i:02}{side}' for i in range(2, 12) for side in 'AB'),
 ]
+transit_captions = [
+    'SERVİS GEÇİDİ\nANA MERKEZ',
+    'ANA MERKEZ',
+    'YETKİSİZ GİRİLMEZ',
+    'YERALTI AKTARMA İSTASYONU',
+    *(f'KAPI {i:02}' for i in range(1, 5)),
+]
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--transit-only', action='store_true', help='Select only the transit signs.')
+parser.add_argument('--check', action='store_true', help='Check that the selected signs and metadata exist; do not regenerate.')
+args = parser.parse_args()
+captions = transit_captions if args.transit_only else captions + [
+    caption for caption in transit_captions if caption not in captions
+]
+
+
+def sign_path(caption):
+    return signs / (hashlib.sha256(caption.encode('utf-8')).hexdigest()[:16] + '.png')
+
+
+if args.check:
+    missing = []
+    for caption in captions:
+        asset = sign_path(caption)
+        if not asset.is_file() or not Path(str(asset) + '.meta').is_file():
+            missing.append(f'{caption!r} ({asset.relative_to(root)})')
+    if missing:
+        parser.exit(1, 'Missing printed signs or metadata:\n' + '\n'.join(missing) + '\n')
+    print(f'{len(captions)} printed signs and metadata verified.')
+    raise SystemExit(0)
+
+from PIL import Image, ImageDraw, ImageFont
+
+signs.mkdir(exist_ok=True)
 for caption in captions:
     lines = caption.splitlines()
     w = max(100, max(len(line) for line in lines) * 31 + 54)
@@ -40,7 +74,12 @@ for caption in captions:
         x, y = r.randrange(w), r.randrange(h)
         a = image.getpixel((x,y))
         draw.point((x,y), tuple(max(0, t-r.randint(3,28)) for t in a))
-    image.save(signs/(hashlib.sha256(caption.encode()).hexdigest()[:16]+'.png'))
+    asset = sign_path(caption)
+    if not args.transit_only or not asset.exists():
+        image.save(asset)
+
+if args.transit_only:
+    raise SystemExit(0)
 
 body = '2 gündür burda çalışıyorum çalışanlar bana çok garip davranıyor neyin olup olmadığını bilmiyorum ama her şey fazla ürkünç sebebini kesinlikle bilmiyorum umarım başımıza bir şey gelmez.'
 page = Image.new('RGB', (900, 1200), (221, 207, 169))

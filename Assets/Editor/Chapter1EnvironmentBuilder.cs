@@ -53,7 +53,10 @@ namespace TheLastBell.Editor
             Directory.CreateDirectory(CH1_ANIM_DIR);
 
             // 1. Doku, HDRI, Ses ve Model Importer Ayarları (Mobil ASTC + NormalMap + Cubemap)
-            ConfigureEnvironmentAssetImporters();
+            // Queue dirty importer updates together instead of refreshing the whole asset database for each file.
+            AssetDatabase.StartAssetEditing();
+            try { ConfigureEnvironmentAssetImporters(); }
+            finally { AssetDatabase.StopAssetEditing(); }
             chapterMixer = EnsureChapterMixer();
 
             // 2. Bölüm I Yeni Karakter Etkileşim Animasyonlarını (.anim) Üret ve Kayıt Defterine Ekle
