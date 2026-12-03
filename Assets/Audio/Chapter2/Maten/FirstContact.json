@@ -1,0 +1,263 @@
+{
+  "lines": [
+    {
+      "id": "MATEN_001_Introduction",
+      "speaker": "Maten",
+      "direction": "Önce tereddütlü, ardından sakin",
+      "text": "a- a.- hey? sesimi duyabiliyor musun?",
+      "pages": [
+        "a- a.- hey? sesimi duyabiliyor musun?"
+      ],
+      "pageEnds": [
+        1.0
+      ]
+    },
+    {
+      "id": "PLAYER_001_Confused",
+      "speaker": "Oyuncu",
+      "direction": "Şaşkın, savunmada",
+      "text": "Bi dakika burda biri mi var? sen kimsin? noluyor lan",
+      "pages": [
+        "Bi dakika burda biri mi var? sen kimsin? noluyor lan"
+      ],
+      "pageEnds": [
+        1.0
+      ]
+    },
+    {
+      "id": "MATEN_002_ScanRequest",
+      "speaker": "Maten",
+      "direction": "Yatıştırıcı, ikna edici",
+      "text": "hey öncelikle sakin ol.. Bak aklın karışık olduğunu biliyorum lütfen Yukarıdaki kapaktan açılan ışığın içine geç seni kontrol etmeliyim..",
+      "cue": "Reveal",
+      "pages": [
+        "hey öncelikle sakin ol..",
+        "Bak aklın karışık olduğunu biliyorum",
+        "lütfen Yukarıdaki kapaktan açılan ışığın içine geç",
+        "seni kontrol etmeliyim.."
+      ],
+      "pageEnds": [
+        0.204129,
+        0.460152,
+        0.800676,
+        1.0
+      ]
+    },
+    {
+      "id": "PLAYER_002_Refusal",
+      "speaker": "Oyuncu",
+      "direction": "Tedirgin ve güvensiz",
+      "text": "hayatta olmaz. sen kimsin neden burdasın? ve nerdesin.",
+      "pages": [
+        "hayatta olmaz. sen kimsin neden burdasın? ve nerdesin."
+      ],
+      "pageEnds": [
+        1.0
+      ]
+    },
+    {
+      "id": "MATEN_003_Reassurance",
+      "speaker": "Maten",
+      "direction": "Yatıştırıcı, sonunda daha ciddi",
+      "text": "bak yabancı.. bunlar karışık şeyler. ancak sözüm olsun hiç bir şey olmayacak!.",
+      "pages": [
+        "bak yabancı.. bunlar karışık şeyler. ancak sözüm olsun hiç bir şey olmayacak!."
+      ],
+      "pageEnds": [
+        1.0
+      ]
+    },
+    {
+      "id": "MATEN_004_Survival",
+      "speaker": "Maten",
+      "direction": "Meraklı, biraz kuşkucu",
+      "text": "hmm.. bayıldıysan buraya nasıl gelebildin?",
+      "pages": [
+        "hmm.. bayıldıysan buraya nasıl gelebildin?"
+      ],
+      "pageEnds": [
+        1.0
+      ]
+    },
+    {
+      "id": "PLAYER_003_Questions",
+      "speaker": "Oyuncu",
+      "direction": "Kesin ve güvensiz",
+      "text": "hiç bir soruyu cevaplamıyorum.",
+      "pages": [
+        "hiç bir soruyu cevaplamıyorum."
+      ],
+      "pageEnds": [
+        1.0
+      ]
+    },
+    {
+      "id": "MATEN_005_HEAM",
+      "speaker": "Maten",
+      "direction": "Sabırsız başlayıp sakin açıkla, giderek kuşkulan",
+      "text": "tamam tamam.. Ben 9 yıl önce H.E.A.M tarafından geliştirilen bir Yapay Zeka asistanıyım. Genel geliştirilme amacım insanlara yardımcı olmak yöneticilerin işlerini bir nebze kolaylaştırmak\nŞimdi benim soruma gelelim.. vücudunu taradım ve zehirlenip bayılmışsın asansörün çöktüğü raporunu aldım.. Hayatta kalman biraz garip değil mi?",
+      "pages": [
+        "tamam tamam.. Ben 9 yıl önce H.E.A.M tarafından geliştirilen bir Yapay Zeka asistanıyım.",
+        "Genel geliştirilme amacım insanlara yardımcı olmak",
+        "yöneticilerin işlerini bir nebze kolaylaştırmak",
+        "Şimdi benim soruma gelelim..",
+        "vücudunu taradım ve zehirlenip bayılmışsın asansörün çöktüğü raporunu aldım..",
+        "Hayatta kalman biraz garip değil mi?"
+      ],
+      "pageEnds": [
+        0.258716,
+        0.414332,
+        0.555844,
+        0.654027,
+        0.892783,
+        1.0
+      ]
+    },
+    {
+      "id": "PLAYER_004_LeaveMe",
+      "speaker": "Oyuncu",
+      "direction": "Yorgun, huzursuz ve bıkkın",
+      "text": "Bak.. ne diyeceğimi bilmiyorum sadece beni rahat bırak.",
+      "pages": [
+        "Bak.. ne diyeceğimi bilmiyorum sadece beni rahat bırak."
+      ],
+      "pageEnds": [
+        1.0
+      ]
+    },
+    {
+      "id": "MATEN_006_GoodLuck",
+      "speaker": "Maten",
+      "direction": "Sakin ve hafif alaycı",
+      "text": "emin misin? o hâlde iyi şanslar",
+      "pages": [
+        "emin misin? o hâlde iyi şanslar"
+      ],
+      "pageEnds": [
+        1.0
+      ]
+    },
+    {
+      "id": "PLAYER_005_Meaning",
+      "speaker": "Oyuncu",
+      "direction": "Kafası karışmış ve endişeli",
+      "text": "Ne demek istiyorsun?",
+      "pages": [
+        "Ne demek istiyorsun?"
+      ],
+      "pageEnds": [
+        1.0
+      ]
+    },
+    {
+      "id": "MATEN_007_Tifas",
+      "speaker": "Maten",
+      "direction": "Bilgilendirici, huzursuz edecek kadar rahat",
+      "text": "tıfas ile tanıştın.. bu tesiste sadece 4 animatronik kullanıyorduk onlardan biri ise oydu.. yıllar sonra kısa devre yapmış olmalı veya hacklenme ihtimalide var sana saldırdığını gördüm genelde işimiz animatronik maskotlar yapmak değil ancak bir kaç tane burayı sevdirmeye yeter diye düşünmüştük",
+      "pages": [
+        "tıfas ile tanıştın..",
+        "bu tesiste sadece 4 animatronik kullanıyorduk onlardan biri ise oydu..",
+        "yıllar sonra kısa devre yapmış olmalı veya hacklenme ihtimalide var",
+        "sana saldırdığını gördüm genelde işimiz animatronik maskotlar yapmak değil",
+        "ancak bir kaç tane burayı sevdirmeye yeter diye düşünmüştük"
+      ],
+      "pageEnds": [
+        0.09342,
+        0.350092,
+        0.563684,
+        0.812146,
+        1.0
+      ]
+    },
+    {
+      "id": "PLAYER_006_Impatient",
+      "speaker": "Oyuncu",
+      "direction": "Sabırsız ve şaşkın",
+      "text": "ee yani?",
+      "pages": [
+        "ee yani?"
+      ],
+      "pageEnds": [
+        1.0
+      ]
+    },
+    {
+      "id": "MATEN_008_Warning",
+      "speaker": "Maten",
+      "direction": "Ciddi başla, sonunda hafif alaycı",
+      "text": "anlayacağın o hâlâ buralarda ve yerinde durursan yeniden karşılaşma ihtimaliniz var.. her neyse madem seni rahat bırakmamı istedin istediğini yapayım? iyi şanslar dilerim",
+      "pages": [
+        "anlayacağın o hâlâ buralarda ve yerinde durursan yeniden karşılaşma ihtimaliniz var..",
+        "her neyse madem seni rahat bırakmamı istedin istediğini yapayım?",
+        "iyi şanslar dilerim"
+      ],
+      "pageEnds": [
+        0.484654,
+        0.853212,
+        1.0
+      ]
+    },
+    {
+      "id": "PLAYER_007_DontGo",
+      "speaker": "Oyuncu",
+      "direction": "Korkuyla sesini yükselt, aceleci",
+      "text": "BANA BAK! HEY GİTME",
+      "pages": [
+        "BANA BAK! HEY GİTME"
+      ],
+      "pageEnds": [
+        1.0
+      ]
+    },
+    {
+      "id": "MATEN_009_Yes",
+      "speaker": "Maten",
+      "direction": "Oyunbaz, hafif abartılı alay",
+      "text": "buyruun??",
+      "pages": [
+        "buyruun??"
+      ],
+      "pageEnds": [
+        1.0
+      ]
+    },
+    {
+      "id": "PLAYER_008_Help",
+      "speaker": "Oyuncu",
+      "direction": "Savunmasız, içtenlikle korkmuş",
+      "text": "bana bak. ne yapacağımı bilmiyorum burda ölmekde istemiyorum",
+      "pages": [
+        "bana bak. ne yapacağımı bilmiyorum burda ölmekde istemiyorum"
+      ],
+      "pageEnds": [
+        1.0
+      ]
+    },
+    {
+      "id": "MATEN_010_FollowLight",
+      "speaker": "Maten",
+      "direction": "Sakin, kendinden emin, gizemli",
+      "text": "o hâlde ışığı takip et",
+      "pages": [
+        "o hâlde ışığı takip et"
+      ],
+      "pageEnds": [
+        1.0
+      ]
+    },
+    {
+      "id": "PLAYER_009_Question",
+      "speaker": "Oyuncu",
+      "direction": "Kafası karışmış, meraklı",
+      "text": "ışık? derken?",
+      "pages": [
+        "ışık?",
+        "derken?"
+      ],
+      "pageEnds": [
+        0.517668,
+        1.0
+      ]
+    }
+  ]
+}

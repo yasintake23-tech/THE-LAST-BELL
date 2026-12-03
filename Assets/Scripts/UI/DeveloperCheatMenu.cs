@@ -288,7 +288,7 @@ namespace TheLastBell.UI
             return destinations.Where(destination => destination.Sector != null && destination.Sector.activeInHierarchy &&
                     (destination.Stage < 18 || HattesProgress.Has(ClassroomRoute.Finished)) &&
                     (destination.Stage != 19 || MatenActivation.Available) &&
-                    (destination.Stage != 20 || HattesProgress.Has(MatenActivation.Lighting)))
+                    (destination.Stage < 20 || HattesProgress.Has(MatenActivation.Lighting)))
                 .OrderBy(destination => (position - destination.transform.position).sqrMagnitude).FirstOrDefault();
         }
 
@@ -296,7 +296,8 @@ namespace TheLastBell.UI
         {
             var objectives = ChapterObjectiveManager.Instance;
             var route = FindFirstObjectByType<ClassroomRoute>(FindObjectsInactive.Include);
-            MatenActivation.PrepareForDeveloper(stage >= 19, stage == 20);
+            MatenActivation.PrepareForDeveloper(stage >= 19, stage >= 20);
+            MatenFirstContact.PrepareProgressForDeveloper(stage);
             DeveloperTestSession.Write("CollectedDocument." + CollectedDocument.ReceptionId, skipReport || stage >= 10);
             HattesProgress.SetForTest(HattesProgress.Tutorial, skipReport || stage >= 10);
             HattesProgress.SetForTest(HattesProgress.Started, stage >= 10);
@@ -331,6 +332,7 @@ namespace TheLastBell.UI
                 pickup.RefreshForDeveloper();
             RefreshTerminals(true);
             FindFirstObjectByType<MatenLighting>(FindObjectsInactive.Include)?.Refresh();
+            FindFirstObjectByType<MatenFirstContact>(FindObjectsInactive.Include)?.ResetForDeveloper();
 
             var state = stage switch
             {
@@ -362,7 +364,8 @@ namespace TheLastBell.UI
             17 => "Öğrenci dolabına saklan.",
             18 => "Resepsiyona dön.",
             19 => "Resepsiyondaki bilgisayarı incele.",
-            20 => "Tesisi keşfet.",
+            20 or 21 or 23 or 24 => "MATEN’i dinle.",
+            22 => "Yeşil tarama ışığına geç.",
             _ => null
         };
 

@@ -23,6 +23,7 @@ namespace TheLastBell.Gameplay
         [SerializeField] private AudioClip relayClip;
         [SerializeField] private AudioClip lampClip;
         private Coroutine restoration;
+        public bool IsRestored { get; private set; }
         private static readonly int Emission = Shader.PropertyToID("_EmissionColor");
         private MaterialPropertyBlock values;
 
@@ -45,6 +46,7 @@ namespace TheLastBell.Gameplay
             }
             if (circuits == null) return;
             bool powered = HattesProgress.Has(MatenActivation.Lighting);
+            IsRestored = powered;
             bool receptionPowered = HattesProgress.Has(HattesProgress.Started);
             foreach (var circuit in circuits)
                 if (receptionPowered || !circuit.RequiresReceptionPower) SetOutput(circuit, powered ? Gain : 1f);
@@ -53,7 +55,10 @@ namespace TheLastBell.Gameplay
         public void StartRestoration()
         {
             if (restoration == null && isActiveAndEnabled && circuits?.Length > 0)
+            {
+                IsRestored = false;
                 restoration = StartCoroutine(Restore());
+            }
         }
 
         private IEnumerator Restore()
@@ -74,6 +79,7 @@ namespace TheLastBell.Gameplay
                 }
                 SetOutput(circuit, Gain);
             }
+            IsRestored = true;
             restoration = null;
         }
 

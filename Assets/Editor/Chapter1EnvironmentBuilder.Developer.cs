@@ -47,6 +47,11 @@ namespace TheLastBell.Editor
             At(19, "MATEN — Şifre Doğrulama", hall, new Vector3(.70f,.025f,9.43f));
             At(20, "MATEN — Aktifleştirme Sonrası", hall, new Vector3(0,.025f,5.4f));
 
+            At(21, "MATEN — İlk İletişim", hall, new Vector3(.4f,.025f,9.42f));
+            At(22, "MATEN — Yeşil Tarama", hall, new Vector3(0,.025f,5.72f));
+            At(23, "MATEN — Tarama Sonrası", hall, MatenScannerFeet);
+            At(24, "MATEN — Konuşma Sonu", hall, MatenScannerFeet);
+
             void At(int index, string label, Transform frame, Vector3 local, float yaw = 0f)
             {
                 Anchor(index, label, frame.TransformPoint(local), frame.eulerAngles.y + yaw, frame == classrooms ? FindDeep(classrooms, "Classroom_Interior") : frame);

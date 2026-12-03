@@ -187,7 +187,7 @@ namespace TheLastBell.Editor
             controller.ConfigureReceptionInterlock(receptionInterlock);
             var reception = BuildReception(root, cabin, liftZ + 3.04f, mats, lit, guide, stain, crack, objective);
             controller.ConfigureSectors(service.gameObject,reception.gameObject);
-            BuildMatenLighting(root, room, service, reception);
+            BuildMatenLighting(root, room, service, reception, mats, voices, objective);
             access.ConfigureFollowingSector(root.gameObject);
             reception.gameObject.SetActive(false);
             root.gameObject.SetActive(false);
@@ -196,7 +196,8 @@ namespace TheLastBell.Editor
                     GameObjectUtility.GetStaticEditorFlags(renderer.gameObject) & ~StaticEditorFlags.BatchingStatic);
         }
 
-        private static void BuildMatenLighting(Transform facility, Transform awakeningRoom, Transform service, Transform reception)
+        private static void BuildMatenLighting(Transform facility, Transform awakeningRoom, Transform service, Transform reception,
+            Dictionary<string, Material> mats, ChapterDialogue voices, ChapterObjectiveManager objective)
         {
             var layout = new List<MatenLighting.Circuit>();
             var assigned = new HashSet<Light>();
@@ -225,7 +226,7 @@ namespace TheLastBell.Editor
             lighting.Configure(layout.ToArray(),
                 AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Chapter1/SFX_Power_RelayThunk.wav"),
                 AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Chapter1/SFX_Fluorescent_FlickerStart.wav"));
-            receptionTerminal.ConfigureMaten(lighting);
+            receptionTerminal.ConfigureMaten(lighting, BuildMatenFirstContact(reception, mats, lighting, voices, objective));
 
             void Add(Transform area, bool receptionCircuit = false, bool directOnly = false)
             {

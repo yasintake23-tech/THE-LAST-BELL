@@ -1,4 +1,5 @@
 using TheLastBell.Gameplay;
+using TheLastBell.Cinematics;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -12,6 +13,7 @@ namespace TheLastBell.Interaction
         private static readonly Color MatenGreen = new(.57f, .89f, .65f);
         private static readonly Color MatenInk = new(.085f, .16f, .13f, .95f);
         [SerializeField] private MatenLighting matenLighting;
+        [SerializeField] private MatenFirstContact firstContact;
         private readonly MatenActivation maten = new();
         private MatenPage matenPage;
         private int matenSelection;
@@ -21,13 +23,18 @@ namespace TheLastBell.Interaction
         private Image[] matenChoices;
         private Image matenFill;
         private int displayedPercent;
-        public void ConfigureMaten(MatenLighting lighting) => matenLighting = lighting;
+        public void ConfigureMaten(MatenLighting lighting, MatenFirstContact contact)
+        {
+            matenLighting = lighting;
+            firstContact = contact;
+        }
 
         private bool IsMaten => !IsUpgrade && MatenActivation.Available;
 
         private void UpdateMatenObjective()
         {
-            if (player == null || !FacilityLift.ReceptionEnteredThisSession || nextRoute == null) return;
+            if (player == null || !FacilityLift.ReceptionEnteredThisSession || nextRoute == null ||
+                (firstContact != null && firstContact.OwnsObjective)) return;
             Vector3 local = nextRoute.transform.InverseTransformPoint(player.position);
             if (!MatenActivation.Available && Mathf.Abs(local.x) < 13.85f && local.z > .2f && local.z < 25.95f &&
                 local.y > -.25f && local.y < 3f)

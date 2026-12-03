@@ -45,6 +45,7 @@ namespace TheLastBell.Gameplay
         private Text subtitle;
         private AudioSource spatialVoice;
         private SubtitleSegment[] spatialSubtitles;
+        private bool largeSpatialSubtitles;
         private CanvasGroup subtitleGroup;
         private bool paused;
         private bool backgrounded;
@@ -80,10 +81,12 @@ namespace TheLastBell.Gameplay
             pending.Enqueue(line);
         }
 
-        public void ShowSpatialSubtitles(AudioSource source, SubtitleSegment[] subtitles)
+        public void ShowSpatialSubtitles(AudioSource source, SubtitleSegment[] subtitles, bool large = false)
         {
             spatialVoice = source;
             spatialSubtitles = subtitles;
+            largeSpatialSubtitles = large;
+            if (subtitle != null) SetSubtitleLayout();
         }
 
         private void OnApplicationPause(bool pausedBySystem) => backgrounded = pausedBySystem;
@@ -131,6 +134,16 @@ namespace TheLastBell.Gameplay
             UpdateSubtitles();
         }
 
+        private void SetSubtitleLayout()
+        {
+            subtitle.fontSize = largeSpatialSubtitles ? 36 : 28;
+            subtitle.resizeTextForBestFit = largeSpatialSubtitles;
+            subtitle.resizeTextMinSize = 28;
+            subtitle.resizeTextMaxSize = 36;
+            subtitle.rectTransform.anchorMin = largeSpatialSubtitles ? new Vector2(.15f,.145f) : new Vector2(.24f,.17f);
+            subtitle.rectTransform.anchorMax = largeSpatialSubtitles ? new Vector2(.85f,.31f) : new Vector2(.76f,.29f);
+        }
+
         private void UpdateSubtitles()
         {
             if (subtitle == null)
@@ -155,8 +168,7 @@ namespace TheLastBell.Gameplay
                 subtitleGroup = go.GetComponent<CanvasGroup>();
                 subtitleGroup.alpha = 0f;
                 subtitleGroup.blocksRaycasts = false;
-                subtitle.rectTransform.anchorMin = new Vector2(0.24f, 0.17f);
-                subtitle.rectTransform.anchorMax = new Vector2(0.76f, 0.29f);
+                SetSubtitleLayout();
                 subtitle.rectTransform.offsetMin = subtitle.rectTransform.offsetMax = Vector2.zero;
             }
 

@@ -58,6 +58,7 @@ namespace TheLastBell.Editor
                 VerifyAtmosphereDressing(sb, failures);
                 VerifyLightingBalance(sb, failures);
                 VerifyMatenActivation(sb, failures);
+                VerifyMatenFirstContact(sb, failures);
             }
             catch (Exception ex)
             {
@@ -1966,6 +1967,56 @@ namespace TheLastBell.Editor
             log.AppendLine("  Practical lighting: dragging, service corridor, switched reception and unchanged freight cabin.");
         }
 
+        private static void VerifyMatenFirstContact(StringBuilder log, List<string> failures)
+        {
+            var contact = UnityEngine.Object.FindAnyObjectByType<MatenFirstContact>(FindObjectsInactive.Include);
+            if (contact == null || !contact.IsConfigured)
+            {
+                failures.Add("MATEN First Contact is incomplete.");
+                return;
+            }
+            var serialized = new SerializedObject(contact);
+            var lines = serialized.FindProperty("lines");
+            var ids = new HashSet<string>();
+            for (int i = 0; i < lines.arraySize; i++)
+            {
+                var line = lines.GetArrayElementAtIndex(i);
+                var id = line.FindPropertyRelative("id").stringValue;
+                var clip = line.FindPropertyRelative("clip").objectReferenceValue as AudioClip;
+                var pages = line.FindPropertyRelative("pages");
+                var ends = line.FindPropertyRelative("pageEnds");
+                if (!ids.Add(id) || clip == null || clip.length <= 0f || pages.arraySize == 0 || ends.arraySize != pages.arraySize)
+                    failures.Add("Missing or invalid MATEN voice, cue times or ID: " + id);
+                float previous = 0f;
+                for (int j = 0; j < ends.arraySize; j++)
+                {
+                    float end = ends.GetArrayElementAtIndex(j).floatValue;
+                    if (end <= previous || end > 1f) failures.Add("Invalid MATEN subtitle order: " + id);
+                    previous = end;
+                }
+                if (Mathf.Abs(previous - 1f) > .0001f) failures.Add("MATEN subtitles must end with the recording: " + id);
+            }
+            string last = lines.GetArrayElementAtIndex(lines.arraySize - 1).FindPropertyRelative("text").stringValue;
+            var beam = serialized.FindProperty("greenLight").objectReferenceValue as Light;
+            var optics = serialized.FindProperty("optics").objectReferenceValue as Transform;
+            var stand = serialized.FindProperty("spot").objectReferenceValue as Transform;
+            if (last != "ışık? derken?" || MatenFirstContact.ScanDuration != 7f)
+                failures.Add("MATEN dialogue endpoint or scan duration is incorrect.");
+            if (beam == null || optics == null || stand == null || !beam.transform.IsChildOf(optics) ||
+                beam.enabled || beam.type != LightType.Spot || Vector3.Dot(beam.transform.forward, Vector3.down) < .99f ||
+                Vector3.ProjectOnPlane(beam.transform.position - stand.position, Vector3.up).sqrMagnitude > .01f)
+                failures.Add("MATEN scan spot must begin off and align with the floor target from the optical housing.");
+            var speakers = serialized.FindProperty("speakers");
+            for (int i = 0; i < speakers.arraySize; i++)
+            {
+                var speaker = speakers.GetArrayElementAtIndex(i).objectReferenceValue as AudioSource;
+                if (speaker == null || speaker.spatialBlend < .95f || speaker.transform.parent == null ||
+                    speaker.transform.parent.GetComponentInChildren<MeshRenderer>() == null)
+                    failures.Add("MATEN dialogue needs a spatial source physically mounted to a speaker model.");
+            }
+            log.AppendLine($"  MATEN First Contact: {ids.Count} voice clips, physical scanner and two facility speakers.");
+        }
+
         private static void VerifyMatenActivation(StringBuilder log, List<string> failures)
         {
             var process = new MatenActivation();
@@ -2073,10 +2124,10 @@ namespace TheLastBell.Editor
         private static void VerifyDeveloperConfiguration(StringBuilder log, List<string> failures)
         {
             var anchors = UnityEngine.Object.FindObjectsByType<DeveloperDestination>(FindObjectsInactive.Include);
-            if (DeveloperTestSession.MenuEnabled && (anchors.Length != 21 ||
-                !anchors.Select(a => a.Stage).OrderBy(stage => stage).SequenceEqual(Enumerable.Range(0, 21)) ||
+            if (DeveloperTestSession.MenuEnabled && (anchors.Length != 25 ||
+                !anchors.Select(a => a.Stage).OrderBy(stage => stage).SequenceEqual(Enumerable.Range(0, 25)) ||
                 anchors.Any(a => a.Sector == null)))
-                failures.Add("Expected 21 developer destinations with explicit sector references.");
+                failures.Add("Expected 25 developer destinations with explicit sector references.");
             if (DeveloperTestSession.MenuEnabled &&
                 anchors.FirstOrDefault(a => a.Stage == 7)?.Sector?.name != "ChapterII_Service_Corridor")
                 failures.Add("The developer service corridor destination must bind to the actual corridor sector.");
