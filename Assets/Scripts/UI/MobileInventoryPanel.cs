@@ -53,6 +53,8 @@ namespace TheLastBell.UI
             Refresh();
         }
 
+        private void OnEnable() => Refresh();
+
         private void OnDestroy()
         {
             if (inventory != null) inventory.PhysicalItemsChanged -= Refresh;
@@ -72,27 +74,35 @@ namespace TheLastBell.UI
             if (rows == null) return;
             DocumentBag.Clear(rows);
             int count = inventory != null ? inventory.PhysicalItems.Count : 0;
-            selectedIndex = Mathf.Clamp(selectedIndex, 0, Mathf.Max(0, count - 1));
-            for (int i = 0; i < count; i++)
+            var torch = inventory != null ? inventory.GetComponentInChildren<FlashlightPhysicalItem>() : null;
+            bool hasTorch = torch != null && !torch.IsLost && torch.CurrentState != FlashlightPhysicalState.DroppedPhysics;
+            int rowCount = count + (hasTorch ? 1 : 0);
+            selectedIndex = Mathf.Clamp(selectedIndex, 0, Mathf.Max(0, rowCount - 1));
+            for (int i = 0; i < rowCount; i++)
             {
                 int index = i;
                 var row = FacilityUI.Region(rows, "Inventory_Quick_Slot_" + i, Vector2.zero, Vector2.one);
                 row.gameObject.AddComponent<LayoutElement>().preferredHeight = 106;
                 var button = FacilityUI.Button(row, i == selectedIndex ? FacilityUI.Selected : FacilityUI.Control);
-                FacilityUI.Text(row, "Etiket", inventory.PhysicalItems[i].Definition.DisplayName,
+                string name = i < count ? inventory.PhysicalItems[i].Definition.DisplayName : "El Feneri";
+                FacilityUI.Text(row, "Etiket", name,
                     new Vector2(.06f,0), new Vector2(.94f,1), 28);
                 button.onClick.AddListener(() => { selectedIndex = index; FacilityUI.Cue(transform); Refresh(); });
             }
-            var item = count > 0 ? inventory.PhysicalItems[selectedIndex] : null;
+            bool torchSelected = hasTorch && selectedIndex == count;
+            var item = selectedIndex < count ? inventory.PhysicalItems[selectedIndex] : null;
             icon.sprite = item?.Definition.Icon;
             icon.enabled = icon.sprite != null;
-            title.text = item?.Definition.DisplayName ?? "Envanter boş";
+            title.text = torchSelected ? "El Feneri" : item?.Definition.DisplayName ?? "Envanter boş";
             bool docked = item?.Instance is FestekItem device && device.CurrentState == FestekItemState.SeatedInSocket;
             bool held = item != null && item == inventory.EquippedItem && !docked;
             bool handsOccupied = inventory?.EquippedItem?.Instance is FestekItem seated && seated.CurrentState == FestekItemState.SeatedInSocket;
-            state.text = item == null ? "" : docked ? "YUVADA" : held ? "ELDE" : "CEPTE";
-            description.text = item?.Instance is FestekItem festek
-                ? $"Elektronik erişim cihazı\nGüvenlik seviyesi {festek.SecurityLevel}" : item?.Definition.Description ?? "";
+            state.text = torchSelected ? "ELDE" : item == null ? "" : docked ? "YUVADA" : held ? "ELDE" : "CEPTE";
+            description.text = torchSelected ? "Feneri oyun ekranındaki düğmeyle açıp kapatabilirsin."
+                : item?.Instance is FestekItem festek
+                    ? $"Elektronik erişim cihazı\nGüvenlik seviyesi {festek.SecurityLevel}" +
+                        (festek.HasHattesSoftware ? "\nHATTES yazılımı yüklü" : "")
+                    : item?.Definition.Description ?? "";
             equip.gameObject.SetActive(item != null);
             equip.interactable = item != null && !handsOccupied && !inventory.IsTransferring;
             equipLabel.text = docked ? "Yuvada" : handsOccupied ? "Feştek yuvada" : held ? "Cebe koy" : "Eline al";

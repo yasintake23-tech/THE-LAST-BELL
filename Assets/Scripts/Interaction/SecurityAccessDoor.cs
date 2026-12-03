@@ -19,16 +19,22 @@ namespace TheLastBell.Interaction
         public void ConfigureFollowingSector(GameObject sector) => followingSector = sector;
         private bool authorized;
         private Vector3 closedPosition;
+        private bool leafInitialized;
         private InteractionFocus doorFocus;
 
-        private void Awake()
+        private void Awake() => InitializeLeaf();
+
+        private void InitializeLeaf()
         {
-            if (leaf != null) closedPosition = leaf.localPosition;
+            if (leafInitialized || leaf == null) return;
+            closedPosition = leaf.localPosition;
+            leafInitialized = true;
         }
 
         internal void SetOpenForDeveloper(bool open)
         {
             if (!DeveloperTestSession.Active || narrativeLocked || leaf == null) return;
+            InitializeLeaf();
             StopAllCoroutines();
             ReleaseDoorFrame();
             authorized = IsOpen = open;

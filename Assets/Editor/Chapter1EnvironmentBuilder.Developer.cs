@@ -18,13 +18,15 @@ namespace TheLastBell.Editor
             Transform conference = FindDeep(admin, "ChapterII_Conference_Hall");
             Transform workshop = FindDeep(conference, "ChapterII_Hattes_Workshop");
             Transform freight = FindDeep(root, "Freight_Cabin");
-            Transform service = freight.parent;
-            Anchor(0, "Oyun Başlangıcı", actor.position, actor.eulerAngles.y);
-            Anchor(1, "Okul Girişi", new Vector3(0f, .025f, -.85f), 0f);
-            Anchor(2, "Elektrik Panosu", new Vector3(3.89f, .025f, 8.11f), 0f);
-            Anchor(3, "Televizyon Odası", new Vector3(6.46f, .025f, 7.22f), 30f);
-            Anchor(4, "Bölüm I Asansörü", finale.ElevatorThreshold.TransformPoint(new Vector3(0,.025f,1.10f)), finale.ElevatorThreshold.eulerAngles.y);
-            Anchor(5, "Bölüm II Uyanış Odası", finale.Awakening.position, finale.Awakening.eulerAngles.y);
+            Transform service = FindDeep(root, "ChapterII_Service_Corridor");
+            Transform previousExterior = root.parent.Find("Exterior_Courtyard_Props");
+            Transform previousPuzzle = root.parent.Find("Puzzle_Electrical_Festek_TV");
+            Anchor(0, "Oyun Başlangıcı", actor.position, actor.eulerAngles.y, previousExterior);
+            Anchor(1, "Okul Girişi", new Vector3(0f, .025f, -.85f), 0f, previousExterior);
+            Anchor(2, "Elektrik Panosu", new Vector3(3.89f, .025f, 8.11f), 0f, previousPuzzle);
+            Anchor(3, "Televizyon Odası", new Vector3(6.46f, .025f, 7.22f), 30f, previousPuzzle);
+            Anchor(4, "Bölüm I Asansörü", finale.ElevatorThreshold.TransformPoint(new Vector3(0,.025f,1.10f)), finale.ElevatorThreshold.eulerAngles.y, finale.ElevatorThreshold);
+            Anchor(5, "Bölüm II Uyanış Odası", finale.Awakening.position, finale.Awakening.eulerAngles.y, finale.Awakening.parent);
             At(6, "Güvenlik Bilgisayarı", finale.SecurityTerminal.transform.parent, new Vector3(-1.13f,.025f,-.87f), 180f);
             At(7, "Seviye 1 Koridoru", service, new Vector3(0,.025f,4.90f));
             At(8, "Tıfas Asansörü", freight, new Vector3(1.35f,.025f,-.85f), 65f);
@@ -38,19 +40,23 @@ namespace TheLastBell.Editor
             At(13, "HATTES Bakım Odası", maintenance, new Vector3(0,.025f,2.10f));
             At(14, "Resepsiyon Kart Okuyucusu", hall, new Vector3(.70f,.025f,9.43f));
             At(15, "Derslikler Koridoru", classrooms, new Vector3(0,.025f,1.51f));
-            At(16, "Tıfas Takibi Başlangıcı", ambush, new Vector3(0,.025f,1.15f));
+            At(16, "Tıfas Takibi Başlangıcı", ambush, new Vector3(0,.025f,.42f));
             At(17, "Öğrenci Saklanma Dolabı", classrooms, new Vector3(-1.19f,.025f,35.76f),-90);
+
+            At(18, "MATEN — Resepsiyona Dönüş", classrooms, new Vector3(0,.025f,1.51f), 180f);
+            At(19, "MATEN — Şifre Doğrulama", hall, new Vector3(.70f,.025f,9.43f));
+            At(20, "MATEN — Aktifleştirme Sonrası", hall, new Vector3(0,.025f,5.4f));
 
             void At(int index, string label, Transform frame, Vector3 local, float yaw = 0f)
             {
-                Anchor(index, label, frame.TransformPoint(local), frame.eulerAngles.y + yaw);
+                Anchor(index, label, frame.TransformPoint(local), frame.eulerAngles.y + yaw, frame == classrooms ? FindDeep(classrooms, "Classroom_Interior") : frame);
             }
 
-            void Anchor(int index, string label, Vector3 position, float yaw)
+            void Anchor(int index, string label, Vector3 position, float yaw, Transform sector)
             {
                 var anchor = CreateGroup("Dev_" + index.ToString("00"), anchors).AddComponent<DeveloperDestination>();
                 anchor.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
-                anchor.Configure(index, label);
+                anchor.Configure(index, label, sector.gameObject);
             }
         }
     }

@@ -60,6 +60,18 @@ namespace TheLastBell.Interaction
             readerSlot = slot;
         }
 
+        internal void ResetDisplayForDeveloper()
+        {
+            if (kind == ItemKind.Reader || !CanInteract()) return;
+            if (kind == ItemKind.Keycard && (itemVisual == null || itemVisual.parent != transform))
+            {
+                itemVisual = route.CreateCardVisual(transform).transform;
+                var grip = target.HandTarget;
+                itemVisual.SetPositionAndRotation(grip.position, grip.rotation);
+            }
+            if (itemVisual != null) itemVisual.gameObject.SetActive(true);
+        }
+
         public string GetInteractionPrompt() => kind switch
         {
             ItemKind.Flashlight => "Feneri al",

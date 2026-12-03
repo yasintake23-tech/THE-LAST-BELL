@@ -13,7 +13,7 @@ namespace TheLastBell.UI
             return Create(terminal.Navigate, terminal.Confirm, terminal.Exit);
         }
 
-        public static SecurityTerminalControls Create(Action<int> navigate, Action confirm, Action exitAction)
+        public static SecurityTerminalControls Create(Action<int> navigate, Action confirm, Action exitAction, Action<Vector2Int> directional = null)
         {
             var overlay = new GameObject("Terminal_Controls", typeof(RectTransform), typeof(Canvas),
                 typeof(CanvasScaler), typeof(GraphicRaycaster), typeof(SecurityTerminalControls));
@@ -27,12 +27,18 @@ namespace TheLastBell.UI
             safe.anchorMin = Vector2.zero;
             safe.anchorMax = Vector2.one;
             safe.gameObject.AddComponent<SafeAreaFitter>();
+            void Move(Vector2Int direction, int step)
+            {
+                if (directional == null) navigate(step);
+                else directional(direction);
+            }
+
             var group = Rect("Yön denetimleri", safe, new Vector2(-149f, 140f), new Vector2(212f, 207f));
             group.anchorMin = group.anchorMax = new Vector2(1f, 0f);
-            MakeButton(group, "Yukarı", "↑", new Vector2(0, 69), new Vector2(65, 61), () => navigate(-1));
-            MakeButton(group, "Aşağı", "↓", new Vector2(0, -69), new Vector2(65, 61), () => navigate(1));
-            MakeButton(group, "Sol", "←", new Vector2(-73, 0), new Vector2(63, 61), () => navigate(-1));
-            MakeButton(group, "Sağ", "→", new Vector2(73, 0), new Vector2(63, 61), () => navigate(1));
+            MakeButton(group, "Yukarı", "↑", new Vector2(0, 69), new Vector2(65, 61), () => Move(Vector2Int.up, -1));
+            MakeButton(group, "Aşağı", "↓", new Vector2(0, -69), new Vector2(65, 61), () => Move(Vector2Int.down, 1));
+            MakeButton(group, "Sol", "←", new Vector2(-73, 0), new Vector2(63, 61), () => Move(Vector2Int.left, -1));
+            MakeButton(group, "Sağ", "→", new Vector2(73, 0), new Vector2(63, 61), () => Move(Vector2Int.right, 1));
             MakeButton(group, "Onayla", "BAS", Vector2.zero, new Vector2(71, 66), confirm);
             var exit = MakeButton(safe, "Terminal_Exit", "Çıkış", new Vector2(-111, -58), new Vector2(120, 49), exitAction);
             exit.anchorMin = exit.anchorMax = Vector2.one;

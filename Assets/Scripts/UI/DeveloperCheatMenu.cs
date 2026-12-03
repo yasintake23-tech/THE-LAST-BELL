@@ -1,10 +1,11 @@
+using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using TheLastBell.Cinematics;
 using TheLastBell.Gameplay;
 using TheLastBell.Interaction;
 using TheLastBell.Player;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 namespace TheLastBell.UI
@@ -29,7 +30,8 @@ namespace TheLastBell.UI
         private Text diagnostic;
         private Text modeLabel;
         private bool previousPause;
-        private bool prepare;
+        private bool prepare = true;
+        private bool teleporting;
         private float updateAt;
         private float averageFrame;
         private string selectedTarget;
@@ -66,7 +68,7 @@ namespace TheLastBell.UI
             finale = FindFirstObjectByType<ChapterFinale>();
             lift = FindFirstObjectByType<FacilityLift>(FindObjectsInactive.Include);
             terminals = FindObjectsByType<HattesTerminal>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-            destinations = FindObjectsByType<DeveloperDestination>(FindObjectsSortMode.None).OrderBy(item => item.Stage).ToArray();
+            destinations = FindObjectsByType<DeveloperDestination>(FindObjectsInactive.Include, FindObjectsSortMode.None).OrderBy(item => item.Stage).ToArray();
             selectedTarget = (interactor.CurrentInteractable as Component)?.name ?? "—";
             previousPause = controls.IsPaused;
             IsOpen = true;
@@ -146,14 +148,11 @@ namespace TheLastBell.UI
             Section("BÖLÜM TESTLERİ");
             ActionRow("Resepsiyon Öğreticisini Sıfırla", () =>
             {
-                if (!TeleportToReception()) return;
-                HattesProgress.SetForTest(HattesProgress.Tutorial, false);
-                RefreshTerminals(false);
+                Teleport(destinations.FirstOrDefault(item => item.Stage == 9), true);
             });
             ActionRow("Resepsiyon Sistemini Sıfırla", () =>
             {
-                if (!TeleportToReception()) return;
-                ResetReception();
+                Teleport(destinations.FirstOrDefault(item => item.Stage == 9), true, skipReport: true);
             });
             ActionRow("Feştek Mini Oyununu Sıfırla", () => ChangeSoftware(false));
             ActionRow("Tıfas Asansörünü Yeniden Test Et", () => Teleport(destinations.FirstOrDefault(item => item.Stage == 8), true), false);
@@ -170,75 +169,202 @@ namespace TheLastBell.UI
             RefreshDiagnostic();
         }
 
-        private void Teleport(DeveloperDestination destination, bool test)
+        private void Teleport(DeveloperDestination destination, bool test, bool skipReport = false)
         {
-            if (destination == null || !CanChangeWorld()) return;
-            if (!test && !destination.TryGetSafePosition(capsule, out _))
-            { Status("Hedef kapalı veya zemini güvenli değil."); return; }
-            DeveloperTestSession.Begin();
-            if (test)
+            if (teleporting || !CanChangeWorld()) return;
+            if (destination == null || destination.Sector == null)
             {
-                Prepare(destination.Stage);
-                if (destination.Stage == 0) return;
+                Status("Işınlanma hedefinin sektör bağlantısı eksik.");
+                return;
             }
+            if (test || !destination.Sector.activeInHierarchy)
+            {
+                if (finale == null || festek == null || flashlight == null || lift == null ||
+                    ChapterObjectiveManager.Instance == null)
+                {
+                    Status("Hedefi hazırlamak için gerekli oyun sistemleri bulunamadı.");
+                    return;
+                }
+                test = true;
+            }
+            StartCoroutine(LoadDestination(destination, test, skipReport));
+        }
+
+        private IEnumerator LoadDestination(DeveloperDestination destination, bool test, bool skipReport)
+        {
+            teleporting = true;
+            var loading = Rect(overlay, "Hedef sektörü yükle", Vector2.zero, Vector2.one);
+            loading.gameObject.AddComponent<Image>().color = new Color(.026f,.041f,.046f,1f);
+            var safe = Rect(loading, "Güvenli alan", Vector2.zero, Vector2.one);
+            safe.gameObject.AddComponent<SafeAreaFitter>();
+            var title = Label(safe, "YÜKLENİYOR...", 50, Accent);
+            SetRect(title.rectTransform, new(.12f,.55f), new(.88f,.72f));
+            var detail = Label(safe, destination.Label, 30, Color.white);
+            SetRect(detail.rectTransform, new(.12f,.28f), new(.88f,.42f));
+            var track = Rect(safe, "Yükleme çubuğu", new(.21f,.47f), new(.79f,.49f));
+            track.gameObject.AddComponent<Image>().color = new Color(.1f,.18f,.19f);
+            var bar = Rect(track, "Yükleme durumu", Vector2.zero, new(.2f,1f));
+            bar.gameObject.AddComponent<Image>().color = Accent;
+            yield return null;
+
+            Vector3 previousPosition = player.transform.position;
+            Quaternion previousRotation = player.transform.rotation;
+            var previousFlags = DeveloperTestSession.Snapshot();
+            var previousDestination = ClosestPlayableDestination(previousPosition);
+            // These sectors already exist in the gameplay scene. Activate only the missing ancestor chain.
+            var disabled = new List<GameObject>();
+            for (var node = destination.Sector.transform; node != null; node = node.parent)
+                if (!node.gameObject.activeSelf) disabled.Add(node.gameObject);
+            for (int i = disabled.Count - 1; i >= 0; i--) disabled[i].SetActive(true);
             Physics.SyncTransforms();
-            if (!destination.TryGetSafePosition(capsule, out var position))
-            { Status("Işınlanma iptal edildi. Güvenli boşluk bulunamadı."); return; }
-            player.RelocateForDeveloper(position, destination.transform.rotation);
+            if (!destination.TryGetSafePosition(capsule, out _))
+            {
+                foreach (var sector in disabled) sector.SetActive(false);
+                StopLoading(loading, $"{destination.Label}: Sektör açıldı, güvenli zemin veya karakter boşluğu bulunamadı.");
+                yield break;
+            }
+
+            bar.anchorMax = new Vector2(.58f,1f);
+            bool prepared = false;
+            Vector3 finalPosition = default;
+            DeveloperTestSession.Begin();
+            try
+            {
+                if (test) Prepare(destination.Stage, skipReport);
+                Physics.SyncTransforms();
+                prepared = destination.TryGetSafePosition(capsule, out finalPosition);
+            }
+            catch (System.Exception error)
+            {
+                Debug.LogException(error);
+            }
+            if (!prepared)
+            {
+                try
+                {
+                    if (test && previousDestination != null)
+                    {
+                        Prepare(previousDestination.Stage);
+                        player.RelocateForDeveloper(previousPosition, previousRotation);
+                        Physics.SyncTransforms();
+                    }
+                }
+                catch (System.Exception error)
+                {
+                    Debug.LogException(error);
+                }
+                finally
+                {
+                    foreach (var sector in disabled) sector.SetActive(false);
+                    DeveloperTestSession.Restore(previousFlags);
+                    FindFirstObjectByType<MatenLighting>(FindObjectsInactive.Include)?.Refresh();
+                    StopLoading(loading, $"{destination.Label}: Hazırlanan konum güvenli değil. Işınlanma iptal edildi.");
+                }
+                yield break;
+            }
+
+            bar.anchorMax = new Vector2(.85f,1f);
+            yield return null;
+            player.RelocateForDeveloper(finalPosition, destination.transform.rotation);
+            player.SetCrouch(false);
             player.GetComponent<CameraModeController>()?.SetCameraMode(CameraViewMode.FirstPerson);
+            Physics.SyncTransforms();
+            bar.anchorMax = Vector2.one;
+            yield return null;
+            teleporting = false;
             Close();
         }
 
-        private void Prepare(int stage)
+        private void StopLoading(RectTransform loading, string message)
+        {
+            loading.gameObject.SetActive(false);
+            Destroy(loading.gameObject);
+            teleporting = false;
+            Status(message);
+        }
+
+        private DeveloperDestination ClosestPlayableDestination(Vector3 position)
+        {
+            return destinations.Where(destination => destination.Sector != null && destination.Sector.activeInHierarchy &&
+                    (destination.Stage < 18 || HattesProgress.Has(ClassroomRoute.Finished)) &&
+                    (destination.Stage != 19 || MatenActivation.Available) &&
+                    (destination.Stage != 20 || HattesProgress.Has(MatenActivation.Lighting)))
+                .OrderBy(destination => (position - destination.transform.position).sqrMagnitude).FirstOrDefault();
+        }
+
+        private void Prepare(int stage, bool skipReport = false)
         {
             var objectives = ChapterObjectiveManager.Instance;
-            if (stage == 0)
+            var route = FindFirstObjectByType<ClassroomRoute>(FindObjectsInactive.Include);
+            MatenActivation.PrepareForDeveloper(stage >= 19, stage == 20);
+            DeveloperTestSession.Write("CollectedDocument." + CollectedDocument.ReceptionId, skipReport || stage >= 10);
+            HattesProgress.SetForTest(HattesProgress.Tutorial, skipReport || stage >= 10);
+            HattesProgress.SetForTest(HattesProgress.Started, stage >= 10);
+            HattesProgress.SetForTest(HattesProgress.Administration, stage >= 10);
+            HattesProgress.SetForTest("FreightSealed", stage >= 9);
+            route?.PrepareForDeveloper(stage, inventory);
+            finale.PrepareForDeveloper(stage);
+            if (stage < 3)
             {
-                Close();
-                SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
-                return;
+                FacilityPowerManager.Instance?.ResetForDeveloper();
+                festek.ReturnToCradleForDeveloper(inventory);
             }
-            if (stage < 5) finale.RevealPreviousAreaForDeveloper();
-            if (stage >= 3 && FacilityPowerManager.Instance != null && !FacilityPowerManager.Instance.IsPowerRestored)
-                FacilityPowerManager.Instance.ExecuteImmediateForTest();
-            if (stage >= 2 && stage <= 4 && !objectives.IsMilestoneComplete)
+            else
             {
-                if (stage == 2) objectives.AdvanceTo(ChapterObjectiveState.OperateElectricalPanel, null);
-                if (stage == 3) objectives.AdvanceTo(ChapterObjectiveState.ChapterMilestoneComplete, null);
+                if (FacilityPowerManager.Instance is { IsPowerRestored: false } power) power.ExecuteImmediateForTest();
+                Recover(stage >= 4 && stage != 5 && stage != 6);
             }
-            if (stage == 4)
+            foreach (var socket in FindObjectsByType<FestekSocketInteractable>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                socket.ResetForDeveloper();
+            FindFirstObjectByType<ElectricalPanelInteractable>(FindObjectsInactive.Include)?.PrepareForDeveloper(stage >= 3);
+            festek.SetTestClearance(stage >= 7 ? 1 : 0);
+            flashlight.SetForDeveloper(stage < 5 || stage >= 14);
+            inventory.RefreshDeveloperInventory();
+
+            lift.PrepareForDeveloper(stage >= 9, approach: stage <= 7);
+            if (stage < 7) lift.Entry.SetOpenForDeveloper(false);
+            if (stage >= 5) finale.SecurityTerminal.UpdateClearanceForDeveloper(festek, stage <= 6);
+            AdministrationDoor()?.SetOpenForDeveloper(stage >= 10);
+            foreach (var cabinet in FindObjectsByType<HattesCabinet>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                cabinet.ResetForDeveloper();
+            foreach (var pickup in FindObjectsByType<DocumentPickup>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                pickup.RefreshForDeveloper();
+            RefreshTerminals(true);
+            FindFirstObjectByType<MatenLighting>(FindObjectsInactive.Include)?.Refresh();
+
+            var state = stage switch
             {
-                Recover(true);
-                finale.PrepareElevatorForDeveloper(false);
-            }
-            if (stage < 5) return;
-            objectives.AdvanceTo(ChapterObjectiveState.ChapterMilestoneComplete, null);
-            finale.PrepareElevatorForDeveloper(true);
-            Recover(stage == 8 || stage == 10 || stage >= 12);
-            if (stage >= 7)
-            {
-                festek?.SetTestClearance(1);
-                finale.SecurityTerminal.UpdateClearanceForDeveloper(festek);
-                lift.PrepareForDeveloper(stage >= 9);
-            }
-            if (stage == 10 || stage >= 11)
-            {
-                DeveloperTestSession.Write("CollectedDocument." + CollectedDocument.ReceptionId, true);
-                HattesProgress.SetForTest(HattesProgress.Tutorial, true);
-                HattesProgress.SetForTest(HattesProgress.Started, true);
-                AdministrationDoor()?.SetOpenForDeveloper(stage > 10);
-                RefreshTerminals(false);
-            }
-            if (stage == 12) ChangeSoftware(false);
-            if (stage >= 13)
-            {
-                var route = FindFirstObjectByType<ClassroomRoute>();
-                route?.PrepareForDeveloper(stage);
-            }
-            if (stage == 17)
-                FindFirstObjectByType<ClassroomChase>()?.OfferLockerTest();
+                0 => ChapterObjectiveState.Arrival,
+                1 => ChapterObjectiveState.EnterBuilding,
+                2 => ChapterObjectiveState.OperateElectricalPanel,
+                _ => ChapterObjectiveState.ChapterMilestoneComplete
+            };
+            objectives.PrepareForDeveloper(state);
+            if (stage >= 3) objectives.SetFinaleObjective(skipReport ? "Merkezi kontrol sistemini başlat." : StageObjective(stage));
 
         }
+
+        private static string StageObjective(int stage) => stage switch
+        {
+            3 => "Televizyonu izle.",
+            4 => "Feştek’i asansör panelinde kullan.",
+            5 => "Bilgisayar terminalini araştır.",
+            6 => "Feştek’i terminale yerleştir.",
+            7 => "Koridoru keşfet.",
+            8 => "Asansörün elektriğini geri getir.",
+            9 => "Resepsiyon raporunu al.",
+            10 => "İdare koridorunu keşfet.",
+            11 => "Feştek güncelleme bilgisayarını bul.",
+            12 => "Feştek’i güncelleme terminaline yerleştir.",
+            13 => "Feneri ve elektrik kartını bul.",
+            14 => "Elektrik Kartı’nı envanterden seç ve okut.",
+            15 or 16 => "Derslikleri araştır.",
+            17 => "Öğrenci dolabına saklan.",
+            18 => "Resepsiyona dön.",
+            19 => "Resepsiyondaki bilgisayarı incele.",
+            20 => "Tesisi keşfet.",
+            _ => null
+        };
 
         private void Recover(bool equip)
         {
@@ -261,26 +387,6 @@ namespace TheLastBell.UI
             HattesProgress.SetForTest(HattesProgress.Software, enabled);
             RefreshTerminals(resetMinigame: !enabled);
             Status(enabled ? "HATTES yeteneği açık." : "HATTES yeteneği kapalı. Mini oyun sıfırlandı.");
-        }
-
-        private bool TeleportToReception()
-        {
-            var reception = destinations.FirstOrDefault(item => item.Stage == 9);
-            if (reception == null || !reception.TryGetSafePosition(capsule, out var position))
-            { Status("Resepsiyon konumu güvenli değil."); return false; }
-            Prepare(9);
-            player.RelocateForDeveloper(position, reception.transform.rotation);
-            return true;
-        }
-
-        private void ResetReception()
-        {
-            var door = AdministrationDoor();
-            if (door != null && festek != null && festek.transform.IsChildOf(door.transform)) Recover(false);
-            HattesProgress.SetForTest(HattesProgress.Started, false);
-            door?.SetOpenForDeveloper(false);
-            RefreshTerminals(false);
-            Status("Resepsiyon sistemi sıfırlandı.");
         }
 
         private static SecurityAccessDoor AdministrationDoor() =>
@@ -322,7 +428,7 @@ namespace TheLastBell.UI
 
         private void Update()
         {
-            if (overlay == null) return;
+            if (overlay == null || teleporting) return;
             averageFrame = Mathf.Lerp(averageFrame, Time.unscaledDeltaTime, .18f);
             if (Input.GetKeyDown(KeyCode.Escape)) { Close(); return; }
             if (Time.unscaledTime < updateAt) return;
@@ -332,7 +438,7 @@ namespace TheLastBell.UI
 
         private void Close()
         {
-            if (overlay == null) return;
+            if (overlay == null || teleporting) return;
             overlay.gameObject.SetActive(false);
             Destroy(overlay.gameObject);
             overlay = null;
@@ -347,7 +453,7 @@ namespace TheLastBell.UI
             InteractionDiagnostics.Detailed = InteractionFocus.LogDiagnostics = false;
         }
 
-        private string ModeText() => prepare ? "Kip: Bölümü Test Et" : "Kip: Sadece Işınlan";
+        private string ModeText() => prepare ? "Kip: Bölümü Test Et" : "Kip: Açık sektöre ışınlan / kapalı sektörü hazırla";
         private void Status(string message) { if (overlay != null) status.text = message; }
 
         private void Section(string title)

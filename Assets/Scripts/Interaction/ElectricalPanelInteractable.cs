@@ -41,6 +41,13 @@ namespace TheLastBell.Interaction
         private PhysicalContact contact;
         private InteractionFocus focus;
 
+        internal void PrepareForDeveloper(bool complete)
+        {
+            if (!TheLastBell.Gameplay.DeveloperTestSession.Active || isOperating) return;
+            mainLeverPivot.localRotation = complete ? pulledLeverRot : initialLeverRot;
+            hasOperated = pullCommitted = complete;
+        }
+
         public bool HasOperated => hasOperated;
         public InteractionTarget LeverInteractionTarget => leverInteractionTarget;
 

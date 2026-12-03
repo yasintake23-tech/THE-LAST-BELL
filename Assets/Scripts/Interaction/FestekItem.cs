@@ -89,8 +89,35 @@ namespace TheLastBell.Interaction
 
         public event Action<FestekItemState> OnStateChanged;
 
+        private Transform cradle;
+        private Vector3 cradlePosition, cradleScale;
+        private Quaternion cradleRotation;
+
+        internal void ReturnToCradleForDeveloper(PlayerInventory inventory)
+        {
+            if (!DeveloperTestSession.Active || cradle == null) return;
+            foreach (var socket in FindObjectsByType<FestekSocketInteractable>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                socket.FreeForDeveloper(this);
+            inventory.ReleasePhysicalItem(this);
+            var animation = inventory.GetComponentInChildren<ProtagonistAnimationController>(true);
+            if (animation != null) animation.IsHoldingFestek = false;
+            transform.SetParent(cradle, false);
+            transform.SetLocalPositionAndRotation(cradlePosition, cradleRotation);
+            transform.localScale = cradleScale;
+            gameObject.SetActive(true);
+            FinishReach();
+            hasNotifiedFloorDiscovery = false;
+            currentState = FestekItemState.CradledInPanel;
+            ApplyPhysicsForState(currentState);
+            OnStateChanged?.Invoke(currentState);
+        }
+
         private void Awake()
         {
+            cradle = transform.parent;
+            cradlePosition = transform.localPosition;
+            cradleScale = transform.localScale;
+            cradleRotation = transform.localRotation;
             ResolveAnchorsAndPhysics();
             ApplyPhysicsForState(currentState);
             highlightRenderer = GetComponentInChildren<MeshRenderer>();

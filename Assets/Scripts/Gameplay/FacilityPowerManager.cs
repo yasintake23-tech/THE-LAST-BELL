@@ -178,8 +178,17 @@ namespace TheLastBell.Gameplay
             }
         }
 
+        internal void ResetForDeveloper()
+        {
+            if (!DeveloperTestSession.Active) return;
+            StopAllCoroutines();
+            sequenceRunning = false;
+            SetAllFixturesUnpowered();
+        }
+
         public void ExecuteImmediateForTest()
         {
+            if (DeveloperTestSession.Active) StopAllCoroutines();
             isPowerRestored = true;
             sequenceRunning = false;
 

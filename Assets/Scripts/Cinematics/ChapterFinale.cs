@@ -226,6 +226,27 @@ namespace TheLastBell.Cinematics
             }
         }
 
+        internal void PrepareForDeveloper(int stage)
+        {
+            if (!DeveloperTestSession.Active || trapRunning) return;
+            SetPreviousArea(stage < 5);
+            screening.PrepareForDeveloper(stage >= 4);
+            if (stage >= 4)
+            {
+                PrepareElevatorForDeveloper(stage >= 5);
+                if (stage >= 5) elevatorThreshold.gameObject.SetActive(false);
+                return;
+            }
+            phase = Phase.Television;
+            draggingCorridor.SetActive(false);
+            awakeningRoom.SetActive(false);
+            elevatorThreshold.gameObject.SetActive(true);
+            leftDoor.localPosition = leftClosed;
+            rightDoor.localPosition = rightClosed;
+            thresholdBlocker.enabled = true;
+            socket.AllowElevatorUse = false;
+        }
+
         internal void PrepareElevatorForDeveloper(bool chapterTwo)
         {
             if (!DeveloperTestSession.Active || trapRunning) return;
@@ -241,6 +262,7 @@ namespace TheLastBell.Cinematics
             }
             StopAllCoroutines();
             elevatorThreshold.gameObject.SetActive(true);
+            awakeningRoom.SetActive(false);
             phase = Phase.Interior;
             thresholdBlocker.enabled = false;
             leftDoor.localPosition = leftClosed + Vector3.left * 1.05f;

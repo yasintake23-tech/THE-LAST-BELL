@@ -921,7 +921,7 @@ namespace TheLastBell.Cinematics
             if (!lockerAfterChase)
             {
                 HattesProgress.Commit(ClassroomRoute.Finished);
-                objective.SetFinaleObjective("Dolaptan çıktın. Derslikler artık sessiz.");
+                objective.SetFinaleObjective("Resepsiyona dön.");
             }
         }
 
@@ -1032,6 +1032,7 @@ namespace TheLastBell.Cinematics
         {
             StopAllCoroutines();
             ResetState(keepBlackout: false);
+            if (HattesProgress.Has(ClassroomRoute.Finished)) stage = Stage.Cleared;
         }
 
         private void ResetState(bool keepBlackout, bool releaseFocus = true)

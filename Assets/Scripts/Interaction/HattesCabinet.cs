@@ -11,15 +11,29 @@ namespace TheLastBell.Interaction
         [SerializeField] private AudioSource mechanism;
         [SerializeField] private GameObject contents;
         private bool open;
+        [SerializeField] private Quaternion closedRotation;
         private InteractionFocus doorFocus;
 
         public void Configure(FestekDockEndpoint socket, Transform pivot, AudioSource audio, GameObject reward)
         {
             dock = socket;
             hinge = pivot;
+            closedRotation = pivot.localRotation;
             mechanism = audio;
             contents = reward;
             if (contents != null) contents.SetActive(false);
+        }
+
+        internal void ResetForDeveloper()
+        {
+            if (!TheLastBell.Gameplay.DeveloperTestSession.Active) return;
+            StopAllCoroutines();
+            ReleaseDoorFrame();
+            open = false;
+            hinge.localRotation = closedRotation;
+            if (contents == null) return;
+            contents.GetComponent<ClassroomRoutePickup>()?.ResetDisplayForDeveloper();
+            contents.SetActive(false);
         }
 
         private void OnEnable() => dock.OnAuthorized += Unlock;

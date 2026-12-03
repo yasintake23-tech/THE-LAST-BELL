@@ -393,10 +393,16 @@ namespace TheLastBell.Interaction
             if (activeControls && (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Backspace))) Exit();
         }
 
-        internal void UpdateClearanceForDeveloper(FestekItem item)
+        internal void UpdateClearanceForDeveloper(FestekItem item, bool resetPuzzle = false)
         {
             if (!DeveloperTestSession.Active || item == null) return;
             installed = item;
+            if (resetPuzzle)
+            {
+                memory = new SecurityMemorySequence(() => Random.Range(0, 4));
+                upgradeStarted = completedThisSession = false;
+                page = Page.Menu;
+            }
             if (chapterStarted) display?.SetClearance(item.SecurityLevel);
         }
 

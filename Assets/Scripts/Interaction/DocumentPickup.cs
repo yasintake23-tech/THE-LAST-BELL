@@ -50,6 +50,12 @@ namespace TheLastBell.Interaction
             if (document.IsCollected) gameObject.SetActive(false);
         }
 
+        internal void RefreshForDeveloper()
+        {
+            if (DeveloperTestSession.Active && contact == null && document != null)
+                gameObject.SetActive(!document.IsCollected);
+        }
+
         public string GetInteractionPrompt() => "Raporu al";
         public bool CanInteract() => contact == null && !document.IsCollected && FacilityLift.ReceptionEnteredThisSession;
 

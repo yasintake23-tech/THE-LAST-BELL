@@ -10,6 +10,16 @@ namespace TheLastBell.Gameplay
         private static readonly Dictionary<string, bool> Overrides = new();
         public static bool Active { get; private set; }
 
+        internal static Dictionary<string, bool> Snapshot() => Active ? new Dictionary<string, bool>(Overrides) : null;
+
+        internal static void Restore(Dictionary<string, bool> snapshot)
+        {
+            End();
+            if (snapshot == null) return;
+            Begin();
+            foreach (var item in snapshot) Overrides[item.Key] = item.Value;
+        }
+
         public static void Begin() => Active = MenuEnabled;
         public static void End()
         {

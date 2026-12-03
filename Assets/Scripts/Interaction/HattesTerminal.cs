@@ -7,7 +7,7 @@ using UnityEngine.UI;
 
 namespace TheLastBell.Interaction
 {
-    public sealed class HattesTerminal : MonoBehaviour, IInteractable
+    public sealed partial class HattesTerminal : MonoBehaviour, IInteractable
     {
         [SerializeField] private InteractionTarget reach;
         [SerializeField] private Transform screen;
@@ -78,7 +78,11 @@ namespace TheLastBell.Interaction
 
         private void Start()
         {
-            if (!IsUpgrade) SyncSystems();
+            if (!IsUpgrade)
+            {
+                SyncSystems();
+                RefreshMatenState();
+            }
             CreateDisplay();
             RefreshDisplay();
         }
@@ -96,6 +100,7 @@ namespace TheLastBell.Interaction
                 startup = -1f;
                 lastObjective = null;
                 SyncSystems();
+                RefreshMatenState();
             }
             if (panel != null) RefreshDisplay();
         }
@@ -121,6 +126,7 @@ namespace TheLastBell.Interaction
                 }
             }
             if (administrationSocket != null) administrationSocket.SetActive(started);
+            matenLighting?.Refresh();
         }
 
         public string GetInteractionPrompt() => IsUpgrade && !dock.IsConnected ? "Güncelleme bilgisayarını incele" : IsUpgrade ? "Güncelleme bilgisayarını kullan" : "Merkezi kontrolü kullan";
@@ -191,7 +197,7 @@ namespace TheLastBell.Interaction
             if (panel == null) CreateDisplay();
             terminalCanvas.worldCamera = cam;
             terminalRaycaster.enabled = true;
-            controls = SecurityTerminalControls.Create(Navigate, Confirm, Close);
+            controls = SecurityTerminalControls.Create(Navigate, Confirm, Close, NavigateFromPad);
             RefreshDisplay();
             opening = false;
         }
@@ -231,6 +237,12 @@ namespace TheLastBell.Interaction
                 status.text = "SİNYAL YOK";
                 return;
             }
+            if (IsMaten) { ShowMaten(); return; }
+            if (matenDisplayed)
+            {
+                matenDisplayed = false;
+                headline.text = "HARPUT YERALTI TESİSİ\nMERKEZİ KONTROL SİSTEMİ";
+            }
             ShowAction();
         }
 
@@ -255,8 +267,19 @@ namespace TheLastBell.Interaction
                 new(.24f,.38f), new(.76f,.63f), BeginAction);
         }
 
+        private void NavigateFromPad(Vector2Int direction)
+        {
+            if (IsMaten && matenPage == MatenPage.Password && maten.Current == MatenActivation.Phase.Ready)
+            {
+                NavigateMaten(direction.y != 0 ? -direction.y * 3 : direction.x);
+                return;
+            }
+            Navigate(direction.x != 0 ? direction.x : -direction.y);
+        }
+
         private void Navigate(int direction)
         {
+            if (IsMaten) { NavigateMaten(direction); return; }
             if (panel == null || rounds == null || rounds.Complete || token == null) return;
             if (feedback > 0f) return;
             int lane = Mathf.Clamp(FestekUpgradeRound.Zone(rounds.Horizontal) + direction, 0, 3);
@@ -265,6 +288,7 @@ namespace TheLastBell.Interaction
 
         private void Confirm()
         {
+            if (IsMaten) { ConfirmMaten(); return; }
             if (panel == null || token != null || startup >= 0f || (IsUpgrade && HattesProgress.Has(HattesProgress.Software))) return;
             BeginAction();
         }
@@ -364,7 +388,14 @@ namespace TheLastBell.Interaction
             }
             if (controls == null) UpdateObjective();
             if (Time.timeScale <= 0f) return;
-            if (controls != null && (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Backspace))) { Close(); return; }
+            if (controls != null && Input.GetKeyDown(KeyCode.Escape)) { Close(); return; }
+            if (controls != null && Input.GetKeyDown(KeyCode.Backspace))
+            {
+                if (IsMaten && matenPage == MatenPage.Password && maten.Current == MatenActivation.Phase.Ready)
+                    PressMatenKey(9);
+                else { Close(); return; }
+            }
+            if (IsMaten) { TickMaten(); return; }
             if (!IsUpgrade && startup >= 0f && !HattesProgress.Has(HattesProgress.Started))
             {
                 float previous = startup;
@@ -428,6 +459,7 @@ namespace TheLastBell.Interaction
 
         private void UpdateObjective()
         {
+            if (!IsUpgrade && HattesProgress.Has(ClassroomRoute.Finished)) { UpdateMatenObjective(); return; }
             if (nextRoute != null && nextRoute.OwnsObjective) return;
             if (player == null || IsUpgrade || administrationRoute == null ||
                 !FacilityLift.ReceptionEnteredThisSession) return;
@@ -449,6 +481,9 @@ namespace TheLastBell.Interaction
         private void Close()
         {
             if (returning) return;
+            if (controls != null && IsMaten && maten.Current == MatenActivation.Phase.Complete &&
+                !HattesProgress.Has(MatenActivation.Lighting))
+                matenExitPending = true;
             if (terminalRaycaster != null) terminalRaycaster.enabled = false;
             if (controls != null) { controls.gameObject.SetActive(false); Destroy(controls.gameObject); }
             controls = null;
@@ -489,6 +524,13 @@ namespace TheLastBell.Interaction
             previousRenderFlags = null;
             hasFramedCamera = false;
             opening = returning = false;
+            if (matenExitPending)
+            {
+                matenExitPending = false;
+                HattesProgress.Commit(MatenActivation.Lighting);
+                matenLighting?.StartRestoration();
+                UpdateMatenObjective();
+            }
         }
 
         private void OnDisable()
@@ -529,12 +571,13 @@ namespace TheLastBell.Interaction
             return text;
         }
 
-        private static void Button(Transform parent, string message, Vector2 min, Vector2 max, UnityEngine.Events.UnityAction action)
+        private static Image Button(Transform parent, string message, Vector2 min, Vector2 max, UnityEngine.Events.UnityAction action)
         {
             var item = Rect(parent,min,max,message).gameObject;
             var skin = item.AddComponent<Image>(); skin.color = new Color(.085f,.16f,.13f,.95f);
             var button = item.AddComponent<Button>(); button.targetGraphic = skin; button.onClick.AddListener(action);
             Label(item.transform,message,Vector2.zero,Vector2.one,22);
+            return skin;
         }
     }
 }

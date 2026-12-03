@@ -211,23 +211,25 @@ namespace TheLastBell.Gameplay
             objective?.SetFinaleObjective(text);
         }
 
-        internal void PrepareForDeveloper(int stage)
+        internal void PrepareForDeveloper(int stage, PlayerInventory inventory)
         {
             if (!DeveloperTestSession.Active) return;
-            HattesProgress.SetForTest(HattesProgress.Software, true);
-            HattesProgress.SetForTest(Revealed, true);
+            HattesProgress.SetForTest(HattesProgress.Software, stage >= 13);
+            HattesProgress.SetForTest(Revealed, stage >= 13);
             HattesProgress.SetForTest(Torch, stage >= 14);
-            torchRestored = false;
-            syncedCard = false;
             HattesProgress.SetForTest(Card, stage >= 14);
             HattesProgress.SetForTest(CardUsed, stage >= 15);
-            HattesProgress.SetForTest(Finished, false);
-            serviceHinge.localRotation = Quaternion.Euler(0, 102f, 0);
+            HattesProgress.SetForTest(Finished, stage >= 18);
+            actorInventory = inventory;
+            SyncCard(inventory);
+            syncedCard = true;
+            torchRestored = stage >= 14;
+            serviceHinge.localRotation = OwnsObjective ? Quaternion.Euler(0, 102f, 0) : Quaternion.identity;
             authorizedLight.enabled = AccessGranted;
             classroomSector.SetActive(AccessGranted);
             classroomDoor.SetOpenImmediate(AccessGranted);
             chase.ResetEncounter();
-            if (stage == 16) chase.OfferPursuitTest();
+            if (stage == 17) chase.OfferLockerTest();
             shown = null;
         }
     }

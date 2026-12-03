@@ -770,6 +770,18 @@ namespace TheLastBell.Interaction
                 socketAudioSource.PlayOneShot(clip, gain);
         }
 
+        internal void ResetForDeveloper()
+        {
+            if (!DeveloperTestSession.Active) return;
+            if (seatedFestek != null || insertionInProgress != null) return;
+            StopAllCoroutines();
+            removing = false;
+            socketState = FestekSocketState.Empty;
+            turn = 0f;
+            dock?.Disconnected();
+            ReleaseFocus();
+        }
+
         internal void FreeForDeveloper(FestekItem item)
         {
             if (!DeveloperTestSession.Active || item == null || (seatedFestek != item && insertionInProgress != item)) return;

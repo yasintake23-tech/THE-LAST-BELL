@@ -393,6 +393,19 @@ namespace TheLastBell.Gameplay
                 "Köşedeki eski televizyon kendi kendine açıldı... Yalnız değilim ya da biri az önce buradaydı.");
         }
 
+        internal void PrepareForDeveloper(ChapterObjectiveState state)
+        {
+            if (!DeveloperTestSession.Active) return;
+            entranceOpened = state >= ChapterObjectiveState.ExploreInstitution;
+            if (mainEntranceDoor != null) mainEntranceDoor.SetOpenImmediate(entranceOpened);
+            televisionReady = state >= ChapterObjectiveState.ChapterMilestoneComplete;
+            festekReturnedFromPanel = televisionReady;
+            hintsShown.Clear();
+            finaleObjectiveActive = false;
+            finaleObjective = pendingObjective = null;
+            SetObjective(state, null);
+        }
+
         public void AdvanceTo(ChapterObjectiveState nextState, string statusThought)
         {
             if (nextState <= currentState) return;

@@ -187,12 +187,70 @@ namespace TheLastBell.Editor
             controller.ConfigureReceptionInterlock(receptionInterlock);
             var reception = BuildReception(root, cabin, liftZ + 3.04f, mats, lit, guide, stain, crack, objective);
             controller.ConfigureSectors(service.gameObject,reception.gameObject);
+            BuildMatenLighting(root, room, service, reception);
             access.ConfigureFollowingSector(root.gameObject);
             reception.gameObject.SetActive(false);
             root.gameObject.SetActive(false);
             foreach (var renderer in cabin.GetComponentsInChildren<Renderer>(true))
                 GameObjectUtility.SetStaticEditorFlags(renderer.gameObject,
                     GameObjectUtility.GetStaticEditorFlags(renderer.gameObject) & ~StaticEditorFlags.BatchingStatic);
+        }
+
+        private static void BuildMatenLighting(Transform facility, Transform awakeningRoom, Transform service, Transform reception)
+        {
+            var layout = new List<MatenLighting.Circuit>();
+            var assigned = new HashSet<Light>();
+            var diffusers = new HashSet<Renderer>();
+            var terminals = reception.GetComponentsInChildren<HattesTerminal>(true);
+            var receptionTerminal = terminals.First(terminal => terminal.name.Contains("Reception"));
+            Transform maintenance = FindDeep(reception, "Hattes_Maintenance_Archive");
+            Transform classroom = FindDeep(reception, "Classroom_Interior");
+            Transform administration = FindDeep(reception, "East_Future_Clearance");
+            Transform conference = FindDeep(reception, "ChapterII_Conference_Hall");
+            Transform workshop = FindDeep(reception, "ChapterII_Hattes_Workshop");
+            // Reserve nested circuits first, then start the live relay sequence in reception.
+            Add(workshop);
+            Add(conference);
+            Add(maintenance);
+            Add(administration);
+            Add(classroom);
+            Add(reception, receptionCircuit: true);
+            var receptionCircuit = layout[layout.Count - 1];
+            layout.RemoveAt(layout.Count - 1);
+            layout.Insert(0, receptionCircuit);
+            Add(service);
+            Add(awakeningRoom, directOnly: true);
+
+            var lighting = facility.gameObject.AddComponent<MatenLighting>();
+            lighting.Configure(layout.ToArray(),
+                AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Chapter1/SFX_Power_RelayThunk.wav"),
+                AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Chapter1/SFX_Fluorescent_FlickerStart.wav"));
+            receptionTerminal.ConfigureMaten(lighting);
+
+            void Add(Transform area, bool receptionCircuit = false, bool directOnly = false)
+            {
+                if (area == null) throw new InvalidOperationException("Missing MATEN lighting circuit area.");
+                var lamps = area.GetComponentsInChildren<Light>(true)
+                    .Where(lamp => (lamp.name == "Fluorescent_Practical" || lamp.name == "Wall_Sconce_Practical" ||
+                        lamp.name == "Reception_Operational_Practical" || lamp.name == "Awakening_Practical") &&
+                        (!directOnly || lamp.transform.parent == area) && assigned.Add(lamp)).ToArray();
+                if (lamps.Length == 0) return;
+                var surfaces = area.GetComponentsInChildren<Renderer>(true)
+                    .Where(renderer => renderer.name == "Fluorescent_Tube" && renderer.sharedMaterial != null &&
+                        renderer.sharedMaterial.IsKeywordEnabled("_EMISSION") && !directOnly && diffusers.Add(renderer)).ToArray();
+                Vector3 relayPosition = receptionCircuit ? new Vector3(0f, 1.6f, 10.9f) :
+                    area.InverseTransformPoint(lamps[0].transform.position);
+                layout.Add(new MatenLighting.Circuit
+                {
+                    Lamps = lamps,
+                    Baseline = lamps.Select(lamp => lamp.intensity * (receptionCircuit && lamp.name == "Fluorescent_Practical"
+                        ? ReceptionLightingGain : 1f)).ToArray(),
+                    Diffusers = surfaces,
+                    DiffuserGain = receptionCircuit ? ReceptionLightingGain : 1f,
+                    RequiresReceptionPower = receptionCircuit,
+                    Relay = CreateAudioEmitter(area, "Maten_Relay", relayPosition, 2.1f, 15f, "Environment")
+                });
+            }
         }
 
         private static Transform[] BuildFreightPortal(Transform cabin, float z, bool entrance, Dictionary<string, Material> mats)

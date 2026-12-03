@@ -29,6 +29,11 @@ namespace TheLastBell.Gameplay
             video.renderMode == VideoRenderMode.RenderTexture && video.audioOutputMode == VideoAudioOutputMode.AudioSource;
         public bool HasPlayed { get; private set; }
 
+        internal void PrepareForDeveloper(bool complete)
+        {
+            if (DeveloperTestSession.Active && !running) HasPlayed = complete;
+        }
+
         public void Configure(AbandonedTelevisionController crt, ChapterObjectiveManager objective, VideoPlayer player,
             Shader shader, Transform center, float ratio, string fileName)
         {

@@ -57,6 +57,7 @@ namespace TheLastBell.Editor
                 VerifyDeveloperConfiguration(sb, failures);
                 VerifyAtmosphereDressing(sb, failures);
                 VerifyLightingBalance(sb, failures);
+                VerifyMatenActivation(sb, failures);
             }
             catch (Exception ex)
             {
@@ -1965,11 +1966,121 @@ namespace TheLastBell.Editor
             log.AppendLine("  Practical lighting: dragging, service corridor, switched reception and unchanged freight cabin.");
         }
 
+        private static void VerifyMatenActivation(StringBuilder log, List<string> failures)
+        {
+            var process = new MatenActivation();
+            if (!MatenActivation.IsCorrect("4828") || MatenActivation.IsCorrect("4827") ||
+                MatenActivation.IsCorrect("482") || MatenActivation.IsCorrect("48280") || process.Tick(100f))
+                failures.Add("MATEN password verification or locked initial state is invalid.");
+            process.Restore(MatenActivation.Phase.Loading);
+            process.Tick(7.99f);
+            if (process.Percentage >= 70 || !process.Tick(.02f) ||
+                process.Current != MatenActivation.Phase.Locked || process.Percentage != 70 ||
+                process.Tick(0f) || process.Tick(3.99f) || process.Percentage != 70)
+                failures.Add("MATEN must stop at exactly 70% and wait for the automatic correction.");
+            if (!process.Tick(.02f) || process.Current != MatenActivation.Phase.Corrected || process.Percentage != 70 ||
+                !process.Tick(1.61f) || process.Current != MatenActivation.Phase.Resuming ||
+                !process.Tick(4.01f) || process.Percentage != 100 || process.Tick(30f))
+                failures.Add("MATEN automatic recovery must reach exactly 100% once.");
+            var lighting = UnityEngine.Object.FindAnyObjectByType<MatenLighting>(FindObjectsInactive.Include);
+            if (lighting == null)
+            {
+                failures.Add("MATEN lighting integration is missing.");
+                return;
+            }
+            var circuits = new SerializedObject(lighting).FindProperty("circuits");
+            var fixtures = new List<(Light lamp, float baseline)>();
+            var seen = new HashSet<Light>();
+            for (int i = 0; i < circuits.arraySize; i++)
+            {
+                var circuit = circuits.GetArrayElementAtIndex(i);
+                var lamps = circuit.FindPropertyRelative("Lamps");
+                var baseline = circuit.FindPropertyRelative("Baseline");
+                if (lamps.arraySize == 0 || lamps.arraySize != baseline.arraySize)
+                    failures.Add("MATEN has an incomplete practical lighting circuit.");
+                for (int j = 0; j < Mathf.Min(lamps.arraySize, baseline.arraySize); j++)
+                {
+                    var lamp = lamps.GetArrayElementAtIndex(j).objectReferenceValue as Light;
+                    if (lamp == null || !seen.Add(lamp) || IsInside(lamp.transform, "Freight_Cabin") ||
+                        IsInside(lamp.transform, "Chapter2_Dragging_Corridor"))
+                        failures.Add("MATEN includes an invalid, repeated, or protected fixture.");
+                    else fixtures.Add((lamp, baseline.GetArrayElementAtIndex(j).floatValue));
+                }
+            }
+            if (fixtures.Count == 0) failures.Add("MATEN has no authored fixture output.");
+            if (DeveloperTestSession.MenuEnabled)
+            {
+                DeveloperTestSession.Begin();
+                try
+                {
+                    HattesProgress.Commit(HattesProgress.Started);
+                    HattesProgress.Commit(MatenActivation.Lighting);
+                    lighting.Refresh();
+                    lighting.Refresh();
+                    if (fixtures.Any(entry => Mathf.Abs(entry.lamp.intensity - entry.baseline * 1.8f) > .0001f))
+                        failures.Add("MATEN lighting does not retain a single 1.8× gain on repeated refresh.");
+                }
+                finally { DeveloperTestSession.End(); }
+            }
+            log.AppendLine($"  MATEN activation timeline and {fixtures.Count} unique lamp bindings validated.");
+
+            bool IsInside(Transform current, string area)
+            {
+                for (; current != null; current = current.parent)
+                    if (current.name == area) return true;
+                return false;
+            }
+        }
+
+        private static void VerifyDestinationSafety(List<string> failures)
+        {
+            var floor = new GameObject("Destination Test Sector");
+            var wall = new GameObject("Destination Test Obstruction");
+            var actor = new GameObject("Destination Test Character");
+            var anchor = new GameObject("Destination Test Anchor");
+            try
+            {
+                var origin = new Vector3(1640f, -430f, 620f);
+                floor.transform.position = origin - Vector3.up * .1f;
+                floor.AddComponent<BoxCollider>().size = new Vector3(3f,.2f,3f);
+                anchor.transform.position = origin + Vector3.up * .025f;
+                var destination = anchor.AddComponent<DeveloperDestination>();
+                destination.Configure(0, "Deneme", floor);
+                var capsule = actor.AddComponent<CharacterController>();
+                floor.SetActive(false);
+                Physics.SyncTransforms();
+                if (destination.TryGetSafePosition(capsule, out _))
+                    failures.Add("An unloaded developer sector supplied an invalid destination.");
+                floor.SetActive(true);
+                Physics.SyncTransforms();
+                if (!destination.TryGetSafePosition(capsule, out _))
+                    failures.Add("An activated developer sector with clear floor could not be used.");
+                wall.transform.position = origin + Vector3.up;
+                wall.AddComponent<BoxCollider>().size = new Vector3(3f,2f,3f);
+                Physics.SyncTransforms();
+                if (destination.TryGetSafePosition(capsule, out _))
+                    failures.Add("Developer teleport accepted a blocked standing capsule.");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(anchor);
+                UnityEngine.Object.DestroyImmediate(actor);
+                UnityEngine.Object.DestroyImmediate(wall);
+                UnityEngine.Object.DestroyImmediate(floor);
+            }
+        }
+
         private static void VerifyDeveloperConfiguration(StringBuilder log, List<string> failures)
         {
             var anchors = UnityEngine.Object.FindObjectsByType<DeveloperDestination>(FindObjectsInactive.Include);
-            if (DeveloperTestSession.MenuEnabled && (anchors.Length != 18 || anchors.Select(a => a.Stage).Distinct().Count() != 18))
-                failures.Add("Expected 18 explicitly placed developer destinations.");
+            if (DeveloperTestSession.MenuEnabled && (anchors.Length != 21 ||
+                !anchors.Select(a => a.Stage).OrderBy(stage => stage).SequenceEqual(Enumerable.Range(0, 21)) ||
+                anchors.Any(a => a.Sector == null)))
+                failures.Add("Expected 21 developer destinations with explicit sector references.");
+            if (DeveloperTestSession.MenuEnabled &&
+                anchors.FirstOrDefault(a => a.Stage == 7)?.Sector?.name != "ChapterII_Service_Corridor")
+                failures.Add("The developer service corridor destination must bind to the actual corridor sector.");
+            VerifyDestinationSafety(failures);
             var sockets = UnityEngine.Object.FindObjectsByType<FestekSocketInteractable>(FindObjectsInactive.Include);
             if (sockets.Length != 20) failures.Add("Expected twenty authored Feştek sockets.");
             var keep = UnityEngine.Object.FindObjectsByType<FestekDockEndpoint>(FindObjectsInactive.Include)

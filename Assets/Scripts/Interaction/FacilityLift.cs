@@ -99,9 +99,9 @@ namespace TheLastBell.Interaction
         internal SecurityAccessDoor Entry => access;
         internal FestekDockEndpoint PowerDock => power;
 
-        internal void PrepareForDeveloper(bool arrived)
+        internal void PrepareForDeveloper(bool arrived, bool approach = false)
         {
-            if (!DeveloperTestSession.Active || InMotion) return;
+            if (!DeveloperTestSession.Active || InMotion || entryOpen == null) return;
             StopAllCoroutines();
             mascot.ResetForDeveloper();
             machinery.Stop();
@@ -121,7 +121,7 @@ namespace TheLastBell.Interaction
             HattesProgress.SetForTest("FreightSealed", arrived);
             energizedWith = null;
             button.localPosition = buttonRest;
-            phase = arrived ? Phase.Arrived : Phase.AwaitPower;
+            phase = arrived ? Phase.Arrived : approach ? Phase.Approach : Phase.AwaitPower;
             SetOperationalLighting(arrived);
             indicator.SetFloor(arrived ? 6 : 1);
             shown = null;
