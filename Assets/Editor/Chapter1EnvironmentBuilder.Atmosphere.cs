@@ -41,7 +41,9 @@ namespace TheLastBell.Editor
                 Zone("Chapter2_Awakening_Only", new Vector3(0,1.36f,0), new Vector3(3.99f,2.72f,5.18f), .017f, dust),
                 Zone("Classroom_Interior", new Vector3(0, 1.8f, 27f), new Vector3(20f, 3.8f, 54f), .030f, steel),
                 Zone("ChapterII_Conference_Hall", new Vector3(0, 4f, 17f), new Vector3(27.8f, 8f, 34f), .027f, steel),
-                Zone("ChapterII_Hattes_Workshop", new Vector3(0, 1.8f, 3.91f), new Vector3(4.1f, 3.6f, 7.8f), .017f, dust)
+                Zone("ChapterII_Hattes_Workshop", new Vector3(0, 1.8f, 3.91f), new Vector3(4.1f, 3.6f, 7.8f), .017f, dust),
+                Zone("Maten_Transit_Corridor", new Vector3(0, 2.15f, 50f), new Vector3(6.4f, 4.6f, 100f), .012f, steel),
+                Zone("Harp_Transit_Station", new Vector3(0, 6.2f, 42f), new Vector3(31f, 15f, 84f), .0085f, dust)
             });
         }
 

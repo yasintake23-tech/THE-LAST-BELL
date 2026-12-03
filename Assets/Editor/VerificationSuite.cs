@@ -59,6 +59,7 @@ namespace TheLastBell.Editor
                 VerifyLightingBalance(sb, failures);
                 VerifyMatenActivation(sb, failures);
                 VerifyMatenFirstContact(sb, failures);
+                VerifyForgottenTransit(sb, failures);
             }
             catch (Exception ex)
             {
@@ -1967,6 +1968,65 @@ namespace TheLastBell.Editor
             log.AppendLine("  Practical lighting: dragging, service corridor, switched reception and unchanged freight cabin.");
         }
 
+        private static void VerifyForgottenTransit(StringBuilder log, List<string> failures)
+        {
+            var transit = UnityEngine.Object.FindAnyObjectByType<ForgottenTransit>(FindObjectsInactive.Include);
+            if (transit == null || !transit.IsConfigured)
+            {
+                failures.Add("Missing Forgotten Transit route, lamps or dialogue.");
+                return;
+            }
+            var state = new SerializedObject(transit);
+            var door = state.FindProperty("receptionDoor").objectReferenceValue as SecurityAccessDoor;
+            var route = state.FindProperty("corridor").objectReferenceValue as Transform;
+            var station = state.FindProperty("station").objectReferenceValue as Transform;
+            if (door == null || door.name != "North_Future_Clearance" || door.IsAdministration ||
+                route.parent != door.transform || station.parent != route || route.gameObject.activeSelf || station.gameObject.activeSelf)
+                failures.Add("Transit must connect to the original north reception door and use staged sectors.");
+            var authoredLamps = state.FindProperty("guidance");
+            var milestones = new ForgottenTransit.Lamp[authoredLamps.arraySize];
+            for (int i = 0; i < milestones.Length; i++)
+            {
+                var lamp = authoredLamps.GetArrayElementAtIndex(i);
+                float checkpoint = lamp.FindPropertyRelative("checkpoint").floatValue;
+                var source = lamp.FindPropertyRelative("source").objectReferenceValue as Light;
+                var optic = lamp.FindPropertyRelative("diffuser").objectReferenceValue as Renderer;
+                if (source == null || optic == null || !optic.transform.IsChildOf(source.transform.parent) ||
+                    lamp.FindPropertyRelative("diffuserIndex").intValue < 0 || source.enabled || source.type != LightType.Spot ||
+                    (i > 0 && checkpoint <= milestones[i - 1].checkpoint))
+                    failures.Add("Missing or invalid physical guidance fixture at stop " + i);
+                milestones[i] = new ForgottenTransit.Lamp { checkpoint = checkpoint };
+            }
+            if (ForgottenTransit.NextLamp(milestones, 0f) != 0 ||
+                ForgottenTransit.NextLamp(milestones, 50f) <= 0 ||
+                ForgottenTransit.NextLamp(milestones, 100f) != ForgottenTransit.GuidanceCount)
+                failures.Add("Transit lighting checkpoints do not advance along the route.");
+            var leftDoors = station.Cast<Transform>().Where(part => part.name.StartsWith("Transit_Left_Sealed_", StringComparison.Ordinal)).ToArray();
+            if (leftDoors.Length != 4 || leftDoors.Any(part => part.localPosition.x >= 0f) ||
+                station.Find("TR_Railcar") == null || station.Find("TR_Railcar").localPosition.x <= 0f ||
+                station.Find("TR_SecurityScreen") == null || station.Find("Restricted_Screen_Collider") == null)
+                failures.Add("Transit station layout must contain four sealed doors left, a train right, and a forward barrier.");
+            var props = route.GetComponentsInChildren<Transform>(true)
+                .Select(t => t.name).Where(n => n.StartsWith("TR_", StringComparison.Ordinal) && !n.EndsWith("Low", StringComparison.Ordinal))
+                .Distinct().Count();
+            if (props < 20) failures.Add("Transit needs twenty or more original modeled assets.");
+            var lines = state.FindProperty("dialogue");
+            var ids = new HashSet<string>();
+            for (int i = 0; i < lines.arraySize; i++)
+            {
+                var line = lines.GetArrayElementAtIndex(i);
+                string id = line.FindPropertyRelative("id").stringValue;
+                var clip = line.FindPropertyRelative("clip").objectReferenceValue as AudioClip;
+                float cut = line.FindPropertyRelative("interruptAt").floatValue;
+                if (!ids.Add(id) || clip == null || clip.length <= 0f ||
+                    (i == 5 && (cut <= 0f || cut >= clip.length)) || (i != 5 && cut != 0f))
+                    failures.Add("Transit voice recording or interruption is invalid: " + id);
+            }
+            if (lines.GetArrayElementAtIndex(lines.arraySize - 1).FindPropertyRelative("text").stringValue != "pekâlâ metroyu nasıl çalışacağız?")
+                failures.Add("Transit does not end on the specified last line.");
+            log.AppendLine($"  Forgotten Transit: {props} placed original types, {milestones.Length} guidance fixtures and {ids.Count} voiced lines.");
+        }
+
         private static void VerifyMatenFirstContact(StringBuilder log, List<string> failures)
         {
             var contact = UnityEngine.Object.FindAnyObjectByType<MatenFirstContact>(FindObjectsInactive.Include);
@@ -2124,10 +2184,10 @@ namespace TheLastBell.Editor
         private static void VerifyDeveloperConfiguration(StringBuilder log, List<string> failures)
         {
             var anchors = UnityEngine.Object.FindObjectsByType<DeveloperDestination>(FindObjectsInactive.Include);
-            if (DeveloperTestSession.MenuEnabled && (anchors.Length != 25 ||
-                !anchors.Select(a => a.Stage).OrderBy(stage => stage).SequenceEqual(Enumerable.Range(0, 25)) ||
+            if (DeveloperTestSession.MenuEnabled && (anchors.Length != 31 ||
+                !anchors.Select(a => a.Stage).OrderBy(stage => stage).SequenceEqual(Enumerable.Range(0, 31)) ||
                 anchors.Any(a => a.Sector == null)))
-                failures.Add("Expected 25 developer destinations with explicit sector references.");
+                failures.Add("Expected 31 developer destinations with explicit sector references.");
             if (DeveloperTestSession.MenuEnabled &&
                 anchors.FirstOrDefault(a => a.Stage == 7)?.Sector?.name != "ChapterII_Service_Corridor")
                 failures.Add("The developer service corridor destination must bind to the actual corridor sector.");

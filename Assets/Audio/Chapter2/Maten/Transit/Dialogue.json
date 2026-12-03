@@ -1,0 +1,231 @@
+{
+  "lines": [
+    {
+      "id": "TRANSIT_MATEN_01",
+      "speaker": "Maten",
+      "direction": "Meraklı, rahat",
+      "text": "hikayen nedir peki? neden buraya geldin?",
+      "pages": [
+        "hikayen nedir peki? neden buraya geldin?"
+      ],
+      "pageEnds": [
+        1.0
+      ]
+    },
+    {
+      "id": "TRANSIT_PLAYER_01",
+      "speaker": "Oyuncu",
+      "direction": "Çekingen ve ketum",
+      "text": "açıkçası bunu sormanı istemiyorum..",
+      "pages": [
+        "açıkçası bunu sormanı istemiyorum.."
+      ],
+      "pageEnds": [
+        1.0
+      ]
+    },
+    {
+      "id": "TRANSIT_MATEN_02",
+      "speaker": "Maten",
+      "direction": "Doğal ve meraklı",
+      "text": "ha neden?",
+      "pages": [
+        "ha neden?"
+      ],
+      "pageEnds": [
+        1.0
+      ]
+    },
+    {
+      "id": "TRANSIT_PLAYER_02",
+      "speaker": "Oyuncu",
+      "direction": "Doğrudan ve güvensiz",
+      "text": "açık değil mi sana güvenmiyorum",
+      "pages": [
+        "açık değil mi sana güvenmiyorum"
+      ],
+      "pageEnds": [
+        1.0
+      ]
+    },
+    {
+      "id": "TRANSIT_MATEN_03",
+      "speaker": "Maten",
+      "direction": "Hafif alaycı",
+      "text": "ama ışıklarımı takip ediyorsun?",
+      "pages": [
+        "ama ışıklarımı takip ediyorsun?"
+      ],
+      "pageEnds": [
+        1.0
+      ]
+    },
+    {
+      "id": "TRANSIT_PLAYER_03",
+      "speaker": "Oyuncu",
+      "direction": "Öfkeli başlayıp üzgünleşir; sözü kesilir",
+      "text": "kes sesini.. ah Herneyse.. 5 yıl önce çocuğumu buraya gönderdim genel olarak yetimlerin eğitim gördüğü güzel bir eğitim tesisi gibiyd-",
+      "interruptAt": 11.11671,
+      "pages": [
+        "kes sesini.. ah Herneyse..",
+        "5 yıl önce çocuğumu buraya gönderdim",
+        "genel olarak yetimlerin eğitim gördüğü güzel bir eğitim tesisi",
+        "gibiyd-"
+      ],
+      "pageEnds": [
+        0.219818,
+        0.495309,
+        0.888348,
+        1.0
+      ]
+    },
+    {
+      "id": "TRANSIT_MATEN_04",
+      "speaker": "Maten",
+      "direction": "İğneleyici ve sabırsız, sözünü keser",
+      "text": "Kesinlikle öyledir..",
+      "pages": [
+        "Kesinlikle öyledir.."
+      ],
+      "pageEnds": [
+        1.0
+      ]
+    },
+    {
+      "id": "TRANSIT_PLAYER_04",
+      "speaker": "Oyuncu",
+      "direction": "Kafası karışmış",
+      "text": "evet öyle değil miydi",
+      "pages": [
+        "evet öyle değil miydi"
+      ],
+      "pageEnds": [
+        1.0
+      ]
+    },
+    {
+      "id": "TRANSIT_MATEN_05",
+      "speaker": "Maten",
+      "direction": "Soğukkanlılığını geri kazanır",
+      "text": "sorun yok devam et",
+      "pages": [
+        "sorun yok devam et"
+      ],
+      "pageEnds": [
+        1.0
+      ]
+    },
+    {
+      "id": "TRANSIT_PLAYER_05",
+      "speaker": "Oyuncu",
+      "direction": "Yorgun, üzgün ve ölçülü",
+      "text": "pekâlâ sonrasında çocuğumu kaybettim buradaki her şey kayboldu ve 2 yıl sonrada karımı kanserden kaybettim.. ve işte şimdi burdayım.",
+      "pages": [
+        "pekâlâ sonrasında çocuğumu kaybettim buradaki her şey kayboldu",
+        "ve 2 yıl sonrada karımı kanserden kaybettim..",
+        "ve işte şimdi burdayım."
+      ],
+      "pageEnds": [
+        0.44065,
+        0.811663,
+        1.0
+      ]
+    },
+    {
+      "id": "TRANSIT_MATEN_06",
+      "speaker": "Maten",
+      "direction": "Şaşkın ve içten",
+      "text": "a.. anlıyorum.. adına üzüldüm.",
+      "pages": [
+        "a.. anlıyorum.. adına üzüldüm."
+      ],
+      "pageEnds": [
+        1.0
+      ]
+    },
+    {
+      "id": "TRANSIT_PLAYER_06",
+      "speaker": "Oyuncu",
+      "direction": "Meraklı, daha az kuşkucu",
+      "text": "peki ya sen? yapay zekayım diyorsun ama çok gerçekçi konuşuyorsun",
+      "pages": [
+        "peki ya sen? yapay zekayım diyorsun ama çok gerçekçi konuşuyorsun"
+      ],
+      "pageEnds": [
+        1.0
+      ]
+    },
+    {
+      "id": "TRANSIT_MATEN_07",
+      "speaker": "Maten",
+      "direction": "Samimi ve oyunbaz",
+      "text": "a evet biliyorum.. iletişimim iyi olsun diye biraz dost canlısı yapıldım…",
+      "pages": [
+        "a evet biliyorum.. iletişimim iyi olsun diye biraz dost canlısı yapıldım…"
+      ],
+      "pageEnds": [
+        1.0
+      ]
+    },
+    {
+      "id": "TRANSIT_PLAYER_07",
+      "speaker": "Oyuncu",
+      "direction": "Sakin ve doğal",
+      "text": "peki iyimiş",
+      "pages": [
+        "peki iyimiş"
+      ],
+      "pageEnds": [
+        1.0
+      ]
+    },
+    {
+      "id": "TRANSIT_MATEN_08",
+      "speaker": "Maten",
+      "direction": "Şaşkın ve nostaljik",
+      "text": "Burası bayadır kullanılmamıştı.. vay be ciddi eskimiş.",
+      "pages": [
+        "Burası bayadır kullanılmamıştı.. vay be ciddi eskimiş."
+      ],
+      "pageEnds": [
+        1.0
+      ]
+    },
+    {
+      "id": "TRANSIT_PLAYER_08",
+      "speaker": "Oyuncu",
+      "direction": "Ölçek karşısında şaşkın",
+      "text": "burası ana merkez değil miydi? neden metro gibi bişi var",
+      "pages": [
+        "burası ana merkez değil miydi? neden metro gibi bişi var"
+      ],
+      "pageEnds": [
+        1.0
+      ]
+    },
+    {
+      "id": "TRANSIT_MATEN_09",
+      "speaker": "Maten",
+      "direction": "Rahat, açıklayıcı",
+      "text": "ana merkeze gitmek için kullanılıyor çünkü ana merkez biraz daha büyük",
+      "pages": [
+        "ana merkeze gitmek için kullanılıyor çünkü ana merkez biraz daha büyük"
+      ],
+      "pageEnds": [
+        1.0
+      ]
+    },
+    {
+      "id": "TRANSIT_PLAYER_09",
+      "speaker": "Oyuncu",
+      "direction": "Meraklı ve pratik",
+      "text": "pekâlâ metroyu nasıl çalışacağız?",
+      "pages": [
+        "pekâlâ metroyu nasıl çalışacağız?"
+      ],
+      "pageEnds": [
+        1.0
+      ]
+    }
+  ]
+}

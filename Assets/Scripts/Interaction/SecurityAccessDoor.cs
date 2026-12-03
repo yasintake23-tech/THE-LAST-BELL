@@ -17,6 +17,10 @@ namespace TheLastBell.Interaction
         [SerializeField] private AudioClip travel;
         [SerializeField] private GameObject followingSector;
         public void ConfigureFollowingSector(GameObject sector) => followingSector = sector;
+        [SerializeField] private bool storyControlled;
+        [SerializeField] private Transform secondLeaf, secondStop;
+        [SerializeField] private float travelSeconds = 1.30f;
+        private Vector3 secondClosed;
         private bool authorized;
         private Vector3 closedPosition;
         private bool leafInitialized;
@@ -28,6 +32,7 @@ namespace TheLastBell.Interaction
         {
             if (leafInitialized || leaf == null) return;
             closedPosition = leaf.localPosition;
+            if (secondLeaf != null) secondClosed = secondLeaf.localPosition;
             leafInitialized = true;
         }
 
@@ -85,25 +90,68 @@ namespace TheLastBell.Interaction
             StartCoroutine(Open());
         }
 
+        public void ConfigureStoryDrive(AudioSource speaker, AudioClip bolt, AudioClip motion, float seconds,
+            Transform pairedLeaf = null, Transform pairedStop = null)
+        {
+            storyControlled = true;
+            motor = speaker; unlock = bolt; travel = motion; travelSeconds = seconds;
+            secondLeaf = pairedLeaf; secondStop = pairedStop;
+        }
+
+        internal void SignalStoryPreparation(AudioClip relay)
+        {
+            if (!storyControlled || authorized || motor == null || relay == null) return;
+            motor.PlayOneShot(relay, .5f);
+            if (indicator == null) return;
+            var glow = new MaterialPropertyBlock();
+            indicator.GetPropertyBlock(glow);
+            glow.SetColor("_EmissionColor", new Color(.62f,.23f,.032f));
+            indicator.SetPropertyBlock(glow);
+        }
+
+        internal void OpenFromStory()
+        {
+            if (!storyControlled || authorized || !isActiveAndEnabled) return;
+            authorized = true;
+            if (followingSector != null) followingSector.SetActive(true);
+            StartCoroutine(Open());
+        }
+
+        internal void RestoreStoryDoor(bool open)
+        {
+            if (!storyControlled) return;
+            InitializeLeaf();
+            StopAllCoroutines();
+            authorized = IsOpen = open;
+            leaf.localPosition = open ? openPosition.localPosition : closedPosition;
+            if (secondLeaf != null) secondLeaf.localPosition = open ? secondStop.localPosition : secondClosed;
+            if (open) ApplyOpenIndicator();
+            else if (indicator != null) indicator.SetPropertyBlock(null);
+            if (followingSector != null) followingSector.SetActive(open);
+        }
+
         private void OnEnable()
         {
             if (authorized && !IsOpen) StartCoroutine(Open());
         }
 
+        private void ApplyOpenIndicator()
+        {
+            if (indicator == null) return;
+            var values = new MaterialPropertyBlock();
+            var green = new Color(.15f,.82f,.45f);
+            indicator.GetPropertyBlock(values);
+            values.SetColor("_Color", green);
+            values.SetColor("_EmissionColor", green);
+            indicator.SetPropertyBlock(values);
+        }
+
         private IEnumerator Open()
         {
-            if (indicator != null)
-            {
-                var values = new MaterialPropertyBlock();
-                var green = new Color(0.15f, 0.82f, 0.45f);
-                indicator.GetPropertyBlock(values);
-                values.SetColor("_Color", green);
-                values.SetColor("_EmissionColor", green);
-                indicator.SetPropertyBlock(values);
-            }
+            ApplyOpenIndicator();
             if (motor != null && unlock != null) motor.PlayOneShot(unlock, 0.72f);
             yield return new WaitForSeconds(0.27f);
-            if (Application.isPlaying)
+            if (Application.isPlaying && !storyControlled)
             {
                 var player = FindAnyObjectByType<FirstPersonController>();
                 var activeFocus = player != null ? player.GetComponent<InteractionFocus>() : null;
@@ -115,12 +163,18 @@ namespace TheLastBell.Interaction
             }
             if (motor != null && travel != null) motor.PlayOneShot(travel, 0.63f);
             Vector3 closed = leaf.localPosition;
-            for (float t = 0f; t < 1.30f; t += Time.deltaTime)
+            Vector3 secondStart = secondLeaf != null ? secondLeaf.localPosition : Vector3.zero;
+            for (float t = 0f; t < travelSeconds; t += Time.deltaTime)
             {
-                leaf.localPosition = Vector3.Lerp(closed, openPosition.localPosition, Mathf.SmoothStep(0f, 1f, t / 1.30f));
+                float fraction = t / travelSeconds;
+                leaf.localPosition = Vector3.Lerp(closed, openPosition.localPosition, Mathf.SmoothStep(0f, 1f, fraction));
+                if (secondLeaf != null)
+                    secondLeaf.localPosition = Vector3.Lerp(secondStart, secondStop.localPosition,
+                        Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.12f, 1f, fraction)));
                 yield return null;
             }
             leaf.localPosition = openPosition.localPosition;
+            if (secondLeaf != null) secondLeaf.localPosition = secondStop.localPosition;
             IsOpen = true;
             ReleaseDoorFrame();
             if (administration) HattesProgress.Commit(HattesProgress.Administration);

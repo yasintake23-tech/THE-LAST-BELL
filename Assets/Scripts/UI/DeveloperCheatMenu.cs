@@ -298,6 +298,7 @@ namespace TheLastBell.UI
             var route = FindFirstObjectByType<ClassroomRoute>(FindObjectsInactive.Include);
             MatenActivation.PrepareForDeveloper(stage >= 19, stage >= 20);
             MatenFirstContact.PrepareProgressForDeveloper(stage);
+            ForgottenTransit.PrepareProgressForDeveloper(stage);
             DeveloperTestSession.Write("CollectedDocument." + CollectedDocument.ReceptionId, skipReport || stage >= 10);
             HattesProgress.SetForTest(HattesProgress.Tutorial, skipReport || stage >= 10);
             HattesProgress.SetForTest(HattesProgress.Started, stage >= 10);
@@ -333,6 +334,7 @@ namespace TheLastBell.UI
             RefreshTerminals(true);
             FindFirstObjectByType<MatenLighting>(FindObjectsInactive.Include)?.Refresh();
             FindFirstObjectByType<MatenFirstContact>(FindObjectsInactive.Include)?.ResetForDeveloper();
+            FindFirstObjectByType<ForgottenTransit>(FindObjectsInactive.Include)?.ResetForDeveloper();
 
             var state = stage switch
             {
@@ -366,6 +368,10 @@ namespace TheLastBell.UI
             19 => "Resepsiyondaki bilgisayarı incele.",
             20 or 21 or 23 or 24 => "MATEN’i dinle.",
             22 => "Yeşil tarama ışığına geç.",
+            25 or 26 or 27 => "Işığı takip et.",
+            28 => "Ana Merkez geçidi hazırlanıyor.",
+            29 => "İstasyonu keşfet.",
+            30 => "İstasyonu keşfet.",
             _ => null
         };
 

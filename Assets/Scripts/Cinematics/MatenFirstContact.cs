@@ -14,7 +14,7 @@ namespace TheLastBell.Cinematics
         public const int ClosingLine = 17;
         public const int TotalLines = 19;
         private const string Scanned = "MatenFirstScan";
-        private const string Complete = "MatenFirstContactFinished";
+        public const string Complete = "MatenFirstContactFinished";
         private static readonly string[] LineFlags = MakeFlags();
 
         [Serializable]
@@ -25,6 +25,7 @@ namespace TheLastBell.Cinematics
             public float[] pageEnds;
             public AudioClip clip;
             public bool temporary;
+            public float interruptAt;
         }
 
         [Serializable]
@@ -100,10 +101,10 @@ namespace TheLastBell.Cinematics
 
         internal static void PrepareProgressForDeveloper(int stage)
         {
-            int startingLine = stage switch { 22 or 23 => ScanAfterLine, 24 => ClosingLine, _ => 0 };
+            int startingLine = stage >= 25 ? TotalLines : stage switch { 22 or 23 => ScanAfterLine, 24 => ClosingLine, _ => 0 };
             for (int i = 0; i < TotalLines; i++) HattesProgress.SetForTest(LineFlags[i], i < startingLine);
             HattesProgress.SetForTest(Scanned, stage >= 23);
-            HattesProgress.SetForTest(Complete, false);
+            HattesProgress.SetForTest(Complete, stage >= 25);
         }
 
         internal void ResetForDeveloper()
@@ -125,7 +126,6 @@ namespace TheLastBell.Cinematics
             if (!power.IsRestored || !FacilityLift.ReceptionEnteredThisSession || !InReception()) return;
             if (finished)
             {
-                if (!waitingForScan) objective.SetFinaleObjective("Işığı takip et.");
                 return;
             }
             if (actor.GetComponent<InteractionFocus>() is { IsFocused: true } || !actor.AllowMovement ||
@@ -219,7 +219,7 @@ namespace TheLastBell.Cinematics
             for (float t = 0f; t < gap;) { yield return null; t += Delta; }
         }
 
-        private static SubtitleSegment[] Subtitles(Line line)
+        internal static SubtitleSegment[] Subtitles(Line line)
         {
             if (line.pages == null || line.pages.Length == 0 || line.pageEnds?.Length != line.pages.Length)
                 return new[] { new SubtitleSegment(0f, line.clip.length, line.speaker + " — " + line.text) };

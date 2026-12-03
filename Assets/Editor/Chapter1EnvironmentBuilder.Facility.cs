@@ -188,6 +188,7 @@ namespace TheLastBell.Editor
             var reception = BuildReception(root, cabin, liftZ + 3.04f, mats, lit, guide, stain, crack, objective);
             controller.ConfigureSectors(service.gameObject,reception.gameObject);
             BuildMatenLighting(root, room, service, reception, mats, voices, objective);
+            BuildForgottenTransit(reception, mats, voices, objective);
             access.ConfigureFollowingSector(root.gameObject);
             reception.gameObject.SetActive(false);
             root.gameObject.SetActive(false);
@@ -300,7 +301,11 @@ namespace TheLastBell.Editor
                     BuildDetail("Reception_Terrazzo_Bay", hall, new Vector3(x * 5.6f, -.11f, 2.60f + row * 5.2f),
                         new Vector3(5.6f, .22f, 5.2f), mats["FloorTiles"], true);
             BuildDetail("Reception_Coffer_Slab", hall, new Vector3(0, 5.52f, 13.02f), new Vector3(28.3f, .31f, 26.2f), concrete, true);
-            BuildDetail("Reception_Far_Wall", hall, new Vector3(0, 2.73f, 26.12f), new Vector3(28.3f, 5.48f, .22f), concrete, true);
+            foreach (int side in new[] {-1, 1})
+                BuildDetail("Reception_Far_Wall_Return", hall, new Vector3(side * 7.80f, 2.73f, 26.12f),
+                    new Vector3(12.70f, 5.48f, .22f), concrete, true);
+            BuildDetail("Reception_Far_Wall_Header", hall, new Vector3(0, 4.33f, 26.12f),
+                new Vector3(2.91f, 2.29f, .22f), concrete, true);
             Transform administrationPortal = null;
             Transform classroomPortal = null;
             var receptionSpots = new List<Light>(8);

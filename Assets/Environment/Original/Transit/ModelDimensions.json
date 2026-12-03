@@ -1,0 +1,149 @@
+{
+  "models": [
+    {
+      "id": "TR_Railcar",
+      "span": 16.42,
+      "triangles": 13272
+    },
+    {
+      "id": "TR_RailBay",
+      "span": 6.0,
+      "triangles": 7168
+    },
+    {
+      "id": "TR_EndBuffer",
+      "span": 1.81,
+      "triangles": 436
+    },
+    {
+      "id": "TR_TrackJunction",
+      "span": 0.59,
+      "triangles": 1316
+    },
+    {
+      "id": "TR_SignalMast",
+      "span": 2.005,
+      "triangles": 716
+    },
+    {
+      "id": "TR_IndustrialFlood",
+      "span": 1.25,
+      "triangles": 952
+    },
+    {
+      "id": "TR_CagedBulkhead",
+      "span": 0.57,
+      "triangles": 552
+    },
+    {
+      "id": "TR_PA_Horn",
+      "span": 0.52,
+      "triangles": 500
+    },
+    {
+      "id": "TR_PlatformGuard",
+      "span": 3.18,
+      "triangles": 588
+    },
+    {
+      "id": "TR_SecurityScreen",
+      "span": 3.38,
+      "triangles": 1288
+    },
+    {
+      "id": "TR_ServiceTrolley",
+      "span": 1.1625,
+      "triangles": 1196
+    },
+    {
+      "id": "TR_TrackToolcase",
+      "span": 0.66,
+      "triangles": 564
+    },
+    {
+      "id": "TR_ExtractTurbine",
+      "span": 1.68,
+      "triangles": 916
+    },
+    {
+      "id": "TR_DuctTee",
+      "span": 1.75,
+      "triangles": 628
+    },
+    {
+      "id": "TR_Distribution",
+      "span": 2.03,
+      "triangles": 1560
+    },
+    {
+      "id": "TR_TractionControl",
+      "span": 1.73,
+      "triangles": 1560
+    },
+    {
+      "id": "TR_CableDrum",
+      "span": 1.02,
+      "triangles": 780
+    },
+    {
+      "id": "TR_PlatformBench",
+      "span": 2.17,
+      "triangles": 1536
+    },
+    {
+      "id": "TR_DrainGrating",
+      "span": 1.06,
+      "triangles": 1620
+    },
+    {
+      "id": "TR_HatchDrive",
+      "span": 1.329,
+      "triangles": 528
+    },
+    {
+      "id": "TR_CableTrayHanger",
+      "span": 1.04,
+      "triangles": 936
+    },
+    {
+      "id": "TR_StationClock",
+      "span": 0.49,
+      "triangles": 544
+    },
+    {
+      "id": "TR_TransitCargo",
+      "span": 0.94,
+      "triangles": 972
+    },
+    {
+      "id": "TR_EmergencyPhone",
+      "span": 0.53,
+      "triangles": 1788
+    },
+    {
+      "id": "TR_ScrapBin",
+      "span": 0.653,
+      "triangles": 476
+    },
+    {
+      "id": "TR_FireCabinet",
+      "span": 0.68,
+      "triangles": 500
+    },
+    {
+      "id": "TR_SwitchMotor",
+      "span": 1.355,
+      "triangles": 628
+    },
+    {
+      "id": "TR_RailBayLow",
+      "span": 6.0,
+      "triangles": 144
+    },
+    {
+      "id": "TR_RailcarLow",
+      "span": 16.129999,
+      "triangles": 672
+    }
+  ]
+}
