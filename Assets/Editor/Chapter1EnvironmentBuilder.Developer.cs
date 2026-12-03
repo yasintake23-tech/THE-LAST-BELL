@@ -19,6 +19,7 @@ namespace TheLastBell.Editor
             Transform workshop = FindDeep(conference, "ChapterII_Hattes_Workshop");
             Transform freight = FindDeep(root, "Freight_Cabin");
             Transform service = FindDeep(root, "ChapterII_Service_Corridor");
+            Transform classrooms = FindDeep(hall, "West_Classroom_Portal");
             Transform previousExterior = root.parent.Find("Exterior_Courtyard_Props");
             Transform previousPuzzle = root.parent.Find("Puzzle_Electrical_Festek_TV");
             Anchor(0, "Oyun Başlangıcı", actor.position, actor.eulerAngles.y, previousExterior);
@@ -35,7 +36,6 @@ namespace TheLastBell.Editor
             At(11, "Konferans Salonu", conference, new Vector3(0,.025f,3.6f));
             At(12, "Feştek Güncelleme Odası", workshop, new Vector3(0,.025f,4.43f));
             Transform maintenance = FindDeep(admin,"Hattes_Maintenance_Archive");
-            Transform classrooms = FindDeep(hall,"West_Classroom_Portal");
             Transform ambush = FindDeep(classrooms,"Classroom_Room_12");
             At(13, "HATTES Bakım Odası", maintenance, new Vector3(0,.025f,2.10f));
             At(14, "Resepsiyon Kart Okuyucusu", hall, new Vector3(.70f,.025f,9.43f));

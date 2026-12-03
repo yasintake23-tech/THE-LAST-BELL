@@ -175,16 +175,6 @@ jobs:
       - name: Free disk space for Unity Android container
         uses: jlumbroso/free-disk-space@v1.3.1
 
-      - name: Restore Unity Library cache
-        id: cache-library
-        if: ${{ inputs.clean_library_cache != true }}
-        uses: actions/cache/restore@v4
-        with:
-          path: Library
-          key: Library-Android-6000.6.7f1-il2cpp-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
-          restore-keys: |
-            Library-Android-6000.6.7f1-il2cpp-
-
       - name: Restore Unity Bee / IL2CPP incremental cache
         id: cache-bee
         if: ${{ inputs.clean_library_cache != true }}
@@ -231,6 +221,16 @@ jobs:
             echo "::error::Unity validation or functional verification failed (see Logs/ci-validation-report.txt)."
             exit 1
           fi
+
+      - name: Cache Unity Library
+        if: ${{ inputs.clean_library_cache != true && inputs.build_mode != 'validate-only' }}
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: unity-library-${{ runner.os }}-${{ hashFiles('**/ProjectSettings/ProjectVersion.txt', '**/Packages/manifest.json') }}-${{ github.run_id }}
+          restore-keys: |
+            unity-library-${{ runner.os }}-${{ hashFiles('**/ProjectSettings/ProjectVersion.txt', '**/Packages/manifest.json') }}-
+            unity-library-${{ runner.os }}-
 
       - name: Build Android APK (Unity 6000.6.7f1 + IL2CPP + ARM64)
         if: ${{ inputs.build_mode != 'validate-only' }}
@@ -316,15 +316,6 @@ jobs:
             build/Android/*.txt
           if-no-files-found: ignore
           retention-days: 14
-
-      - name: Save Unity Library cache
-        if: ${{ steps.cache-library.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v4
-        timeout-minutes: 5
-        continue-on-error: true
-        with:
-          path: Library
-          key: Library-Android-6000.6.7f1-il2cpp-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
 
       - name: Save Unity Bee / IL2CPP cache
         uses: actions/cache/save@v4
