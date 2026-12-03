@@ -175,6 +175,16 @@ jobs:
       - name: Free disk space for Unity Android container
         uses: jlumbroso/free-disk-space@v1.3.1
 
+      - name: Cache Unity Library
+        if: ${{ inputs.clean_library_cache != true && inputs.build_mode != 'validate-only' }}
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: unity-library-${{ runner.os }}-${{ hashFiles('**/ProjectSettings/ProjectVersion.txt', '**/Packages/manifest.json') }}-${{ github.run_id }}
+          restore-keys: |
+            unity-library-${{ runner.os }}-${{ hashFiles('**/ProjectSettings/ProjectVersion.txt', '**/Packages/manifest.json') }}-
+            unity-library-${{ runner.os }}-
+
       - name: Restore Unity Bee / IL2CPP incremental cache
         id: cache-bee
         if: ${{ inputs.clean_library_cache != true }}
@@ -221,16 +231,6 @@ jobs:
             echo "::error::Unity validation or functional verification failed (see Logs/ci-validation-report.txt)."
             exit 1
           fi
-
-      - name: Cache Unity Library
-        if: ${{ inputs.clean_library_cache != true && inputs.build_mode != 'validate-only' }}
-        uses: actions/cache@v4
-        with:
-          path: Library
-          key: unity-library-${{ runner.os }}-${{ hashFiles('**/ProjectSettings/ProjectVersion.txt', '**/Packages/manifest.json') }}-${{ github.run_id }}
-          restore-keys: |
-            unity-library-${{ runner.os }}-${{ hashFiles('**/ProjectSettings/ProjectVersion.txt', '**/Packages/manifest.json') }}-
-            unity-library-${{ runner.os }}-
 
       - name: Build Android APK (Unity 6000.6.7f1 + IL2CPP + ARM64)
         if: ${{ inputs.build_mode != 'validate-only' }}
