@@ -1594,9 +1594,12 @@ namespace TheLastBell.Editor
                 failures.Add("Missing reception report or its exact Turkish text.");
             if (facility.GetComponentsInChildren<TextMesh>(true).Length != 0)
                 failures.Add("Facility signs must use printed, depth-tested geometry.");
-            var doors = reception.GetComponentsInChildren<SecurityAccessDoor>(true);
+            // The transit corridor is parented to the central exit and has its own security door.
+            var doors = reception.Cast<Transform>().Select(portal => portal.GetComponent<SecurityAccessDoor>())
+                .Where(door => door != null).ToArray();
             if (doors.Length != 2 || doors.Count(door => door.IsAdministration && !door.NarrativeLocked) != 1 ||
-                doors.Count(door => !door.IsAdministration && door.NarrativeLocked) != 1 || Array.Exists(doors, door => door.IsOpen))
+                doors.Count(door => !door.IsAdministration && door.NarrativeLocked) != 1 ||
+                Array.Exists(doors, door => door.IsOpen || door.Authorized))
                 failures.Add("Reception must retain the gated administration portal and the locked central exit.");
             VerifyClassroomWing(reception, failures);
             var v12 = facility.GetComponentsInChildren<Transform>(true)
@@ -1978,11 +1981,16 @@ namespace TheLastBell.Editor
             }
             var state = new SerializedObject(transit);
             var door = state.FindProperty("receptionDoor").objectReferenceValue as SecurityAccessDoor;
+            var stationDoor = state.FindProperty("stationDoor").objectReferenceValue as SecurityAccessDoor;
             var route = state.FindProperty("corridor").objectReferenceValue as Transform;
             var station = state.FindProperty("station").objectReferenceValue as Transform;
             if (door == null || door.name != "North_Future_Clearance" || door.IsAdministration ||
                 route.parent != door.transform || station.parent != route || route.gameObject.activeSelf || station.gameObject.activeSelf)
                 failures.Add("Transit must connect to the original north reception door and use staged sectors.");
+            if (stationDoor == null || stationDoor.transform.parent != route || stationDoor.IsAdministration ||
+                !stationDoor.NarrativeLocked || stationDoor.IsOpen || stationDoor.Authorized ||
+                !new SerializedObject(stationDoor).FindProperty("storyControlled").boolValue)
+                failures.Add("ANA MERKEZ must start closed and require story authorization.");
             var authoredLamps = state.FindProperty("guidance");
             var milestones = new ForgottenTransit.Lamp[authoredLamps.arraySize];
             for (int i = 0; i < milestones.Length; i++)
