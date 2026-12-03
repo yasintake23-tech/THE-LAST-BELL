@@ -146,6 +146,7 @@ namespace TheLastBell.Player
         private void CreateHaze()
         {
             if (hazeShader == null || !hazeShader.isSupported) return;
+            hazeBlock ??= new MaterialPropertyBlock();
             hazeMaterial = new Material(hazeShader);
             hazeMesh = new Mesh { name = "Practical_Crossed_Haze" };
             hazeMesh.vertices = new[] { new Vector3(-.08f,0,0),new Vector3(.08f,0,0),new Vector3(-1,0,1),new Vector3(1,0,1), new Vector3(0,-.08f,0),new Vector3(0,.08f,0),new Vector3(0,-1,1),new Vector3(0,1,1) };
@@ -160,7 +161,7 @@ namespace TheLastBell.Player
             }
         }
 
-        private readonly MaterialPropertyBlock hazeBlock = new MaterialPropertyBlock();
+        private MaterialPropertyBlock hazeBlock;
         private void UpdateHaze()
         {
             for (int i = 0; i < haze.Length; i++)

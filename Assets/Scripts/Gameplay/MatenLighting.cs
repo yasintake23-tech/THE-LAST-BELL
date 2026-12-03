@@ -24,7 +24,7 @@ namespace TheLastBell.Gameplay
         [SerializeField] private AudioClip lampClip;
         private Coroutine restoration;
         private static readonly int Emission = Shader.PropertyToID("_EmissionColor");
-        private readonly MaterialPropertyBlock values = new();
+        private MaterialPropertyBlock values;
 
         public void Configure(Circuit[] layout, AudioClip relay, AudioClip fluorescent)
         {
@@ -88,6 +88,7 @@ namespace TheLastBell.Gameplay
             foreach (var diffuser in circuit.Diffusers)
             {
                 if (diffuser == null) continue;
+                values ??= new MaterialPropertyBlock();
                 diffuser.GetPropertyBlock(values);
                 values.SetColor(Emission, diffuser.sharedMaterial.GetColor(Emission) * (gain * circuit.DiffuserGain));
                 diffuser.SetPropertyBlock(values);
