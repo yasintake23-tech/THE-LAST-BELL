@@ -958,7 +958,7 @@ namespace TheLastBell.Editor
                 failures.Add("ASSET_PROVENANCE.md missing in Assets/Environment/.");
 
             if (RenderSettings.skybox == null)
-                failures.Add("RenderSettings.skybox is null (expected Blue Hour winter_evening skybox).");
+                failures.Add("The opening night sky material is missing.");
 
             var allRenderers = UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsInactive.Include);
             int errorMatCount = 0;
@@ -1015,6 +1015,7 @@ namespace TheLastBell.Editor
 
             // 3. Protagonist Toe & Sole Flat Ground Alignment Check (Sec 20)
             var player = GameObject.Find("Player_Protagonist");
+            VerifyRainyOpening(player, sb, failures);
             var anim = player != null ? player.GetComponentInChildren<Animator>(true) : null;
             var animCtrl = player != null ? player.GetComponentInChildren<ProtagonistAnimationController>(true) : null;
             var procCtrl = player != null ? player.GetComponent<CharacterProceduralController>() : null;
@@ -1092,10 +1093,29 @@ namespace TheLastBell.Editor
                 shotCam.farClipPlane = 120f;
                 shotCam.clearFlags = CameraClearFlags.Skybox;
 
-                // Shot 1: Exterior Arrival — Car + Wet Asphalt + Weeds + HARPUT ENGLISH COURSE Building
-                shotCamGo.transform.position = new Vector3(-1.35f, 1.62f, -21.2f);
-                shotCamGo.transform.LookAt(new Vector3(1.1f, 1.45f, -9.5f));
-                RenderAndSave(shotCam, 1280, 720, "Logs/Screenshots/Chapter1_Arrival_Car_And_Facade.png", sb);
+                // Capture the playable arrival axis at the reference's aspect ratio.
+                shotCam.fieldOfView = 60f;
+                shotCam.aspect = 1280f / 592f;
+                shotCamGo.transform.SetPositionAndRotation(Chapter1EnvironmentBuilder.OpeningSpawn + Vector3.up*1.70f, Quaternion.identity);
+                var wetYard = UnityEngine.Object.FindAnyObjectByType<OpeningWetReflection>();
+                var rain = GameObject.Find("Courtyard_Light_Rain")?.GetComponent<ParticleSystem>();
+                var actorModel = player != null ? player.transform.Find("Character_Model") : null;
+                var actorVisuals = actorModel != null ? actorModel.GetComponentsInChildren<Renderer>(true) : Array.Empty<Renderer>();
+                var hiddenBefore = actorVisuals.Select(mesh => mesh.forceRenderingOff).ToArray();
+                try
+                {
+                    foreach (var mesh in actorVisuals) mesh.forceRenderingOff = true;
+                    rain?.Simulate(.64f,true,true);
+                    wetYard?.RenderPreview(shotCam);
+                    RenderAndSave(shotCam,1280,592,"Logs/Screenshots/Chapter1_Opening_Rain_Facade.png",sb);
+                }
+                finally
+                {
+                    for (int i = 0; i < actorVisuals.Length; i++) actorVisuals[i].forceRenderingOff = hiddenBefore[i];
+                    wetYard?.Release();
+                    if (rain != null) rain.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
+                }
+                shotCam.fieldOfView = 58f;
 
                 // Shot 2: Close-up of 3D Extruded HARPUT ENGLISH COURSE Sign & Detailed Entrance Door
                 shotCamGo.transform.position = new Vector3(-0.65f, 2.25f, -5.2f);
@@ -2478,6 +2498,47 @@ namespace TheLastBell.Editor
 
             if (before == failures.Count)
                 log.AppendLine($"  Scale regression check: one lounge CRT {tvMeters} m and grounded replacement sedan at the original spawn.");
+        }
+
+        private static void VerifyRainyOpening(GameObject player, StringBuilder log, List<string> failures)
+        {
+            var exterior = GameObject.Find("Exterior_Courtyard_Props");
+            var entrance = GameObject.Find("SchoolEntrance_Doorway");
+            var asphalt = GameObject.Find("Courtyard_AsphaltGround")?.GetComponent<MeshRenderer>();
+            var rain = GameObject.Find("Courtyard_Light_Rain")?.GetComponent<ParticleSystem>();
+            var recording = GameObject.Find("Ambience_Rain_On_Pavement")?.GetComponent<AudioSource>();
+            if (exterior == null || entrance == null || player == null)
+            {
+                failures.Add("Opening courtyard, player or original entrance is missing.");
+                return;
+            }
+            Vector3 towardDoor = (entrance.transform.position - player.transform.position);
+            towardDoor.y = 0f;
+            if (Vector3.Dot(player.transform.forward,towardDoor.normalized) < .999f ||
+                Vector3.Distance(player.transform.position,Chapter1EnvironmentBuilder.OpeningSpawn) > .03f)
+                failures.Add("The opening spawn must be on the entrance's center axis.");
+            var surface = asphalt != null ? asphalt.sharedMaterial : null;
+            if (surface == null || surface.shader == null || surface.shader.name != "TheLastBell/Opening Wet Asphalt" ||
+                surface.GetTexture("_Roughness") == null || exterior.GetComponent<OpeningWetReflection>() == null)
+                failures.Add("The sourced wet asphalt, weather mask or local reflection receiver is missing.");
+            if (rain == null || rain.main.maxParticles > 620 || recording == null ||
+                recording.clip == null || recording.clip.name != "Amb_RainOnPavement_CC0" || !recording.loop)
+                failures.Add("Opening rain needs a bounded particle system and the licensed loop.");
+            var windows = exterior.transform.Cast<Transform>()
+                .Where(node => node.name == "Opening_Broken_Window" || node.name == "Opening_Intact_Window").ToArray();
+            if (windows.Count(node => node.name == "Opening_Broken_Window") != 4 || windows.Length != 6 ||
+                windows.Count(node => node.position.x > entrance.transform.position.x) != 3)
+                failures.Add("The symmetrical facade requires six sourced window modules, four with broken panes.");
+            float priorEnd = float.NegativeInfinity;
+            for (int i = 0; i < 4; i++)
+            {
+                var slab = GameObject.Find("Path_Cobble_"+i)?.GetComponent<BoxCollider>();
+                if (slab == null || Mathf.Abs(slab.bounds.center.x-entrance.transform.position.x) > .02f ||
+                    slab.bounds.min.z <= priorEnd || slab.bounds.max.y > .045f)
+                    failures.Add("The opening path must consist of four centered, low-profile slabs ordered toward the door.");
+                if (slab != null) priorEnd = slab.bounds.max.z;
+            }
+            log.AppendLine("  Rainy opening: centered spawn, four slabs, six modeled windows, bounded rain and PBR reflection inputs.");
         }
 
         private static void VerifyEntranceAndPresentation(GameObject player, ChapterObjectiveManager objective,

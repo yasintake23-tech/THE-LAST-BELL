@@ -26,6 +26,7 @@ namespace TheLastBell.Player
         private Light moon;
         private Camera viewCamera;
         private Pose? captureView;
+        internal Pose? CaptureView => captureView;
         internal void SetCaptureView(Pose? view) => captureView = view;
         private CameraClearFlags originalClear;
         private Color originalBackground;

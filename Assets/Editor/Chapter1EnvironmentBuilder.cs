@@ -114,7 +114,7 @@ namespace TheLastBell.Editor
                     {
                         bool isNormal = low.Contains("_nor_gl") || low.Contains("normalgl") || low.Contains("_normal");
                         bool isLinearMask = low.Contains("_metalsmooth") || low.Contains("_ao") || low.Contains("ambientocclusion") || low.Contains("_arm_") || low.Contains("roughness") || low.Contains("metalness") || low.Contains("metallicsmoothness") || (low.Contains("/metro/surfaces/") && low.EndsWith("/height.jpg"));
-                        bool isHero2K = low.Contains("plaster007") || low.Contains("television_02") || low.Contains("festek_albedo") || low.Contains("harputsign") || low.Contains("mascot_") || low.Contains("/metro/metrocab/") || low.Contains("/metro/metromiddle/");
+                        bool isHero2K = low.Contains("plaster007") || low.Contains("television_02") || low.Contains("festek_albedo") || low.Contains("harputsign") || low.Contains("mascot_") || low.Contains("/metro/metrocab/") || low.Contains("/metro/metromiddle/") || low.Contains("/opening/cracked_wall");
 
                         bool dirty = false;
                         var expectedType = isNormal ? TextureImporterType.NormalMap : TextureImporterType.Default;
@@ -161,7 +161,7 @@ namespace TheLastBell.Editor
                         if (dirty) mi.SaveAndReimport();
                     }
                 }
-                else if (low.EndsWith(".wav") || (low.StartsWith("assets/audio/chapter2/atmosphere/") && low.EndsWith(".ogg")))
+                else if (low.EndsWith(".wav") || (low.StartsWith("assets/audio/chapter2/atmosphere/") && low.EndsWith(".ogg")) || path == RainClip)
                 {
                     var ai = AssetImporter.GetAtPath(path) as AudioImporter;
                     if (ai != null)
@@ -339,19 +339,19 @@ namespace TheLastBell.Editor
         {
             var dict = new Dictionary<string, Material>(StringComparer.OrdinalIgnoreCase);
 
-            // Outdoor Blue-Hour Dusk Pure-Sky Cubemap Material (qwantani_dusk_2_puresky 2K CC0)
-            var hdrCube = AssetDatabase.LoadAssetAtPath<Cubemap>("Assets/Environment/External/HDRI/qwantani_dusk_2_puresky_2k.hdr");
+            // Poly Haven Kloppenheim 07 Pure Sky, photographed overcast night (CC0).
+            var hdrCube = OpeningAsset<Cubemap>("kloppenheim_07_puresky_2k.hdr");
             Shader skyShader = Shader.Find("Skybox/Cubemap");
             if (skyShader != null && hdrCube != null)
             {
-                string skyPath = $"{MAT_DIR}/Mat_Skybox_BlueHour_DuskSky.mat";
+                string skyPath = $"{MAT_DIR}/Mat_Skybox_Opening_Overcast.mat";
                 Material skyMat = AssetDatabase.LoadAssetAtPath<Material>(skyPath);
                 if (skyMat == null) { skyMat = new Material(skyShader); AssetDatabase.CreateAsset(skyMat, skyPath); }
                 skyMat.shader = skyShader;
                 skyMat.SetTexture("_Tex", hdrCube);
-                skyMat.SetColor("_Tint", new Color(0.44f, 0.43f, 0.39f, 1f));
-                skyMat.SetFloat("_Exposure", 0.44f);
-                skyMat.SetFloat("_Rotation", 165f);
+                skyMat.SetColor("_Tint", new Color(.65f,.77f,.91f,1f));
+                skyMat.SetFloat("_Exposure", .47f);
+                skyMat.SetFloat("_Rotation", 166f);
                 EditorUtility.SetDirty(skyMat);
                 dict["Skybox"] = skyMat;
             }
@@ -407,14 +407,9 @@ namespace TheLastBell.Editor
             dict["Tire"] = CreateSimpleStandardMat("Mat_Car_TireSidewall", new Color(0.115f, 0.105f, 0.096f), 0f, 0.19f);
             dict["VehicleLower"] = CreateSimpleStandardMat("Mat_Car_DirtySill", new Color(0.15f, 0.17f, 0.16f), 0.15f, 0.28f);
             dict["WindowBoard"] = CreateSimpleStandardMat("Mat_Facade_WindowInterior", new Color(0.11f, 0.13f, 0.14f), 0f, 0.12f);
-            dict["ParkingLine"] = CreateSimpleStandardMat("Mat_Parking_WornPaint", new Color(0.29f, 0.28f, 0.22f), 0f, 0.1f);
             dict["CoursePaper"] = CreateSimpleStandardMat("Mat_Course_Paper", new Color(0.57f, 0.54f, 0.43f), 0f, 0.08f);
             dict["Soil"] = CreateAcgMaterial("Road012B", new Vector2(1.5f, 1f), new Color(0.61f, 0.48f, 0.33f), 0.16f, "Mat_Courtyard_CompactSoil");
             dict["Grass"] = CreateAcgMaterial("Road012B", new Vector2(1.3f, 1f), new Color(0.43f, 0.53f, 0.33f), 0.12f, "Mat_Courtyard_GrassVerge");
-            dict["Leaves"] = CreateSimpleStandardMat("Mat_Courtyard_DryLeaf", new Color(0.23f, 0.14f, 0.073f), 0f, 0.18f);
-            dict["Runoff"] = CreateTransparentStandardMat("Mat_Facade_Runoff", new Color(0.26f, 0.31f, 0.29f, 0.55f), 0f, 0.08f);
-            dict["Runoff"].mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Environment/Original/Props/Facade_Runoff.png");
-            EditorUtility.SetDirty(dict["Runoff"]);
 
             dict["CarRim"] = CreateSimpleStandardMat("Mat_Car_AlloyRim", new Color(0.58f, 0.60f, 0.64f, 1f), 0.82f, 0.68f);
             dict["CarHeadlight"] = CreateSimpleStandardMat("Mat_Car_HeadlightWarm", new Color(0.88f, 0.86f, 0.78f, 1f), 0.20f, 0.85f, new Color(0.42f, 0.36f, 0.22f) * 0.45f);
@@ -712,9 +707,14 @@ namespace TheLastBell.Editor
             DressCourtyard(mats, extGroup.transform);
             BuildClosedCourtyardGate(mats, extGroup.transform);
             BuildLightCourtyardRain(extGroup.transform);
+            FitOpeningGround(extGroup.transform);
+            var openingActor = GameObject.Find("Player_Protagonist");
+            if (openingActor != null)
+                openingActor.transform.SetPositionAndRotation(OpeningSpawn,Quaternion.identity);
 
             // 4D. Ana Giriş Kapısı: Detaylı Çift Kanatlı Kapı, Menteşeler, Kollar ve Sol El IK + Ses
             DoorInteractable mainEntranceDoor = UpgradeMainEntranceDoor(mats);
+            FinishOpeningReflection(extGroup.transform);
 
             // 4E. İç Mekan Derslikler & Koridor Donanımı + Tavan Floresanları (Başlangıçta elektriksiz)
             var poweredFixtures = new List<FacilityLightFixture>();
@@ -768,27 +768,27 @@ namespace TheLastBell.Editor
             }
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(.085f, .100f, .125f);
-            RenderSettings.ambientEquatorColor = new Color(.049f, .060f, .080f);
-            RenderSettings.ambientGroundColor = new Color(.025f, .030f, .042f);
+            RenderSettings.ambientSkyColor = new Color(.135f,.164f,.199f);
+            RenderSettings.ambientEquatorColor = new Color(.088f,.110f,.142f);
+            RenderSettings.ambientGroundColor = new Color(.042f,.052f,.060f);
 
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogColor = new Color(.075f, .096f, .101f);
-            RenderSettings.fogDensity = 0.022f;
+            RenderSettings.fogColor = new Color(.095f,.127f,.153f);
+            RenderSettings.fogDensity = .013f;
 
             // Alacakaranlık ay/ufuk yönlü ışığı (yumuşak gölgeli tek dış ana ışık)
             GameObject moonGo = GameObject.Find("Moonlight_Directional");
             if (moonGo != null)
             {
-                moonGo.transform.rotation = Quaternion.Euler(28f, -34f, 0f);
+                moonGo.transform.rotation = Quaternion.Euler(45f,-18f,0f);
                 var dirLight = moonGo.GetComponent<Light>();
                 if (dirLight != null)
                 {
                     dirLight.color = new Color(0.72f, 0.75f, 0.81f);
-                    dirLight.intensity = .43f * GeneralLightingGain;
+                    dirLight.intensity = .60f;
                     dirLight.shadows = LightShadows.Soft;
-                    dirLight.shadowStrength = 0.78f;
+                    dirLight.shadowStrength = .58f;
                 }
             }
 
@@ -875,7 +875,7 @@ namespace TheLastBell.Editor
 
             const string sedanPath = "Assets/Environment/External/Models/graphite_sedan/";
             var sedan = InstantiateFbx(sedanPath + "GraphiteSedan.fbx", "Protagonist_ArrivedSedan",
-                parent, new Vector3(2.85f, 0f, -17.6f), Quaternion.Euler(0f, -18f, 0f), Vector3.one, true);
+                parent, new Vector3(10.6f,0f,-20.4f), Quaternion.Euler(0f,-15f,0f), Vector3.one, true);
             RepairSedanMaterials(sedan, sedanPath, mats);
             var carBounds = BoundsIn(sedan.transform);
             var sedanModel = sedan.transform.GetChild(0);
@@ -887,7 +887,7 @@ namespace TheLastBell.Editor
 
             // 2. Bina Ana Girişi Üzerine 3B Kabartma "HARPUT / ENGLISH COURSE" Metal Tabela
             GameObject signInst = InstantiateFbx("Assets/Environment/Original/Signage/HarputCourse_Sign.fbx",
-                "HarputEnglishCourse_3DSign", parent, new Vector3(0f, 3.68f, -0.28f), Quaternion.Euler(0f, 180f, -0.5f), Vector3.one, isStatic: true);
+                "HarputEnglishCourse_3DSign", parent, new Vector3(0f,3.67f,-.285f), Quaternion.Euler(0f,180f,0f), Vector3.one, isStatic: true);
             if (signInst != null)
             {
                 foreach (var r in signInst.GetComponentsInChildren<Renderer>(true))
@@ -916,7 +916,11 @@ namespace TheLastBell.Editor
                 (new Vector3(-3.8f,  0.0f, -14.5f), 12f, 1.05f, true),
                 (new Vector3( 4.6f,  0.0f, -12.8f), -85f, 0.95f, true),
                 (new Vector3(-6.2f,  0.0f, -1.1f),  35f, 1.10f, true),
-                (new Vector3( 5.8f,  0.0f, -1.0f),  160f, 1.00f, false)
+                (new Vector3( 5.8f,  0.0f, -1.0f),  160f, 1.00f, false),
+                (new Vector3(-13.56f,0f,-.62f),-19f,1.06f,true),
+                (new Vector3(-13.19f,0f,-.80f),44f,.80f,false),
+                (new Vector3( 13.82f,0f,-.69f),-39f,1.02f,true),
+                (new Vector3( 12.98f,0f,-.55f),96f,.69f,false)
             };
             for (int i = 0; i < weeds.Length; i++)
             {
@@ -952,8 +956,8 @@ namespace TheLastBell.Editor
         private static void BuildLightCourtyardRain(Transform parent)
         {
             var root = CreateGroup("Courtyard_Light_Rain", parent);
-            root.transform.localPosition = new Vector3(0f, 5.1f, -12.5f);
-            root.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            root.transform.localPosition = new Vector3(0f,5.46f,-12.54f);
+            root.transform.localRotation = Quaternion.LookRotation(new Vector3(.075f,-1f,.065f));
             var shader = Shader.Find("Legacy Shaders/Particles/Alpha Blended");
             if (shader != null)
             {
@@ -962,21 +966,22 @@ namespace TheLastBell.Editor
                 var main = rain.main;
                 main.loop = true;
                 main.playOnAwake = true;
-                main.startLifetime = 0.74f;
-                main.startSpeed = new ParticleSystem.MinMaxCurve(6.6f, 7.8f);
-                main.startSize = new ParticleSystem.MinMaxCurve(0.012f, 0.023f);
-                main.startColor = new Color(0.68f, 0.76f, 0.86f, 0.24f);
-                main.maxParticles = 430;
+                main.startLifetime = new ParticleSystem.MinMaxCurve(.56f,.63f);
+                main.prewarm = true;
+                main.startSpeed = new ParticleSystem.MinMaxCurve(8.3f,9.8f);
+                main.startSize = new ParticleSystem.MinMaxCurve(.011f,.022f);
+                main.startColor = new Color(.63f,.72f,.83f,.36f);
+                main.maxParticles = 620;
                 main.simulationSpace = ParticleSystemSimulationSpace.World;
                 var shape = rain.shape;
                 shape.shapeType = ParticleSystemShapeType.Box;
                 shape.scale = new Vector3(28.8f, 23.8f, 0.08f);
                 var emission = rain.emission;
-                emission.rateOverTime = 420f;
+                emission.rateOverTime = 730f;
                 var renderer = rain.GetComponent<ParticleSystemRenderer>();
                 renderer.renderMode = ParticleSystemRenderMode.Stretch;
-                renderer.lengthScale = 4.0f;
-                renderer.velocityScale = 0.032f;
+                renderer.lengthScale = 4.7f;
+                renderer.velocityScale = .037f;
                 renderer.cameraVelocityScale = 0f;
                 const string path = MAT_DIR + "/Courtyard_Light_Rain.mat";
                 var material = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -994,47 +999,13 @@ namespace TheLastBell.Editor
                 renderer.receiveShadows = false;
             }
 
-            // Original deterministic rain ambience generated as PCM, no downloaded audio or license dependency.
-            const string audioPath = "Assets/Audio/Chapter1/Amb_LightRain_Original.wav";
-            if (!File.Exists(audioPath))
-            {
-                const int rate = 22050;
-                const int count = rate * 12;
-                var random = new System.Random(5813);
-                using (var writer = new BinaryWriter(File.Create(audioPath)))
-                {
-                    writer.Write(System.Text.Encoding.ASCII.GetBytes("RIFF"));
-                    writer.Write(36 + count * 2);
-                    writer.Write(System.Text.Encoding.ASCII.GetBytes("WAVEfmt "));
-                    writer.Write(16);
-                    writer.Write((short)1);
-                    writer.Write((short)1);
-                    writer.Write(rate);
-                    writer.Write(rate * 2);
-                    writer.Write((short)2);
-                    writer.Write((short)16);
-                    writer.Write(System.Text.Encoding.ASCII.GetBytes("data"));
-                    writer.Write(count * 2);
-                    float slow = 0f, fast = 0f, drop = 0f;
-                    for (int i = 0; i < count; i++)
-                    {
-                        float noise = (float)(random.NextDouble() * 2.0 - 1.0);
-                        slow += (noise - slow) * 0.018f;
-                        fast += (noise - fast) * 0.22f;
-                        if (random.NextDouble() < 0.0019) drop = 0.09f + (float)random.NextDouble() * 0.11f;
-                        drop *= 0.992f;
-                        float fade = Mathf.Min(1f, Mathf.Min(i, count - 1 - i) / 1600f);
-                        float sample = ((fast - slow) * 0.37f + noise * (0.018f + drop)) * fade;
-                        writer.Write((short)(Mathf.Clamp(sample, -1f, 1f) * 32767f));
-                    }
-                }
-            }
-            AssetDatabase.ImportAsset(audioPath, ImportAssetOptions.ForceSynchronousImport);
-            var speaker = CreateAudioEmitter(parent, "Ambience_Light_Rain", new Vector3(0f, 1.2f, -10.5f), 5f, 23f, "Ambience");
-            speaker.clip = AssetDatabase.LoadAssetAtPath<AudioClip>(audioPath);
+            var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(RainClip);
+            if (clip == null) throw new InvalidOperationException("Missing licensed rain-on-pavement recording.");
+            var speaker = CreateAudioEmitter(parent,"Ambience_Rain_On_Pavement",new Vector3(0f,1.35f,-12.5f),5f,24f,"Ambience");
+            speaker.clip = clip;
             speaker.loop = true;
             speaker.playOnAwake = true;
-            speaker.volume = 0.25f;
+            speaker.volume = .42f;
         }
 
         private static void DressCourtyard(Dictionary<string, Material> mats, Transform parent)
@@ -1051,26 +1022,8 @@ namespace TheLastBell.Editor
                 BuildDetail("Entrance_Pilaster", parent, new Vector3(side * 1.62f, 1.57f, -0.23f), new Vector3(0.31f, 3.14f, 0.32f), trim);
                 BuildDetail("Facade_Base", parent, new Vector3(side * 8.6f, 0.31f, -0.26f), new Vector3(12.8f, 0.62f, 0.09f), trim);
                 BuildDetail("Gutter_Downpipe", parent, new Vector3(side * 13.5f, 2.62f, -0.37f), new Vector3(0.09f, 4.65f, 0.10f), steel);
-                for (int i = 0; i < 3; i++)
-                {
-                    float x = side * (3.63f + 3.59f * i);
-                    BuildDetail("Facade_Window_Reveal", parent, new Vector3(x, 2.55f, -0.253f), new Vector3(2.0f, 1.69f, 0.075f), mats["WindowBoard"]);
-                    BuildDetail("Facade_Window_Sill", parent, new Vector3(x, 1.66f, -0.36f), new Vector3(2.17f, 0.12f, 0.32f), trim);
-                    BuildDetail("Facade_Window_Lintel", parent, new Vector3(x, 3.43f, -0.31f), new Vector3(2.15f, 0.15f, 0.25f), trim);
-                    foreach (float offset in new[] { -0.99f, 0f, 0.99f })
-                        BuildDetail("Facade_Window_Frame", parent, new Vector3(x + offset, 2.55f, -0.31f), new Vector3(0.085f, 1.72f, 0.13f), steel);
-                    BuildDetail("Facade_Window_Crossbar", parent, new Vector3(x, 2.73f, -0.32f), new Vector3(2f, 0.075f, 0.10f), steel);
-                    PlaceWallPoster("Sill_Runoff", parent, new Vector3(x + side * 0.23f, 1.16f, -0.306f),
-                        180f, mats["Runoff"], new Vector2(1.7f, 1.03f));
-                }
             }
-
-            for (int i = 0; i < 8; i++)
-            {
-                float z = -19.6f + i * 0.57f;
-                BuildDetail("Parking_Paint_Segment", parent, new Vector3(1.48f, 0.001f, z),
-                    new Vector3(0.07f, 0.004f, 0.36f + (i % 2) * 0.19f), mats["ParkingLine"]);
-            }
+            FitOpeningFacade(parent,trim,mats["WindowBoard"]);
 
             var random = new System.Random(117);
             for (int i = 0; i < 20; i++)
@@ -1090,21 +1043,11 @@ namespace TheLastBell.Editor
                     lod.RecalculateBounds();
                 }
 
-                var rubble = BuildDetail("Loose_Masonry", parent, new Vector3(x + 0.14f, 0.013f, z - 0.17f),
-                    new Vector3(0.038f + scale * 0.1f, 0.026f, 0.06f), trim);
-                rubble.transform.localRotation = Quaternion.Euler(5f, random.Next(360), 3f);
-                var leaf = BuildDetail("Dry_Leaf", parent, new Vector3(x - 0.15f, 0.008f, z - 0.31f),
-                    new Vector3(0.042f, 0.007f, 0.075f), mats["Leaves"]);
-                leaf.transform.localRotation = Quaternion.Euler(0f, random.Next(360), 0f);
             }
 
             foreach (float x in new[] { -5.3f, 5.5f })
                 BuildDetail("Courtyard_Gravel_Drainage", parent, new Vector3(x, 0.002f, -1.07f),
                     new Vector3(4.2f, 0.016f, 0.65f), mats["Cobble"], true);
-            BuildDetail("Courtyard_Grass_Verge", parent, new Vector3(-13.1f, 0.001f, -8.1f),
-                new Vector3(2.9f, 0.015f, 9.4f), mats["Grass"], true);
-            BuildDetail("Courtyard_Soil_ParkingEdge", parent, new Vector3(7.8f, 0.001f, -18.6f),
-                new Vector3(2.7f, 0.014f, 3.2f), mats["Soil"], true);
         }
 
         private static void DressCourseInterior(Dictionary<string, Material> mats, Transform parent)
@@ -1454,6 +1397,9 @@ namespace TheLastBell.Editor
 
             if (leftLeaf != null && rightLeaf != null)
             {
+                const string finish = "Assets/Environment/External/Metro/Surfaces/rusty_painted_metal/";
+                Material paintedSteel = CreateCustomPbrMat("Opening_Weathered_Door",finish+"Diffuse.jpg",
+                    finish+"MetallicSmoothness.png",finish+"surface_nor_gl.jpg",new Color(.77f,.77f,.69f),.31f);
                 foreach (var renderer in doorModel.GetComponentsInChildren<Renderer>(true))
                 {
                     string node = renderer.name;
@@ -1464,7 +1410,7 @@ namespace TheLastBell.Editor
                     else if (node.Contains("Jamb") || node.Contains("Header") || node.Contains("Transom"))
                         renderer.sharedMaterial = mats["DarkWood"];
                     else
-                        renderer.sharedMaterial = mats["PaintedWood"];
+                        renderer.sharedMaterial = paintedSteel;
                 }
 
                 var importedHandle = FindDeep(leftLeaf, "Door_Handle_Target") ?? FindDeep(rightLeaf, "Door_Handle_Target");

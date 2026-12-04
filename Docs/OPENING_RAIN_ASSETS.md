@@ -1,0 +1,17 @@
+# Rainy opening and exterior sources
+
+The supplied 1280 × 592 image is the framing target. The courtyard keeps the original 30 m school facade along the entrance axis. The 60° first-person frame starts at (0, 0.02, −15.02) before the existing eye offset. Six 2.12 m windows are arranged in three symmetric bays per side. Four low-rise concrete slabs lead to the original physical entrance. The parked car remains in the rear side of the courtyard. Parking paint, flat procedural litter and procedural ivy have been removed. Sourced ferns and weeds occupy the wall bases and path seams.
+
+| Asset | Author | License | Source and use |
+| --- | --- | --- | --- |
+| Asphalt 025 C | Lennart Demes / ambientCG | CC0 | [Asset](https://ambientcg.com/view?id=Asphalt025C) · [1K JPG archive](https://ambientcg.com/get?file=Asphalt025C_1K-JPG.zip). Source color, GL normal, occlusion and roughness for the wet yard. |
+| Kloppenheim 07 (Pure Sky) | Greg Zaal, sky edits by Jarod Guest | CC0 | [Asset](https://polyhaven.com/a/kloppenheim_07_puresky) · [2K HDR](https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/kloppenheim_07_puresky_2k.hdr). Overcast night photograph for the skybox. |
+| Cracked Concrete Wall | Dimitrios Savva / Poly Haven | CC0 | [Asset](https://polyhaven.com/a/cracked_concrete_wall). Source 2K color, GL normal and roughness for the facade. |
+| Breakable Doors and Windows | loafbrr_1 | CC0 | [Asset](https://opengameart.org/content/breakable-doors-and-windows) · [Source archive](https://opengameart.org/sites/default/files/doorsandwindows_fbx_gltf_textures_blend.zip). The intact and broken double window meshes share the source's 1K authored atlas. Render geometry was joined for Unity, source pivot and orientation were normalized and the redundant Godot collider meshes were omitted. Windows retain the source glass and frame material separation. The two production meshes have 232 and 888 triangles, respectively. |
+| Rain.WAV | Cinemabursts | CC0 | [Original recording and license](https://freesound.org/people/Cinemabursts/sounds/350628/) · [Publisher-hosted HQ audio](https://cdn.freesound.org/previews/350/350628_5670040-hq.mp3). Existing pavement recording edited into a 66-second mono loop with a two-second crossfade and encoded to Vorbis. |
+
+Reused assets include [Concrete Floor 02](https://polyhaven.com/a/concrete_floor_02) for the existing slabs, [Rusty Painted Metal](https://polyhaven.com/a/rusty_painted_metal) for the existing animated door, and [Fern 02](https://polyhaven.com/a/fern_02) and [Weed Plant 02](https://polyhaven.com/a/weed_plant_02). All are Poly Haven CC0 assets already present in the repository. Image channel packing converts the source roughness to smoothness and combines other available source maps for Unity Standard.
+
+The asphalt uses the source roughness map to vary water coverage. The courtyard-only mirror renders the sky, facade, sign, windows and perimeter into one 384 × 192 target. It refreshes at most about nine times per second when the camera moves and about twice per second when still. The lowest two quality levels use the material's normal specular and probe response. Rain uses bounded stretched particles and a streaming audio clip. No new light rigs, reflection passes or weather objects are attached to indoor sectors.
+
+Unity's editor verification checks the opening axis, imported windows, path colliders, weather and sound settings. When a graphics device is available it captures the opening at 1280 × 592. A separate Blender framing preview is for comparison only.
