@@ -1266,10 +1266,14 @@ namespace TheLastBell.Editor
             var blocker = doorway.GetComponent<BoxCollider>();
             if (blocker == null) blocker = doorway.AddComponent<BoxCollider>();
             blocker.isTrigger = false;
-            blocker.center = new Vector3(0f,1.14f,.022f);
-            blocker.size = new Vector3(EntranceOpeningHalfWidth*2f,2.28f,.16f);
 
             var (left,right,_) = BuildImportedEntrance(doorway.transform,models);
+            var leafCollider = left.GetComponent<BoxCollider>();
+            // Seal the closed center seam in the same plane as the moving leaves.
+            // A blocker in front of the recessed doors clips the approach capsule.
+            float leafDepth = doorway.transform.InverseTransformPoint(left.TransformPoint(leafCollider.center)).z;
+            blocker.center = new Vector3(0f,1.14f,leafDepth);
+            blocker.size = new Vector3(EntranceOpeningHalfWidth*2f,2.28f,leafCollider.size.z);
             var grip = left.GetComponentsInChildren<Renderer>().FirstOrDefault(renderer =>
                 renderer.name.StartsWith("Entrance_Outer_Lever_",StringComparison.Ordinal));
             var insideGrip = left.GetComponentsInChildren<Renderer>().FirstOrDefault(renderer =>

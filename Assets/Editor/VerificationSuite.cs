@@ -2806,6 +2806,14 @@ namespace TheLastBell.Editor
                 failures.Add("The entrance needs three fixed masonry pieces and a frame outside both moving hinges.");
                 return;
             }
+            var blocker = entrance.GetComponent<BoxCollider>();
+            var closedLeaf = left.GetComponent<BoxCollider>();
+            if (blocker != null && closedLeaf != null)
+            {
+                float leafDepth = entrance.InverseTransformPoint(left.TransformPoint(closedLeaf.center)).z;
+                if (Mathf.Abs(blocker.center.z-leafDepth) > .005f || blocker.size.z > closedLeaf.size.z+.005f)
+                    failures.Add("The closed entrance seam blocker protrudes from the moving leaf collision plane.");
+            }
             foreach (var hinge in new[] { left,right })
             {
                 var leaf = hinge.GetComponent<BoxCollider>();
