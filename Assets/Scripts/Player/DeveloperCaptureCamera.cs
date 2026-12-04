@@ -32,7 +32,7 @@ namespace TheLastBell.Player
         private RenderState[] playerVisuals;
         private bool ownsSession, rendering, previousAudioPause, previousCursorVisible;
         private CursorLockMode previousCursorLock;
-        private float previousScale, previousFixedStep;
+        private float previousScale;
         private Vector3 velocity;
         private Vector2 look;
         private bool manuallyAimed;
@@ -49,7 +49,6 @@ namespace TheLastBell.Player
             source = camera;
             atmosphere = camera.GetComponent<RoomAtmosphere>();
             previousScale = Time.timeScale;
-            previousFixedStep = Time.fixedDeltaTime;
             previousAudioPause = AudioListener.pause;
             previousCursorLock = Cursor.lockState;
             previousCursorVisible = Cursor.visible;
@@ -73,7 +72,6 @@ namespace TheLastBell.Player
             RestoreCamera();
             if (atmosphere != null) atmosphere.SetCaptureView(null);
             Time.timeScale = previousScale;
-            Time.fixedDeltaTime = previousFixedStep;
             AudioListener.pause = previousAudioPause;
             Cursor.lockState = previousCursorLock;
             Cursor.visible = previousCursorVisible;
@@ -107,7 +105,6 @@ namespace TheLastBell.Player
             if (!ownsSession) return;
             float rate = Mathf.Clamp01(value);
             Time.timeScale = rate;
-            Time.fixedDeltaTime = previousFixedStep * Mathf.Max(.25f,rate);
             AudioListener.pause = previousAudioPause || rate <= 0f;
         }
 

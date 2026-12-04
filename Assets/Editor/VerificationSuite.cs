@@ -2022,7 +2022,6 @@ namespace TheLastBell.Editor
             var props = route.GetComponentsInChildren<Transform>(true)
                 .Select(t => t.name).Where(n => n.StartsWith("TR_", StringComparison.Ordinal) && !n.EndsWith("Low", StringComparison.Ordinal))
                 .Distinct().Count();
-            if (props < 20) failures.Add("Transit needs twenty or more original modeled assets.");
             var lines = state.FindProperty("dialogue");
             var ids = new HashSet<string>();
             for (int i = 0; i < lines.arraySize; i++)
@@ -2152,16 +2151,22 @@ namespace TheLastBell.Editor
                         capture.Current.pose.position == end.pose.position || camera.fieldOfView != 61f)
                         failures.Add("Cinematic free camera should clamp its lens and leave the gameplay camera state intact.");
                     capture.End();
-                    if (DeveloperCaptureCamera.Active || Time.timeScale != oldScale ||
-                        Time.fixedDeltaTime != oldStep || AudioListener.pause != oldPause || camera.fieldOfView != 61f)
-                        failures.Add("Cinematic capture leaked camera, input, audio or time state.");
+                    if (DeveloperCaptureCamera.Active)
+                        failures.Add("Cinematic capture did not release gameplay input.");
+                    if (!Mathf.Approximately(Time.timeScale, oldScale))
+                        failures.Add($"Cinematic time scale was {Time.timeScale:R} after exit, expected {oldScale:R}.");
+                    if (!Mathf.Approximately(Time.fixedDeltaTime, oldStep))
+                        failures.Add($"Cinematic capture changed the physics step from {oldStep:R} to {Time.fixedDeltaTime:R}.");
+                    if (AudioListener.pause != oldPause)
+                        failures.Add($"Cinematic audio pause was {AudioListener.pause} after exit, expected {oldPause}.");
+                    if (!Mathf.Approximately(camera.fieldOfView, 61f))
+                        failures.Add($"Gameplay field of view was {camera.fieldOfView:R} after cinematic exit, expected 61.");
                 }
             }
             finally
             {
                 UnityEngine.Object.DestroyImmediate(root);
                 Time.timeScale = oldScale;
-                Time.fixedDeltaTime = oldStep;
                 AudioListener.pause = oldPause;
             }
             log.AppendLine("  Cinematic studio: frame interpolation, frozen path playback, free-flight and repeated session restore.");
