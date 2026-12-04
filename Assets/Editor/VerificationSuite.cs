@@ -1101,10 +1101,10 @@ namespace TheLastBell.Editor
                 var rain = GameObject.Find("Courtyard_Light_Rain")?.GetComponent<ParticleSystem>();
                 var actorModel = player != null ? player.transform.Find("Character_Model") : null;
                 var actorVisuals = actorModel != null ? actorModel.GetComponentsInChildren<Renderer>(true) : Array.Empty<Renderer>();
-                var hiddenBefore = actorVisuals.Select(mesh => mesh.forceRenderingOff).ToArray();
+                var hiddenBefore = actorVisuals.Select(renderer => renderer.forceRenderingOff).ToArray();
                 try
                 {
-                    foreach (var mesh in actorVisuals) mesh.forceRenderingOff = true;
+                    foreach (var renderer in actorVisuals) renderer.forceRenderingOff = true;
                     rain?.Simulate(.64f,true,true);
                     wetYard?.RenderPreview(shotCam);
                     RenderAndSave(shotCam,1280,592,"Logs/Screenshots/Chapter1_Opening_Rain_Facade.png",sb);
@@ -2529,6 +2529,25 @@ namespace TheLastBell.Editor
             if (windows.Count(node => node.name == "Opening_Broken_Window") != 4 || windows.Length != 6 ||
                 windows.Count(node => node.position.x > entrance.transform.position.x) != 3)
                 failures.Add("The symmetrical facade requires six sourced window modules, four with broken panes.");
+            var facade = GameObject.Find("School_FrontFacade_L")?.GetComponent<Renderer>()?.sharedMaterial;
+            if (facade == null || facade.shader.name != "TheLastBell/Opening Mossed Plaster" ||
+                facade.GetTexture("_MossColor") == null || facade.GetTexture("_MossNormal") == null ||
+                facade.GetTexture("_MossRoughness") == null || facade.GetTexture("_MossOcclusion") == null)
+                failures.Add("The facade must use the sourced moss PBR maps.");
+            var accents = exterior.transform.Cast<Transform>().ToArray();
+            var pipes = accents.Where(node => node.name == "Opening_Rainwater_Pipe").ToArray();
+            if (pipes.Length != 2 || pipes.Any(node => node.GetComponentsInChildren<MeshRenderer>().Length < 5) ||
+                Mathf.Sign(pipes[0].localPosition.x) == Mathf.Sign(pipes[1].localPosition.x))
+                failures.Add("The facade needs two sourced rainwater assemblies with fittings and opposite wall anchors.");
+            var vines = accents.Where(node => node.name == "Opening_Climbing_Ivy").ToArray();
+            var grass = accents.Where(node => node.name == "Opening_Grass_Tuft").ToArray();
+            if (vines.Length != 12 || vines.Any(node => node.GetComponent<LODGroup>()?.lodCount != 3) ||
+                grass.Length != 34 || grass.Any(node => node.GetComponentInChildren<Collider>() != null))
+                failures.Add("The courtyard needs the staged ivy models and grounded ornamental grass without collision.");
+            var edgeProps = accents.Where(node => node.name.StartsWith("Opening_Edge_",StringComparison.Ordinal)).ToArray();
+            if (edgeProps.Length != 3 || edgeProps.Any(node => node.GetComponent<BoxCollider>() == null) ||
+                edgeProps.Any(node => Mathf.Abs(node.localPosition.x) < 7f))
+                failures.Add("The three grounded courtyard props must stay outside the main approach.");
             float priorEnd = float.NegativeInfinity;
             for (int i = 0; i < 4; i++)
             {
@@ -2538,7 +2557,7 @@ namespace TheLastBell.Editor
                     failures.Add("The opening path must consist of four centered, low-profile slabs ordered toward the door.");
                 if (slab != null) priorEnd = slab.bounds.max.z;
             }
-            log.AppendLine("  Rainy opening: centered spawn, four slabs, six modeled windows, bounded rain and PBR reflection inputs.");
+            log.AppendLine("  Rainy opening: centered route, sourced moss, two downpipes, 12 ivy patches, 34 grass tufts and three edge props.");
         }
 
         private static void VerifyEntranceAndPresentation(GameObject player, ChapterObjectiveManager objective,

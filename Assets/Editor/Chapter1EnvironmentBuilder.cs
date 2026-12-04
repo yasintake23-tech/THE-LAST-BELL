@@ -123,6 +123,20 @@ namespace TheLastBell.Editor
                         if (ti.vtOnly) { ti.vtOnly = false; dirty = true; }
                         if (!isNormal && ti.sRGBTexture == isLinearMask) { ti.sRGBTexture = !isLinearMask; dirty = true; }
 
+                        if (low == "assets/environment/external/opening/weathering/opening_ivy_color.png" ||
+                            low == "assets/environment/external/opening/weathering/opening_grass_color.png")
+                        {
+                            float cutoff = low.EndsWith("ivy_color.png",StringComparison.Ordinal) ? .49f : .38f;
+                            if (!ti.mipmapEnabled) { ti.mipmapEnabled = true; dirty = true; }
+                            if (!ti.alphaIsTransparency) { ti.alphaIsTransparency = true; dirty = true; }
+                            if (!ti.mipMapsPreserveCoverage) { ti.mipMapsPreserveCoverage = true; dirty = true; }
+                            if (Mathf.Abs(ti.alphaTestReferenceValue-cutoff) > .001f)
+                            {
+                                ti.alphaTestReferenceValue = cutoff;
+                                dirty = true;
+                            }
+                        }
+
                         int targetMax = isHero2K ? 2048 : 1024;
                         if (ti.maxTextureSize != targetMax) { ti.maxTextureSize = targetMax; dirty = true; }
 
@@ -1021,9 +1035,9 @@ namespace TheLastBell.Editor
             {
                 BuildDetail("Entrance_Pilaster", parent, new Vector3(side * 1.62f, 1.57f, -0.23f), new Vector3(0.31f, 3.14f, 0.32f), trim);
                 BuildDetail("Facade_Base", parent, new Vector3(side * 8.6f, 0.31f, -0.26f), new Vector3(12.8f, 0.62f, 0.09f), trim);
-                BuildDetail("Gutter_Downpipe", parent, new Vector3(side * 13.5f, 2.62f, -0.37f), new Vector3(0.09f, 4.65f, 0.10f), steel);
             }
             FitOpeningFacade(parent,trim,mats["WindowBoard"]);
+            DressOpeningWeathering(parent);
 
             var random = new System.Random(117);
             for (int i = 0; i < 20; i++)
