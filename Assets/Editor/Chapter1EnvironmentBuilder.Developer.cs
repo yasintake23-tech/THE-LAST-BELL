@@ -56,8 +56,8 @@ namespace TheLastBell.Editor
             Transform platform = FindDeep(transit, "Harp_Transit_Station");
             At(25, "MATEN — Işığı Takip Et", hall, new Vector3(3.8f,.025f,18.3f));
             At(26, "MATEN — Yönlendirme Koridoru", transit, new Vector3(0,.025f,2.4f));
-            At(27, "MATEN — Koridor Sonu", transit, new Vector3(0,.025f,84.1f));
-            At(28, "Ana Merkez — Giriş Kapısı", transit, new Vector3(0,.025f,95.2f));
+            At(27, "MATEN — Koridor Sonu", transit, new Vector3(0,.025f,ForgottenTransit.CorridorLength - 15.9f));
+            At(28, "Ana Merkez — Giriş Kapısı", transit, new Vector3(0,.025f,ForgottenTransit.CorridorLength - 4.8f));
             At(29, "Yeraltı Metro İstasyonu", platform, new Vector3(0,.025f,4.2f));
             At(30, "Metro — Konuşma Sonrası", platform, new Vector3(0,.025f,8.3f));
 

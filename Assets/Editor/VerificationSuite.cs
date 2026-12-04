@@ -1999,21 +1999,24 @@ namespace TheLastBell.Editor
                 float checkpoint = lamp.FindPropertyRelative("checkpoint").floatValue;
                 var source = lamp.FindPropertyRelative("source").objectReferenceValue as Light;
                 var optic = lamp.FindPropertyRelative("diffuser").objectReferenceValue as Renderer;
+                float output = lamp.FindPropertyRelative("output").floatValue;
                 if (source == null || optic == null || !optic.transform.IsChildOf(source.transform.parent) ||
                     lamp.FindPropertyRelative("diffuserIndex").intValue < 0 || source.enabled || source.type != LightType.Spot ||
+                    Mathf.Abs(output - 9f) > .0001f ||
                     (i > 0 && checkpoint <= milestones[i - 1].checkpoint))
                     failures.Add("Missing or invalid physical guidance fixture at stop " + i);
                 milestones[i] = new ForgottenTransit.Lamp { checkpoint = checkpoint };
             }
             if (ForgottenTransit.NextLamp(milestones, 0f) != 0 ||
                 ForgottenTransit.NextLamp(milestones, 50f) <= 0 ||
-                ForgottenTransit.NextLamp(milestones, 100f) != ForgottenTransit.GuidanceCount)
+                ForgottenTransit.NextLamp(milestones, ForgottenTransit.CorridorLength) != ForgottenTransit.GuidanceCount)
                 failures.Add("Transit lighting checkpoints do not advance along the route.");
             var leftDoors = station.Cast<Transform>().Where(part => part.name.StartsWith("Transit_Left_Sealed_", StringComparison.Ordinal)).ToArray();
             if (leftDoors.Length != 4 || leftDoors.Any(part => part.localPosition.x >= 0f) ||
-                station.Find("TR_Railcar") == null || station.Find("TR_Railcar").localPosition.x <= 0f ||
+                station.Find("Station_Transit_Train") == null || station.Find("Station_Transit_Train").localPosition.x <= 0f ||
                 station.Find("TR_SecurityScreen") == null || station.Find("Restricted_Screen_Collider") == null)
                 failures.Add("Transit station layout must contain four sealed doors left, a train right, and a forward barrier.");
+            VerifyImportedMetroArt(route, station, failures);
             var props = route.GetComponentsInChildren<Transform>(true)
                 .Select(t => t.name).Where(n => n.StartsWith("TR_", StringComparison.Ordinal) && !n.EndsWith("Low", StringComparison.Ordinal))
                 .Distinct().Count();
@@ -2033,6 +2036,42 @@ namespace TheLastBell.Editor
             if (lines.GetArrayElementAtIndex(lines.arraySize - 1).FindPropertyRelative("text").stringValue != "pekâlâ metroyu nasıl çalışacağız?")
                 failures.Add("Transit does not end on the specified last line.");
             log.AppendLine($"  Forgotten Transit: {props} placed original types, {milestones.Length} guidance fixtures and {ids.Count} voiced lines.");
+        }
+
+        private static void VerifyImportedMetroArt(Transform route, Transform station, List<string> failures)
+        {
+            if (Mathf.Abs(station.localPosition.z - ForgottenTransit.CorridorLength) > .01f ||
+                route.Cast<Transform>().Count(part => part.name == "Transit_Corridor_Floor") != 12)
+                failures.Add("The extended guidance corridor must have twelve connected 10 m bays.");
+            var imports = route.GetComponentsInChildren<Transform>(true)
+                .Where(part => part.name.StartsWith("MetroProp_", StringComparison.Ordinal)).ToArray();
+            if (imports.Select(part => part.name).Distinct().Count() < 28 ||
+                imports.Any(part => !part.GetComponentsInChildren<MeshRenderer>(true).Any(renderer =>
+                    renderer.sharedMaterials.Any(material => material != null && material.mainTexture != null))))
+                failures.Add("The metro must contain 28 distinct placed external models with imported textures.");
+
+            var train = station.Find("Station_Transit_Train");
+            if (train == null) return; // Reported by the parent verification.
+            var cars = train.Cast<Transform>().Where(part => part.name.StartsWith("Carriage_", StringComparison.Ordinal)).ToArray();
+            if (cars.Length != 3 || train.Find("RailMovementMount") == null ||
+                train.GetComponentsInChildren<Transform>(true).Any(part => part.gameObject.isStatic))
+                failures.Add("The replacement train needs three move-ready carriage roots with no static batching.");
+            foreach (var car in cars)
+            {
+                var parts = car.GetComponentsInChildren<Transform>(true);
+                var doors = parts.FirstOrDefault(part => part.name == "DoorAssemblies");
+                Bounds envelope = Chapter1EnvironmentBuilder.BoundsIn(car);
+                if (doors == null || doors.childCount != 16 ||
+                    doors.Cast<Transform>().Any(leaf => leaf.GetComponent<BoxCollider>() == null ||
+                        leaf.Find("FutureSlidingStop") == null || leaf.Find("FutureThresholdAnchor") == null) ||
+                    envelope.size.x < 2.8f || envelope.size.x > 3.15f ||
+                    envelope.size.z < 18f || envelope.size.z > 20f ||
+                    !parts.Any(part => part.name == "PassengerInterior") ||
+                    !parts.Any(part => part.name == "RunningGear") ||
+                    car.Find("InteriorFloorCollider")?.GetComponent<BoxCollider>() == null ||
+                    car.Find("PassengerReferenceFrame") == null || car.GetComponent<LODGroup>()?.lodCount != 2)
+                    failures.Add("A metro carriage is missing its modular doors, running gear, cabin floor or mobile LOD: " + car.name);
+            }
         }
 
         private static void VerifyMatenFirstContact(StringBuilder log, List<string> failures)

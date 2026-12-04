@@ -9,7 +9,7 @@ namespace TheLastBell.Cinematics
 {
     public sealed class ForgottenTransit : MonoBehaviour
     {
-        public const int CorridorLength = 100;
+        public const int CorridorLength = 120;
         public const int GuidanceCount = 11;
         public const int CorridorLines = 14;
         public const int TotalLines = 18;
@@ -146,21 +146,21 @@ namespace TheLastBell.Cinematics
                 int nearby = NextLamp(guidance, routePos.z);
                 while (clearedLamps < nearby) HattesProgress.Commit(lampKeys[clearedLamps++]);
                 SwapLamp(Mathf.Min(nearby, GuidanceCount - 1));
-                if (routePos.z >= 84f && !station.gameObject.activeSelf) station.gameObject.SetActive(true);
-                if (routePos.z < 80f && !stationAuthorized && station.gameObject.activeSelf) station.gameObject.SetActive(false);
-                Task(finished ? "İstasyonu keşfet." : routePos.z >= 94f && !stationAuthorized ?
+                if (routePos.z >= CorridorLength - 16f && !station.gameObject.activeSelf) station.gameObject.SetActive(true);
+                if (routePos.z < CorridorLength - 20f && !stationAuthorized && station.gameObject.activeSelf) station.gameObject.SetActive(false);
+                Task(finished ? "İstasyonu keşfet." : routePos.z >= CorridorLength - 6f && !stationAuthorized ?
                     "Ana Merkez geçidi hazırlanıyor." : "Işığı takip et.");
                 int limit = nextLine < 5 && routePos.z >= 2f ? 5 :
-                    nextLine >= 5 && nextLine < 9 && routePos.z >= 27f ? 9 :
-                    nextLine >= 9 && nextLine < 11 && routePos.z >= 48f ? 11 :
-                    nextLine >= 11 && routePos.z >= 69f ? 14 : 0;
+                    nextLine >= 5 && nextLine < 9 && routePos.z >= 32f ? 9 :
+                    nextLine >= 9 && nextLine < 11 && routePos.z >= 58f ? 11 :
+                    nextLine >= 11 && routePos.z >= 83f ? 14 : 0;
                 if (conversation == null && nextLine < limit) conversation = StartCoroutine(PlayGroup(limit, false));
-                if (routePos.z >= 92f && !stationAuthorized && !preparationAnnounced)
+                if (routePos.z >= CorridorLength - 8f && !stationAuthorized && !preparationAnnounced)
                 {
                     preparationAnnounced = true;
                     stationDoor.SignalStoryPreparation(relayClip);
                 }
-                if (routePos.z >= 94f && nextLine >= CorridorLines && conversation == null && !stationAuthorized)
+                if (routePos.z >= CorridorLength - 6f && nextLine >= CorridorLines && conversation == null && !stationAuthorized)
                 {
                     stationAuthorized = true;
                     HattesProgress.Commit(StationAuthorized);

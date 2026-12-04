@@ -1,0 +1,4109 @@
+{
+  "models": [
+    {
+      "id": "bench_vice_01",
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "bench_vice_01",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ],
+      "sourceTriangles": 2863,
+      "triangles": 2863,
+      "farTriangles": 0,
+      "bounds": [
+        [
+          -0.10024118423461914,
+          -0.19786085188388824,
+          0.0
+        ],
+        [
+          0.10024118423461914,
+          0.19786085188388824,
+          0.2851487100124359
+        ]
+      ],
+      "textures": [
+        {
+          "file": "TransitMat00_MetallicSmoothness.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_0_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_1.jpg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "author": "Yann Kervran, Antanas Kep",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/bench_vice_01",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/bench_vice_01/bench_vice_01_1k.gltf",
+      "span": 0.3957217037677765
+    },
+    {
+      "id": "bolt_cutters_01",
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "bolt_cutters_01",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ],
+      "sourceTriangles": 3410,
+      "triangles": 3410,
+      "farTriangles": 0,
+      "bounds": [
+        [
+          -0.07552288472652435,
+          -0.40129050612449646,
+          -5.095241562003139e-08
+        ],
+        [
+          0.07552288472652435,
+          0.4012904763221741,
+          0.036027658730745316
+        ]
+      ],
+      "textures": [
+        {
+          "file": "TransitMat00_MetallicSmoothness.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_0_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_1.jpg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "author": "Yann Kervran, Antanas Kep",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/bolt_cutters_01",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/bolt_cutters_01/bolt_cutters_01_1k.gltf",
+      "span": 0.8025809824466705
+    },
+    {
+      "id": "drill_press_01",
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "drill_press_01",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ],
+      "sourceTriangles": 58526,
+      "triangles": 15995,
+      "farTriangles": 0,
+      "bounds": [
+        [
+          -0.18367046117782593,
+          -0.29966306686401367,
+          -0.00019227199663873762
+        ],
+        [
+          0.18298417329788208,
+          0.2989586591720581,
+          0.9021775722503662
+        ]
+      ],
+      "textures": [
+        {
+          "file": "TransitMat00_MetallicSmoothness.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_0_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_1.jpg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "author": "Viktor",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/drill_press_01",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/drill_press_01/drill_press_01_1k.gltf",
+      "span": 0.902369844247005
+    },
+    {
+      "id": "exterior_aircon_unit",
+      "materials": [
+        {
+          "slot": "TransitMat02",
+          "name": "exterior_aircon_unit_rusted_01",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_7.jpg",
+          "normal": "image_6_normal.jpg",
+          "packed": "TransitMat02_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        },
+        {
+          "slot": "TransitMat03",
+          "name": "exterior_aircon_unit_rusted_02",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_10.jpg",
+          "normal": "image_9_normal.jpg",
+          "packed": "TransitMat03_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "BLEND",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ],
+      "sourceTriangles": 9493,
+      "triangles": 9493,
+      "farTriangles": 0,
+      "bounds": [
+        [
+          -0.399985671043396,
+          -0.18707960844039917,
+          0.0
+        ],
+        [
+          0.3999856412410736,
+          0.18707960844039917,
+          0.9278970956802368
+        ]
+      ],
+      "textures": [
+        {
+          "file": "TransitMat02_MetallicSmoothness.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "TransitMat03_MetallicSmoothness.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_10.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_6_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_7.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_9_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "author": "Monsta3D",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/exterior_aircon_unit",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/exterior_aircon_unit/exterior_aircon_unit_1k.gltf",
+      "span": 0.9278970956802368
+    },
+    {
+      "id": "fire_alarm",
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "fire_alarm",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ],
+      "sourceTriangles": 2705,
+      "triangles": 2705,
+      "farTriangles": 0,
+      "bounds": [
+        [
+          -0.04972437396645546,
+          -0.013187358155846596,
+          0.0
+        ],
+        [
+          0.04972437396645546,
+          0.013187357224524021,
+          0.14364254474639893
+        ]
+      ],
+      "textures": [
+        {
+          "file": "TransitMat00_MetallicSmoothness.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_0_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_1.jpg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "author": "Slinc",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/fire_alarm",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/fire_alarm/fire_alarm_1k.gltf",
+      "span": 0.14364254474639893
+    },
+    {
+      "id": "flathead_screwdriver",
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "flathead_screwdriver",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ],
+      "sourceTriangles": 2300,
+      "triangles": 2300,
+      "farTriangles": 0,
+      "bounds": [
+        [
+          -0.01501486822962761,
+          -0.13064691424369812,
+          -3.4060626319387666e-08
+        ],
+        [
+          0.01501486822962761,
+          0.13064692914485931,
+          0.03002977930009365
+        ]
+      ],
+      "textures": [
+        {
+          "file": "TransitMat00_MetallicSmoothness.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_0_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_1.jpg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "author": "Dylan Detwiller",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/flathead_screwdriver",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/flathead_screwdriver/flathead_screwdriver_1k.gltf",
+      "span": 0.26129384338855743
+    },
+    {
+      "id": "flood_lights",
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "flood_lights",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_2.jpg",
+          "normal": "image_1_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            1,
+            1,
+            1
+          ],
+          "emissionMap": "image_0.jpg",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        },
+        {
+          "slot": "TransitMat01",
+          "name": "flood_lights_glass",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0,
+          "albedo": "image_5.jpg",
+          "normal": "image_4_normal.jpg",
+          "packed": "TransitMat01_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "BLEND",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ],
+      "sourceTriangles": 6828,
+      "triangles": 6828,
+      "farTriangles": 0,
+      "bounds": [
+        [
+          -0.3426586091518402,
+          -0.11670129001140594,
+          0.0
+        ],
+        [
+          0.34265846014022827,
+          0.11670131236314774,
+          0.42371052503585815
+        ]
+      ],
+      "textures": [
+        {
+          "file": "TransitMat00_MetallicSmoothness.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "TransitMat01_MetallicSmoothness.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_0.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_1_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_2.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_4_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_5.jpg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "author": "James Ray Cock",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/flood_lights",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/flood_lights/flood_lights_1k.gltf",
+      "span": 0.6853170692920685
+    },
+    {
+      "id": "hanging_industrial_lamp",
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "hanging_industrial_lamp",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_2.jpg",
+          "normal": "image_1_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            1,
+            1,
+            1
+          ],
+          "emissionMap": "image_0.jpg",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        },
+        {
+          "slot": "TransitMat01",
+          "name": "hanging_industrial_lamp_glass",
+          "color": [
+            0.800000011920929,
+            0.800000011920929,
+            0.800000011920929,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.8999999985098839,
+          "albedo": "",
+          "normal": "image_4_normal.jpg",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ],
+      "sourceTriangles": 9530,
+      "triangles": 4200,
+      "farTriangles": 0,
+      "bounds": [
+        [
+          -0.2748032510280609,
+          -0.2748032212257385,
+          -0.0009486675262451172
+        ],
+        [
+          0.2748032510280609,
+          0.2748032212257385,
+          1.3542510271072388
+        ]
+      ],
+      "textures": [
+        {
+          "file": "TransitMat00_MetallicSmoothness.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_0.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_1_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_2.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_4_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "author": "Kuutti Siitonen",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/hanging_industrial_lamp",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/hanging_industrial_lamp/hanging_industrial_lamp_1k.gltf",
+      "span": 1.3551996946334839
+    },
+    {
+      "id": "industrial_pastic_container",
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "industrial_pastic_container",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ],
+      "sourceTriangles": 7118,
+      "triangles": 7118,
+      "farTriangles": 0,
+      "bounds": [
+        [
+          -0.23797760903835297,
+          -0.31574392318725586,
+          0.0
+        ],
+        [
+          0.23797760903835297,
+          0.31574389338493347,
+          0.4231308102607727
+        ]
+      ],
+      "textures": [
+        {
+          "file": "TransitMat00_MetallicSmoothness.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_0_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_1.jpg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "author": "Galo Benivegna",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/industrial_pastic_container",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/industrial_pastic_container/industrial_pastic_container_1k.gltf",
+      "span": 0.6314878165721893
+    },
+    {
+      "id": "industrial_pipe_lamp",
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "industrial_pipe_lamp",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_2.jpg",
+          "normal": "image_1_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            1,
+            1,
+            1
+          ],
+          "emissionMap": "image_0.jpg",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        },
+        {
+          "slot": "TransitMat01",
+          "name": "industrial_pipe_lamp_glass",
+          "color": [
+            1,
+            1,
+            1,
+            0.20000000298023224
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_6.jpg",
+          "normal": "image_5_normal.jpg",
+          "packed": "TransitMat01_MetallicSmoothness.png",
+          "emission": [
+            1,
+            1,
+            1
+          ],
+          "emissionMap": "image_4.jpg",
+          "alpha": "BLEND",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ],
+      "sourceTriangles": 8626,
+      "triangles": 8626,
+      "farTriangles": 0,
+      "bounds": [
+        [
+          -0.09149517118930817,
+          -0.13103553652763367,
+          0.0
+        ],
+        [
+          0.09149517118930817,
+          0.13103552162647247,
+          0.3641493618488312
+        ]
+      ],
+      "textures": [
+        {
+          "file": "TransitMat00_MetallicSmoothness.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "TransitMat01_MetallicSmoothness.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_0.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_1_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_2.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_4.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_5_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_6.jpg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "author": "Mateusz Sadek",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/industrial_pipe_lamp",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/industrial_pipe_lamp/industrial_pipe_lamp_1k.gltf",
+      "span": 0.3641493618488312
+    },
+    {
+      "id": "ladder_sectioned_01",
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "ladder_sectioned_01",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ],
+      "sourceTriangles": 10748,
+      "triangles": 10748,
+      "farTriangles": 0,
+      "bounds": [
+        [
+          -0.33075132966041565,
+          -0.04902184009552002,
+          0.0
+        ],
+        [
+          0.33075132966041565,
+          0.04902184009552002,
+          2.1345577239990234
+        ]
+      ],
+      "textures": [
+        {
+          "file": "TransitMat00_MetallicSmoothness.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_0_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_1.jpg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "author": "MP",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/ladder_sectioned_01",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/ladder_sectioned_01/ladder_sectioned_01_1k.gltf",
+      "span": 2.1345577239990234
+    },
+    {
+      "id": "modular_airduct_rectangular_01",
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "modular_airduct_rectangular_01_parts02",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        },
+        {
+          "slot": "TransitMat01",
+          "name": "modular_airduct_rectangular_01_parts01",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_4.jpg",
+          "normal": "image_3_normal.jpg",
+          "packed": "TransitMat01_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ],
+      "sourceTriangles": 3176,
+      "triangles": 3176,
+      "farTriangles": 0,
+      "bounds": [
+        [
+          -0.3317163288593292,
+          -0.9000001549720764,
+          0.0
+        ],
+        [
+          0.3317163288593292,
+          0.9000000953674316,
+          0.5126131772994995
+        ]
+      ],
+      "textures": [
+        {
+          "file": "TransitMat00_MetallicSmoothness.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "TransitMat01_MetallicSmoothness.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_0_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_1.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_3_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_4.jpg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "author": "James Ray Cock",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/modular_airduct_rectangular_01",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/modular_airduct_rectangular_01/modular_airduct_rectangular_01_1k.gltf",
+      "span": 1.800000250339508
+    },
+    {
+      "id": "modular_electric_cables",
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "modular_electric_cables",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ],
+      "sourceTriangles": 1620,
+      "triangles": 1620,
+      "farTriangles": 0,
+      "bounds": [
+        [
+          -0.049866266548633575,
+          -0.011063098907470703,
+          0.0
+        ],
+        [
+          0.04986637458205223,
+          0.011063100770115852,
+          0.6140738725662231
+        ]
+      ],
+      "textures": [
+        {
+          "file": "TransitMat00_MetallicSmoothness.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_0_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_1.jpg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "author": "Kuutti Siitonen",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/modular_electric_cables",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/modular_electric_cables/modular_electric_cables_1k.gltf",
+      "span": 0.6140738725662231
+    },
+    {
+      "id": "old_military_compressor",
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "old_military_compressor",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        },
+        {
+          "slot": "TransitMat01",
+          "name": "old_military_compressor_glass",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_4.jpg",
+          "normal": "image_3_normal.jpg",
+          "packed": "TransitMat01_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "BLEND",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ],
+      "sourceTriangles": 79042,
+      "triangles": 16000,
+      "farTriangles": 0,
+      "bounds": [
+        [
+          -0.29891976714134216,
+          -0.8369932174682617,
+          0.0005704553332179785
+        ],
+        [
+          0.2989053428173065,
+          0.8368520736694336,
+          1.180045247077942
+        ]
+      ],
+      "textures": [
+        {
+          "file": "TransitMat00_MetallicSmoothness.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "TransitMat01_MetallicSmoothness.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_0_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_1.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_3_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_4.jpg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "author": "Brian Speight",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/old_military_compressor",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/old_military_compressor/old_military_compressor_1k.gltf",
+      "span": 1.6738452911376953
+    },
+    {
+      "id": "overhead_crane",
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "overhead_crane_trim",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        },
+        {
+          "slot": "TransitMat01",
+          "name": "overhead_crane",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_4.jpg",
+          "normal": "image_3_normal.jpg",
+          "packed": "TransitMat01_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ],
+      "sourceTriangles": 89964,
+      "triangles": 15998,
+      "farTriangles": 0,
+      "bounds": [
+        [
+          -6.245830059051514,
+          -2.000000238418579,
+          -0.005628347396850586
+        ],
+        [
+          6.245830059051514,
+          2.0000104904174805,
+          5.12743616104126
+        ]
+      ],
+      "textures": [
+        {
+          "file": "TransitMat00_MetallicSmoothness.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "TransitMat01_MetallicSmoothness.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_0_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_1.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_3_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_4.jpg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "author": "Timothy3D",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/overhead_crane",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/overhead_crane/overhead_crane_1k.gltf",
+      "span": 12.491660118103027
+    },
+    {
+      "id": "plastic_crate_03",
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "plastic_crate_03",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ],
+      "sourceTriangles": 21740,
+      "triangles": 16000,
+      "farTriangles": 0,
+      "bounds": [
+        [
+          -0.24055135250091553,
+          -0.13248597085475922,
+          -2.0857191884715576e-06
+        ],
+        [
+          0.2405516654253006,
+          0.13248732686042786,
+          0.2659470736980438
+        ]
+      ],
+      "textures": [
+        {
+          "file": "TransitMat00_MetallicSmoothness.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_0_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_1.jpg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "author": "Pacific Penguin",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/plastic_crate_03",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/plastic_crate_03/plastic_crate_03_1k.gltf",
+      "span": 0.4811030179262161
+    },
+    {
+      "id": "pliers",
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "pliers",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ],
+      "sourceTriangles": 4540,
+      "triangles": 4540,
+      "farTriangles": 0,
+      "bounds": [
+        [
+          -0.027644846588373184,
+          -0.08989161998033524,
+          -7.672362301036628e-09
+        ],
+        [
+          0.027644846588373184,
+          0.08989161252975464,
+          0.017985500395298004
+        ]
+      ],
+      "textures": [
+        {
+          "file": "TransitMat00_MetallicSmoothness.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_0_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_1.jpg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "author": "PierreB3D",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/pliers",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/pliers/pliers_1k.gltf",
+      "span": 0.17978323251008987
+    },
+    {
+      "id": "portable_generator",
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "portable_generator",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_2.jpg",
+          "normal": "image_1_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        },
+        {
+          "slot": "TransitMat01",
+          "name": "portable_generator_glass",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_5.jpg",
+          "normal": "image_4_normal.jpg",
+          "packed": "TransitMat01_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "BLEND",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ],
+      "sourceTriangles": 26419,
+      "triangles": 15999,
+      "farTriangles": 0,
+      "bounds": [
+        [
+          -0.4095876216888428,
+          -0.28207457065582275,
+          0.00031868478981778026
+        ],
+        [
+          0.40860217809677124,
+          0.28207457065582275,
+          0.5769232511520386
+        ]
+      ],
+      "textures": [
+        {
+          "file": "TransitMat00_MetallicSmoothness.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "TransitMat01_MetallicSmoothness.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_1_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_2.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_4_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_5.jpg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "author": "James Ray Cock",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/portable_generator",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/portable_generator/portable_generator_1k.gltf",
+      "span": 0.818189799785614
+    },
+    {
+      "id": "portable_searchlight",
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "portable_searchlight",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        },
+        {
+          "slot": "TransitMat01",
+          "name": "portable_searchlight_glass",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_4.jpg",
+          "normal": "image_3_normal.jpg",
+          "packed": "TransitMat01_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "BLEND",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ],
+      "sourceTriangles": 18802,
+      "triangles": 16000,
+      "farTriangles": 0,
+      "bounds": [
+        [
+          -0.08263799548149109,
+          -0.1266917884349823,
+          0.0
+        ],
+        [
+          0.08263799548149109,
+          0.1266917884349823,
+          0.1853470355272293
+        ]
+      ],
+      "textures": [
+        {
+          "file": "TransitMat00_MetallicSmoothness.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "TransitMat01_MetallicSmoothness.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_0_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_1.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_3_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_4.jpg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "author": "Elijah Cragg",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/portable_searchlight",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/portable_searchlight/portable_searchlight_1k.gltf",
+      "span": 0.2533835768699646
+    },
+    {
+      "id": "propane_tank",
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "propane_tank",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        }
+      ],
+      "sourceTriangles": 5238,
+      "triangles": 5238,
+      "farTriangles": 0,
+      "bounds": [
+        [
+          -0.1686808466911316,
+          -0.1686808466911316,
+          0.0
+        ],
+        [
+          0.1686808466911316,
+          0.1686808466911316,
+          0.5537950396537781
+        ]
+      ],
+      "textures": [
+        {
+          "file": "TransitMat00_MetallicSmoothness.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_0_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_1.jpg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "author": "Slinc",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/propane_tank",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/propane_tank/propane_tank_1k.gltf",
+      "span": 0.5537950396537781
+    },
+    {
+      "id": "ratchet_wrench",
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "ratchet_wrench",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ],
+      "sourceTriangles": 8796,
+      "triangles": 8796,
+      "farTriangles": 0,
+      "bounds": [
+        [
+          -0.02204473316669464,
+          -0.1231003850698471,
+          -1.959573836529671e-08
+        ],
+        [
+          0.02204473316669464,
+          0.1231003850698471,
+          0.04339420050382614
+        ]
+      ],
+      "textures": [
+        {
+          "file": "TransitMat00_MetallicSmoothness.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_0_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_1.jpg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "author": "John Hutcheson",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/ratchet_wrench",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/ratchet_wrench/ratchet_wrench_1k.gltf",
+      "span": 0.2462007701396942
+    },
+    {
+      "id": "retro_multimeter",
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "retro_multimeter",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        },
+        {
+          "slot": "TransitMat01",
+          "name": "retro_multimeter_glass",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_4.jpg",
+          "normal": "image_3_normal.jpg",
+          "packed": "TransitMat01_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "BLEND",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ],
+      "sourceTriangles": 8948,
+      "triangles": 8948,
+      "farTriangles": 0,
+      "bounds": [
+        [
+          -0.10798710584640503,
+          -0.10132113844156265,
+          0.0
+        ],
+        [
+          0.10798710584640503,
+          0.10132113099098206,
+          0.27863752841949463
+        ]
+      ],
+      "textures": [
+        {
+          "file": "TransitMat00_MetallicSmoothness.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "TransitMat01_MetallicSmoothness.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_0_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_1.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_3_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_4.jpg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "author": "elli moeller",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/retro_multimeter",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/retro_multimeter/retro_multimeter_1k.gltf",
+      "span": 0.27863752841949463
+    },
+    {
+      "id": "rusted_wheel_rim_01",
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "rusted_wheel_rim_01",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ],
+      "sourceTriangles": 16440,
+      "triangles": 16000,
+      "farTriangles": 0,
+      "bounds": [
+        [
+          -0.2014257311820984,
+          -0.07529494166374207,
+          -0.009303823113441467
+        ],
+        [
+          0.20348355174064636,
+          0.0747387632727623,
+          0.39560723304748535
+        ]
+      ],
+      "textures": [
+        {
+          "file": "TransitMat00_MetallicSmoothness.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_0_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_1.jpg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "author": "John Hutcheson",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/rusted_wheel_rim_01",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/rusted_wheel_rim_01/rusted_wheel_rim_01_1k.gltf",
+      "span": 0.4049110561609268
+    },
+    {
+      "id": "sledgehammer_01",
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "sledgehammer_01",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ],
+      "sourceTriangles": 2596,
+      "triangles": 2596,
+      "farTriangles": 0,
+      "bounds": [
+        [
+          -0.10424350202083588,
+          -0.5028106570243835,
+          -4.122958330299298e-08
+        ],
+        [
+          0.10424350202083588,
+          0.5028105974197388,
+          0.09047740697860718
+        ]
+      ],
+      "textures": [
+        {
+          "file": "TransitMat00_MetallicSmoothness.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_0_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_1.jpg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "author": "Dylan Guzman",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/sledgehammer_01",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/sledgehammer_01/sledgehammer_01_1k.gltf",
+      "span": 1.0056212544441223
+    },
+    {
+      "id": "small_oil_can_01",
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "small_oil_can_01",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ],
+      "sourceTriangles": 16746,
+      "triangles": 16000,
+      "farTriangles": 0,
+      "bounds": [
+        [
+          -0.1330472081899643,
+          -0.05192461609840393,
+          0.0
+        ],
+        [
+          0.1330472081899643,
+          0.05192461609840393,
+          0.23679310083389282
+        ]
+      ],
+      "textures": [
+        {
+          "file": "TransitMat00_MetallicSmoothness.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_0_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_1.jpg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "author": "Raven van de Werken",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/small_oil_can_01",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/small_oil_can_01/small_oil_can_01_1k.gltf",
+      "span": 0.2660944163799286
+    },
+    {
+      "id": "steel_frame_shelves_02",
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "steel_frame_shelves_02",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ],
+      "sourceTriangles": 4348,
+      "triangles": 4348,
+      "farTriangles": 0,
+      "bounds": [
+        [
+          -0.29665136337280273,
+          -0.25118905305862427,
+          0.0
+        ],
+        [
+          0.29665136337280273,
+          0.25118905305862427,
+          2.141611337661743
+        ]
+      ],
+      "textures": [
+        {
+          "file": "TransitMat00_MetallicSmoothness.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_0_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_1.jpg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "author": "James Ray Cock",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/steel_frame_shelves_02",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/steel_frame_shelves_02/steel_frame_shelves_02_1k.gltf",
+      "span": 2.141611337661743
+    },
+    {
+      "id": "water_manhole_cover",
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "water_manhole_cover",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ],
+      "sourceTriangles": 6301,
+      "triangles": 6301,
+      "farTriangles": 0,
+      "bounds": [
+        [
+          -0.3453802466392517,
+          -0.3453802466392517,
+          0.0
+        ],
+        [
+          0.3453802466392517,
+          0.3453802466392517,
+          0.06761780381202698
+        ]
+      ],
+      "textures": [
+        {
+          "file": "TransitMat00_MetallicSmoothness.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_0_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_1.jpg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "author": "Raunox",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/water_manhole_cover",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/water_manhole_cover/water_manhole_cover_1k.gltf",
+      "span": 0.6907604932785034
+    },
+    {
+      "id": "worn_metal_rack",
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "worn_metal_rack",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ],
+      "sourceTriangles": 6372,
+      "triangles": 6372,
+      "farTriangles": 0,
+      "bounds": [
+        [
+          -0.45770832896232605,
+          -0.30000001192092896,
+          0.0
+        ],
+        [
+          0.45770832896232605,
+          0.30000001192092896,
+          1.899999976158142
+        ]
+      ],
+      "textures": [
+        {
+          "file": "TransitMat00_MetallicSmoothness.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_0_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_1.jpg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "author": "Luca B",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/worn_metal_rack",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/worn_metal_rack/worn_metal_rack_1k.gltf",
+      "span": 1.899999976158142
+    },
+    {
+      "id": "MetroCab",
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "Paint_Grey",
+          "color": [
+            0.043735029256973465,
+            0.05126945837404324,
+            0.06124605423161761,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.65,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat01",
+          "name": "Frame_Dark",
+          "color": [
+            0.017641954488384078,
+            0.0202885630566524,
+            0.02315336617811041,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.44999999999999996,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat02",
+          "name": "Frame_Yellow",
+          "color": [
+            0.6866853124353135,
+            0.3762621229909065,
+            0.011612245179743885,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.5,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat03",
+          "name": "Skirt",
+          "color": [
+            0.024157632448504756,
+            0.028426039504420793,
+            0.03433980680868217,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.5,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat04",
+          "name": "Stainless",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 0.75,
+          "smoothness": 0.6799999999999999,
+          "albedo": "image_0.jpg",
+          "normal": "image_1_normal.jpg",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat05",
+          "name": "Roof",
+          "color": [
+            0.1589608350608804,
+            0.17788841598362912,
+            0.19806931955994886,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.4,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat06",
+          "name": "Roof_Unit",
+          "color": [
+            0.26225065752969623,
+            0.2874408377269175,
+            0.31398871337571754,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.44999999999999996,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat07",
+          "name": "Wheel",
+          "color": [
+            0.06847816984440017,
+            0.06124605423161761,
+            0.05612849004960009,
+            1
+          ],
+          "metallic": 0.4,
+          "smoothness": 0.4,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat08",
+          "name": "Tread",
+          "color": [
+            0.4851499400560704,
+            0.5028864580325687,
+            0.5149176653765214,
+            1
+          ],
+          "metallic": 0.95,
+          "smoothness": 0.72,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat09",
+          "name": "Axle",
+          "color": [
+            0.0953074666309647,
+            0.08650046203654976,
+            0.07818742180518633,
+            1
+          ],
+          "metallic": 0.5,
+          "smoothness": 0.44999999999999996,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat10",
+          "name": "Bogie",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.30000000000000004,
+          "albedo": "image_2.jpg",
+          "normal": "image_3_normal.jpg",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat11",
+          "name": "Cast",
+          "color": [
+            0.033104766570885055,
+            0.03688945040110004,
+            0.042311410620809675,
+            1
+          ],
+          "metallic": 0.25,
+          "smoothness": 0.4,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat12",
+          "name": "Under",
+          "color": [
+            0.019382360956935723,
+            0.02217388479338738,
+            0.02518685962736163,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.25,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat13",
+          "name": "Equip",
+          "color": [
+            0.07036009569659588,
+            0.0822827071298148,
+            0.0953074666309647,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.4,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat14",
+          "name": "Spring",
+          "color": [
+            0.04518620438567554,
+            0.05126945837404324,
+            0.0595112381629812,
+            1
+          ],
+          "metallic": 0.5,
+          "smoothness": 0.55,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat15",
+          "name": "Steel",
+          "color": [
+            0.32314320911295075,
+            0.3467040563550296,
+            0.3662525955988395,
+            1
+          ],
+          "metallic": 0.9,
+          "smoothness": 0.65,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat16",
+          "name": "Alu",
+          "color": [
+            0.5457244613701866,
+            0.5711248294648731,
+            0.5906188409193369,
+            1
+          ],
+          "metallic": 0.9,
+          "smoothness": 0.6799999999999999,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat17",
+          "name": "Chrome",
+          "color": [
+            0.7379104087727308,
+            0.768151147247507,
+            0.7912979403326302,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0.88,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat18",
+          "name": "Bolt",
+          "color": [
+            0.20155625379439707,
+            0.21586050011389926,
+            0.23074004852434915,
+            1
+          ],
+          "metallic": 0.8,
+          "smoothness": 0.6,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat19",
+          "name": "Grille",
+          "color": [
+            0.10702310297826761,
+            0.11953842798834562,
+            0.13286832155381798,
+            1
+          ],
+          "metallic": 0.4,
+          "smoothness": 0.5,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat20",
+          "name": "Rubber",
+          "color": [
+            0.011612245179743885,
+            0.012286488356915872,
+            0.012983032342173012,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.09999999999999998,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat21",
+          "name": "Seal",
+          "color": [
+            0.004391442037410293,
+            0.004776953480693729,
+            0.005181516702338386,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.30000000000000004,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat22",
+          "name": "Frit",
+          "color": [
+            0.001821161901293025,
+            0.0021246888848418626,
+            0.0024282158683907,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.8,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat23",
+          "name": "Dark",
+          "color": [
+            0.003035269835488375,
+            0.003346535763899161,
+            0.003676507324047436,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.09999999999999998,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat24",
+          "name": "Glass",
+          "color": [
+            0.005181516702338386,
+            0.008568125618069307,
+            0.011612245179743885,
+            0.42
+          ],
+          "metallic": 0.1,
+          "smoothness": 0.97,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "BLEND",
+          "cutoff": 0.5,
+          "twoSided": true
+        },
+        {
+          "slot": "TransitMat25",
+          "name": "Lens",
+          "color": [
+            0.9046611743911496,
+            0.9215818562772946,
+            0.938685728457888,
+            0.35
+          ],
+          "metallic": 0,
+          "smoothness": 0.95,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "BLEND",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat26",
+          "name": "Lens_Red",
+          "color": [
+            0.6583748172794485,
+            0.014443843596092545,
+            0.014443843596092545,
+            0.75
+          ],
+          "metallic": 0,
+          "smoothness": 0.9,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "BLEND",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat27",
+          "name": "Lamp_Glow",
+          "color": [
+            1,
+            0.9646862478944651,
+            0.8227857543962835,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.8,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0.07,
+            0.060995698343915807,
+            0.038640798105840014
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat28",
+          "name": "Glow_Red",
+          "color": [
+            1,
+            0.02315336617811041,
+            0.011612245179743885,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.8,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0.03039075453223243,
+            0.00036270616916368704,
+            0.00016997511078734902
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat29",
+          "name": "Light",
+          "color": [
+            1,
+            0.9559733532492861,
+            0.8713671191987972,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.7,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0.8879231178819663,
+            0.7912979403326302,
+            0.5775804404296506
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat30",
+          "name": "Lining",
+          "color": [
+            0.5840784178911641,
+            0.6038273388553378,
+            0.5906188409193369,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.4,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat31",
+          "name": "Floor",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.19999999999999996,
+          "albedo": "image_4.jpg",
+          "normal": "image_5_normal.jpg",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat32",
+          "name": "Seat_Shell",
+          "color": [
+            0.1559264637078274,
+            0.17788841598362912,
+            0.19806931955994886,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.5,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat33",
+          "name": "Seat_Dark",
+          "color": [
+            0.014443843596092545,
+            0.017641954488384078,
+            0.02217388479338738,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.19999999999999996,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat34",
+          "name": "Seat_Metro",
+          "color": [
+            0.0202885630566524,
+            0.13286832155381798,
+            0.38132601143253014,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.55,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat35",
+          "name": "Pole",
+          "color": [
+            0.799102738014409,
+            0.4620769996544071,
+            0.012983032342173012,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.65,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat36",
+          "name": "Strap",
+          "color": [
+            0.6866853124353135,
+            0.7011018919329731,
+            0.7083757798916868,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.5,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat37",
+          "name": "Desk",
+          "color": [
+            0.042311410620809675,
+            0.05126945837404324,
+            0.06124605423161761,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.4,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat38",
+          "name": "Livery_Modern",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.6799999999999999,
+          "albedo": "image_6.jpg",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        },
+        {
+          "slot": "TransitMat39",
+          "name": "Livery_Modern_End",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.6799999999999999,
+          "albedo": "image_7.jpg",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        },
+        {
+          "slot": "TransitMat40",
+          "name": "Display_Amber",
+          "color": [
+            1,
+            0.44520119451622786,
+            0.027320891639074894,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.7,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0.07,
+            0.022620024637906553,
+            0.00036270616916368704
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat41",
+          "name": "Screen_Glow",
+          "color": [
+            0.012286488356915872,
+            0.042311410620809675,
+            0.10224173308810132,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.8,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0.0005616235089769497,
+            0.003588862086183027,
+            0.010088992960064045
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        }
+      ],
+      "sourceTriangles": 108750,
+      "triangles": 108576,
+      "farTriangles": 30930,
+      "bounds": [
+        [
+          -1.5,
+          -9.175000190734863,
+          0.0
+        ],
+        [
+          1.5,
+          9.289999961853027,
+          3.8320000171661377
+        ]
+      ],
+      "textures": [
+        {
+          "file": "image_0.jpg",
+          "width": 256,
+          "height": 256
+        },
+        {
+          "file": "image_1_normal.jpg",
+          "width": 256,
+          "height": 256
+        },
+        {
+          "file": "image_2.jpg",
+          "width": 256,
+          "height": 256
+        },
+        {
+          "file": "image_3_normal.jpg",
+          "width": 256,
+          "height": 256
+        },
+        {
+          "file": "image_4.jpg",
+          "width": 256,
+          "height": 256
+        },
+        {
+          "file": "image_5_normal.jpg",
+          "width": 256,
+          "height": 256
+        },
+        {
+          "file": "image_6.jpg",
+          "width": 2048,
+          "height": 512
+        },
+        {
+          "file": "image_7.jpg",
+          "width": 2048,
+          "height": 512
+        }
+      ],
+      "author": "vinish.dev",
+      "license": "CC BY 4.0",
+      "source": "https://vinish.dev/free-3d-models/subway-trains",
+      "download": "https://vinish-models.pages.dev/subway-trains/modern-metro-car.glb",
+      "span": 18.46500015258789
+    },
+    {
+      "id": "MetroMiddle",
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "Frame_Dark",
+          "color": [
+            0.017641954488384078,
+            0.0202885630566524,
+            0.02315336617811041,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.44999999999999996,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat01",
+          "name": "Frame_Yellow",
+          "color": [
+            0.6866853124353135,
+            0.3762621229909065,
+            0.011612245179743885,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.5,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat02",
+          "name": "Stainless",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 0.75,
+          "smoothness": 0.6799999999999999,
+          "albedo": "image_0.jpg",
+          "normal": "image_1_normal.jpg",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat03",
+          "name": "Roof",
+          "color": [
+            0.1589608350608804,
+            0.17788841598362912,
+            0.19806931955994886,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.4,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat04",
+          "name": "Roof_Unit",
+          "color": [
+            0.26225065752969623,
+            0.2874408377269175,
+            0.31398871337571754,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.44999999999999996,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat05",
+          "name": "Wheel",
+          "color": [
+            0.06847816984440017,
+            0.06124605423161761,
+            0.05612849004960009,
+            1
+          ],
+          "metallic": 0.4,
+          "smoothness": 0.4,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat06",
+          "name": "Tread",
+          "color": [
+            0.4851499400560704,
+            0.5028864580325687,
+            0.5149176653765214,
+            1
+          ],
+          "metallic": 0.95,
+          "smoothness": 0.72,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat07",
+          "name": "Axle",
+          "color": [
+            0.0953074666309647,
+            0.08650046203654976,
+            0.07818742180518633,
+            1
+          ],
+          "metallic": 0.5,
+          "smoothness": 0.44999999999999996,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat08",
+          "name": "Bogie",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.30000000000000004,
+          "albedo": "image_2.jpg",
+          "normal": "image_3_normal.jpg",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat09",
+          "name": "Cast",
+          "color": [
+            0.033104766570885055,
+            0.03688945040110004,
+            0.042311410620809675,
+            1
+          ],
+          "metallic": 0.25,
+          "smoothness": 0.4,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat10",
+          "name": "Under",
+          "color": [
+            0.019382360956935723,
+            0.02217388479338738,
+            0.02518685962736163,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.25,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat11",
+          "name": "Equip",
+          "color": [
+            0.07036009569659588,
+            0.0822827071298148,
+            0.0953074666309647,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.4,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat12",
+          "name": "Spring",
+          "color": [
+            0.04518620438567554,
+            0.05126945837404324,
+            0.0595112381629812,
+            1
+          ],
+          "metallic": 0.5,
+          "smoothness": 0.55,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat13",
+          "name": "Steel",
+          "color": [
+            0.32314320911295075,
+            0.3467040563550296,
+            0.3662525955988395,
+            1
+          ],
+          "metallic": 0.9,
+          "smoothness": 0.65,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat14",
+          "name": "Alu",
+          "color": [
+            0.5457244613701866,
+            0.5711248294648731,
+            0.5906188409193369,
+            1
+          ],
+          "metallic": 0.9,
+          "smoothness": 0.6799999999999999,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat15",
+          "name": "Bolt",
+          "color": [
+            0.20155625379439707,
+            0.21586050011389926,
+            0.23074004852434915,
+            1
+          ],
+          "metallic": 0.8,
+          "smoothness": 0.6,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat16",
+          "name": "Grille",
+          "color": [
+            0.10702310297826761,
+            0.11953842798834562,
+            0.13286832155381798,
+            1
+          ],
+          "metallic": 0.4,
+          "smoothness": 0.5,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat17",
+          "name": "Rubber",
+          "color": [
+            0.011612245179743885,
+            0.012286488356915872,
+            0.012983032342173012,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.09999999999999998,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat18",
+          "name": "Seal",
+          "color": [
+            0.004391442037410293,
+            0.004776953480693729,
+            0.005181516702338386,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.30000000000000004,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat19",
+          "name": "Frit",
+          "color": [
+            0.001821161901293025,
+            0.0021246888848418626,
+            0.0024282158683907,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.8,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat20",
+          "name": "Dark",
+          "color": [
+            0.003035269835488375,
+            0.003346535763899161,
+            0.003676507324047436,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.09999999999999998,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat21",
+          "name": "Glass",
+          "color": [
+            0.005181516702338386,
+            0.008568125618069307,
+            0.011612245179743885,
+            0.42
+          ],
+          "metallic": 0.1,
+          "smoothness": 0.97,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "BLEND",
+          "cutoff": 0.5,
+          "twoSided": true
+        },
+        {
+          "slot": "TransitMat22",
+          "name": "Light",
+          "color": [
+            1,
+            0.9559733532492861,
+            0.8713671191987972,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.7,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0.8879231178819663,
+            0.7912979403326302,
+            0.5775804404296506
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat23",
+          "name": "Lining",
+          "color": [
+            0.5840784178911641,
+            0.6038273388553378,
+            0.5906188409193369,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.4,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat24",
+          "name": "Floor",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.19999999999999996,
+          "albedo": "image_4.jpg",
+          "normal": "image_5_normal.jpg",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat25",
+          "name": "Seat_Shell",
+          "color": [
+            0.1559264637078274,
+            0.17788841598362912,
+            0.19806931955994886,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.5,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat26",
+          "name": "Seat_Metro",
+          "color": [
+            0.0202885630566524,
+            0.13286832155381798,
+            0.38132601143253014,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.55,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat27",
+          "name": "Pole",
+          "color": [
+            0.799102738014409,
+            0.4620769996544071,
+            0.012983032342173012,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.65,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat28",
+          "name": "Strap",
+          "color": [
+            0.6866853124353135,
+            0.7011018919329731,
+            0.7083757798916868,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.5,
+          "albedo": "",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        },
+        {
+          "slot": "TransitMat29",
+          "name": "Livery_Modern_End",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.6799999999999999,
+          "albedo": "image_6.jpg",
+          "normal": "",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ],
+      "sourceTriangles": 105734,
+      "triangles": 103510,
+      "farTriangles": 29462,
+      "bounds": [
+        [
+          -1.5,
+          -9.289999961853027,
+          0.0
+        ],
+        [
+          1.5,
+          9.289999961853027,
+          3.8320000171661377
+        ]
+      ],
+      "textures": [
+        {
+          "file": "image_0.jpg",
+          "width": 256,
+          "height": 256
+        },
+        {
+          "file": "image_1_normal.jpg",
+          "width": 256,
+          "height": 256
+        },
+        {
+          "file": "image_2.jpg",
+          "width": 256,
+          "height": 256
+        },
+        {
+          "file": "image_3_normal.jpg",
+          "width": 256,
+          "height": 256
+        },
+        {
+          "file": "image_4.jpg",
+          "width": 256,
+          "height": 256
+        },
+        {
+          "file": "image_5_normal.jpg",
+          "width": 256,
+          "height": 256
+        },
+        {
+          "file": "image_6.jpg",
+          "width": 2048,
+          "height": 512
+        }
+      ],
+      "author": "vinish.dev",
+      "license": "CC BY 4.0",
+      "source": "https://vinish.dev/free-3d-models/subway-trains",
+      "download": "https://vinish-models.pages.dev/subway-trains/metro-middle-car.glb",
+      "span": 18.579999923706055
+    }
+  ]
+}

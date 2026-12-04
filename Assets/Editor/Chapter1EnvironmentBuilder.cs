@@ -113,8 +113,8 @@ namespace TheLastBell.Editor
                     if (ti != null)
                     {
                         bool isNormal = low.Contains("_nor_gl") || low.Contains("normalgl") || low.Contains("_normal");
-                        bool isLinearMask = low.Contains("_metalsmooth") || low.Contains("_ao") || low.Contains("ambientocclusion") || low.Contains("_arm_") || low.Contains("roughness") || low.Contains("metalness") || low.Contains("metallicsmoothness");
-                        bool isHero2K = low.Contains("plaster007") || low.Contains("television_02") || low.Contains("festek_albedo") || low.Contains("harputsign") || low.Contains("mascot_");
+                        bool isLinearMask = low.Contains("_metalsmooth") || low.Contains("_ao") || low.Contains("ambientocclusion") || low.Contains("_arm_") || low.Contains("roughness") || low.Contains("metalness") || low.Contains("metallicsmoothness") || (low.Contains("/metro/surfaces/") && low.EndsWith("/height.jpg"));
+                        bool isHero2K = low.Contains("plaster007") || low.Contains("television_02") || low.Contains("festek_albedo") || low.Contains("harputsign") || low.Contains("mascot_") || low.Contains("/metro/metrocab/") || low.Contains("/metro/metromiddle/");
 
                         bool dirty = false;
                         var expectedType = isNormal ? TextureImporterType.NormalMap : TextureImporterType.Default;

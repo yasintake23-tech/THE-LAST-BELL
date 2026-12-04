@@ -4,6 +4,14 @@
 
 ---
 
+## Environmental asset sourcing
+
+Use professionally authored models from reputable online repositories for new environmental props, furniture, machines, fixtures, vehicles and architectural accessories whenever a suitable asset exists. Prefer photorealistic CC0 or public-domain assets. Other sources require an explicit license that permits commercial game redistribution and modification. Verify each listing individually on sites such as OpenGameArt, Kenney and Sketchfab.
+
+Inspect geometry, textures, scale, polygon count and license before importing. Download and integrate the actual assets and textures. Record authors, source and download URLs, licenses, texture sizes, polygon counts, usage and production changes. Preserve required attribution. Exclude paid models, models without a verifiable license and assets extracted from other games. Use original construction where needed for structural connections and room layouts. Report missing suitable props instead of silently substituting crude approximations.
+
+---
+
 ## 1. Engine, Toolchain & Project Configuration
 
 | Property | Value | Source |
