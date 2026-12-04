@@ -732,6 +732,7 @@ namespace TheLastBell.Editor
 
             // 4D. Ana Giriş Kapısı: Detaylı Çift Kanatlı Kapı, Menteşeler, Kollar ve Sol El IK + Ses
             DoorInteractable mainEntranceDoor = UpgradeMainEntranceDoor(courtyardModels);
+            BuildLockedEntranceSideDoors(intGroup.transform,courtyardModels);
             FinishOpeningReflection(extGroup.transform);
 
             // 4E. İç Mekan Derslikler & Koridor Donanımı + Tavan Floresanları (Başlangıçta elektriksiz)
@@ -1273,14 +1274,22 @@ namespace TheLastBell.Editor
                 renderer.name.StartsWith("Entrance_Outer_Lever_",StringComparison.Ordinal));
             var insideGrip = left.GetComponentsInChildren<Renderer>().FirstOrDefault(renderer =>
                 renderer.name.StartsWith("Entrance_Inner_Lever_",StringComparison.Ordinal));
-            if (grip == null || insideGrip == null)
-                throw new InvalidOperationException("The sourced entrance is missing its physical grip hardware.");
+            // FBX import can use the mesh name in place of the lever's node name.
+            // The source locator stays attached to its leaf regardless of renderer naming.
+            var locator = FindDeep(left,"Entrance_Grab_A") ?? FindDeep(left,"Entrance_Grab_B");
+            var innerLocator = FindDeep(left,"Entrance_Inner_Grab_A") ?? FindDeep(left,"Entrance_Inner_Grab_B");
+            Vector3 exteriorGrip = locator != null ? locator.position :
+                grip != null ? grip.bounds.center : left.TransformPoint(new Vector3(.77f,1.07f,-.047f));
+            Vector3 bladeCenter = left.position + doorway.transform.forward * .022f;
+            Vector3 interiorGrip = innerLocator != null ? innerLocator.position :
+                insideGrip != null ? insideGrip.bounds.center : exteriorGrip -
+                2f * Vector3.Project(exteriorGrip - bladeCenter,doorway.transform.forward);
             var target = new GameObject("Door_Handle_Target").transform;
             target.SetParent(left,false);
-            target.SetPositionAndRotation(grip.bounds.center,EntranceGripFrame(doorway.transform,grip,-doorway.transform.forward));
+            target.SetPositionAndRotation(exteriorGrip,EntranceGripFrame(doorway.transform,grip,-doorway.transform.forward));
             var opposite = new GameObject("Door_Handle_Opposite").transform;
             opposite.SetParent(left,false);
-            opposite.SetPositionAndRotation(insideGrip.bounds.center,
+            opposite.SetPositionAndRotation(interiorGrip,
                 EntranceGripFrame(doorway.transform,insideGrip,doorway.transform.forward));
             doorInteract.Configure(left,right,blocker);
             doorInteract.ConfigureSchoolEntrance();

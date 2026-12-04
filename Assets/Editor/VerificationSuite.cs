@@ -2616,6 +2616,7 @@ namespace TheLastBell.Editor
 
             int previousFailures = failures.Count;
             VerifyFacilityEntranceSweep(entrance.transform,left,right,failures);
+            VerifyLockedVestibuleDoors(interactor,failures);
             var doors = UnityEngine.Object.FindObjectsByType<DoorInteractable>(FindObjectsInactive.Include);
             foreach (var door in doors)
             {
@@ -2762,6 +2763,31 @@ namespace TheLastBell.Editor
                 log.AppendLine("  Entrance: actual spawn approach, closed collision, mobile Button press, both hinge rotations, interruption recovery, open collision and Turkish objective update passed.");
             VerifyClassroomDoors(player, actor, interactor, camera, canvas, button, pointer, screenshot, log, failures);
             VerifyApproachObstacles(log, failures);
+        }
+
+        private static void VerifyLockedVestibuleDoors(PlayerInteractor interactor,List<string> failures)
+        {
+            Physics.SyncTransforms();
+            for (int side = -1; side <= 1; side += 2)
+            {
+                string suffix = side < 0 ? "Left" : "Right";
+                var door = GameObject.Find("Entrance_LockedDoor_"+suffix)?.GetComponent<LockedVestibuleDoor>();
+                if (door == null || !door.CanInteract() || door.GetComponentInChildren<MeshRenderer>() == null ||
+                    !Physics.Raycast(new Vector3(0f,1.2f,2.30f),Vector3.right*side,out var hit,2.2f,
+                        Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore) ||
+                    hit.collider.GetComponentInParent<LockedVestibuleDoor>() != door)
+                {
+                    failures.Add($"The locked vestibule door {suffix} is missing or obstructed.");
+                    continue;
+                }
+                string notice = null;
+                void Receive(string message) => notice = message;
+                interactor.OnStatusMessageTriggered += Receive;
+                door.Interact(interactor);
+                interactor.OnStatusMessageTriggered -= Receive;
+                if (notice != "Kilitli" || !door.GetComponent<BoxCollider>().enabled)
+                    failures.Add($"The vestibule door {suffix} did not report its locked state.");
+            }
         }
 
         private static void VerifyFacilityEntranceSweep(Transform entrance, Transform left, Transform right,List<string> failures)

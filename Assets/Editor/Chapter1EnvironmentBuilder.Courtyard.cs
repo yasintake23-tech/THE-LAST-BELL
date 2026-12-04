@@ -1,4 +1,5 @@
 using System;
+using TheLastBell.Interaction;
 using TheLastBell.Player;
 using UnityEditor;
 using UnityEngine;
@@ -15,6 +16,18 @@ namespace TheLastBell.Editor
         internal const float EntranceLintelHeight = 2.315f;
 
         private static TransitArt CourtyardModels() => new TransitArt(CourtyardCatalog,"Courtyard_");
+
+        private static void ApplyEntranceWiredGlass(MeshRenderer renderer, Material glass)
+        {
+            var slots = renderer.sharedMaterials;
+            for (int i = 0; i < slots.Length; i++)
+            {
+                if (slots[i] == null || !slots[i].name.EndsWith("_TransitMat02",StringComparison.Ordinal)) continue;
+                slots[i] = glass;
+                renderer.sharedMaterials = slots;
+                break;
+            }
+        }
 
         private static Transform FitCourtyardModule(TransitArt models, string id, Transform parent,
             Vector3 point, Vector3 size, float yaw = 0f)
@@ -107,8 +120,7 @@ namespace TheLastBell.Editor
                     render.sharedMaterial = panel;
                     render.shadowCastingMode = ShadowCastingMode.On;
                 }
-                if (render.name.StartsWith("Entrance_Wired_Glass_",StringComparison.Ordinal))
-                    render.sharedMaterial = glass;
+                ApplyEntranceWiredGlass(render,glass);
             }
             foreach (var render in frame.GetComponentsInChildren<MeshRenderer>())
                 GameObjectUtility.SetStaticEditorFlags(render.gameObject,StaticEditorFlags.BatchingStatic);
@@ -131,6 +143,51 @@ namespace TheLastBell.Editor
             var head = GameObject.Find("Wall_Entrance_Top").transform;
             head.localPosition = new Vector3(0f,(3.5f+EntranceLintelHeight)*.5f,0f);
             head.localScale = new Vector3(EntranceOpeningHalfWidth*2f,3.5f-EntranceLintelHeight,.30f);
+        }
+
+        private static void BuildLockedEntranceSideDoors(Transform parent, TransitArt models)
+        {
+            const float center = 2.30f;
+            const float halfWidth = .523f;
+            const float head = 2.175f;
+            var obscured = CreateCustomPbrMat("Vestibule_Obscured_Wired_Glass",
+                CourtyardCatalog+"school_steel_entry/image_5.png",null,
+                CourtyardCatalog+"school_steel_entry/image_4_normal.png",new Color(.12f,.16f,.17f),.45f);
+            foreach (int side in new[] {-1,1})
+            {
+                string name = side < 0 ? "Wall_L_0_to_5.5" : "Wall_R_0_to_5.5";
+                var wall = GameObject.Find(name);
+                var old = wall.transform;
+                var finish = wall.GetComponent<Renderer>().sharedMaterial;
+                var frame = CreateGroup(side < 0 ? "Entrance_LockedDoor_Left" : "Entrance_LockedDoor_Right",parent).transform;
+                frame.localPosition = new Vector3(side*1.93f,0f,center);
+                frame.localRotation = Quaternion.Euler(0f,side*90f,0f);
+                var door = models.Place("school_steel_entry",frame,Vector3.zero,moving:true,size:2.178f,
+                    modelFile:"vestibule_steel_single.fbx");
+                var front = FindDeep(door,"VestibuleFront");
+                if (front != null && frame.InverseTransformPoint(front.position).z > 0f)
+                    door.localRotation = Quaternion.Euler(0f,180f,0f);
+                foreach (var mesh in door.GetComponentsInChildren<MeshRenderer>())
+                {
+                    ApplyEntranceWiredGlass(mesh,obscured);
+                    mesh.shadowCastingMode = ShadowCastingMode.On;
+                    GameObjectUtility.SetStaticEditorFlags(mesh.gameObject,StaticEditorFlags.BatchingStatic);
+                }
+                var blocker = frame.gameObject.AddComponent<BoxCollider>();
+                blocker.center = new Vector3(0f,1.09f,0f);
+                blocker.size = new Vector3(1.05f,2.18f,.23f);
+                frame.gameObject.AddComponent<LockedVestibuleDoor>();
+
+                // Retain the existing wall material and collision on both sides and above the fitted frame.
+                var masonry = CreateGroup(name + "_Fitted",old.parent).transform;
+                BuildDetail("Vestibule_Wall_Entry",masonry,new Vector3(side*2f,1.75f,(center-halfWidth)*.5f),
+                    new Vector3(.30f,3.5f,center-halfWidth),finish,true);
+                BuildDetail("Vestibule_Wall_Corridor",masonry,new Vector3(side*2f,1.75f,(5.5f+center+halfWidth)*.5f),
+                    new Vector3(.30f,3.5f,5.5f-center-halfWidth),finish,true);
+                BuildDetail("Vestibule_Wall_Lintel",masonry,new Vector3(side*2f,(3.5f+head)*.5f,center),
+                    new Vector3(.30f,3.5f-head,2f*halfWidth),finish,true);
+                wall.SetActive(false);
+            }
         }
 
         private static Transform MountFacilityLeaf(Transform doorway, Transform leaf, bool left)

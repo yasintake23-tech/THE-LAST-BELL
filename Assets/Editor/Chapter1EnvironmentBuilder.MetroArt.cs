@@ -61,10 +61,10 @@ namespace TheLastBell.Editor
             }
 
             public Transform Place(string id, Transform parent, Vector3 position, float yaw = 0f,
-                bool solid = false, bool moving = false, float size = 0f)
+                bool solid = false, bool moving = false, float size = 0f, string modelFile = null)
             {
                 string path = artPath + id + "/";
-                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path + id + ".fbx");
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path + (modelFile ?? id + ".fbx"));
                 if (prefab == null) throw new InvalidOperationException("Missing imported metro model " + id);
                 var pivot = MakeMarker(parent, (moving ? "Carriage_" : "MetroProp_") + id, position, yaw);
                 var sourceFrame = MakeMarker(pivot, "SourceScale", Vector3.zero);
