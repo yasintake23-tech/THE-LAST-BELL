@@ -1,0 +1,1033 @@
+{
+  "models": [
+    {
+      "id": "modular_street_seating",
+      "span": 2.372191,
+      "triangles": 11288,
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "modular_street_seating_armrests",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        },
+        {
+          "slot": "TransitMat01",
+          "name": "modular_street_seating_supports",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_4.jpg",
+          "normal": "image_3_normal.jpg",
+          "packed": "TransitMat01_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        },
+        {
+          "slot": "TransitMat02",
+          "name": "modular_street_seating_armrests.001",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_7.jpg",
+          "normal": "image_6_normal.jpg",
+          "packed": "TransitMat02_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        },
+        {
+          "slot": "TransitMat03",
+          "name": "modular_street_seating_timber",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0,
+          "albedo": "image_10.jpg",
+          "normal": "image_9_normal.jpg",
+          "packed": "TransitMat03_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ]
+    },
+    {
+      "id": "security_camera_01",
+      "span": 0.553672,
+      "triangles": 7599,
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "security_camera_01",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        },
+        {
+          "slot": "TransitMat01",
+          "name": "security_camera_01_glass",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_4.jpg",
+          "normal": "image_3_normal.jpg",
+          "packed": "TransitMat01_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "BLEND",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ]
+    },
+    {
+      "id": "planter_box_01",
+      "span": 0.912611,
+      "triangles": 8094,
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "planter_box_01",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ]
+    },
+    {
+      "id": "planter_pot_clay",
+      "span": 0.265997,
+      "triangles": 3080,
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "planter_pot_clay",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ]
+    },
+    {
+      "id": "watering_can_metal_01",
+      "span": 0.452336,
+      "triangles": 11837,
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "watering_can_metal_01",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ]
+    },
+    {
+      "id": "dry_branches_medium_01",
+      "span": 1.299153,
+      "triangles": 5933,
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "dry_branches_medium_01",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ]
+    },
+    {
+      "id": "dead_quiver_branch_01",
+      "span": 0.438446,
+      "triangles": 3499,
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "dead_quiver_branch_01",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ]
+    },
+    {
+      "id": "shrub_02",
+      "span": 2.158229,
+      "triangles": 7590,
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "shrub_02",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0,
+          "albedo": "Foliage_Color.png",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "MASK",
+          "cutoff": 0.38,
+          "twoSided": true
+        }
+      ]
+    },
+    {
+      "id": "shrub_03",
+      "span": 0.352504,
+      "triangles": 2134,
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "shrub_03",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0,
+          "albedo": "Foliage_Color.png",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "MASK",
+          "cutoff": 0.38,
+          "twoSided": true
+        }
+      ]
+    },
+    {
+      "id": "barrel_03",
+      "span": 0.930474,
+      "triangles": 1473,
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "barrel_03",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ]
+    },
+    {
+      "id": "plastic_monobloc_chair_01",
+      "span": 0.879841,
+      "triangles": 3356,
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "plastic_monobloc_chair_01",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ]
+    },
+    {
+      "id": "tool_cart",
+      "span": 1.272995,
+      "triangles": 13500,
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "tool_cart",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ]
+    },
+    {
+      "id": "fire_hydrant",
+      "span": 0.799574,
+      "triangles": 10496,
+      "materials": [
+        {
+          "slot": "TransitMat01",
+          "name": "fire_hydrant_aged",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_4.jpg",
+          "normal": "image_3_normal.jpg",
+          "packed": "TransitMat01_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ]
+    },
+    {
+      "id": "can_rusted",
+      "span": 0.151378,
+      "triangles": 3520,
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "can_rusted",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ]
+    },
+    {
+      "id": "modular_industrial_pipes_01",
+      "span": 1.95464,
+      "triangles": 648,
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "modular_industrial_pipes_01_group01",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ]
+    },
+    {
+      "id": "modular_airduct_circular_01",
+      "span": 0.552108,
+      "triangles": 3532,
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "modular_airduct_circular_01",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ]
+    },
+    {
+      "id": "outdoor_table_chair_set_01",
+      "span": 1.831047,
+      "triangles": 9828,
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "outdoor_table_chair_set_01_chair",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        },
+        {
+          "slot": "TransitMat01",
+          "name": "outdoor_table_chair_set_01_table",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_4.jpg",
+          "normal": "image_3_normal.jpg",
+          "packed": "TransitMat01_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ]
+    },
+    {
+      "id": "gate_latch_01",
+      "span": 0.205095,
+      "triangles": 5480,
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "gate_latch_01",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ]
+    },
+    {
+      "id": "rollershutter_door",
+      "span": 2.399973,
+      "triangles": 552,
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "rollershutter_door",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ]
+    },
+    {
+      "id": "garden_hose_wall_mounted_01",
+      "span": 0.557002,
+      "triangles": 11684,
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "garden_hose_wall_mounted_01",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ]
+    },
+    {
+      "id": "metal_jug",
+      "span": 0.28755,
+      "triangles": 6040,
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "metal_jug",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ]
+    },
+    {
+      "id": "school_steel_entry",
+      "span": 2.31957,
+      "triangles": 19800,
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "Polished stainless steel",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 0.9399999976158142,
+          "smoothness": 0.8400000035762787,
+          "albedo": "image_1.png",
+          "normal": "image_0_normal.png",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        },
+        {
+          "slot": "TransitMat01",
+          "name": "Charcoal fine-textured powdercoat",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 0.25,
+          "smoothness": 0.5,
+          "albedo": "image_3.png",
+          "normal": "image_2_normal.png",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        },
+        {
+          "slot": "TransitMat02",
+          "name": "Clear glass",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0.9400000013411045,
+          "albedo": "image_5.png",
+          "normal": "image_4_normal.png",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        },
+        {
+          "slot": "TransitMat03",
+          "name": "Satin galvanized steel",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 0.7799999713897705,
+          "smoothness": 0.5800000131130219,
+          "albedo": "image_7.png",
+          "normal": "image_6_normal.png",
+          "packed": "",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ]
+    },
+    {
+      "id": "school_plaque",
+      "span": 3.1,
+      "triangles": 56,
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "metro-platform-kit",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_0.png",
+          "normal": "image_1_normal.png",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": false
+        }
+      ]
+    },
+    {
+      "id": "perimeter_panel",
+      "span": 1.75,
+      "triangles": 36,
+      "materials": [
+        {
+          "slot": "TransitMat08",
+          "name": "MAT_BW_bw8l",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_26.png",
+          "normal": "image_24_normal.png",
+          "packed": "TransitMat08_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ]
+    },
+    {
+      "id": "perimeter_pier",
+      "span": 1.56,
+      "triangles": 36,
+      "materials": [
+        {
+          "slot": "TransitMat17",
+          "name": "MAT_BW_bwg",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_52.png",
+          "normal": "image_50_normal.png",
+          "packed": "TransitMat17_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ]
+    },
+    {
+      "id": "wet_leaf_litter",
+      "span": 0.275301,
+      "triangles": 2250,
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "leaf_body_pbr",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ]
+    },
+    {
+      "id": "plaque_fastener",
+      "span": 0.076974,
+      "triangles": 2956,
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "gate_latch_01",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ]
+    }
+  ]
+}

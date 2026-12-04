@@ -12,6 +12,7 @@ namespace TheLastBell.Editor
         private const string OpeningWeathering = "Weathering/";
         private const float OpeningWallFace = -.25f;
         internal static readonly Vector3 OpeningSpawn = new Vector3(0f,.02f,-15.02f);
+        internal static readonly Vector3 OpeningSedan = new Vector3(10.6f,0f,-20.4f);
         private const string RainClip = "Assets/Audio/Chapter1/Amb_RainOnPavement_CC0.ogg";
 
         private static T OpeningAsset<T>(string file) where T : UnityEngine.Object
@@ -120,7 +121,10 @@ namespace TheLastBell.Editor
             sash.EnableKeyword("_NORMALMAP");
             sash.EnableKeyword("_METALLICGLOSSMAP");
             EditorUtility.SetDirty(sash);
-            var glass = CreateTransparentStandardMat("Opening_Wet_Window_Glass",new Color(.17f,.22f,.23f,.62f),.02f,.75f);
+            var glass = CreateTransparentStandardMat("Opening_Wet_Window_Glass",new Color(.23f,.28f,.29f,.56f),.03f,.69f);
+            glass.SetTexture("_BumpMap",sash.GetTexture("_BumpMap"));
+            glass.SetFloat("_BumpScale",.15f);
+            glass.EnableKeyword("_NORMALMAP");
             for (int side = -1; side <= 1; side += 2)
             for (int bay = 0; bay < 3; bay++)
             {
@@ -312,7 +316,7 @@ namespace TheLastBell.Editor
                 if (node == null) continue;
                 foreach (var mesh in node.GetComponentsInChildren<MeshRenderer>(true)) mesh.gameObject.layer = layer;
             }
-            Transform sign = exterior.Find("HarputEnglishCourse_3DSign");
+            Transform sign = exterior.Find("HarputEducationFacility_Sign");
             foreach (Transform detail in exterior)
             {
                 if (detail.name != "Opening_Rainwater_Pipe" &&
@@ -320,6 +324,8 @@ namespace TheLastBell.Editor
                 foreach (var renderer in detail.GetComponentsInChildren<MeshRenderer>())
                     renderer.gameObject.layer = layer;
             }
+            var plateInk = exterior.Find("Harput_Plaque_Lettering");
+            if (plateInk != null) plateInk.gameObject.layer = layer;
             foreach (var mesh in exterior.GetComponentsInChildren<MeshRenderer>(true))
             {
                 if (mesh.name.StartsWith("Opening_",StringComparison.Ordinal) ||

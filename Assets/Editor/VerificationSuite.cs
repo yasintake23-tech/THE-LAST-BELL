@@ -979,9 +979,8 @@ namespace TheLastBell.Editor
 
             // 2. Hero Environment Objects Check (Sedan, 3D HARPUT Sign, Detailed Door, Panel, Feştek, Socket, CRT TV)
             var sedan = GameObject.Find("Protagonist_ArrivedSedan");
-            var sign = GameObject.Find("HarputEnglishCourse_3DSign");
-            var signText1 = GameObject.Find("Sign_3DText_HARPUT");
-            var signText2 = GameObject.Find("Sign_3DText_ENGLISH_COURSE");
+            var sign = GameObject.Find("HarputEducationFacility_Sign");
+            var lettering = GameObject.Find("Harput_Plaque_Lettering")?.GetComponent<TextMesh>();
             var detailedDoor = GameObject.Find("Detailed_Entrance_DoorSet");
             var objMgr = UnityEngine.Object.FindAnyObjectByType<ChapterObjectiveManager>(FindObjectsInactive.Include);
             var panel = UnityEngine.Object.FindAnyObjectByType<ElectricalPanelInteractable>(FindObjectsInactive.Include);
@@ -1001,8 +1000,10 @@ namespace TheLastBell.Editor
 
             if (sedan == null || sedan.GetComponent<Collider>() == null)
                 failures.Add("Protagonist_ArrivedSedan or its collider is missing.");
-            if (sign == null || signText1 == null || signText2 == null)
-                failures.Add("3D extruded HARPUT / ENGLISH COURSE sign or raised letter meshes missing.");
+            if (sign == null || sign.GetComponentInChildren<MeshFilter>() == null ||
+                lettering == null || lettering.text != Chapter1EnvironmentBuilder.OpeningSignText ||
+                lettering.font == null || !lettering.font.HasCharacter('Ğ') || !lettering.font.HasCharacter('İ'))
+                failures.Add("The modeled plaque or exact Turkish lettering is missing.");
             if (detailedDoor == null)
                 failures.Add("Detailed_Entrance_DoorSet missing on SchoolEntrance_Doorway.");
             if (objMgr == null || panel == null || festek == null || powerMgr == null || tvCtrl == null)
@@ -1117,10 +1118,13 @@ namespace TheLastBell.Editor
                 }
                 shotCam.fieldOfView = 58f;
 
-                // Shot 2: Close-up of 3D Extruded HARPUT ENGLISH COURSE Sign & Detailed Entrance Door
+                // Shot 2: The Turkish plaque and closed steel entrance.
                 shotCamGo.transform.position = new Vector3(-0.65f, 2.25f, -5.2f);
                 shotCamGo.transform.LookAt(new Vector3(0.0f, 2.55f, -0.15f));
-                RenderAndSave(shotCam, 1280, 720, "Logs/Screenshots/Chapter1_Harput_3DSign_And_Door.png", sb);
+                RenderAndSave(shotCam, 1280, 720, "Logs/Screenshots/Chapter1_Harput_Plaque_And_Door.png", sb);
+                shotCam.transform.position = new Vector3(-8.1f,1.75f,-5.8f);
+                shotCam.transform.LookAt(new Vector3(-14.9f,1.65f,-17.5f));
+                RenderAndSave(shotCam,1280,720,"Logs/Screenshots/Chapter1_Opening_Perimeter.png",sb);
 
                 // Shot 3: Interior Classroom 101 (Desks, B1 Whiteboard Lesson, Bookshelf, Notebook)
                 var c101Fill = new GameObject("_Temp_C101_ShotLight").AddComponent<Light>();
@@ -2479,7 +2483,7 @@ namespace TheLastBell.Editor
                 var car = Chapter1EnvironmentBuilder.BoundsIn(sedan.transform);
                 if (car.size.z < 4.65f || car.size.z > 5.03f || car.size.x < 1.85f || car.size.x > 2.30f ||
                     car.size.y < 1.37f || car.size.y > 1.69f || Mathf.Abs(car.min.y) > 0.02f ||
-                    Vector3.Distance(sedan.transform.position, new Vector3(2.85f, 0f, -17.6f)) > 0.03f)
+                    Vector3.Distance(sedan.transform.position, Chapter1EnvironmentBuilder.OpeningSedan) > 0.03f)
                     failures.Add($"Sedan outside verified size, ground contact or spawn location: {car.size}, min y {car.min.y:F3}.");
                 if (!sedan.GetComponentsInChildren<Renderer>().Any(renderer => renderer.name == "Sedan_rubber"))
                     failures.Add("The replacement sedan is missing its tire mesh.");
@@ -2557,7 +2561,39 @@ namespace TheLastBell.Editor
                     failures.Add("The opening path must consist of four centered, low-profile slabs ordered toward the door.");
                 if (slab != null) priorEnd = slab.bounds.max.z;
             }
-            log.AppendLine("  Rainy opening: centered route, sourced moss, two downpipes, 12 ivy patches, 34 grass tufts and three edge props.");
+            var propRoot = exterior.transform.Find("Opening_Sourced_Exterior_Props");
+            var labels = propRoot == null ? Array.Empty<string>() : propRoot.Cast<Transform>()
+                .Where(prop => prop.GetComponentInChildren<MeshFilter>() != null).Select(prop => prop.name).Distinct().ToArray();
+            var vegetation = exterior.transform.Find("Opening_Perimeter_Growth");
+            if (labels.Length < 20 || vegetation == null || vegetation.childCount < 75)
+                failures.Add($"The exterior requires at least 20 sourced prop types and modeled growth clusters (found {labels.Length}).");
+            VerifyCourtyardBoundary(exterior.transform,failures);
+            log.AppendLine($"  Rainy opening: {labels.Length} exterior prop types, opaque perimeter, centered route and bounded reflections.");
+        }
+
+        private static void VerifyCourtyardBoundary(Transform exterior, List<string> failures)
+        {
+            var perimeter = exterior.Find("Opening_Opaque_Perimeter");
+            if (perimeter == null || perimeter.GetComponentsInChildren<BoxCollider>().Length != 3)
+            {
+                failures.Add("The courtyard needs two side boundaries and one closed rear boundary.");
+                return;
+            }
+            int layer = LayerMask.GetMask(OpeningWetReflection.ReflectableLayer);
+            if (layer == 0 || perimeter.GetComponentsInChildren<MeshRenderer>().Length < 80 ||
+                perimeter.GetComponentsInChildren<MeshRenderer>().Any(renderer =>
+                    renderer.sharedMaterial == null || renderer.sharedMaterial.renderQueue >= (int)RenderQueue.Transparent))
+                failures.Add("The courtyard perimeter requires opaque imported panels and a closed rear gate.");
+            Physics.SyncTransforms();
+            for (int side = -1; side <= 1; side += 2)
+            foreach (float z in new[] {-1f,-8f,-15f,-22f})
+                if (!Physics.RaycastAll(new Vector3(12f*side,2.65f,z),Vector3.right*side,4f)
+                    .Any(hit => hit.collider.transform.IsChildOf(perimeter)))
+                    failures.Add($"Missing courtyard side collision at {side}, {z}.");
+            foreach (float x in new[] {-13.6f,-4f,0f,4f,13.6f})
+                if (!Physics.RaycastAll(new Vector3(x,2.65f,-23f),Vector3.back,3f)
+                    .Any(hit => hit.collider.transform.IsChildOf(perimeter)))
+                    failures.Add($"Missing courtyard rear collision at {x}.");
         }
 
         private static void VerifyEntranceAndPresentation(GameObject player, ChapterObjectiveManager objective,
@@ -2579,6 +2615,7 @@ namespace TheLastBell.Editor
             }
 
             int previousFailures = failures.Count;
+            VerifyFacilityEntranceSweep(entrance.transform,left,right,failures);
             var doors = UnityEngine.Object.FindObjectsByType<DoorInteractable>(FindObjectsInactive.Include);
             foreach (var door in doors)
             {
@@ -2725,6 +2762,36 @@ namespace TheLastBell.Editor
                 log.AppendLine("  Entrance: actual spawn approach, closed collision, mobile Button press, both hinge rotations, interruption recovery, open collision and Turkish objective update passed.");
             VerifyClassroomDoors(player, actor, interactor, camera, canvas, button, pointer, screenshot, log, failures);
             VerifyApproachObstacles(log, failures);
+        }
+
+        private static void VerifyFacilityEntranceSweep(Transform entrance, Transform left, Transform right,List<string> failures)
+        {
+            var masonry = new[] { "Wall_Entrance_Left","Wall_Entrance_Right","Wall_Entrance_Top" }
+                .Select(name => GameObject.Find(name)?.GetComponent<BoxCollider>()).ToArray();
+            var frame = entrance.GetComponentsInChildren<Transform>().FirstOrDefault(node => node.name == "Fixed_Steel_Frame");
+            if (masonry.Any(wall => wall == null) || frame == null || frame.IsChildOf(left) || frame.IsChildOf(right))
+            {
+                failures.Add("The entrance needs three fixed masonry pieces and a frame outside both moving hinges.");
+                return;
+            }
+            foreach (var hinge in new[] { left,right })
+            {
+                var leaf = hinge.GetComponent<BoxCollider>();
+                if (leaf == null)
+                {
+                    failures.Add($"Missing moving entrance collider {hinge.name}.");
+                    continue;
+                }
+                for (int angle = 0; angle <= 96; angle += 6)
+                foreach (var wall in masonry)
+                {
+                    float direction = hinge == left ? -1f : 1f;
+                    Quaternion swing = hinge.rotation * Quaternion.Euler(0,direction*angle,0);
+                    if (Physics.ComputePenetration(leaf,hinge.position,swing,wall,wall.transform.position,wall.transform.rotation,
+                        out _,out float penetration) && penetration > .012f)
+                        failures.Add($"Entrance leaf {hinge.name} hits {wall.name} at {angle} degrees ({penetration:F3} m).");
+                }
+            }
         }
 
         private static void VerifyClassroomDoors(GameObject player, CharacterController actor, PlayerInteractor interactor,

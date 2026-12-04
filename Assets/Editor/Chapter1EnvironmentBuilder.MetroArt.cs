@@ -36,13 +36,17 @@ namespace TheLastBell.Editor
 
         private sealed class TransitArt
         {
+            private readonly string artPath;
+            private readonly string materialPrefix;
             private readonly Dictionary<string, MetroModel> models;
             private readonly Dictionary<string, Dictionary<string, Material>> finishes = new();
 
-            public TransitArt()
+            public TransitArt(string artPath = MetroArtPath, string materialPrefix = "Metro_")
             {
-                var catalog = AssetDatabase.LoadAssetAtPath<TextAsset>(MetroArtPath + "Catalog.json");
-                if (catalog == null) throw new InvalidOperationException("Metro model catalog is missing.");
+                this.artPath = artPath;
+                this.materialPrefix = materialPrefix;
+                var catalog = AssetDatabase.LoadAssetAtPath<TextAsset>(artPath + "Catalog.json");
+                if (catalog == null) throw new InvalidOperationException("Model catalog is missing: " + artPath);
                 models = JsonUtility.FromJson<MetroCatalog>(catalog.text).models.ToDictionary(model => model.id);
             }
 
@@ -59,7 +63,7 @@ namespace TheLastBell.Editor
             public Transform Place(string id, Transform parent, Vector3 position, float yaw = 0f,
                 bool solid = false, bool moving = false, float size = 0f)
             {
-                string path = MetroArtPath + id + "/";
+                string path = artPath + id + "/";
                 var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path + id + ".fbx");
                 if (prefab == null) throw new InvalidOperationException("Missing imported metro model " + id);
                 var pivot = MakeMarker(parent, (moving ? "Carriage_" : "MetroProp_") + id, position, yaw);
@@ -71,7 +75,7 @@ namespace TheLastBell.Editor
                     materials = new Dictionary<string, Material>(StringComparer.Ordinal);
                     foreach (var surface in models[id].materials)
                     {
-                        string name = "Metro_" + id + "_" + surface.slot;
+                        string name = materialPrefix + id + "_" + surface.slot;
                         Color color = new Color(surface.color[0], surface.color[1], surface.color[2], surface.color[3]).gamma;
                         var emission = new Color(surface.emission[0], surface.emission[1], surface.emission[2]).gamma;
                         if (id == "hanging_industrial_lamp" || id == "flood_lights" || id == "industrial_pipe_lamp" || surface.name == "Light")

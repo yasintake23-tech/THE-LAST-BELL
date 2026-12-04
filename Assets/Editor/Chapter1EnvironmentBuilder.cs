@@ -124,7 +124,9 @@ namespace TheLastBell.Editor
                         if (!isNormal && ti.sRGBTexture == isLinearMask) { ti.sRGBTexture = !isLinearMask; dirty = true; }
 
                         if (low == "assets/environment/external/opening/weathering/opening_ivy_color.png" ||
-                            low == "assets/environment/external/opening/weathering/opening_grass_color.png")
+                            low == "assets/environment/external/opening/weathering/opening_grass_color.png" ||
+                            (low.StartsWith("assets/environment/external/opening/facility/shrub_",StringComparison.Ordinal) &&
+                            low.EndsWith("/foliage_color.png",StringComparison.Ordinal)))
                         {
                             float cutoff = low.EndsWith("ivy_color.png",StringComparison.Ordinal) ? .49f : .38f;
                             if (!ti.mipmapEnabled) { ti.mipmapEnabled = true; dirty = true; }
@@ -716,10 +718,12 @@ namespace TheLastBell.Editor
             // 4B. Mevcut Mimari Yüzeylerin PBR Materyal Yükseltmesi (Yerleşim %100 korunur!)
             ApplyArchitecturalSurfaceMaterials(mats);
 
-            // 4C. Dış Avlu: Gerçekçi Araba + Yabani Otlar + 3B HARPUT ENGLISH COURSE Tabelası
-            BuildCourtyardAndFacadeSign(mats, extGroup.transform);
+            // 4C. Dış Avlu: Gerçekçi Araba + Yabani Otlar + HARPUT EĞİTİM TESİSİ tabelası
+            var courtyardModels = CourtyardModels();
+            BuildCourtyardAndFacadeSign(mats, extGroup.transform, courtyardModels);
             DressCourtyard(mats, extGroup.transform);
-            BuildClosedCourtyardGate(mats, extGroup.transform);
+            BuildCourtyardPerimeter(extGroup.transform,courtyardModels);
+            DressAbandonedFacility(extGroup.transform,courtyardModels);
             BuildLightCourtyardRain(extGroup.transform);
             FitOpeningGround(extGroup.transform);
             var openingActor = GameObject.Find("Player_Protagonist");
@@ -727,7 +731,7 @@ namespace TheLastBell.Editor
                 openingActor.transform.SetPositionAndRotation(OpeningSpawn,Quaternion.identity);
 
             // 4D. Ana Giriş Kapısı: Detaylı Çift Kanatlı Kapı, Menteşeler, Kollar ve Sol El IK + Ses
-            DoorInteractable mainEntranceDoor = UpgradeMainEntranceDoor(mats);
+            DoorInteractable mainEntranceDoor = UpgradeMainEntranceDoor(courtyardModels);
             FinishOpeningReflection(extGroup.transform);
 
             // 4E. İç Mekan Derslikler & Koridor Donanımı + Tavan Floresanları (Başlangıçta elektriksiz)
@@ -882,14 +886,14 @@ namespace TheLastBell.Editor
             if (occultDecal != null) occultDecal.SetActive(false);
         }
 
-        private static void BuildCourtyardAndFacadeSign(Dictionary<string, Material> mats, Transform parent)
+        private static void BuildCourtyardAndFacadeSign(Dictionary<string, Material> mats, Transform parent, TransitArt models)
         {
             var obsoleteCar = GameObject.Find("Courtyard_ArrivedCar");
             if (obsoleteCar != null) UnityEngine.Object.DestroyImmediate(obsoleteCar);
 
             const string sedanPath = "Assets/Environment/External/Models/graphite_sedan/";
             var sedan = InstantiateFbx(sedanPath + "GraphiteSedan.fbx", "Protagonist_ArrivedSedan",
-                parent, new Vector3(10.6f,0f,-20.4f), Quaternion.Euler(0f,-15f,0f), Vector3.one, true);
+                parent, OpeningSedan, Quaternion.Euler(0f,-15f,0f), Vector3.one, true);
             RepairSedanMaterials(sedan, sedanPath, mats);
             var carBounds = BoundsIn(sedan.transform);
             var sedanModel = sedan.transform.GetChild(0);
@@ -899,19 +903,7 @@ namespace TheLastBell.Editor
             carCollider.center = carBounds.center;
             carCollider.size = new Vector3(Mathf.Min(carBounds.size.x, 1.91f), carBounds.size.y, carBounds.size.z);
 
-            // 2. Bina Ana Girişi Üzerine 3B Kabartma "HARPUT / ENGLISH COURSE" Metal Tabela
-            GameObject signInst = InstantiateFbx("Assets/Environment/Original/Signage/HarputCourse_Sign.fbx",
-                "HarputEnglishCourse_3DSign", parent, new Vector3(0f,3.67f,-.285f), Quaternion.Euler(0f,180f,0f), Vector3.one, isStatic: true);
-            if (signInst != null)
-            {
-                foreach (var r in signInst.GetComponentsInChildren<Renderer>(true))
-                {
-                    string rn = r.gameObject.name;
-                    if (rn.Contains("BackingPlate")) r.sharedMaterial = mats["SignBoard"];
-                    else if (rn.Contains("3DText")) r.sharedMaterial = mats["SignLetters"];
-                    else r.sharedMaterial = mats["RustedMetal"];
-                }
-            }
+            BuildFacilitySign(parent,models);
 
             // Girişin iki yanına endüstriyel duvar aplikleri
             foreach (float lx in new[] { -1.45f, 1.45f })
@@ -919,6 +911,23 @@ namespace TheLastBell.Editor
                 var wlamp = InstantiateFbx("Assets/Environment/External/Models/industrial_wall_lamp/industrial_wall_lamp.fbx",
                     $"Exterior_WallLamp_{(lx < 0 ? "L" : "R")}", parent, new Vector3(lx, 2.55f, -0.16f), Quaternion.Euler(0f, 180f, 0f), Vector3.one, isStatic: true);
                 AssignPolyHavenMats(wlamp, mats["industrial_wall_lamp"], mats["ExteriorLampGlass"]);
+                if (lx > 0f && wlamp != null)
+                {
+                    var lens = wlamp.GetComponentsInChildren<MeshRenderer>().FirstOrDefault(renderer =>
+                        renderer.sharedMaterial == mats["ExteriorLampGlass"]);
+                    if (lens != null)
+                    {
+                        var practical = CreateGroup("Opening_Entrance_Practical",wlamp.transform).AddComponent<Light>();
+                        practical.transform.position = new Vector3(lens.bounds.center.x,lens.bounds.center.y,lens.bounds.min.z-.025f);
+                        practical.transform.LookAt(new Vector3(.36f,.18f,-1.92f));
+                        practical.type = LightType.Spot;
+                        practical.spotAngle = 58f;
+                        practical.range = 4.2f;
+                        practical.intensity = .44f;
+                        practical.color = new Color(1f,.88f,.71f);
+                        practical.shadows = LightShadows.None;
+                    }
+                }
             }
 
             // 3. Avlu çatlakları ve duvar diplerinde yabani otlar & eğrelti otları (bakımsızlık hissi)
@@ -948,25 +957,6 @@ namespace TheLastBell.Editor
         }
 
         // Original, opaque sliding steel gate fitted to the existing 6 m rear opening.
-        private static void BuildClosedCourtyardGate(Dictionary<string, Material> mats, Transform parent)
-        {
-            var gate = CreateGroup("Courtyard_Closed_Sliding_Gate", parent).transform;
-            gate.localPosition = new Vector3(0f, 0f, -25f);
-            var steel = mats["RustedMetal"];
-            var sheet = mats["PanelSteel"];
-            BuildDetail("Opaque_Weathered_Leaf", gate, new Vector3(0f, 1.48f, 0.04f),
-                new Vector3(5.94f, 2.94f, 0.15f), sheet, true);
-            for (int i = 0; i < 26; i++)
-                BuildDetail("Pressed_Steel_Rib", gate, new Vector3(-2.80f + i * 0.224f, 1.48f, 0.132f),
-                    new Vector3(0.045f, 2.74f, 0.048f), steel);
-            foreach (float y in new[] { 0.12f, 1.48f, 2.86f })
-                BuildDetail("Sliding_Leaf_Brace", gate, new Vector3(0f, y, 0.16f), new Vector3(5.94f, 0.085f, 0.09f), steel);
-            foreach (float x in new[] { -2.93f, 2.93f })
-                BuildDetail("Gate_Edge_Channel", gate, new Vector3(x, 1.48f, 0.16f), new Vector3(0.10f, 2.96f, 0.11f), steel);
-            BuildDetail("Sliding_Ground_Track", gate, new Vector3(0f, 0.025f, 0.12f), new Vector3(6.2f, 0.05f, 0.15f), steel);
-            BuildDetail("Gate_Lock_Housing", gate, new Vector3(2.66f, 1.14f, 0.20f), new Vector3(0.25f, 0.18f, 0.12f), steel);
-        }
-
         private static void BuildLightCourtyardRain(Transform parent)
         {
             var root = CreateGroup("Courtyard_Light_Rain", parent);
@@ -1216,8 +1206,6 @@ namespace TheLastBell.Editor
                 AssignPolyHavenMats(chair, CreatePolyHavenMaterial("painted_wooden_chair_01", false), null);
             }
 
-            BuildNeighborhood(mats, courtyard);
-            BuildCourtyardGrowth(courtyard);
             foreach (Vector3 pos in new[]
             {
                 new Vector3(-13.1f, 0.015f, -19.4f), new Vector3(12.9f, 0.015f, -20.9f),
@@ -1246,126 +1234,6 @@ namespace TheLastBell.Editor
             }
         }
 
-        private static void BuildNeighborhood(Dictionary<string, Material> mats, Transform courtyard)
-        {
-            var slate = CreateSimpleStandardMat("Mat_Neighborhood_RoofTile", new Color(0.23f, 0.147f, 0.125f), 0f, 0.15f);
-            var recess = mats["WindowBoard"];
-            for (int i = 0; i < 6; i++)
-            {
-                float x = -23f + i * 9.1f;
-                float z = -34f - (i % 3) * 5f;
-                float width = 5.8f + (i % 2) * 1.4f;
-                float height = 4.5f + (i % 3) * 0.65f;
-                Material wall = i % 2 == 0 ? mats["FacadePlaster"] : mats["Brick"];
-                BuildDetail("Street_House", courtyard, new Vector3(x, height * 0.5f, z),
-                    new Vector3(width, height, 5.1f), wall);
-                foreach (float side in new[] { -1f, 1f })
-                {
-                    var roof = BuildDetail("Street_House_Pitched_Roof", courtyard,
-                        new Vector3(x + side * width * 0.26f, height + 0.37f, z),
-                        new Vector3(width * 0.58f, 0.14f, 5.55f), slate);
-                    roof.transform.localRotation = Quaternion.Euler(0f, 0f, -14f * side);
-                }
-
-                for (int story = 0; story < 2; story++)
-                {
-                    float y = 1.28f + story * (height - 2.2f);
-                    for (int column = -1; column <= 1; column++)
-                    {
-                        float windowX = x + width * 0.27f * column;
-                        BuildDetail("Street_Window_Frame", courtyard, new Vector3(windowX, y, z + 2.57f),
-                            new Vector3(1.22f, 1.38f, 0.11f), mats["DarkWood"]);
-                        BuildDetail("Street_Window_Glass", courtyard, new Vector3(windowX, y, z + 2.64f),
-                            new Vector3(1.04f, 1.17f, 0.05f), recess);
-                        BuildDetail("Street_Window_Sill", courtyard, new Vector3(windowX, y - 0.67f, z + 2.65f),
-                            new Vector3(1.39f, 0.13f, 0.27f), mats["Concrete"]);
-                    }
-                }
-            }
-            BuildDetail("Courtyard_Distant_Road", courtyard, new Vector3(0f, -0.06f, -34f),
-                new Vector3(62f, 0.11f, 19f), mats["Asphalt"]);
-        }
-
-        private static void BuildCourtyardGrowth(Transform parent)
-        {
-            var random = new System.Random(1743);
-            var points = new List<Vector3>();
-            for (int i = 0; i < 170; i++)
-            {
-                float spread = (float)random.NextDouble();
-                float side = i % 2 == 0 ? -1f : 1f;
-                float x;
-                float z;
-                if (i < 78)
-                {
-                    x = side * (13.1f + 1.45f * Mathf.Sqrt(spread));
-                    z = -1.2f - 22f * (float)random.NextDouble();
-                }
-                else if (i < 130)
-                {
-                    x = side * (2.15f + 11.3f * (float)random.NextDouble());
-                    z = -0.36f - Mathf.Pow(spread, 2.4f) * 1.7f;
-                }
-                else
-                {
-                    x = side * (1.13f + spread * 0.26f);
-                    z = -2.4f - 10.8f * (float)random.NextDouble();
-                }
-                points.Add(new Vector3(x, 0.012f, z));
-            }
-            for (int tone = 0; tone < 2; tone++)
-            {
-                var vertices = new List<Vector3>();
-                var triangles = new List<int>();
-                for (int i = tone; i < points.Count; i += 2)
-                {
-                    Vector3 point = points[i];
-                    int blades = random.Next(8, 24);
-                    for (int j = 0; j < blades; j++)
-                    {
-                        float angle = (float)random.NextDouble() * Mathf.PI * 2f;
-                        float radius = (float)random.NextDouble() * 0.27f;
-                        Vector3 tangent = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
-                        Vector3 root = point + tangent * radius;
-                        float height = 0.065f + (float)random.NextDouble() * (i < 130 ? 0.32f : 0.16f);
-                        int index = vertices.Count;
-                        vertices.Add(root - tangent * 0.013f);
-                        vertices.Add(root + tangent * 0.013f);
-                        vertices.Add(root + Vector3.up * height + tangent * 0.067f);
-                        triangles.AddRange(new[] { index, index + 1, index + 2, index + 1, index, index + 2 });
-                    }
-                }
-
-                var generated = new Mesh { name = $"Courtyard_Grass_{tone}" };
-                generated.SetVertices(vertices);
-                generated.SetTriangles(triangles, 0);
-                var normals = new Vector3[vertices.Count];
-                for (int i = 0; i < normals.Length; i++) normals[i] = Vector3.up;
-                generated.normals = normals;
-                generated.RecalculateBounds();
-                string meshPath = $"{MAT_DIR}/Courtyard_Grass_{tone}.asset";
-                var saved = AssetDatabase.LoadAssetAtPath<Mesh>(meshPath);
-                if (saved == null)
-                {
-                    AssetDatabase.CreateAsset(generated, meshPath);
-                    saved = generated;
-                }
-                else
-                {
-                    EditorUtility.CopySerialized(generated, saved);
-                    UnityEngine.Object.DestroyImmediate(generated);
-                }
-                var patch = new GameObject(saved.name, typeof(MeshFilter), typeof(MeshRenderer));
-                patch.transform.SetParent(parent, false);
-                patch.GetComponent<MeshFilter>().sharedMesh = saved;
-                var renderer = patch.GetComponent<MeshRenderer>();
-                renderer.sharedMaterial = CreateSimpleStandardMat($"Mat_Courtyard_Grass_Blade_{tone}",
-                    tone == 0 ? new Color(0.18f, 0.22f, 0.10f) : new Color(0.25f, 0.25f, 0.13f), 0f, 0.15f);
-                renderer.shadowCastingMode = ShadowCastingMode.Off;
-                GameObjectUtility.SetStaticEditorFlags(patch, StaticEditorFlags.BatchingStatic);
-            }
-        }
-
         private static GameObject BuildDetail(string name, Transform parent, Vector3 position, Vector3 size, Material material, bool solid = false)
         {
             var part = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -1381,93 +1249,40 @@ namespace TheLastBell.Editor
             return part;
         }
 
-        private static DoorInteractable UpgradeMainEntranceDoor(Dictionary<string, Material> mats)
+        private static DoorInteractable UpgradeMainEntranceDoor(TransitArt models)
         {
-            GameObject doorway = GameObject.Find("SchoolEntrance_Doorway");
+            var doorway = GameObject.Find("SchoolEntrance_Doorway");
             if (doorway == null) return null;
-
-            foreach (string oldNode in new[] { "Detailed_Entrance_DoorSet", "Hinge_Unity_L", "Hinge_Unity_R" })
+            foreach (string oldNode in new[] { "Detailed_Entrance_DoorSet", "Hinge_Unity_L", "Hinge_Unity_R",
+                "Pivot_DoorLeaf_L","Pivot_DoorLeaf_R" })
             {
-                Transform existingNode = doorway.transform.Find(oldNode);
-                if (existingNode != null) UnityEngine.Object.DestroyImmediate(existingNode.gameObject);
+                var existing = doorway.transform.Find(oldNode);
+                if (existing != null) UnityEngine.Object.DestroyImmediate(existing.gameObject);
             }
-
-            // The original opening is 1.0 m wide between the corridor jamb walls.
-            // Clone the FBX so its child leaves can be moved out of its model hierarchy.
-            GameObject doorModel = InstantiateFbx("Assets/Environment/Original/Doors/SchoolEntrance_DetailedDoor.fbx",
-                "Detailed_Entrance_DoorSet", doorway.transform, Vector3.zero, Quaternion.identity,
-                new Vector3(0.46f, 0.90f, 1f), isStatic: false, editableHierarchy: true);
-            Transform leftLeaf = doorModel != null ? FindDeep(doorModel.transform, "DoorLeaf_L") : null;
-            Transform rightLeaf = doorModel != null ? FindDeep(doorModel.transform, "DoorLeaf_R") : null;
 
             var doorInteract = doorway.GetComponent<DoorInteractable>();
             if (doorInteract == null) doorInteract = doorway.AddComponent<DoorInteractable>();
-
             var blocker = doorway.GetComponent<BoxCollider>();
             if (blocker == null) blocker = doorway.AddComponent<BoxCollider>();
             blocker.isTrigger = false;
-            blocker.center = new Vector3(0f, 1.01f, 0f);
-            blocker.size = new Vector3(1.04f, 2.02f, 0.10f);
+            blocker.center = new Vector3(0f,1.14f,.022f);
+            blocker.size = new Vector3(EntranceOpeningHalfWidth*2f,2.28f,.16f);
 
-            if (leftLeaf != null && rightLeaf != null)
-            {
-                const string finish = "Assets/Environment/External/Metro/Surfaces/rusty_painted_metal/";
-                Material paintedSteel = CreateCustomPbrMat("Opening_Weathered_Door",finish+"Diffuse.jpg",
-                    finish+"MetallicSmoothness.png",finish+"surface_nor_gl.jpg",new Color(.77f,.77f,.69f),.31f);
-                foreach (var renderer in doorModel.GetComponentsInChildren<Renderer>(true))
-                {
-                    string node = renderer.name;
-                    if (node.Contains("Glass")) renderer.sharedMaterial = mats["ClassroomGlass"];
-                    else if (node.Contains("Hinge") || node.Contains("Handle") || node.Contains("Lock") ||
-                             node.Contains("Kickplate") || node.Contains("Threshold") || node.Contains("Astragal"))
-                        renderer.sharedMaterial = mats["RustedMetal"];
-                    else if (node.Contains("Jamb") || node.Contains("Header") || node.Contains("Transom"))
-                        renderer.sharedMaterial = mats["DarkWood"];
-                    else
-                        renderer.sharedMaterial = paintedSteel;
-                }
-
-                var importedHandle = FindDeep(leftLeaf, "Door_Handle_Target") ?? FindDeep(rightLeaf, "Door_Handle_Target");
-                if (doorway.transform.InverseTransformPoint(leftLeaf.position).x >
-                    doorway.transform.InverseTransformPoint(rightLeaf.position).x)
-                    (leftLeaf, rightLeaf) = (rightLeaf, leftLeaf);
-                var leftPivot = MountEntranceLeaf(doorway.transform, leftLeaf, true);
-                var rightPivot = MountEntranceLeaf(doorway.transform, rightLeaf, false);
-                var handTarget = new GameObject("Door_Handle_Target").transform;
-                var handlePivot = importedHandle != null && importedHandle.IsChildOf(rightPivot) ? rightPivot : leftPivot;
-                handTarget.SetParent(handlePivot, false);
-                var handleRenderers = handlePivot.GetComponentsInChildren<Renderer>(true);
-                var exteriorGrip = handleRenderers.FirstOrDefault(r => r.name.EndsWith("HandleGrip_Ext", StringComparison.Ordinal));
-                var interiorGrip = handleRenderers.FirstOrDefault(r => r.name.EndsWith("HandleGrip_Int", StringComparison.Ordinal));
-                handTarget.position = exteriorGrip != null ? exteriorGrip.bounds.center : importedHandle != null ?
-                    importedHandle.position : handlePivot.TransformPoint(new Vector3(0.44f, 0.95f, -0.09f));
-                handTarget.rotation = EntranceGripFrame(doorway.transform, exteriorGrip, -doorway.transform.forward);
-                if (interiorGrip != null)
-                {
-                    var insideTarget = new GameObject("Door_Handle_Opposite").transform;
-                    insideTarget.SetParent(handlePivot, false);
-                    insideTarget.SetPositionAndRotation(interiorGrip.bounds.center,
-                        EntranceGripFrame(doorway.transform, interiorGrip, doorway.transform.forward));
-                }
-
-                foreach (string oldVisual in new[] { "Door_Visual_L", "Door_Visual_R" })
-                {
-                    var visual = FindDeep(doorway.transform, oldVisual);
-                    if (visual != null) visual.gameObject.SetActive(false);
-                }
-                doorInteract.Configure(leftPivot, rightPivot, blocker);
-            }
-            else
-            {
-                if (doorModel != null) UnityEngine.Object.DestroyImmediate(doorModel);
-                var legacyLeft = doorway.transform.Find("Pivot_DoorLeaf_L");
-                var legacyRight = doorway.transform.Find("Pivot_DoorLeaf_R");
-                var leftVisual = legacyLeft != null ? legacyLeft.Find("Door_Visual_L") : null;
-                var rightVisual = legacyRight != null ? legacyRight.Find("Door_Visual_R") : null;
-                if (leftVisual != null) leftVisual.gameObject.SetActive(true);
-                if (rightVisual != null) rightVisual.gameObject.SetActive(true);
-                doorInteract.Configure(legacyLeft, legacyRight, blocker);
-            }
+            var (left,right,_) = BuildImportedEntrance(doorway.transform,models);
+            var grip = left.GetComponentsInChildren<Renderer>().FirstOrDefault(renderer =>
+                renderer.name.StartsWith("Entrance_Outer_Lever_",StringComparison.Ordinal));
+            var insideGrip = left.GetComponentsInChildren<Renderer>().FirstOrDefault(renderer =>
+                renderer.name.StartsWith("Entrance_Inner_Lever_",StringComparison.Ordinal));
+            if (grip == null || insideGrip == null)
+                throw new InvalidOperationException("The sourced entrance is missing its physical grip hardware.");
+            var target = new GameObject("Door_Handle_Target").transform;
+            target.SetParent(left,false);
+            target.SetPositionAndRotation(grip.bounds.center,EntranceGripFrame(doorway.transform,grip,-doorway.transform.forward));
+            var opposite = new GameObject("Door_Handle_Opposite").transform;
+            opposite.SetParent(left,false);
+            opposite.SetPositionAndRotation(insideGrip.bounds.center,
+                EntranceGripFrame(doorway.transform,insideGrip,doorway.transform.forward));
+            doorInteract.Configure(left,right,blocker);
             doorInteract.ConfigureSchoolEntrance();
             doorInteract.SetLockState(false, "", "Kilitli");
 
@@ -1490,19 +1305,6 @@ namespace TheLastBell.Editor
             if (axis.sqrMagnitude < .03f) axis = doorway.right;
             if (Vector3.Dot(axis, doorway.right) < 0f) axis = -axis;
             return Quaternion.LookRotation(normal, Vector3.Cross(normal, axis));
-        }
-
-        private static Transform MountEntranceLeaf(Transform doorway, Transform leaf, bool left)
-        {
-            var hinge = new GameObject(left ? "Hinge_Unity_L" : "Hinge_Unity_R").transform;
-            hinge.SetParent(doorway, false);
-            hinge.position = leaf.position;
-            leaf.SetParent(hinge, true);
-
-            var collider = hinge.gameObject.AddComponent<BoxCollider>();
-            collider.center = new Vector3(left ? 0.25f : -0.25f, 1.01f, 0f);
-            collider.size = new Vector3(0.50f, 1.99f, 0.08f);
-            return hinge;
         }
 
         private static void PopulateClassroomsAndCorridor(
@@ -2118,6 +1920,8 @@ namespace TheLastBell.Editor
             "GraphiteSedan" => 4.8399f,
             "HarputCourse_Sign" => 3.5650f,
             "SchoolEntrance_DetailedDoor" => 2.8400f,
+            "OpeningWindow_Broken" => 1.5000f,
+            "OpeningWindow_Intact" => 1.5000f,
             "Whiteboard_Classroom" => 2.4200f,
             "vintage_cabinet_01" => 2.2351f,
             "weed_plant_02" => 2.1253f,
