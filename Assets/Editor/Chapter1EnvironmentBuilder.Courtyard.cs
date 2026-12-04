@@ -90,7 +90,7 @@ namespace TheLastBell.Editor
             Transform doorway, TransitArt models)
         {
             FitEntranceMasonry();
-            var set = models.Place("school_steel_entry",doorway,Vector3.zero,moving:true);
+            var set = models.Place("school_steel_entry",doorway,Vector3.zero,moving:true,editableHierarchy:true);
             set.name = "Detailed_Entrance_DoorSet";
             var exteriorSide = FindDeep(set,"ExteriorSide");
             var datum = FindDeep(set,"EntranceDatum");
@@ -195,6 +195,8 @@ namespace TheLastBell.Editor
             var hinge = CreateGroup(left ? "Hinge_Unity_L" : "Hinge_Unity_R",doorway).transform;
             hinge.position = leaf.position;
             leaf.SetParent(hinge,true);
+            if (leaf.parent != hinge)
+                throw new InvalidOperationException($"Could not mount {leaf.name} onto {hinge.name}.");
             var leafCollider = hinge.gameObject.AddComponent<BoxCollider>();
             leafCollider.center = new Vector3(left ? .454f : -.454f,1.13f,.029f);
             leafCollider.size = new Vector3(.905f,2.21f,.056f);

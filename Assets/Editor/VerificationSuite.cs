@@ -2608,9 +2608,15 @@ namespace TheLastBell.Editor
             var left = entrance != null ? entrance.transform.Find("Hinge_Unity_L") : null;
             var right = entrance != null ? entrance.transform.Find("Hinge_Unity_R") : null;
             if (entrance == null || actor == null || interactor == null || camera == null || mobile == null ||
-                uiEvent == null || canvas == null || left == null || right == null || left.childCount == 0 || right.childCount == 0)
+                uiEvent == null || canvas == null)
             {
-                failures.Add("Entrance validation requires the player, mobile input, scene UI and two mounted entrance leaves.");
+                failures.Add("Entrance validation requires the player, main entrance, mobile input and scene UI.");
+                return;
+            }
+            if (left == null || right == null || left.GetComponentInChildren<MeshRenderer>() == null ||
+                right.GetComponentInChildren<MeshRenderer>() == null)
+            {
+                failures.Add("The main entrance is missing a visible leaf on one or both scene hinges.");
                 return;
             }
 

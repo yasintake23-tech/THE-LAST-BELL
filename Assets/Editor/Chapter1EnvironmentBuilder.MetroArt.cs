@@ -61,14 +61,20 @@ namespace TheLastBell.Editor
             }
 
             public Transform Place(string id, Transform parent, Vector3 position, float yaw = 0f,
-                bool solid = false, bool moving = false, float size = 0f, string modelFile = null)
+                bool solid = false, bool moving = false, float size = 0f, string modelFile = null,
+                bool editableHierarchy = false)
             {
                 string path = artPath + id + "/";
                 var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path + (modelFile ?? id + ".fbx"));
                 if (prefab == null) throw new InvalidOperationException("Missing imported metro model " + id);
                 var pivot = MakeMarker(parent, (moving ? "Carriage_" : "MetroProp_") + id, position, yaw);
                 var sourceFrame = MakeMarker(pivot, "SourceScale", Vector3.zero);
-                var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+                // Articulated assemblies reparent imported children to scene hinges. Unity forbids
+                // this on a linked model prefab instance, so those callers use an ordinary clone.
+                var instance = editableHierarchy ? UnityEngine.Object.Instantiate(prefab) :
+                    (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+                if (editableHierarchy && PrefabUtility.IsPartOfPrefabInstance(instance))
+                    PrefabUtility.UnpackPrefabInstance(instance,PrefabUnpackMode.Completely,InteractionMode.AutomatedAction);
                 instance.transform.SetParent(sourceFrame, false);
                 if (!finishes.TryGetValue(id, out var materials))
                 {
