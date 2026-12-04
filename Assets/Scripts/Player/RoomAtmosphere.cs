@@ -25,6 +25,8 @@ namespace TheLastBell.Player
         private float reflection;
         private Light moon;
         private Camera viewCamera;
+        private Pose? captureView;
+        internal void SetCaptureView(Pose? view) => captureView = view;
         private CameraClearFlags originalClear;
         private Color originalBackground;
         private bool initialized, moonInitiallyEnabled;
@@ -91,10 +93,10 @@ namespace TheLastBell.Player
             Color color = outdoorFog;
             float density = outdoorDensity;
             bool practicalDust = false;
-            bool interior = entrance != null && (transform.position.z >= entrance.position.z + .08f || transform.position.y < entrance.position.y - 1.5f);
+            Vector3 view = captureView?.position ?? transform.position;
+            bool interior = entrance != null && (view.z >= entrance.position.z + .08f || view.y < entrance.position.y - 1.5f);
             if (zones != null)
             {
-                Vector3 view = transform.position;
                 foreach (var zone in zones)
                 {
                     if (zone.room == null || !zone.room.gameObject.activeInHierarchy ||
@@ -121,13 +123,13 @@ namespace TheLastBell.Player
             if (Time.unscaledTime >= nextBudget)
             {
                 nextBudget = Time.unscaledTime + .35f;
-                UpdateShadowBudget();
+                UpdateShadowBudget(view);
             }
             RenderSettings.fogDensity = Mathf.Lerp(RenderSettings.fogDensity, density * FogDensityScale, blend);
             UpdateDust(practicalDust);
         }
 
-        private void UpdateShadowBudget()
+        private void UpdateShadowBudget(Vector3 view)
         {
             if (practicals == null) return;
             selected[0] = selected[1] = null;
@@ -135,7 +137,7 @@ namespace TheLastBell.Player
             foreach (var light in practicals)
             {
                 if (light == null || light.type != LightType.Spot || !light.name.Contains("Practical") || !light.isActiveAndEnabled || light.intensity <= .02f) continue;
-                float d = (light.transform.position - transform.position).sqrMagnitude;
+                float d = (light.transform.position - view).sqrMagnitude;
                 if (d > (light.range + 2f) * (light.range + 2f)) continue;
                 if (d < first) { second = first; selected[1] = selected[0]; first = d; selected[0] = light; }
                 else if (d < second) { second = d; selected[1] = light; }
@@ -245,7 +247,8 @@ namespace TheLastBell.Player
             nextDust=Time.unscaledTime+.12f;
             Transform emitter = source.transform;
             Vector3 forward = emitter.forward, origin = emitter.position + forward * .13f;
-            Vector3 right=transform.right,up=transform.up;
+            Quaternion rotation = captureView?.rotation ?? transform.rotation;
+            Vector3 right=rotation*Vector3.right,up=rotation*Vector3.up;
             float cutoff = Mathf.Cos(source.spotAngle * .45f * Mathf.Deg2Rad);
             float dustRange = torchLit ? 6.2f : Mathf.Min(2.8f, source.range - .13f);
             Transform player = torchLit ? torch.transform.root : null;

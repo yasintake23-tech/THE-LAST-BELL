@@ -383,7 +383,7 @@ namespace TheLastBell.Player
             float lookX = 0f;
             float lookY = 0f;
 
-            if (!FreezeGazeForInspection)
+            if (!FreezeGazeForInspection && !DeveloperCaptureCamera.Active)
             {
                 if (Cursor.lockState == CursorLockMode.Locked)
                 {
@@ -503,11 +503,11 @@ namespace TheLastBell.Player
 
         private void HandleCrouch(float dt)
         {
-            if (Input.GetKeyDown(KeyCode.LeftControl) || Input.GetKeyDown(KeyCode.C))
+            if (!DeveloperCaptureCamera.Active && (Input.GetKeyDown(KeyCode.LeftControl) || Input.GetKeyDown(KeyCode.C)))
             {
                 ToggleCrouch();
             }
-            else if (MobileCrouchInput && !isCrouching)
+            else if (!DeveloperCaptureCamera.Active && MobileCrouchInput && !isCrouching)
             {
                 SetCrouch(true);
             }
@@ -534,6 +534,11 @@ namespace TheLastBell.Player
 
         private void GetCombinedMoveInput(out float horizontal, out float vertical)
         {
+            if (DeveloperCaptureCamera.Active)
+            {
+                horizontal = vertical = 0f;
+                return;
+            }
             horizontal = Input.GetAxisRaw("Horizontal");
             vertical = Input.GetAxisRaw("Vertical");
 
@@ -638,7 +643,11 @@ namespace TheLastBell.Player
             }
 
             float targetSpeed = 0f;
-            if (inputMag > 0.05f)
+            if (DeveloperCaptureCamera.Active)
+            {
+                moveVelocity.x = moveVelocity.z = 0f;
+            }
+            else if (inputMag > 0.05f)
             {
                 float maxModeSpeed = isCrouching ? crouchSpeed : (isSprinting ? sprintSpeed : walkSpeed);
                 targetSpeed = maxModeSpeed * inputMag;

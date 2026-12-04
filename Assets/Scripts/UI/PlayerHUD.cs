@@ -127,7 +127,7 @@ namespace TheLastBell.UI
         private void Update()
         {
             // Not okurken 'E', ESC veya bolukla kapatma
-            if (isReadingNote)
+            if (isReadingNote && !TheLastBell.Player.DeveloperCaptureCamera.Active)
             {
                 if (Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Space))
                 {

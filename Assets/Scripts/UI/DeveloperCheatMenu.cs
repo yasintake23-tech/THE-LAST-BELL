@@ -32,6 +32,7 @@ namespace TheLastBell.UI
         private bool previousPause;
         private bool prepare = true;
         private bool teleporting;
+        private DeveloperCinematicStudio studio;
         private float updateAt;
         private float averageFrame;
         private string selectedTarget;
@@ -57,7 +58,7 @@ namespace TheLastBell.UI
 
         private void Open()
         {
-            if (overlay != null || ReportTutorial.Pending) return;
+            if (overlay != null || DeveloperCaptureCamera.Active || ReportTutorial.Pending) return;
             player = interactor.GetComponent<FirstPersonController>();
             capsule = interactor.GetComponent<CharacterController>();
             inventory = interactor.GetComponent<PlayerInventory>();
@@ -106,6 +107,9 @@ namespace TheLastBell.UI
             scroll.viewport = viewport;
             scroll.horizontal = false;
             scroll.movementType = ScrollRect.MovementType.Clamped;
+
+            Section("ÇEKİM");
+            ActionRow("SİNEMATİK STÜDYO", EnterStudio, false);
 
             Section("EŞYALAR");
             var definitions = Resources.LoadAll<InventoryItemDefinition>("").Concat(inventory.PhysicalItems.Select(item => item.Definition))
@@ -169,7 +173,32 @@ namespace TheLastBell.UI
             RefreshDiagnostic();
         }
 
-        private void Teleport(DeveloperDestination destination, bool test, bool skipReport = false)
+        private void EnterStudio()
+        {
+            if (teleporting) return;
+            if (player == null || Camera.main == null)
+            {
+                Status("Çekim için etkin oynanış kamerası bulunamadı.");
+                return;
+            }
+            Close();
+            studio ??= gameObject.GetComponent<DeveloperCinematicStudio>() ?? gameObject.AddComponent<DeveloperCinematicStudio>();
+            studio.Begin(GetComponent<Canvas>(), player.transform, destinations, JumpFromStudio);
+        }
+
+        private bool JumpFromStudio(DeveloperDestination destination)
+        {
+            if (ReportTutorial.Pending || destination == null || destination.Sector == null || !CanChangeWorld() ||
+                finale == null || festek == null || flashlight == null || lift == null ||
+                ChapterObjectiveManager.Instance == null) return false;
+            studio.End();
+            Open();
+            if (overlay == null) return false;
+            Teleport(destination, true, resumeStudio: true);
+            return true;
+        }
+
+        private void Teleport(DeveloperDestination destination, bool test, bool skipReport = false, bool resumeStudio = false)
         {
             if (teleporting || !CanChangeWorld()) return;
             if (destination == null || destination.Sector == null)
@@ -187,10 +216,10 @@ namespace TheLastBell.UI
                 }
                 test = true;
             }
-            StartCoroutine(LoadDestination(destination, test, skipReport));
+            StartCoroutine(LoadDestination(destination, test, skipReport, resumeStudio));
         }
 
-        private IEnumerator LoadDestination(DeveloperDestination destination, bool test, bool skipReport)
+        private IEnumerator LoadDestination(DeveloperDestination destination, bool test, bool skipReport, bool resumeStudio)
         {
             teleporting = true;
             var loading = Rect(overlay, "Hedef sektörü yükle", Vector2.zero, Vector2.one);
@@ -271,8 +300,11 @@ namespace TheLastBell.UI
             Physics.SyncTransforms();
             bar.anchorMax = Vector2.one;
             yield return null;
+            loading.gameObject.SetActive(false);
+            Destroy(loading.gameObject);
             teleporting = false;
-            Close();
+            if (resumeStudio) EnterStudio();
+            else Close();
         }
 
         private void StopLoading(RectTransform loading, string message)
@@ -458,6 +490,7 @@ namespace TheLastBell.UI
         private void OnDestroy()
         {
             IsOpen = false;
+            studio?.End();
             DeveloperTestSession.End();
             InteractionDiagnostics.Detailed = InteractionFocus.LogDiagnostics = false;
         }

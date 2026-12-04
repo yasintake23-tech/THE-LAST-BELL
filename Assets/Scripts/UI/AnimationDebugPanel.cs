@@ -130,7 +130,7 @@ namespace TheLastBell.UI
         {
             if (!enableDebugTools || !isBuilt) return;
 
-            if (Input.GetKeyDown(KeyCode.F8))
+            if (!TheLastBell.Player.DeveloperCaptureCamera.Active && Input.GetKeyDown(KeyCode.F8))
             {
                 SetPanelOpen(!isPanelOpen);
             }

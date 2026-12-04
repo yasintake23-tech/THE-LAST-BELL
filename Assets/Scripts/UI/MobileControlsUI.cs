@@ -253,6 +253,7 @@ namespace TheLastBell.UI
 
         private void Update()
         {
+            if (DeveloperCaptureCamera.Active) return;
             UpdateReportHint();
             if (ReportTutorial.Pending && !isPaused && !DeveloperCheatMenu.IsOpen && Time.timeScale > 0f && fpsController != null && fpsController.AllowMovement)
             {

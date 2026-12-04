@@ -47,6 +47,15 @@ namespace TheLastBell.Gameplay
         private SubtitleSegment[] spatialSubtitles;
         private bool largeSpatialSubtitles;
         private CanvasGroup subtitleGroup;
+        private bool? captureSubtitles;
+
+        internal void SetCaptureSubtitles(bool? show)
+        {
+            captureSubtitles = show;
+            if (subtitle == null) return;
+            subtitle.enabled = show != false;
+            subtitleGroup.ignoreParentGroups = show == true;
+        }
         private bool paused;
         private bool backgrounded;
         public event Action<string> Completed;
@@ -168,6 +177,7 @@ namespace TheLastBell.Gameplay
                 subtitleGroup = go.GetComponent<CanvasGroup>();
                 subtitleGroup.alpha = 0f;
                 subtitleGroup.blocksRaycasts = false;
+                SetCaptureSubtitles(captureSubtitles);
                 SetSubtitleLayout();
                 subtitle.rectTransform.offsetMin = subtitle.rectTransform.offsetMax = Vector2.zero;
             }

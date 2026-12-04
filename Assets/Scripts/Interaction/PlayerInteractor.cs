@@ -54,7 +54,7 @@ namespace TheLastBell.Interaction
 
         private void Update()
         {
-            if (Time.timeScale <= 0f) return;
+            if (DeveloperCaptureCamera.Active || Time.timeScale <= 0f) return;
             CheckForInteractable();
 
             if (Input.GetKeyDown(KeyCode.E))
@@ -151,7 +151,7 @@ namespace TheLastBell.Interaction
 
         public void TriggerInteraction()
         {
-            if (!isActiveAndEnabled || Time.timeScale <= 0f) return;
+            if (DeveloperCaptureCamera.Active || !isActiveAndEnabled || Time.timeScale <= 0f) return;
             // Reserve the target represented by the visible prompt instead of raycasting a different one on tap.
             var selected = currentInteractable;
             if (Time.time - lastInteractTime < interactionCooldown || selected == null || string.IsNullOrEmpty(currentPrompt)) return;

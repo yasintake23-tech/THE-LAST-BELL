@@ -55,6 +55,7 @@ namespace TheLastBell.Editor
                 VerifyChapter1ProductionAndPuzzleArc(sb, failures);
                 VerifyContactObstruction(sb, failures);
                 VerifyDeveloperConfiguration(sb, failures);
+                VerifyCinematicCapture(sb, failures);
                 VerifyAtmosphereDressing(sb, failures);
                 VerifyLightingBalance(sb, failures);
                 VerifyMatenActivation(sb, failures);
@@ -2016,6 +2017,7 @@ namespace TheLastBell.Editor
                 station.Find("Station_Transit_Train") == null || station.Find("Station_Transit_Train").localPosition.x <= 0f ||
                 station.Find("TR_SecurityScreen") == null || station.Find("Restricted_Screen_Collider") == null)
                 failures.Add("Transit station layout must contain four sealed doors left, a train right, and a forward barrier.");
+            if (stationDoor != null) VerifyTransitDoorPockets(stationDoor, failures);
             VerifyImportedMetroArt(route, station, failures);
             var props = route.GetComponentsInChildren<Transform>(true)
                 .Select(t => t.name).Where(n => n.StartsWith("TR_", StringComparison.Ordinal) && !n.EndsWith("Low", StringComparison.Ordinal))
@@ -2038,6 +2040,45 @@ namespace TheLastBell.Editor
             log.AppendLine($"  Forgotten Transit: {props} placed original types, {milestones.Length} guidance fixtures and {ids.Count} voiced lines.");
         }
 
+        private static void VerifyTransitDoorPockets(SecurityAccessDoor door, List<string> failures)
+        {
+            Transform portal = door.transform;
+            Transform frame = portal.Find("Ana_Merkez_Fixed_Steel_Frame");
+            if (frame == null)
+            {
+                failures.Add("ANA MERKEZ is missing its fixed steel frame.");
+                return;
+            }
+            var state = new SerializedObject(door);
+            foreach (var pair in new[] { (leaf:"leaf",stop:"openPosition"), (leaf:"secondLeaf",stop:"secondStop") })
+            {
+                var leaf = state.FindProperty(pair.leaf).objectReferenceValue as Transform;
+                var stop = state.FindProperty(pair.stop).objectReferenceValue as Transform;
+                if (leaf == null || stop == null || leaf.parent != portal || frame.IsChildOf(leaf))
+                {
+                    failures.Add("ANA MERKEZ leaf travel needs a separate stationary pocket.");
+                    continue;
+                }
+                Bounds mesh = Chapter1EnvironmentBuilder.BoundsIn(leaf);
+                var sweep = new Bounds(mesh.center + leaf.localPosition,mesh.size);
+                sweep.Encapsulate(mesh.min + stop.localPosition);
+                sweep.Encapsulate(mesh.max + stop.localPosition);
+                sweep.Expand(-.001f);
+                foreach (var collider in frame.GetComponentsInChildren<BoxCollider>(true))
+                {
+                    Matrix4x4 matrix = portal.worldToLocalMatrix * collider.transform.localToWorldMatrix;
+                    Vector3 extent = collider.size * .5f;
+                    Vector3 a = matrix.MultiplyVector(Vector3.right*extent.x);
+                    Vector3 b = matrix.MultiplyVector(Vector3.up*extent.y);
+                    Vector3 c = matrix.MultiplyVector(Vector3.forward*extent.z);
+                    Vector3 size = new Vector3(Mathf.Abs(a.x)+Mathf.Abs(b.x)+Mathf.Abs(c.x),
+                        Mathf.Abs(a.y)+Mathf.Abs(b.y)+Mathf.Abs(c.y),Mathf.Abs(a.z)+Mathf.Abs(b.z)+Mathf.Abs(c.z))*2f;
+                    if (sweep.Intersects(new Bounds(matrix.MultiplyPoint3x4(collider.center),size)))
+                        failures.Add("Fixed ANA MERKEZ frame intersects the moving leaf sweep: " + collider.name);
+                }
+            }
+        }
+
         private static void VerifyImportedMetroArt(Transform route, Transform station, List<string> failures)
         {
             if (Mathf.Abs(station.localPosition.z - ForgottenTransit.CorridorLength) > .01f ||
@@ -2045,10 +2086,10 @@ namespace TheLastBell.Editor
                 failures.Add("The extended guidance corridor must have twelve connected 10 m bays.");
             var imports = route.GetComponentsInChildren<Transform>(true)
                 .Where(part => part.name.StartsWith("MetroProp_", StringComparison.Ordinal)).ToArray();
-            if (imports.Select(part => part.name).Distinct().Count() < 28 ||
+            if (imports.Select(part => part.name).Distinct().Count() < 24 ||
                 imports.Any(part => !part.GetComponentsInChildren<MeshRenderer>(true).Any(renderer =>
                     renderer.sharedMaterials.Any(material => material != null && material.mainTexture != null))))
-                failures.Add("The metro must contain 28 distinct placed external models with imported textures.");
+                failures.Add("The cleaned metro must contain 24 distinct placed exterior catalog models with imported textures.");
 
             var train = station.Find("Station_Transit_Train");
             if (train == null) return; // Reported by the parent verification.
@@ -2072,6 +2113,58 @@ namespace TheLastBell.Editor
                     car.Find("PassengerReferenceFrame") == null || car.GetComponent<LODGroup>()?.lodCount != 2)
                     failures.Add("A metro carriage is missing its modular doors, running gear, cabin floor or mobile LOD: " + car.name);
             }
+        }
+
+        private static void VerifyCinematicCapture(StringBuilder log, List<string> failures)
+        {
+            if (!DeveloperTestSession.MenuEnabled) return;
+            var root = new GameObject("CI capture camera");
+            float oldScale = Time.timeScale, oldStep = Time.fixedDeltaTime;
+            bool oldPause = AudioListener.pause;
+            try
+            {
+                var camera = root.AddComponent<Camera>();
+                camera.fieldOfView = 61f;
+                var capture = root.AddComponent<DeveloperCaptureCamera>();
+                var start = new DeveloperCaptureCamera.Shot(Vector3.left,Quaternion.identity,30f);
+                var end = new DeveloperCaptureCamera.Shot(Vector3.right,Quaternion.Euler(0f,90f,0f),90f);
+                var midpoint = DeveloperCaptureCamera.Sample(start,end,.5f);
+                if (midpoint.pose.position.sqrMagnitude > .001f || Mathf.Abs(midpoint.fov-60f) > .01f)
+                    failures.Add("Cinematic route interpolation changed the authored midpoint.");
+
+                for (int repeat = 0; repeat < 2; repeat++)
+                {
+                    if (!capture.Begin(camera,root.transform))
+                    {
+                        failures.Add("Cinematic capture did not open or re-open safely.");
+                        break;
+                    }
+                    capture.SetSceneRate(0f);
+                    capture.Play(start,end,2f);
+                    capture.Advance(Vector3.zero,Vector2.zero,0f,2f);
+                    if (capture.PathPlaying || capture.Current.pose.position != end.pose.position ||
+                        capture.Current.fov != end.fov || Time.timeScale != 0f)
+                        failures.Add("Cinematic routes should finish at the saved frame while world time is frozen.");
+                    capture.SetSceneRate(.25f);
+                    capture.SetFov(120f);
+                    capture.Advance(Vector3.forward,Vector2.zero,3f,.1f);
+                    if (capture.Current.fov != 100f || Time.timeScale != .25f ||
+                        capture.Current.pose.position == end.pose.position || camera.fieldOfView != 61f)
+                        failures.Add("Cinematic free camera should clamp its lens and leave the gameplay camera state intact.");
+                    capture.End();
+                    if (DeveloperCaptureCamera.Active || Time.timeScale != oldScale ||
+                        Time.fixedDeltaTime != oldStep || AudioListener.pause != oldPause || camera.fieldOfView != 61f)
+                        failures.Add("Cinematic capture leaked camera, input, audio or time state.");
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+                Time.timeScale = oldScale;
+                Time.fixedDeltaTime = oldStep;
+                AudioListener.pause = oldPause;
+            }
+            log.AppendLine("  Cinematic studio: frame interpolation, frozen path playback, free-flight and repeated session restore.");
         }
 
         private static void VerifyMatenFirstContact(StringBuilder log, List<string> failures)

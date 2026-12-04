@@ -71,10 +71,8 @@ namespace TheLastBell.Editor
                 2.2f, 17f, "Interactions");
             receptionDoor.ConfigureStoryDrive(receptionMotor, depotSound, motorClip, 2.85f);
             receptionDoor.ConfigureFollowingSector(route.gameObject);
-            BuildDetail("Transit_Reception_Floodlight_Drop", existing, new Vector3(0,4.52f,-.81f),
-                new Vector3(.13f,1.72f,.14f),oxide);
-            BuildDetail("Transit_Reception_Floodlight_Brace", existing, new Vector3(0,3.75f,-.40f),
-                new Vector3(.24f,.12f,.82f),steel);
+            Pipe(existing,"Transit_Reception_Pendant_Support", new Vector3(0,3.67f,-.81f),
+                new Vector3(0,5.40f,-.81f),.035f,steel);
             var welcome = Lamp(existing, new Vector3(0,3.67f,-.81f), 9.5f, 10f, 58f, true);
             var lamps = new ForgottenTransit.Lamp[ForgottenTransit.GuidanceCount];
             var routeSpeakers = new List<AudioSource>();
@@ -101,8 +99,8 @@ namespace TheLastBell.Editor
                         for (int end = -1; end <= 1; end += 2)
                             BuildDetail("Transit_Alcove_Wall_Return",route,new Vector3(side*2.856f,2.23f,z+end*4.95f),
                                 new Vector3(.44f,4.47f,.10f),corridorWall,true);
-                        Prop(side < 0 ? "TR_Distribution" : "TR_TrackJunction", route, new Vector3(side*2.65f,0,z+.7f), side*90f);
-                        Prop("TR_DrainGrating",route,new Vector3(side*2.05f,.002f,z+1.55f));
+                        MountWallProp(route,"utility_box_02",new Vector3(side*2.78f,.92f,z+.7f),-side*90f,.48f,2.94f,steel);
+                        Prop("TR_DrainGrating",route,new Vector3(side*2.05f,-.047f,z+1.55f));
                     }
                 }
                 BuildDetail("Transit_Cross_Brace", route, new Vector3(0,4.22f,z-4.84f), new Vector3(5.37f,.23f,.25f),girderPaint);
@@ -111,9 +109,15 @@ namespace TheLastBell.Editor
                 if (bay % 2 == 0) routeSpeakers.Add(Speaker(route, new Vector3(-2.47f,3.54f,z-2f), -90f, 19f));
                 if (bay % 3 == 0)
                 {
-                    StationSpot(route, new Vector3(2.16f,3.38f,z+3.5f), .47f, 4.8f, 87f, true);
-                    BuildDetail("Transit_Safety_Lamp_Bracket",route,new Vector3(2.40f,3.40f,z+3.5f),
-                        new Vector3(.66f,.10f,.15f),oxide);
+                    float wall = bay > 0 ? 2.94f : 2.54f;
+                    var mount = new Vector3(wall-.175f,3.08f,z+3.5f);
+                    var fixture = AddProp(route,"industrial_wall_sconce",mount,-90f,.36f,false);
+                    if (fixture == null) throw new InvalidOperationException("Missing transit wall sconce.");
+                    FacilityMount(route,mount+Vector3.up*.14f,wall,steel);
+                    var lamp = CreateFinaleLight(fixture.transform,"Transit_Wall_Practical",
+                        fixture.transform.InverseTransformPoint(route.TransformPoint(mount+new Vector3(-.13f,.12f,0f))),
+                        new Color(.79f,.87f,.83f),.5875f,4.8f);
+                    AimPracticalAtFloor(lamp,87f,48f);
                     AtmosphereBed(route,new Vector3(2.13f,3.05f,z+2.2f), bay % 2 == 0, .17f, 16f);
                     AddLocalizedCreak(route,new Vector3(-2.21f,2.4f,z+1.7f));
                 }
@@ -136,19 +140,26 @@ namespace TheLastBell.Editor
             }
 
             var portal = MakeMarker(route, "Transit_Ana_Merkez_Portal", Vector3.forward * (ForgottenTransit.CorridorLength - .1f));
-            BuildDetail("Portal_Service_Lintel", portal, new Vector3(0,4.2f,0),new Vector3(5.48f,.55f,.52f),shell,true);
+            var frame = MakeMarker(portal,"Ana_Merkez_Fixed_Steel_Frame",Vector3.zero);
+            var enclosure = Tiled("AnaMerkez_Galvanized", steel, new(2.4f,1f), new Color(.48f,.54f,.54f));
+            BuildDetail("Portal_Service_Lintel", frame, new Vector3(0,4.20f,0),new Vector3(5.48f,.55f,.52f),shell,true);
             for (int side = -1; side <= 1; side += 2)
             {
-                BuildDetail("Portal_Track_Jamb",portal,new Vector3(side*2.34f,1.92f,0),new Vector3(.68f,3.86f,.57f),girderPaint,true);
-                BuildDetail("Portal_Folded_Pocket_Cheek",portal,new Vector3(side*2.52f,1.9f,-.37f),
-                    new Vector3(1.03f,3.80f,.18f),oxide,true);
-                Prop("TR_HatchDrive",portal,new Vector3(side*1.26f,3.96f,-.15f));
-                BuildDetail("Portal_Threshold_Sensor",portal,new Vector3(side*1.94f,.46f,-.33f),new Vector3(.105f,.32f,.082f),signal);
+                // The panels run between the front and rear cheeks with a clear throat throughout travel.
+                BuildDetail("Portal_Front_Pocket_Cheek", frame, new Vector3(side*3.10f,1.89f,-.31f),
+                    new Vector3(2.16f,3.78f,.15f),enclosure,true);
+                BuildDetail("Portal_Rear_Pocket_Cheek", frame, new Vector3(side*3.10f,1.89f,.20f),
+                    new Vector3(2.16f,3.78f,.13f),enclosure,true);
+                BuildDetail("Portal_Front_Pocket_Lip", frame, new Vector3(side*2.046f,1.89f,-.327f),
+                    new Vector3(.078f,3.78f,.16f),alloy);
+                BuildDetail("Portal_Threshold_Sensor",frame,new Vector3(side*2.14f,.46f,-.405f),
+                    new Vector3(.089f,.24f,.061f),signal);
+                Prop("TR_HatchDrive",frame,new Vector3(side*1.26f,3.96f,-.20f));
             }
-            BuildDetail("Portal_Captive_Upper_Rail",portal,new Vector3(0,3.80f,-.09f),new Vector3(5.35f,.13f,.21f),oxide);
-            BuildDetail("Portal_Swept_Sill",portal,new Vector3(0,.008f,0),new Vector3(5.35f,.018f,.46f),alloy);
-            FacilitySign(portal,new Vector3(0,4.14f,-.282f),0,"ANA MERKEZ",.26f,dark);
-            StationSpot(portal,new Vector3(0,4.08f,-1.18f),2.55f,7.3f,62f);
+            BuildDetail("Portal_Captive_Upper_Rail",frame,new Vector3(0,3.84f,-.08f),new Vector3(5.35f,.12f,.30f),enclosure);
+            BuildDetail("Portal_Swept_Sill",frame,new Vector3(0,.006f,0),new Vector3(5.35f,.011f,.46f),alloy);
+            FacilitySign(frame,new Vector3(0,4.14f,-.282f),0,"ANA MERKEZ",.26f,dark);
+            CeilingBank(portal,new Vector3(0,4.33f,-1.18f),2.55f*1.25f,7.3f,62f,false);
             Transform left = PortalLeaf(-1), right = PortalLeaf(1);
             var leftStop = MakeMarker(portal,"Left_Captive_Pocket",new Vector3(-3.09f,0,0));
             var rightStop = MakeMarker(portal,"Right_Captive_Pocket",new Vector3(3.09f,0,0));
@@ -183,15 +194,15 @@ namespace TheLastBell.Editor
             Transform PortalLeaf(int side)
             {
                 var leaf = MakeMarker(portal, "Modular_Transit_Leaf_" + side, new Vector3(side*.99f,0,0));
-                BuildDetail("Continuous_Portal_Core", leaf, new Vector3(0,1.87f,0), new Vector3(2.01f,3.74f,.19f),dark,true);
+                BuildDetail("Continuous_Portal_Core", leaf, new Vector3(0,1.87f,0),
+                    new Vector3(1.98f,3.70f,.19f),enclosure,true);
                 for (int plate = 0; plate < 4; plate++)
                 {
                     float y = .48f + plate*.91f;
-                    BuildDetail("Ribbed_Composite_Module", leaf, new Vector3(0,y,-.134f),new Vector3(1.92f,.79f,.093f),girderPaint);
-                    BuildDetail("Chamfered_Modular_Joint", leaf, new Vector3(side*.06f,y+.36f,-.194f),
-                        new Vector3(1.73f,.053f,.07f),alloy);
-                    BuildDetail("Module_Recessed_Rib",leaf,new Vector3(side*.66f,y,-.189f),
-                        new Vector3(.068f,.67f,.062f),oxide);
+                    BuildDetail("Pressed_Steel_Module",leaf,new Vector3(0,y,-.126f),
+                        new Vector3(1.91f,.85f,.064f),enclosure);
+                    BuildDetail("Pressed_Steel_Seam",leaf,new Vector3(0,y+.404f,-.157f),
+                        new Vector3(1.88f,.023f,.017f),dark);
                 }
                 SetMoving(leaf);
                 return leaf;
@@ -227,25 +238,30 @@ namespace TheLastBell.Editor
                     }
                     if (bay < 6)
                     {
-                        StationSpot(station,new Vector3(-3.7f,9.72f,z), 12.8f,21f,63f);
-                        StationSpot(station,new Vector3(10.2f,8.65f,z+.34f), bay % 2 == 0 ? 9.5f : 5.4f, 18.1f,56f);
-                        BuildDetail("Station_Lamp_Bearer",station,new Vector3(-3.7f,11.36f,z),new Vector3(.10f,3.28f,.14f),steel);
-                        BuildDetail("Station_Track_Lamp_Bearer",station,new Vector3(10.2f,10.83f,z+.34f),new Vector3(.095f,4.36f,.10f),steel);
+                        SuspendedStationBank(new Vector3(-3.7f,9.94f,z),12.8f,21f,63f,true,StationCeiling);
+                        SuspendedStationBank(new Vector3(10.2f,8.87f,z+.34f),bay % 2 == 0 ? 9.5f : 5.4f,18.1f,56f,false,StationCeiling);
                         Prop("TR_DrainGrating",station,new Vector3(edge-.58f,-.047f,z+1.0f));
                     }
                     else
                     {
                         Pipe(station,"Restricted_Suspended_Main",new Vector3(-7.92f,10.25f,z-5f),new Vector3(-7.92f,10.25f,z+5f),.12f,oxide);
-                        Prop("TR_DuctTee",station,new Vector3(1.87f,12.57f,z-4.62f));
+                        BuildTransitDuct(art,station,new Vector3(1.87f,12.28f,z),steel);
                     }
-                    if (bay % 2 == 0) Prop("TR_CableTrayHanger",station,new Vector3(4.95f,12.98f,z-3.5f));
+                    for (int cable = 0; cable < 2; cable++)
+                    {
+                        float x = 4.89f + cable*.12f;
+                        Pipe(station,"Station_Overhead_Feeder",new Vector3(x,12.87f,z-4.875f),
+                            new Vector3(x,12.87f,z+4.875f),.033f,steel);
+                    }
+                    BuildDetail("Station_Feeder_Cleat",station,new Vector3(4.95f,12.922f,z),
+                        new Vector3(.28f,.16f,.085f),steel);
                 }
 
                 // The entry faces inward. +X is the player's right when following the route.
                 foreach (int side in new[] {-1,1})
-                    BuildDetail("Station_Entry_Bulkhead_Wing",station,new Vector3(side*8.93f,6.42f,.09f),
+                    BuildDetail("Station_Entry_Bulkhead_Wing",station,new Vector3(side*8.93f,6.42f,.31f),
                         new Vector3(13.16f,13.10f,.37f),stationWall,true);
-                BuildDetail("Station_Entry_Bulkhead_Header",station,new Vector3(0,8.34f,.09f),
+                BuildDetail("Station_Entry_Bulkhead_Header",station,new Vector3(0,8.34f,.31f),
                     new Vector3(4.72f,9.52f,.37f),stationWall,true);
                 BuildDetail("Station_Engineered_Rear_Buffer_Wall", station, new Vector3(11.11f,1.31f,.075f),
                     new Vector3(8.62f,4.96f,.30f),stationWall,true);
@@ -282,7 +298,7 @@ namespace TheLastBell.Editor
                 Prop("TR_TractionControl",station,new Vector3(14.02f,-1.15f,36.93f),90f);
                 Prop("TR_TrackJunction",station,new Vector3(13.79f,-.66f,54.32f),90f);
                 Prop("TR_SignalMast",station,new Vector3(13.45f,-1.16f,47.24f));
-                Prop("TR_SwitchMotor",station,new Vector3(track,-1.12f,45.71f));
+                Prop("TR_SwitchMotor",station,new Vector3(13.64f,-1.12f,45.71f));
                 for (int i = 0; i < 3; i++)
                 {
                     float z = 85.4f + i * 14.8f;
@@ -295,9 +311,9 @@ namespace TheLastBell.Editor
                 }
                 BuildDetail("Station_Concealed_Tunnel_Return",station,new Vector3(track,2.3f,122.37f),
                     new Vector3(8.4f,6.9f,.45f),dark,true);
-                StationSpot(station,new Vector3(9.6f,5.64f,81.5f),2.2f,10f,56f,true);
-                StationSpot(station,new Vector3(13.72f,5.64f,93.5f),1.26f,8.5f,48f,true);
-                StationSpot(station,new Vector3(-11.43f,12.98f,68.72f), 2.3f,17f,56f,true);
+                CeilingBank(station,new Vector3(9.6f,5.66f,81.5f),2.2f*1.3f,10f,56f,false);
+                CeilingBank(station,new Vector3(13.72f,5.66f,93.5f),1.26f*1.3f,8.5f,48f,false);
+                CeilingBank(station,new Vector3(-11.43f,12.98f,68.72f),2.3f*1.3f,17f,56f,false);
 
                 var sealedPortalMaterials = new Dictionary<string, Material>(mats)
                 {
@@ -306,18 +322,13 @@ namespace TheLastBell.Editor
                 for (int index = 0; index < 4; index++) LeftPortal(index, 12.3f+index*10.83f);
                 FacilitySign(station,new Vector3(2.8f,4.55f,10.04f),0,"YERALTI AKTARMA İSTASYONU",.165f,dark);
                 BuildDetail("Station_Sign_Hanger",station,new Vector3(2.80f,8.84f,10.10f),new Vector3(.12f,8.19f,.16f),oxide);
-                Prop("TR_StationClock",station,new Vector3(4.41f,4.35f,10.11f));
-                BuildDetail("Station_Clock_Bracket",station,new Vector3(4.41f,4.81f,10.16f),new Vector3(.08f,.82f,.12f),oxide);
                 BuildDetail("Station_Suspended_Info_Rail",station,new Vector3(3.32f,4.94f,10.16f),new Vector3(2.95f,.09f,.17f),steel);
                 Prop("TR_ExtractTurbine",station,new Vector3(-14.85f,9.7f,36.7f),-90f);
                 BuildDetail("Station_Extract_Pipe_Anchor",station,new Vector3(-15.15f,9.7f,36.7f),new Vector3(.35f,1.34f,1.48f),oxide);
-                Prop("TR_ServiceTrolley",station,new Vector3(-13.63f,0,18.86f),-15f,true);
-                Prop("TR_TrackToolcase",station,new Vector3(-13.6f,.94f,18.91f),-15f);
-                Prop("TR_TransitCargo",station,new Vector3(-13.91f,0,21.43f),8f,true);
-                Prop("TR_CableDrum",station,new Vector3(-13.78f,0,23.26f),43f,true);
+                AddProp(station,"industrial_storage_cart",new Vector3(-14.35f,0,19.83f),90f,1.60f,true);
+                Prop("TR_CableDrum",station,new Vector3(-14.39f,0,23.22f),86f,true);
                 Prop("TR_PlatformBench",station,new Vector3(-8.7f,0,27.0f),0,true);
                 Prop("TR_PlatformBench",station,new Vector3(-8.1f,0,41.7f),180,true);
-                Prop("TR_ScrapBin",station,new Vector3(-9.98f,0,27.1f),4,true);
                 AtmosphereBed(station,new Vector3(12.4f,3.0f,54.7f),true,.18f,36f);
                 AtmosphereBed(station,new Vector3(-14.3f,4.0f,34.7f),false,.18f,32f);
                 AddLocalizedCreak(station,new Vector3(13.9f,4.7f,34f));
@@ -335,7 +346,8 @@ namespace TheLastBell.Editor
                         BuildDetail("Station_Door_Formed_Stiffener",door,new Vector3((bar+.5f)/(2+index)*w-w*.5f,.83f+index*.22f,-.084f),
                             new Vector3(.094f,.62f + index*.12f,.09f),oxide);
                     BuildDetail("Station_Door_Lock_Case",door,new Vector3(w*.34f,1.19f,-.095f),new Vector3(.25f,.32f,.16f),steel);
-                    Prop("TR_FireCabinet",station,new Vector3(-15.12f,1.35f,z-1.88f),-90f);
+                    if (index % 2 == 0)
+                        Prop("TR_FireCabinet",station,new Vector3(-15.12f,1.35f,z-1.88f),-90f);
                 }
             }
 
@@ -399,19 +411,16 @@ namespace TheLastBell.Editor
 
             ForgottenTransit.Lamp Lamp(Transform parent, Vector3 at, float output, float range, float angle, bool dust)
             {
-                bool inCorridor = parent == route;
-                var body = inCorridor
-                    ? art.Place("hanging_industrial_lamp", parent, at-Vector3.up*.59f, size:.59f)
-                    : Prop("TR_IndustrialFlood",parent,at).transform;
+                float drop = parent == route ? .59f : .68f;
+                var body = art.Place("hanging_industrial_lamp",parent,at-Vector3.up*drop,size:drop);
                 var source = CreateFinaleLight(body,"Transit_Physical_Guidance_Spot",
-                    Vector3.down*(inCorridor ? .037f : .215f),new Color(.96f,.98f,1f),0,range);
+                    Vector3.down*.037f,new Color(.96f,.98f,1f),0,range);
                 AimPracticalAtFloor(source,angle,angle*.54f);
                 source.shadows = LightShadows.Soft;
                 source.shadowResolution = LightShadowResolution.Low;
                 source.enabled = false;
                 var relay = CreateAudioEmitter(body,"Transit_Optical_Ballast",Vector3.down*.12f,1.5f,9f,"Environment");
-                var (renderer, lensIndex) = inCorridor ? art.FixtureEmitter(body) :
-                    (body.GetComponentInChildren<MeshRenderer>(), -1);
+                var (renderer, lensIndex) = art.FixtureEmitter(body);
                 var particles = dust ? AddScannerDust(source.transform) : null;
                 if (particles != null)
                 {
@@ -420,31 +429,52 @@ namespace TheLastBell.Editor
                     var emission = particles.emission; emission.rateOverTime = 6f;
                     particles.GetComponent<ParticleSystemRenderer>().sharedMaterial = dustMaterial;
                 }
-                if (!inCorridor) lensIndex = Array.IndexOf(renderer.sharedMaterials, optics);
-                if (lensIndex < 0) throw new InvalidOperationException("The transit floodlight is missing its optical surface.");
                 return new ForgottenTransit.Lamp { source=source, diffuser=renderer, diffuserIndex=lensIndex,
                     relay=relay, output=output, particles=particles };
             }
 
-            void StationSpot(Transform parent, Vector3 at, float gain, float range, float opening, bool caged = false)
+            void SuspendedStationBank(Vector3 at, float gain, float range, float opening, bool shadows, float ceiling)
             {
-                bool imported = parent == station && !caged;
-                var luminaire = imported ? art.Place("hanging_industrial_lamp", parent, at-Vector3.up*.50f, size:.64f)
-                    : Prop(caged ? "TR_CagedBulkhead" : "TR_IndustrialFlood", parent, at).transform;
-                var lamp = CreateFinaleLight(luminaire,"Transit_Mounted_Practical",Vector3.down*(imported ? .035f : .21f),
-                    caged ? new Color(.79f,.87f,.83f) : new Color(.93f,.88f,.75f),
-                    gain * (parent == station ? 1.30f : 1.25f),range);
-                AimPracticalAtFloor(lamp,opening,opening*.50f);
-                if (imported)
+                CeilingBank(station,at,gain*1.30f,range,opening,shadows);
+                for (int side = -1; side <= 1; side += 2)
+                    Pipe(station,"Station_Luminaire_Suspension",at+new Vector3(side*.57f,0,0),
+                        new Vector3(at.x+side*.57f,ceiling,at.z),.019f,steel);
+            }
+
+            void CeilingBank(Transform parent, Vector3 mountingPlane, float gain, float range, float opening, bool shadows)
+            {
+                var fixture = MakeMarker(parent,"Transit_Twin_Tube_Luminaire",mountingPlane);
+                var tubes = InstantiateFbx("Assets/Environment/External/Models/mounted_fluorescent_lights/mounted_fluorescent_lights.fbx",
+                    "PolyHaven_Fluorescent_Tubes",fixture,Vector3.zero,Quaternion.identity,Vector3.one,false);
+                if (tubes == null) throw new InvalidOperationException("Missing licensed transit ceiling fixture.");
+                var bounds = BoundsIn(tubes.transform);
+                float scale = 1.55f / Mathf.Max(bounds.size.x,bounds.size.z);
+                var yaw = Quaternion.Euler(0f,bounds.size.z > bounds.size.x ? 90f : 0f,0f);
+                tubes.transform.localRotation = yaw;
+                tubes.transform.localScale = Vector3.one * scale;
+                tubes.transform.localPosition = new Vector3(0,-.085f,0) -
+                    yaw * new Vector3(bounds.center.x,bounds.max.y,bounds.center.z) * scale;
+                AssignPolyHavenMats(tubes,mats["mounted_fluorescent_lights"],mats["FluorescentTubeGlass"]);
+                // The source is a sheet of variants. Keep the two evenly spaced center tubes.
+                var strips = tubes.GetComponentsInChildren<MeshRenderer>(true);
+                var pair = strips.Where(strip => strip.name.EndsWith("_c",StringComparison.Ordinal) ||
+                    strip.name.EndsWith("_e",StringComparison.Ordinal)).ToArray();
+                if (pair.Length != 2) throw new InvalidOperationException("The transit luminaire needs two visible tube meshes.");
+                foreach (var renderer in strips)
                 {
-                    var (renderer, slot) = art.FixtureEmitter(luminaire);
-                    var glow = new MaterialPropertyBlock();
-                    glow.SetColor("_EmissionColor",new Color(.92f,.82f,.63f));
-                    renderer.SetPropertyBlock(glow,slot);
+                    renderer.enabled = pair.Contains(renderer);
+                    renderer.shadowCastingMode = ShadowCastingMode.Off;
+                    if (renderer.enabled) GameObjectUtility.SetStaticEditorFlags(renderer.gameObject,StaticEditorFlags.BatchingStatic);
                 }
-                if (!caged && gain > 10f)
+                BuildDetail("Folded_Steel_Luminaire_Tray",fixture,new Vector3(0,-.039f,0),
+                    new Vector3(1.67f,.078f,.49f),steel);
+                var lamp = CreateFinaleLight(fixture,"Transit_Tube_Practical",new Vector3(0,-.22f,0),
+                    new Color(.93f,.88f,.75f),gain,range);
+                AimPracticalAtFloor(lamp,opening,opening*.5f);
+                if (shadows)
                 {
-                    lamp.shadows = LightShadows.Soft; lamp.shadowResolution = LightShadowResolution.Low;
+                    lamp.shadows = LightShadows.Soft;
+                    lamp.shadowResolution = LightShadowResolution.Low;
                 }
             }
         }

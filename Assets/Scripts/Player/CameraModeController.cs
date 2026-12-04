@@ -159,7 +159,7 @@ namespace TheLastBell.Player
         private void Update()
         {
             if (playerController != null && (!playerController.enabled || !playerController.AllowMovement)) return;
-            if (Input.GetKeyDown(KeyCode.V))
+            if (!DeveloperCaptureCamera.Active && Input.GetKeyDown(KeyCode.V))
             {
                 ToggleCameraMode();
             }

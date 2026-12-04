@@ -220,12 +220,12 @@ namespace TheLastBell.Player
             {
                 HandleSway();
 
-                if (Input.GetKeyDown(KeyCode.F))
+                if (!DeveloperCaptureCamera.Active && Input.GetKeyDown(KeyCode.F))
                 {
                     ToggleFlashlight();
                 }
 
-                if (Input.GetKeyDown(KeyCode.R))
+                if (!DeveloperCaptureCamera.Active && Input.GetKeyDown(KeyCode.R))
                 {
                     ReloadBattery();
                 }

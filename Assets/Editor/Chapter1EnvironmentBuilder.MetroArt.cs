@@ -188,10 +188,10 @@ namespace TheLastBell.Editor
             for (int end = -1; end <= 1; end += 2)
             {
                 float z = position.z + 2.165f * end;
-                BuildDetail("Vent_Suspension_Crossbar", route, new Vector3(position.x,3.744f,z),
+                BuildDetail("Vent_Suspension_Crossbar", route, new Vector3(position.x,position.y-.026f,z),
                     new Vector3(.86f,.06f,.10f), bracket);
                 for (int side = -1; side <= 1; side += 2)
-                    BuildDetail("Vent_Threaded_Anchor", route, new Vector3(position.x+.40f*side,4.04f,z),
+                    BuildDetail("Vent_Threaded_Anchor", route, new Vector3(position.x+.40f*side,position.y+.30f,z),
                         new Vector3(.045f,.60f,.045f), bracket);
             }
         }
@@ -201,7 +201,6 @@ namespace TheLastBell.Editor
             art.Place("water_manhole_cover", route, new Vector3(-1.45f,-.064f,19.13f));
             art.Place("portable_generator", route, new Vector3(-2.05f,.001f,33.2f), 18f, true);
             art.Place("industrial_pastic_container", route, new Vector3(-2.17f,0,35.77f), -12f, true);
-            art.Place("portable_searchlight", route, new Vector3(-1.81f,0,35.05f), 22f);
             art.Place("plastic_crate_03", route, new Vector3(2.12f,0,67.1f), 20f, true);
             art.Place("fire_alarm", route, new Vector3(-2.523f,1.47f,48.78f), 90f);
             art.Place("fire_alarm", route, new Vector3(2.523f,1.47f,103.99f), -90f);
@@ -210,9 +209,6 @@ namespace TheLastBell.Editor
             art.Place("exterior_aircon_unit", route, new Vector3(2.33f,2.32f,91.15f), -90f);
             BuildDetail("Vent_Unit_Wall_Cradle", route, new Vector3(2.445f,2.274f,91.15f),
                 new Vector3(.44f,.09f,.91f),bracket);
-            art.Place("industrial_pipe_lamp", route, new Vector3(-2.27f,.48f,112.15f), 14f);
-            BuildDetail("Pipe_Lamp_Service_Niche", route, new Vector3(-2.34f,.437f,112.15f),
-                new Vector3(.40f,.086f,.30f), bracket);
         }
 
         private static void BuildTransitStationProps(TransitArt art, Transform station, Material bracket)
@@ -245,8 +241,6 @@ namespace TheLastBell.Editor
             PlaceOnBench("flathead_screwdriver",.12f,-.28f,67f);
             PlaceOnBench("ratchet_wrench",.07f,-.02f,-7f);
             PlaceOnBench("pliers",.10f,.17f,-42f);
-            art.Place("bolt_cutters_01", station, new Vector3(-15.05f,0,9.14f),13f);
-            art.Place("sledgehammer_01", station, new Vector3(-14.42f,0,9.25f),15f);
 
             var drillStand = ExistingProp(station, "metal_office_desk", "Metro_Drill_Stand",
                 new Vector3(-14.59f,0,16.67f),90f,1.60f,true);
