@@ -143,7 +143,6 @@ namespace TheLastBell.Editor
             liftSocket.Configure(insert, FindDeep(socket.transform, "Socket_StatusLens")?.GetComponent<Renderer>(), null,
                 socketAudio, FinaleAudio("SFX_Festek_SocketInsert"), FinaleAudio("SFX_Festek_ButtonClick"));
             liftSocket.ConfigureMouth(mouth);
-            AddSocketTaskLamp(socket.transform, mouth, GeneralLightingGain);
             liftSocket.ConfigureElevatorSocket();
 
             foreach (Renderer renderer in threshold.GetComponentsInChildren<Renderer>(true))
@@ -201,6 +200,7 @@ namespace TheLastBell.Editor
             mouth.SetPositionAndRotation(centre - axis * radiusAlongAxis, frame);
             var seat = CreateGroup("Calibrated_Seat_And_Rotation_Pivot", socket).transform;
             seat.SetPositionAndRotation(centre + axis * Vector3.Dot(authoredSeat.position - centre, axis), frame);
+            AddConcealedSocketWash(mouth);
             return seat;
         }
 

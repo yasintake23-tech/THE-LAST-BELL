@@ -130,7 +130,7 @@ namespace TheLastBell.Editor
             floors.Configure(display, frames);
 
             var power = BuildAccessDock(mats, cabin, "Freight_Power_Dock", new Vector3(3.22f, 1.32f, -1.48f), .68f,
-                "Feştek’i asansörün güç yuvasına tak.", taskLightGain: 1f);
+                "Feştek’i asansörün güç yuvasına tak.");
             Transform machine = power.transform;
             power.Socket.RequireMeasuredSeat();
             var freightMouth = power.Socket.SocketMouth;
@@ -415,7 +415,7 @@ namespace TheLastBell.Editor
             hiddenStop.localPosition = new Vector3(-3.1f, 0, 0);
             mechanism.Configure(1, true, leaf, hiddenStop, null, null, null, null);
             BuildAccessDock(mats, portal, "Reception_Authorization_Socket", new Vector3(1.68f, 1.20f, -.16f), .62f,
-                "Feştek’i güvenlik kapısında kullan.", mechanism, taskLightGain: 1f).transform.localRotation = Quaternion.Euler(0, 180, 0);
+                "Feştek’i güvenlik kapısında kullan.", mechanism).transform.localRotation = Quaternion.Euler(0, 180, 0);
             FindDeep(portal, "Reception_Authorization_Socket_Stand").localPosition = new Vector3(1.68f, .01f, -.86f);
         }
 

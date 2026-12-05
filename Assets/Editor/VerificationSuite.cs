@@ -1965,7 +1965,6 @@ namespace TheLastBell.Editor
                 Enumerable.Repeat(.60648f, 5).Concat(Enumerable.Repeat(.90972f, 5)).Append(1.2768f).ToArray());
             Check("Freight_Cabin", "Fluorescent_Practical", new[] { 1.6188f, 1.6188f });
             Check("Freight_Cabin", "Cabin_Emergency_", new[] { .61f, .65f }, prefix: true);
-            Check("Freight_Cabin", "Socket_Task_Practical", new[] { .68f });
             Check("Freight_Cabin", "Start_Button_Red_Glow", new[] { .38f });
             Check("Central_Reception", "Reception_Operational_Practical", Enumerable.Repeat(2.226f, 7).ToArray());
 
@@ -2373,7 +2372,39 @@ namespace TheLastBell.Editor
                 if (socket.GetComponent<InteractionTarget>()?.HandTarget != socket.SocketMouth)
                     failures.Add(socket.name + " approaches the seat instead of the shared socket mouth.");
             }
+            VerifyConcealedSocketWashes(sockets, failures);
             log.AppendLine($"[Interaction] {anchors.Length} authoring destinations, {sockets.Length} measured sockets.");
+        }
+
+        private static void VerifyConcealedSocketWashes(FestekSocketInteractable[] sockets, List<string> failures)
+        {
+            foreach (var socket in sockets)
+            {
+                var lights = socket.GetComponentsInChildren<Light>(true);
+                var mouth = socket.SocketMouth;
+                if (lights.Length != 1 || mouth == null)
+                {
+                    failures.Add($"{socket.name} requires exactly one concealed socket light.");
+                    continue;
+                }
+
+                var light = lights[0];
+                Vector3 offset = light.transform.position - mouth.position;
+                if (light.name != Chapter1EnvironmentBuilder.SocketWashName || light.transform.parent != mouth ||
+                    light.type != LightType.Spot || light.renderMode != LightRenderMode.Auto ||
+                    light.shadows != LightShadows.None || light.lightmapBakeType != LightmapBakeType.Realtime ||
+                    Mathf.Abs(light.intensity - Chapter1EnvironmentBuilder.SocketWashIntensity) > .001f ||
+                    Mathf.Abs(light.range - Chapter1EnvironmentBuilder.SocketWashRange) > .001f ||
+                    offset.sqrMagnitude > .04f || Vector3.Dot(offset, mouth.forward) >= 0f ||
+                    Vector3.Dot(light.transform.forward, mouth.forward) <= 0f ||
+                    Vector3.Dot(light.transform.forward, mouth.up) >= 0f ||
+                    light.GetComponentInChildren<Renderer>(true) != null)
+                    failures.Add($"{socket.name} has an incorrectly mounted or visible socket light.");
+            }
+
+            if (UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Include)
+                .Any(node => node.name == "Socket_Task_Lamp" || node.name == "Socket_Task_Practical"))
+                failures.Add("An obsolete socket lamp assembly or its practical light remains in the scene.");
         }
 
         private static void VerifyContactObstruction(StringBuilder log, List<string> failures)

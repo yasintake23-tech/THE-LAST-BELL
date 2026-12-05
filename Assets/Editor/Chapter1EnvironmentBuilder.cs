@@ -1661,7 +1661,6 @@ namespace TheLastBell.Editor
                 lensRend.sharedMaterial = socketLens;
             }
             Transform seatAnchor = BuildSocketAnchors(socketGo.transform, out Transform mouthAnchor);
-            AddSocketTaskLamp(socketGo.transform, mouthAnchor, GeneralLightingGain);
             socketInteract.ConfigureMouth(mouthAnchor);
             socketInteract.Configure(
                 seatAnchor,

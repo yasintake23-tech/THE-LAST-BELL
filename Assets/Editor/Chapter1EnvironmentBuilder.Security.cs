@@ -91,16 +91,28 @@ namespace TheLastBell.Editor
                 renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
         }
 
-        private static void AddSocketTaskLamp(Transform socket, Transform mouth, float lightGain)
+        internal const string SocketWashName = "Socket_Concealed_Wash";
+        internal const float SocketWashIntensity = .28f;
+        internal const float SocketWashRange = .56f;
+
+        private static void AddConcealedSocketWash(Transform mouth)
         {
-            var guide=CreateGroup("Socket_Task_Lamp",socket).transform;
-            Vector3 s=socket.lossyScale;
-            guide.localScale=new Vector3(1f/Mathf.Max(.01f,Mathf.Abs(s.x)),1f/Mathf.Max(.01f,Mathf.Abs(s.y)),1f/Mathf.Max(.01f,Mathf.Abs(s.z)));
-            guide.SetPositionAndRotation(mouth.position+Vector3.up*.24f-mouth.forward*.075f,Quaternion.LookRotation(-mouth.forward,Vector3.up));
-            MountLicensedLamp(guide,"industrial_wall_sconce",Vector3.zero,.17f);
-            var lamp=CreateFinaleLight(guide,"Socket_Task_Practical",new Vector3(0,-.065f,.065f),new Color(.93f,.86f,.66f),.68f * lightGain,2.15f);
-            lamp.type=LightType.Spot; lamp.spotAngle=94f; lamp.innerSpotAngle=43f;
-            lamp.transform.rotation=Quaternion.LookRotation(Vector3.down-mouth.forward*.4f,Vector3.up);
+            // Aim across the face from the recessed upper edge. Keep the offsets in metres
+            // as sockets are imported at different scales. The mouth carries the light with the leaf.
+            var root = CreateGroup(SocketWashName, mouth);
+            Vector3 source = mouth.position + mouth.up * .115f - mouth.forward * .105f;
+            Vector3 face = mouth.position - mouth.up * .065f + mouth.forward * .025f;
+            root.transform.SetPositionAndRotation(source, Quaternion.LookRotation(face - source, mouth.up));
+            var light = root.AddComponent<Light>();
+            light.type = LightType.Spot;
+            light.color = new Color(.92f, .96f, 1f);
+            light.intensity = SocketWashIntensity;
+            light.range = SocketWashRange;
+            light.spotAngle = 104f;
+            light.innerSpotAngle = 32f;
+            light.shadows = LightShadows.None;
+            light.lightmapBakeType = LightmapBakeType.Realtime;
+            light.renderMode = LightRenderMode.Auto;
         }
 
         private static void AddEmergencyLampLens(Light light,Dictionary<string,Material> mats)
@@ -128,7 +140,7 @@ namespace TheLastBell.Editor
         }
 
         private static FestekDockEndpoint BuildAccessDock(Dictionary<string, Material> mats, Transform room,
-            string name, Vector3 position, float scale, string prompt, SecurityAccessDoor access = null, float taskLightGain = GeneralLightingGain)
+            string name, Vector3 position, float scale, string prompt, SecurityAccessDoor access = null)
         {
             var model = InstantiateFbx("Assets/Environment/Original/Electrical/FestekSocket_Unit.fbx", name, room,
                 position, Quaternion.identity, Vector3.one * scale, false);
@@ -144,7 +156,6 @@ namespace TheLastBell.Editor
             socket.Configure(seat, FindDeep(model.transform, "Socket_StatusLens")?.GetComponent<Renderer>(),
                 null, audio, FinaleAudio("SFX_Festek_SocketInsert"), FinaleAudio("SFX_Festek_ButtonClick"));
             socket.ConfigureMouth(mouth);
-            AddSocketTaskLamp(model.transform, mouth, taskLightGain);
             var stand = CreateGroup(name + "_Stand", room).transform;
             stand.localPosition = new Vector3(position.x, 0.01f, position.z + (access == null ? 0.60f : 0.69f));
             model.GetComponent<InteractionTarget>().ConfigureApproach(stand, null);
