@@ -246,6 +246,39 @@ jobs:
       - name: Build Android APK (Unity 6000.6.7f1 + IL2CPP + ARM64)
         if: ${{ inputs.build_mode != 'validate-only' }}
         id: unity-build
+        continue-on-error: true
+        uses: game-ci/unity-builder@v6
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          unityVersion: auto
+          targetPlatform: Android
+          containerRegistryImageVersion: '4'
+          androidExportType: androidPackage
+          buildName: TheLastBell
+          buildsPath: build
+          androidSymbolType: ${{ inputs.android_symbol_type || 'none' }}
+          androidKeystoreName: ${{ secrets.ANDROID_KEYSTORE_NAME }}
+          androidKeystoreBase64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          androidKeystorePass: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          androidKeyaliasName: ${{ secrets.ANDROID_KEYALIAS_NAME }}
+          androidKeyaliasPass: ${{ secrets.ANDROID_KEYALIAS_PASS }}
+          allowDirtyBuild: true
+          unityLicensingServer: ${{ secrets.UNITY_LICENSING_SERVER }}
+
+      - name: Check Google Maven availability before retry
+        if: ${{ inputs.build_mode != 'validate-only' && steps.unity-build.outcome == 'failure' }}
+        run: |
+          curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 5 --connect-timeout 15 --max-time 45 \
+            'https://dl.google.com/dl/android/maven2/com/android/tools/build/gradle/9.1.1/gradle-9.1.1.pom' -o /tmp/tlb-agp.pom || echo "::warning::Google Maven still unreachable from runner; retrying Unity build anyway."
+
+      - name: Retry Android APK build after transient failure
+        if: ${{ inputs.build_mode != 'validate-only' && steps.unity-build.outcome == 'failure' }}
+        id: unity-build-retry
         uses: game-ci/unity-builder@v6
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
@@ -296,8 +329,8 @@ jobs:
             echo "| APK File | \`$(basename "$APK_FILE")\` |"
             echo "| Size | ${APK_SIZE} (${APK_BYTES} bytes) |"
             echo "| SHA-256 | \`${APK_SHA256}\` |"
-            echo "| Build Version | \`${{ steps.unity-build.outputs.buildVersion }}\` |"
-            echo "| Android Version Code | \`${{ steps.unity-build.outputs.androidVersionCode }}\` |"
+            echo "| Build Version | \`${{ steps.unity-build-retry.outputs.buildVersion || steps.unity-build.outputs.buildVersion }}\` |"
+            echo "| Android Version Code | \`${{ steps.unity-build-retry.outputs.androidVersionCode || steps.unity-build.outputs.androidVersionCode }}\` |"
           } >> "$GITHUB_STEP_SUMMARY"
 
           if [[ -f Logs/ci-build-report.txt ]]; then
