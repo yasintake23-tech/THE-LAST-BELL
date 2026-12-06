@@ -108,6 +108,25 @@ namespace TheLastBell.UI
             scroll.horizontal = false;
             scroll.movementType = ScrollRect.MovementType.Clamped;
 
+            if (DeveloperTestSession.LabMode && DeveloperTestLab.Instance != null)
+            {
+                var lab = DeveloperTestLab.Instance;
+                Section("TEST LAB — SERBEST ARENA");
+                ActionRow("Arenaya dön", () => { Close(); lab.Enter(); });
+                ActionRow("Önceki model", () => Status(lab.Select(-1)), false);
+                ActionRow("Sonraki model", () => Status(lab.Select(1)), false);
+                ActionRow("Seçili modeli oluştur", () => { Close(); lab.Enter(); lab.SpawnSelected(); });
+                ActionRow("Feştek modeli", () => { Close(); lab.Enter(); lab.SpawnNamed("Festek"); });
+                ActionRow("Fener modeli", () => { Close(); lab.Enter(); lab.SpawnNamed("Flashlight"); });
+                ActionRow("Bilgisayar modeli", () => { Close(); lab.Enter(); lab.SpawnNamed("Terminal"); });
+                ActionRow("Tıfas — sadece model / dik poz", () => { Close(); lab.Enter(); lab.SpawnRobot(false, false); });
+                ActionRow("Tıfas — sürünme animasyonu", () => { Close(); lab.Enter(); lab.SpawnRobot(true, false); });
+                ActionRow("Tıfas — serbest takip önizlemesi", () => { Close(); lab.Enter(); lab.SpawnRobot(true, true); });
+                ActionRow("Oluşturulanları temizle", () => { lab.Clear(); Status("Arena temizlendi."); });
+                ActionRow("Gerçek Tıfas kovalamacası", () => Teleport(destinations.FirstOrDefault(item => item.Stage == 16), true), false);
+                ActionRow("Oyuncu animasyonları", () => { Close(); FindFirstObjectByType<AnimationDebugPanel>()?.SetPanelOpen(true); }, false);
+                ActionRow("Ana menüye dön", () => { Time.timeScale = 1f; UnityEngine.SceneManagement.SceneManager.LoadScene("MainMenu"); }, false);
+            }
             Section("ÇEKİM");
             ActionRow("SİNEMATİK STÜDYO", EnterStudio, false);
 

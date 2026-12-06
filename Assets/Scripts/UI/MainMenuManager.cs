@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 using TMPro;
+using TheLastBell.Gameplay;
 
 namespace TheLastBell.UI
 {
@@ -53,6 +54,7 @@ namespace TheLastBell.UI
 
         private void Awake()
         {
+            DeveloperTestSession.EndLab();
             // Mobil cihazlarda ekranın kapanmasını engelle
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
 
@@ -66,6 +68,7 @@ namespace TheLastBell.UI
         private void Start()
         {
             SetupButtonListeners();
+            InstallTestButton();
             LoadSettings();
             CheckSaveData();
             CloseAllPanels();
@@ -90,6 +93,27 @@ namespace TheLastBell.UI
             if (qualityDropdown != null) qualityDropdown.onValueChanged.AddListener(SetQuality);
             if (fpsDropdown != null) fpsDropdown.onValueChanged.AddListener(SetFPS);
             if (hapticsToggle != null) hapticsToggle.onValueChanged.AddListener(SetHaptics);
+        }
+
+        private void InstallTestButton()
+        {
+            if (!DeveloperTestSession.MenuEnabled || newGameButton == null || mainButtonsContainer == null) return;
+            var button = Instantiate(newGameButton, newGameButton.transform.parent);
+            button.name = "Btn_TestLab";
+            button.transform.SetSiblingIndex(2);
+            button.onClick = new Button.ButtonClickedEvent();
+            button.onClick.AddListener(() =>
+            {
+                if (!Application.CanStreamedLevelBeLoaded(gameplaySceneName)) return;
+                DeveloperTestSession.BeginLab();
+                SceneManager.LoadScene(gameplaySceneName);
+            });
+            var label = button.GetComponentInChildren<TMP_Text>(true);
+            if (label != null) label.text = "TEST BÖLÜMÜ";
+            var layout = mainButtonsContainer.GetComponent<VerticalLayoutGroup>();
+            if (layout != null) layout.spacing = 8f;
+            foreach (Transform child in mainButtonsContainer.transform)
+                if (child is RectTransform rect) rect.sizeDelta = new Vector2(rect.sizeDelta.x, 60f);
         }
 
         public void CheckSaveData()
