@@ -283,7 +283,7 @@ namespace TheLastBell.Editor
                 var group = car.gameObject.AddComponent<LODGroup>();
                 group.SetLODs(new[]
                 {
-                    new LOD(.56f, renderers.Where(renderer => !renderer.name.EndsWith("_Far", StringComparison.Ordinal)).ToArray()),
+                    new LOD(.32f, renderers.Where(renderer => !renderer.name.EndsWith("_Far", StringComparison.Ordinal)).ToArray()),
                     new LOD(.018f, renderers.Where(renderer => renderer.name.EndsWith("_Far", StringComparison.Ordinal)).ToArray())
                 });
                 group.RecalculateBounds();
@@ -333,8 +333,8 @@ namespace TheLastBell.Editor
                 {
                     bool cabin = anchor.name.StartsWith("CabinFixture", StringComparison.Ordinal);
                     var light = CreateFinaleLight(anchor, cabin ? "Train_Cabin_Lamp" : "Train_Marker_Lamp",
-                        Vector3.zero, new Color(.92f,.84f,.62f), cabin ? .4f : 2f, cabin ? 3.1f : 10f);
-                    if (cabin) AimPracticalAtFloor(light,94f,64f);
+                        Vector3.zero, new Color(.93f,.87f,.72f), cabin ? 1.05f : 2f, cabin ? 4.25f : 10f);
+                    if (cabin) AimPracticalAtFloor(light,105f,72f);
                     else
                     {
                         light.type = LightType.Spot;

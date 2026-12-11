@@ -28,6 +28,10 @@ namespace TheLastBell.Gameplay
             prompt = text;
         }
 
+        public bool UsesDirect => action is MetroAction.OpenControlRoom or MetroAction.OpenEnergyRoom or MetroAction.OpenDistributionRoom
+                or MetroAction.OpenRouteRoom or MetroAction.OpenService or MetroAction.UseControl or MetroAction.OperateBarrier
+                or MetroAction.SelectService or MetroAction.SelectStorage or MetroAction.SelectMainCenter;
+
         public string GetInteractionPrompt() => prompt;
         public bool CanInteract() => metro != null && metro.isActiveAndEnabled && contact == null && !metro.Busy;
 
@@ -38,9 +42,7 @@ namespace TheLastBell.Gameplay
                 interactor.ShowStatusMessage(metro.Unavailable(action));
                 return;
             }
-            if (action is MetroAction.OpenControlRoom or MetroAction.OpenEnergyRoom or MetroAction.OpenDistributionRoom
-                or MetroAction.OpenRouteRoom or MetroAction.OpenService or MetroAction.UseControl or MetroAction.OperateBarrier
-                or MetroAction.SelectService or MetroAction.SelectStorage or MetroAction.SelectMainCenter)
+            if (UsesDirect)
             {
                 metro.TryUseDirect(action,interactor);
                 return;

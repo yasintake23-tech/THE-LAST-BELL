@@ -43,6 +43,7 @@ namespace TheLastBell.Editor
         private static void DressMetroRoute(TransitArt dressing, Transform room)
         {
             dressing.Place("metal_stool_03", room, new Vector3(-2.18f,0,-5.36f), 8f, solid:true, size:.81f);
+            dressing.Place("painted_wooden_cabinet_02",room,new Vector3(3.10f,0,-3.05f),-90f,solid:true,size:1.34f);
             dressing.Place("wooden_military_crate", room, new Vector3(-3.14f,0,-4.18f), 90f, solid:true, size:1.03f);
             // Keep the live route controls and detachable data module clear; this torch is stored on the crate.
             dressing.Place("signal_flashlight", room, new Vector3(-3.14f,0,-3.58f), -21f, size:.15f);

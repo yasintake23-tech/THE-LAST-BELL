@@ -81,3 +81,8 @@ The latest applicable baseline Android workflow inspected was [47633295171](http
 - Moved transfer/charging controls toward rear walls, grounded misplaced props, added existing approved office furniture and route cabinet supports. No new external assets downloaded; full visual overhaul not claimed.
 - Nine Metro destinations exposed in ordinary cheat menu with isolated test preparation. Boarding closes the station portal while keeping Metro active and deactivates off-path reception/corridor/admin/classroom branches; reversible for developer testing, not permanent memory unloading.
 - Static source edits only; Unity, visual review, APK, runtime interactions, collision and FPS still unverified. Preserve story endpoint.
+
+### 2026-12-11 — V1.1 follow-up: PC isolation, measured mounts and train lighting
+- Metro HATTES no longer enters the reception MATEN menu after activation, nor overwrites reception objectives; restored the original computer reach profile/housing and turned the barrier monitor toward the aisle. Direct non-hand actions bypass unnecessary IK planning but retain distance/raycast checks.
+- Distribution/charging/route cabinet positions are calculated from actual imported model bounds. Spare fuse/report share a measured workbench. Reused already imported industrial cable, duct and emergency fixture assets in the tunnel pool; improved existing carriage practical intensity/range and near LOD threshold. No new Internet asset acquisition claimed.
+- Source changes only; verify all placements, clearances, graphics, generated scene and actual APK. Old sections are inactive, not physically unloaded. No story continuation.

@@ -29,7 +29,7 @@ namespace TheLastBell.Interaction
             firstContact = contact;
         }
 
-        private bool IsMaten => !IsUpgrade && MatenActivation.Available;
+        private bool IsMaten => !IsMetroTerminal && !IsUpgrade && MatenActivation.Available;
 
         private void UpdateMatenObjective()
         {

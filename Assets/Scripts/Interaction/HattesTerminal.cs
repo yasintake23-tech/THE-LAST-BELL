@@ -260,6 +260,10 @@ namespace TheLastBell.Interaction
         {
             ClearArena();
             bool route = metroAction == MetroAction.SelectMainCenter;
+            status.rectTransform.anchorMin = route ? new Vector2(.08f,.035f) : new Vector2(.08f,.33f);
+            status.rectTransform.anchorMax = route ? new Vector2(.92f,.20f) : new Vector2(.92f,.75f);
+            arena.anchorMin = route ? new Vector2(.11f,.24f) : new Vector2(.11f,.05f);
+            arena.anchorMax = route ? new Vector2(.89f,.74f) : new Vector2(.89f,.30f);
             headline.text = route ? "HATTES SYSTEMS / GÜZERGÂH" :
                 metroAction == MetroAction.OperateBarrier ? "HATTES SYSTEMS / RAY BAKIMI" : "HATTES SYSTEMS / METRO KONTROL";
             if (route)
@@ -437,7 +441,7 @@ namespace TheLastBell.Interaction
                 if (controls != null) Close();
                 RefreshDisplay();
             }
-            if (controls == null) UpdateObjective();
+            if (!IsMetroTerminal && controls == null) UpdateObjective();
             if (Time.timeScale <= 0f) return;
             if (controls != null && Input.GetKeyDown(KeyCode.Escape)) { Close(); return; }
             if (controls != null && Input.GetKeyDown(KeyCode.Backspace))
