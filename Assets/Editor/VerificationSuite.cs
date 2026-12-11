@@ -2042,6 +2042,7 @@ namespace TheLastBell.Editor
                 failures.Add("Transit station layout must contain four sealed doors left, a train right, and a forward barrier.");
             if (stationDoor != null) VerifyTransitDoorPockets(stationDoor, failures);
             VerifyImportedMetroArt(route, station, failures);
+            VerifyMetroExpansion(station, log, failures);
             var props = route.GetComponentsInChildren<Transform>(true)
                 .Select(t => t.name).Where(n => n.StartsWith("TR_", StringComparison.Ordinal) && !n.EndsWith("Low", StringComparison.Ordinal))
                 .Distinct().Count();
@@ -2099,6 +2100,50 @@ namespace TheLastBell.Editor
                         failures.Add("Fixed ANA MERKEZ frame intersects the moving leaf sweep: " + collider.name);
                 }
             }
+        }
+
+        private static void VerifyMetroExpansion(Transform station, StringBuilder log, List<string> failures)
+        {
+            var metro = station.GetComponentInChildren<MetroExpansion>(true);
+            var narration = station.GetComponentInChildren<MetroDialogue>(true);
+            if (metro == null || !metro.IsConfigured || narration == null)
+            {
+                failures.Add("Metro expansion is not wired into the generated station sector.");
+                return;
+            }
+            var clips = new SerializedObject(narration).FindProperty("lines");
+            var ids = new HashSet<string>();
+            for (int i = 0; i < clips.arraySize; i++)
+            {
+                var line = clips.GetArrayElementAtIndex(i);
+                string id = line.FindPropertyRelative("id").stringValue;
+                var clip = line.FindPropertyRelative("clip").objectReferenceValue as AudioClip;
+                if (!ids.Add(id) || clip == null || clip.length <= 0)
+                    failures.Add("Missing or duplicated metro voice: " + id);
+            }
+            if (ids.Count != 51) failures.Add("Expected 51 metro voice assets.");
+            var interactionCount = metro.transform.parent.GetComponentsInChildren<MetroInteraction>(true).Length;
+            if (interactionCount != System.Enum.GetValues(typeof(MetroAction)).Length)
+                failures.Add("Metro interactions are missing from the authored rooms.");
+            try
+            {
+                DeveloperTestSession.Begin();
+                MetroProgress.PrepareTest(MetroStage.EnergyRoom);
+                var state = new MetroProgress();
+                state.Restore();
+                if (state.Stage != MetroStage.EnergyRoom || state.Advance(MetroStage.MetroPowered) ||
+                    !state.Advance(MetroStage.EnergyRoom) || state.Advance(MetroStage.EnergyRoom))
+                    failures.Add("Metro progress accepted an out-of-order or repeated milestone.");
+                state.Restore();
+                if (state.Stage != MetroStage.CableConnected)
+                    failures.Add("Metro state does not restore the latest milestone.");
+                MetroProgress.PrepareTest(MetroStage.Incident);
+                state.Restore();
+                if (state.Stage != MetroStage.Boarding)
+                    failures.Add("A journey checkpoint must restore before departure.");
+            }
+            finally { DeveloperTestSession.End(); }
+            log.AppendLine($"  Metro Expansion: {ids.Count} local voices and {interactionCount} authored interactions.");
         }
 
         private static void VerifyImportedMetroArt(Transform route, Transform station, List<string> failures)
@@ -2352,20 +2397,21 @@ namespace TheLastBell.Editor
         private static void VerifyDeveloperConfiguration(StringBuilder log, List<string> failures)
         {
             var anchors = UnityEngine.Object.FindObjectsByType<DeveloperDestination>(FindObjectsInactive.Include);
-            if (DeveloperTestSession.MenuEnabled && (anchors.Length != 31 ||
-                !anchors.Select(a => a.Stage).OrderBy(stage => stage).SequenceEqual(Enumerable.Range(0, 31)) ||
+            if (DeveloperTestSession.MenuEnabled && (anchors.Length != 40 ||
+                !anchors.Select(a => a.Stage).OrderBy(stage => stage).SequenceEqual(Enumerable.Range(0, 40)) ||
                 anchors.Any(a => a.Sector == null)))
-                failures.Add("Expected 31 developer destinations with explicit sector references.");
+                failures.Add("Expected 40 developer destinations with explicit sector references.");
             if (DeveloperTestSession.MenuEnabled &&
                 anchors.FirstOrDefault(a => a.Stage == 7)?.Sector?.name != "ChapterII_Service_Corridor")
                 failures.Add("The developer service corridor destination must bind to the actual corridor sector.");
             VerifyDestinationSafety(failures);
             var sockets = UnityEngine.Object.FindObjectsByType<FestekSocketInteractable>(FindObjectsInactive.Include);
-            if (sockets.Length != 20) failures.Add("Expected twenty authored Feştek sockets.");
+            if (sockets.Length != 22) failures.Add("Expected twenty-two authored Feştek sockets.");
             var keep = UnityEngine.Object.FindObjectsByType<FestekDockEndpoint>(FindObjectsInactive.Include)
                 .Where(endpoint => endpoint.RetainsDevice).Select(endpoint => endpoint.name).ToArray();
-            if (keep.Length != 2 || !keep.Contains("Workbench_Feştek_Dock") || !keep.Contains("Hattes_Upgrade_Dock"))
-                failures.Add("Only the two upgrade terminals may retain Feştek after use.");
+            string[] expectRetention = { "Workbench_Feştek_Dock", "Hattes_Upgrade_Dock", "Metro_Feştek_Şarj_Yuvası", "Metro_Charged_Festek_Transfer" };
+            if (!new HashSet<string>(keep).SetEquals(expectRetention))
+                failures.Add("Only the upgrade, charging and power transfer docks may retain Feştek after use.");
             foreach (var socket in sockets)
             {
                 VerifySocketAxis(socket, failures);

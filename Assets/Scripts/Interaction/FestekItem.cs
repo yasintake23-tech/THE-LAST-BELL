@@ -54,6 +54,23 @@ namespace TheLastBell.Interaction
         private MaterialPropertyBlock highlight;
         public bool HasLanded => hasNotifiedFloorDiscovery;
 
+        private Renderer metroChargeIndicator;
+        private MaterialPropertyBlock chargeVisual;
+
+        internal void SetMetroChargeAppearance(bool charged)
+        {
+            if (metroChargeIndicator == null)
+                foreach (var renderer in GetComponentsInChildren<MeshRenderer>(true))
+                    if (renderer.name == "Festek_Button_Cap") { metroChargeIndicator = renderer; break; }
+            if (metroChargeIndicator == null) return;
+            chargeVisual ??= new MaterialPropertyBlock();
+            metroChargeIndicator.GetPropertyBlock(chargeVisual);
+            var original = metroChargeIndicator.sharedMaterial;
+            chargeVisual.SetColor("_Color", charged ? new Color(.18f,.71f,.30f) : original.color);
+            chargeVisual.SetColor("_EmissionColor", charged ? new Color(.12f,.74f,.26f) : original.GetColor("_EmissionColor"));
+            metroChargeIndicator.SetPropertyBlock(chargeVisual);
+        }
+
         public FestekItemState CurrentState => currentState;
         public Transform GripPoint => gripPoint;
         [SerializeField, Min(0)] private int securityLevel;

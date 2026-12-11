@@ -45,6 +45,7 @@ namespace TheLastBell.Cinematics
         [SerializeField] private AudioSource[] corridorSpeakers, stationSpeakers;
         [SerializeField] private MatenFirstContact.Line[] dialogue;
         private MaterialPropertyBlock emission;
+        private MetroExpansion metro;
         private AudioSource speaking;
         private Coroutine conversation;
         private bool backgrounded, firstContactReady, receptionAuthorized, stationAuthorized, enteredCorridor, enteredStation, finished, noticed, preparationAnnounced;
@@ -63,6 +64,7 @@ namespace TheLastBell.Cinematics
             corridor = route; station = platform; actor = player; receptionDoor = entry; stationDoor = end;
             receptionLamp = welcome; guidance = lamps; relayClip = relay; subtitles = captions; objective = tasks;
             playerVoice = playerSource; corridorSpeakers = passagePA; stationSpeakers = platformPA; dialogue = lines;
+            metro = platform.GetComponentInChildren<MetroExpansion>(true);
         }
 
         private static string[] Keys(string prefix, int count)
@@ -77,15 +79,15 @@ namespace TheLastBell.Cinematics
 
         internal static void PrepareProgressForDeveloper(int stage)
         {
-            int ready = stage switch { 27 => 11, 28 or 29 => CorridorLines, 30 => TotalLines, _ => 0 };
+            int ready = stage switch { 27 => 11, 28 or 29 => CorridorLines, >= 30 => TotalLines, _ => 0 };
             int lamps = stage >= 27 ? GuidanceCount : 0;
             for (int i = 0; i < TotalLines; i++) HattesProgress.SetForTest(lineKeys[i], i < ready);
             for (int i = 0; i < GuidanceCount; i++) HattesProgress.SetForTest(lampKeys[i], i < lamps);
             HattesProgress.SetForTest(ReceptionAuthorized, stage >= 26);
             HattesProgress.SetForTest(CorridorEntered, stage >= 26);
             HattesProgress.SetForTest(StationAuthorized, stage >= 29);
-            HattesProgress.SetForTest(StationEntered, stage == 30);
-            HattesProgress.SetForTest(StationFinished, stage == 30);
+            HattesProgress.SetForTest(StationEntered, stage >= 30);
+            HattesProgress.SetForTest(StationFinished, stage >= 30);
         }
 
         internal void ResetForDeveloper()
@@ -200,7 +202,7 @@ namespace TheLastBell.Cinematics
 
         private void Task(string message)
         {
-            if (shown == message) return;
+            if (shown == message || (finished && metro != null && metro.isActiveAndEnabled)) return;
             shown = message;
             objective?.SetFinaleObjective(message);
         }

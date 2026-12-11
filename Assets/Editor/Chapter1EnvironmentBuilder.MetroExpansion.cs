@@ -1,0 +1,664 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using TheLastBell.Cinematics;
+using TheLastBell.Gameplay;
+using TheLastBell.Interaction;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.UI;
+
+namespace TheLastBell.Editor
+{
+    public static partial class Chapter1EnvironmentBuilder
+    {
+        private const string MetroExpansionAudio = "Assets/Audio/Chapter2/Maten/Metro/";
+        private const string MetroExpansionCAD = "Assets/Environment/External/MetroExpansion/CAD/";
+        private static readonly string[] MetroRoomSigns =
+            { "METRO KONTROL MERKEZİ", "ENERJİ ODASI", "ELEKTRİK DAĞITIM MERKEZİ", "GÜZERGÂH KONTROL MERKEZİ", "RAY BAKIM SERVİSİ" };
+
+        [Serializable] private sealed class MetroVoiceDocument { public MetroVoiceEntry[] lines; }
+        [Serializable] private sealed class MetroVoiceEntry { public string cue, speaker, text, file; }
+
+        private static void BuildMetroExpansion(Transform station, Transform actor, TransitArt art,
+            Dictionary<string, Material> mats, Material concrete, Material shell, Material ceiling, Material steel, Material floor,
+            ChapterDialogue captions, ChapterObjectiveManager objectives, AudioSource playerVoice, AudioSource[] stationSpeakers,
+            Func<string, Transform, Vector3, float, bool, GameObject> prop,
+            Func<Transform, Vector3, float, float, AudioSource> speaker,
+            Action<Transform, Vector3, float, float, float, bool> lightBank)
+        {
+            var root = MakeMarker(station, "Metro_Expansion_V1", Vector3.zero);
+            var metro = root.gameObject.AddComponent<MetroExpansion>();
+            var dialogue = root.gameObject.AddComponent<MetroDialogue>();
+            var journey = root.gameObject.AddComponent<MetroJourney>();
+            var voiceAsset = AssetDatabase.LoadAssetAtPath<TextAsset>(MetroExpansionAudio + "Dialogue.json");
+            var voices = JsonUtility.FromJson<MetroVoiceDocument>(voiceAsset.text).lines.Select(l =>
+            {
+                var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(MetroExpansionAudio + l.file + ".ogg");
+                if (clip == null) throw new InvalidOperationException("Metro dialogue clip missing: " + l.file);
+                return new MatenFirstContact.Line { id = l.file, cue = l.cue, speaker = l.speaker, text = l.text, clip = clip, temporary = true };
+            }).ToArray();
+            if (voices.Length != 51) throw new InvalidOperationException("Metro dialogue bank must contain 51 lines.");
+
+            var speakers = new List<AudioSource>(stationSpeakers);
+            var rooms = new Transform[5];
+            var doors = new MetroMechanism[5];
+            var lights = new GameObject[6];
+            var centres = new[] { 12.3f, 23.13f, 33.96f, 44.79f, 51.4f };
+            var widths = new[] { 1.67f, 1.83f, 1.99f, 2.15f, 1.6f };
+            var heights = new[] { 2.58f, 2.86f, 2.58f, 2.86f, 2.58f };
+            var actions = new[] { MetroAction.OpenControlRoom, MetroAction.OpenEnergyRoom, MetroAction.OpenDistributionRoom,
+                MetroAction.OpenRouteRoom, MetroAction.OpenService };
+            var sectorRoot = MakeMarker(root, "Left_Service_And_Technical_Sectors", Vector3.zero);
+            var green = CreateSimpleStandardMat("MetroExpansion_ActiveLens", new Color(.08f,.19f,.13f), .1f, .5f, new Color(.03f,.58f,.20f));
+            var rubber = CreateSimpleStandardMat("MetroExpansion_CableRubber", new Color(.16f,.12f,.079f), .01f,.46f);
+            var amber = CreateSimpleStandardMat("MetroExpansion_PlugHousing", new Color(.46f,.29f,.07f), .08f,.34f);
+            var aged = CreateSimpleStandardMat("MetroExpansion_OxidizedContact", new Color(.20f,.18f,.14f), .65f,.21f);
+            var clean = CreateSimpleStandardMat("MetroExpansion_ReplacementContact", new Color(.53f,.58f,.48f), .7f,.41f);
+            const string valvePath = "Assets/Environment/External/MetroExpansion/Valve/";
+            var valveSurface = CreateCustomPbrMat("Metro_Service_Valve",valvePath+"Albedo.jpg",valvePath+"MetalSmooth.png",
+                valvePath+"Normal.jpg",Color.white,.38f);
+            var valveAo = AssetDatabase.LoadAssetAtPath<Texture2D>(valvePath+"Occlusion.jpg");
+            valveSurface.SetTexture("_OcclusionMap", valveAo);
+            EditorUtility.SetDirty(valveSurface);
+            var glass = CreateTransparentStandardMat("MetroExpansion_InspectionGlass", new Color(.61f,.71f,.67f,.17f), .28f,.68f);
+            var stationFixtures = station.Cast<Transform>().Where(t => t.name == "Transit_Twin_Tube_Luminaire")
+                .SelectMany(t => t.GetComponentsInChildren<Light>()).ToArray();
+
+            float cursor = .08f;
+            for (int i = 0; i < centres.Length; i++)
+            {
+                float z = centres[i], width = widths[i], height = heights[i];
+                float left = z - width * .5f, right = z + width * .5f;
+                Wall(cursor, left, 0f, 13.05f);
+                Wall(left, right, height, 13.05f);
+                cursor = right;
+                Transform portal;
+                if (i < 4)
+                    portal = station.Find("Transit_Left_Sealed_" + (i + 1));
+                else
+                {
+                    portal = MakeMarker(root, "Metro_Rail_Service_Portal", new Vector3(-15.14f,0,z), -90f);
+                    var moving = MakeMarker(portal,"Sealed_Tracked_Leaf",Vector3.zero);
+                    var panel = InstantiateFbx("Assets/Environment/Original/Elevator/Elevator_Leaf.fbx",
+                        "Rail_Service_Steel_Leaf",moving,new Vector3(0,height*.5f,0),
+                        Quaternion.identity,new Vector3(width/1.052f,height/2.37f,1f),false);
+                    ApplyCabMaterials(panel,mats);
+                    BoxCollider collider = MakeHit(panel.transform,BoundsIn(panel.transform).center,BoundsIn(panel.transform).size,false);
+                    collider.name = "Service_Leaf_Collision";
+                    foreach (int side in new[] {-1,1})
+                        BuildDetail("Service_Bulkhead_Steel_Jamb",portal,new Vector3(side*(width*.5f+.03f),height*.5f,-.02f),
+                            new Vector3(.105f,height,.24f),steel,false);
+                }
+                var leaf = portal.Find("Sealed_Tracked_Leaf");
+                doors[i] = new MetroMechanism { part = leaf, shift = Vector3.up * (height + .12f) };
+                SetMoving(leaf);
+                // Handle follows the leaf, while the approach reference and structural jambs remain fixed.
+                var handle = MakeMarker(leaf, "Metro_Physical_Door_Handle", new Vector3(.37f,1.18f,-.18f));
+                var doorHit = portal.GetComponentInChildren<BoxCollider>();
+                var handleHit = leaf.gameObject.AddComponent<BoxCollider>();
+                handleHit.center = new Vector3(0,height*.5f,-.16f);
+                handleHit.size = new Vector3(width,height,.23f);
+                handleHit.isTrigger = true;
+                Bind(leaf, handle, portal, new Vector3(.12f,0,-.81f), actions[i], "Kapıyı aç", HandGripProfile.Handle, doorHit?.transform);
+                FacilitySign(portal,new Vector3(0,height+.28f,-.26f),0,MetroRoomSigns[i],.083f,mats["PanelDark"]);
+                lights[i] = Guide(root,new Vector3(-14.82f,height+.71f,z),-90f, i == 4 ? 2.9f : 3.8f);
+                rooms[i] = MakeMarker(sectorRoot,"Metro_Room_" + (i + 1),new Vector3(-15.45f,0,z), 90f);
+                if (i < 4)
+                {
+                    float length = i == 2 ? 12.8f : 9.8f;
+                    float span = i == 2 ? 9.6f : 8.0f;
+                    ShellRoom(rooms[i], length, span, i == 2 ? 4.35f : 3.5f, width);
+                    speakers.Add(speaker(rooms[i],new Vector3(-span*.45f,2.66f,-length+.32f),0,12f));
+                }
+            }
+            Wall(cursor,78.3f,0f,13.05f);
+
+            var controlRoom = rooms[0];
+            float controlDesk = DeskTop(controlRoom,new Vector3(-1.72f,0,-6.7f),2.25f);
+            PropModel(controlRoom,"SchoolChair_01",new Vector3(-2.86f,0,-5.40f),0,.91f);
+            float offlineDesk = DeskTop(controlRoom,new Vector3(2.03f,0,-7.28f),2.05f);
+            PropModel(controlRoom,"SchoolChair_01",new Vector3(2.11f,0,-6.16f),-19f,.91f);
+            PropModel(controlRoom,"office_notepads",new Vector3(2.48f,offlineDesk,-7.13f),-12f,.42f,false);
+            ConsoleHousing(controlRoom,new Vector3(2.05f,offlineDesk,-7.25f),false);
+            var control = Monitor(controlRoom,new Vector3(-1.72f,controlDesk,-6.62f),11);
+            var controlKey = CAD(controlRoom,"Button",new Vector3(-1.38f,controlDesk+.035f,-6.34f),Quaternion.Euler(90f,0,0),3.2f,steel);
+            Button(controlKey, controlRoom, new Vector3(-1.71f,0,-5.72f), MetroAction.UseControl, "METROYU AKTİFLEŞTİR");
+            prop("TR_Distribution",controlRoom,new Vector3(3.12f,0,-2.72f),-90,true);
+            var transferHinge = MakeMarker(controlRoom,"Metro_Transfer_Access_Panel",new Vector3(-.45f,1.07f,-7.95f));
+            var transferCover = InstantiateFbx("Assets/Environment/Original/Elevator/Elevator_Leaf.fbx","Transfer_Stamped_Cover",transferHinge,
+                Vector3.zero,Quaternion.identity,new Vector3(.54f,.38f,.4f),false);
+            ApplyCabMaterials(transferCover,mats);
+            var coverHandle = MakeMarker(transferHinge,"Transfer_Cover_TwoHand_Grip",new Vector3(0,.08f,.085f));
+            MakeHit(transferHinge,Vector3.zero,new Vector3(.68f,.72f,.24f));
+            Bind(transferHinge,coverHandle,controlRoom,new Vector3(-.45f,0,-7.22f),MetroAction.RemoveAccessPanel,
+                "Güç panosunu çıkar",HandGripProfile.Handle);
+            SetMoving(transferHinge);
+            var transferMotion = new MetroMechanism { part = transferHinge, shift = new Vector3(.81f,-.54f,.25f), turn = new Vector3(19f,62f,0) };
+            var transfer = BuildAccessDock(mats,controlRoom,"Metro_Charged_Festek_Transfer",new Vector3(-.45f,1.07f,-8.02f),.53f,"Şarj edilmiş Feştek’i tak");
+            transfer.RetainDeviceForUpgrade();
+            art.Place("modular_electric_cables",controlRoom,new Vector3(-.79f,1.34f,-8.08f),90f,size:1.52f);
+
+            var energyRoom = rooms[1];
+            art.Place("portable_generator",energyRoom,new Vector3(-2.62f,0,-4.33f),90f,solid:true,size:1.35f);
+            art.Place("worn_metal_rack",energyRoom,new Vector3(2.49f,0,-3.78f),180f,solid:true,size:1.88f);
+            art.Place("modular_airduct_rectangular_01",energyRoom,new Vector3(0,3.0f,-6.6f),90f,size:2.4f);
+            prop("TR_Distribution",energyRoom,new Vector3(-1.94f,0,-8.84f),0,true);
+            prop("TR_TractionControl",energyRoom,new Vector3(2.51f,0,-8.52f),0,true);
+            var chargingBox = MakeMarker(energyRoom,"Charge_Connection_Box",new Vector3(-.33f,0,-8.41f));
+            var energy = Monitor(chargingBox,new Vector3(0,1.07f,0),13);
+            var source = MakeMarker(energyRoom,"Generator_Hardwired_End",new Vector3(-2.1f,.58f,-4.63f));
+            var plug = CAD(energyRoom,"Plug",new Vector3(-1.31f,.074f,-4.96f),Quaternion.Euler(0,75f,0),5.9f,amber);
+            MakeHit(plug,Vector3.zero,new Vector3(.24f,.21f,.22f));
+            Bind(plug,plug,energyRoom,new Vector3(-.97f,0,-4.35f),MetroAction.PickUpCable,"Kabloyu al",HandGripProfile.Handle);
+            var receptacle = CAD(energyRoom,"Receptacle",new Vector3(-.35f,.84f,-8.17f),Quaternion.Euler(90f,0,0),5.9f,steel);
+            var socket = MakeMarker(receptacle,"Cabinet_XT60_Seat",new Vector3(0,0,.058f),180f);
+            MakeHit(receptacle,Vector3.zero,new Vector3(.25f,.29f,.28f));
+            Bind(receptacle,receptacle,energyRoom,new Vector3(-.35f,0,-7.49f),MetroAction.ConnectCable,"Kabloyu bağla",HandGripProfile.Handle);
+            var charging = BuildAccessDock(mats,energyRoom,"Metro_Feştek_Şarj_Yuvası",new Vector3(.70f,1.07f,-8.38f),.59f,"Feştek’i şarj yuvasına tak");
+            charging.RetainDeviceForUpgrade();
+            var vent = MakeMarker(energyRoom,"Charging_Device_Ventilation",new Vector3(.85f,2.71f,-8.9f));
+            var fanHousing = TurbinePart(vent,"TurbineHousing",steel);
+            var fanRotor = TurbinePart(vent,"TurbineRotor",mats["PanelSteel"]);
+            var fanAudio = CreateAudioEmitter(fanHousing.transform,"Charger_Exhaust_Fans",Vector3.zero,1.0f,7f,"Environment");
+            fanAudio.clip = AtmosphereAudio("Facility_Extract_Vent.ogg");
+            fanAudio.loop = true;
+            var ventilation = vent.gameObject.AddComponent<MetroVentMotor>();
+            ventilation.Configure(fanRotor.transform,fanAudio);
+            var cable = MakeMarker(energyRoom,"Generator_Power_Lead",Vector3.zero).gameObject.AddComponent<LineRenderer>();
+            cable.sharedMaterial = rubber;
+            cable.positionCount = 16;
+            cable.widthMultiplier = .029f;
+            cable.numCapVertices = 2;
+            cable.shadowCastingMode = ShadowCastingMode.Off;
+            cable.receiveShadows = false;
+
+            var distributionRoom = rooms[2];
+            var breakers = new GameObject[3];
+            string[] labels = { "AYDINLATMA", "GÜVENLİK SİSTEMLERİ", "METRO GÜÇ HATTI" };
+            for (int i = 0; i < breakers.Length; i++)
+            {
+                float x = -2.95f + 2.95f * i;
+                prop("TR_Distribution",distributionRoom,new Vector3(x,0,-11.67f),180f,true);
+                FacilitySign(distributionRoom,new Vector3(x,2.16f,-11.18f),180f,labels[i],.088f,mats["PanelDark"]);
+                var p = CAD(distributionRoom,"Button",new Vector3(x,1.22f,-11.09f),Quaternion.Euler(0,180f,0),4,steel);
+                Button(p,distributionRoom,new Vector3(x,0,-10.48f),(MetroAction)((int)MetroAction.LightingSwitch + i),labels[i] + " — başlat");
+                var indicator = prop("TR_SignalMast",distributionRoom,new Vector3(x+.44f,0,-10.99f),180,false).transform;
+                breakers[i] = MakeMarker(indicator,"Circuit_Confirmed_Light",new Vector3(0,1.08f,.06f)).gameObject;
+                var lamp = CreateFinaleLight(breakers[i].transform,"Confirmation",Vector3.zero,new Color(.12f,.92f,.31f),.68f,.93f);
+                lamp.shadows = LightShadows.None;
+            }
+            art.Place("steel_frame_shelves_02",distributionRoom,new Vector3(-3.64f,0,-5.8f),90f,solid:true,size:2.05f);
+            art.Place("industrial_pastic_container",distributionRoom,new Vector3(-3.58f,.38f,-6.0f),size:.48f);
+            var fusePanelRoot = MakeMarker(distributionRoom,"Power_Unit_Fuse_Door",new Vector3(2.64f,1.30f,-11.06f));
+            var body = CAD(fusePanelRoot,"Schurter",new Vector3(-.09f,0,0),Quaternion.Euler(0,0,90f),10f,aged);
+            MakeHit(fusePanelRoot,Vector3.zero,new Vector3(.43f,.45f,.22f));
+            Bind(fusePanelRoot,body,distributionRoom,new Vector3(2.64f,0,-10.48f),MetroAction.OpenFusePanel,
+                "Sigorta kapağını aç",HandGripProfile.Handle);
+            var fuseMotion = new MetroMechanism { part = fusePanelRoot, shift = new Vector3(-.19f,0,.15f), turn = new Vector3(0,82f,0) };
+            var fuseSlot = MakeMarker(distributionRoom,"Power_Fuse_Cartridge_Seat",new Vector3(2.64f,1.3f,-10.98f));
+            var brokenFuse = CAD(distributionRoom,"Fuse",fuseSlot.localPosition,Quaternion.identity,7.4f,aged);
+            MakeHit(brokenFuse,Vector3.zero,new Vector3(.25f,.24f,.23f));
+            Bind(brokenFuse,brokenFuse,distributionRoom,new Vector3(2.64f,0,-10.40f),MetroAction.WithdrawFuse,"Arızalı sigortayı çıkar",HandGripProfile.Handle);
+            MakeHit(fuseSlot,Vector3.zero,new Vector3(.19f,.21f,.17f));
+            Bind(fuseSlot,fuseSlot,distributionRoom,new Vector3(2.64f,0,-10.39f),MetroAction.InsertFuse,"Yedek sigortayı tak",HandGripProfile.Handle);
+            var spareFuse = CAD(distributionRoom,"Fuse",new Vector3(-3.44f,1.13f,-5.57f),Quaternion.Euler(4f,-28f,0),7.4f,clean);
+            MakeHit(spareFuse,Vector3.zero,new Vector3(.26f,.19f,.22f));
+            Bind(spareFuse,spareFuse,distributionRoom,new Vector3(-2.86f,0,-5.57f),MetroAction.TakeSpareFuse,"Yedek sigortayı al",HandGripProfile.Handle);
+            var distribution = Monitor(distributionRoom,new Vector3(0,1.86f,-10.99f),14);
+            FacilitySign(distributionRoom,new Vector3(2.15f,1.78f,-4.11f),180f,
+                "BAŞLATMA SIRASI\n1. AYDINLATMA    2. GÜVENLİK SİSTEMLERİ    3. METRO GÜÇ HATTI",.053f,mats["PanelDark"]);
+            BuildMetroReport(distributionRoom);
+
+            var routeRoom = rooms[3];
+            float routingDesk = DeskTop(routeRoom,new Vector3(0,0,-6.76f),2.25f);
+            PropModel(routeRoom,"SchoolChair_01",new Vector3(-2.18f,0,-5.36f),8f,.89f);
+            PropModel(routeRoom,"office_notepads",new Vector3(.72f,routingDesk,-6.62f),12f,.43f,false);
+            art.Place("worn_metal_rack",routeRoom,new Vector3(2.7f,0,-8.3f),180f,solid:true,size:1.88f);
+            var route = Monitor(routeRoom,new Vector3(0,routingDesk,-6.73f),11);
+            var routeOptions = new Text[3];
+            string[] names = { "SERVİS İSTASYONU", "DEPOLAMA MERKEZİ", "ANA MERKEZ" };
+            for (int i = 0; i < 3; i++)
+            {
+                float x = -.66f + i*.66f;
+                var button = CAD(routeRoom,"Button",new Vector3(x,routingDesk+.035f,-6.32f),Quaternion.Euler(90,0,0),3.4f,steel);
+                Button(button,routeRoom,new Vector3(x,0,-5.62f),(MetroAction)((int)MetroAction.SelectService+i),names[i]);
+                routeOptions[i] = ScreenText(routeRoom,new Vector3(x,routingDesk+.12f,-6.27f),.55f,.145f,11);
+                routeOptions[i].text = names[i];
+            }
+            var firstTerminal = CAD(routeRoom,"Terminal",new Vector3(-2.48f,1.13f,-8.22f),Quaternion.identity,8.5f,steel);
+            var secondTerminal = CAD(routeRoom,"Terminal",new Vector3(2.56f,1.13f,-8.22f),Quaternion.identity,8.5f,steel);
+            Button(firstTerminal,routeRoom,new Vector3(-2.48f,0,-7.53f),MetroAction.EnableFirstTerminal,"Birinci bağlantıyı etkinleştir");
+            Button(secondTerminal,routeRoom,new Vector3(2.56f,0,-7.53f),MetroAction.EnableSecondTerminal,"İkinci bağlantıyı etkinleştir");
+            var dataModule = CAD(routeRoom,"DataModule",new Vector3(2.42f,.39f,-8.07f),Quaternion.identity,3.1f,clean);
+            MakeHit(dataModule,Vector3.zero,new Vector3(.27f,.19f,.22f));
+            Bind(dataModule,dataModule,routeRoom,new Vector3(2.42f,0,-7.53f),MetroAction.CollectModule,"Veri modülünü al",HandGripProfile.Card);
+            var dataSlot = MakeMarker(routeRoom,"Second_Terminal_Data_Seat",new Vector3(2.56f,.93f,-8.02f));
+            CAD(dataSlot,"DataPort",new Vector3(0,0,-.028f),Quaternion.identity,5.5f,steel);
+            MakeHit(dataSlot,Vector3.zero,new Vector3(.19f,.21f,.15f));
+            Bind(dataSlot,dataSlot,routeRoom,new Vector3(2.56f,0,-7.53f),MetroAction.InstallModule,"Veri modülünü tak",HandGripProfile.Card);
+            art.Place("modular_electric_cables",routeRoom,new Vector3(-.43f,1.23f,-8.42f),size:3.35f);
+
+            var (serviceEntrance, barrier, manual, serviceScreen) = Service();
+            var mast = station.Find("TR_SignalMast");
+            var mastLens = mast.GetComponentInChildren<MeshRenderer>();
+            int signalSlot = Array.FindIndex(mastLens.sharedMaterials,m=>m != null &&
+                (m.name.Contains("Signal") || m.name.Contains("Amber")));
+            var railSignal = CreateFinaleLight(mast,"Rail_Path_Signal",new Vector3(0,1.82f,-.18f),
+                new Color(.84f,.16f,.10f),.92f,3.2f);
+            railSignal.shadows = LightShadows.None;
+            var boarding = MakeMarker(root,"Metro_Boarding_Indicator",Vector3.zero).gameObject;
+            var effects = CreateAudioEmitter(root,"Metro_Station_Systems",new Vector3(-8f,1.6f,34f),3f,30f,"Interactions");
+            BuildJourney(boarding.transform);
+            dialogue.Configure(voices,captions,playerVoice,speakers.ToArray());
+            metro.Configure(actor,station,dialogue,objectives,journey,doors,fuseMotion,transferMotion,barrier,manual,
+                plug,source,socket,cable,brokenFuse,spareFuse,fuseSlot,dataModule,dataSlot,charging,transfer,serviceEntrance,
+                boarding,rooms.Select(t=>t.gameObject).ToArray(),lights,breakers,stationFixtures,control,energy,distribution,
+                serviceScreen,route,routeOptions,ventilation,railSignal,mastLens,signalSlot,effects,AtmosphereAudio("Facility_Metal_Access.wav"),
+                MetroSfx("Facility_Electrical"),FinaleAudio("Finale/Cab_Motor_Fault"),MetroSfx("Freight_Motor"));
+
+            void Wall(float from, float to, float bottom, float top)
+            {
+                if (to <= from + .001f) return;
+                BuildDetail("Station_Left_Envelope",station,new Vector3(-15.5f,(top+bottom)*.5f,(from+to)*.5f),
+                    new Vector3(.42f,top-bottom,to-from),concrete,true);
+            }
+
+            void ShellRoom(Transform room,float length,float width,float height,float opening)
+            {
+                BuildDetail("Metro_Room_Finished_Slab",room,new Vector3(0,-.17f,-length*.5f),
+                    new Vector3(width,.34f,length+.48f),floor,true);
+                BuildDetail("Metro_Room_Concrete_Ceiling",room,new Vector3(0,height+.13f,-length*.5f),
+                    new Vector3(width+.38f,.26f,length+.38f),ceiling,true);
+                BuildDetail("Metro_Room_Back_Wall",room,new Vector3(0,height*.5f,-length),
+                    new Vector3(width+.38f,height,.29f),concrete,true);
+                foreach (int side in new[] {-1,1})
+                {
+                    BuildDetail("Metro_Room_Concrete_Return",room,new Vector3(side*width*.5f,height*.5f,-length*.5f),
+                        new Vector3(.29f,height,length),concrete,true);
+                    float run = (width-opening)*.5f;
+                    BuildDetail("Metro_Room_Front_Return",room,new Vector3(side*(opening*.5f+run*.5f),height*.5f,-.18f),
+                        new Vector3(run,height,.28f),concrete,true);
+                    art.Place("modular_electric_cables",room,new Vector3(side*(width*.5f-.23f),height-.34f,-length*.64f),90f,size:2.98f);
+                }
+                lightBank(room,new Vector3(-.67f,height,-length*.37f),5.8f,7.4f,66f,false);
+                lightBank(room,new Vector3(.72f,height,-length*.72f),4.8f,6.8f,63f,true);
+            }
+
+            GameObject Guide(Transform parent,Vector3 at,float yaw,float intensity)
+            {
+                var fixture = art.Place("industrial_pipe_lamp",parent,at,yaw,size:.41f);
+                var lamp = CreateFinaleLight(fixture,"Metro_Physical_Guide",new Vector3(0,-.14f,.13f),
+                    new Color(.75f,.96f,.88f),intensity,5.1f);
+                AimPracticalAtFloor(lamp,65f,33f);
+                lamp.shadows = LightShadows.None;
+                var (renderer, slot) = art.FixtureEmitter(fixture);
+                if (renderer != null && slot >= 0 && slot < renderer.sharedMaterials.Length)
+                {
+                    var assigned = renderer.sharedMaterials;
+                    assigned[slot] = green;
+                    renderer.sharedMaterials = assigned;
+                }
+                return fixture.gameObject;
+            }
+
+            void Bind(Transform target,Transform grip,Transform space,Vector3 stand,MetroAction a,string text,
+                HandGripProfile profile,Transform housing = null)
+            {
+                var approach = MakeMarker(space,a + "_Approach",stand);
+                var contact = target.gameObject.AddComponent<InteractionTarget>();
+                contact.Configure(grip,PreferredInteractionHand.Left,"",.87f,.64f,1f);
+                contact.ConfigureApproach(approach,null);
+                contact.ConfigurePhysicalContact(2.21f,.85f,profile);
+                float relativeHeight = grip.position.y - space.TransformPoint(stand).y;
+                if (relativeHeight < .50f)
+                {
+                    contact.ConfigureGuidedTouch(.72f);
+                    contact.ConfigureApproach(approach,null,posture:RequiredInteractionPosture.Crouching);
+                }
+                if (housing != null) contact.ConfigureContactHousing(housing);
+                target.gameObject.AddComponent<MetroInteraction>().Configure(metro,a,text);
+            }
+
+            void Button(Transform target,Transform space,Vector3 stand,MetroAction a,string text)
+            {
+                MakeHit(target,Vector3.zero,new Vector3(.30f,.20f,.22f));
+                Bind(target,target,space,stand,a,text,HandGripProfile.Button);
+            }
+
+            GameObject ConsoleHousing(Transform parent,Vector3 at,bool live)
+            {
+                var body = InstantiateFbx("Assets/Environment/Original/Terminal/Security_Console.fbx","HATTES_CRT_Console",parent,
+                    at,Quaternion.identity,Vector3.one,false);
+                foreach (var renderer in body.GetComponentsInChildren<MeshRenderer>())
+                {
+                    var materials = renderer.sharedMaterials;
+                    for (int i = 0; i < materials.Length; i++)
+                    {
+                        string n = materials[i].name.ToLowerInvariant();
+                        materials[i] = n.Contains("glass") || n.Contains("screen") ? mats["PanelDark"] : steel;
+                    }
+                    renderer.sharedMaterials = materials;
+                }
+                if (live)
+                {
+                    var glow = CreateFinaleLight(body.transform,"CRT_Surface_Spill",new Vector3(0,.38f,.25f),
+                        new Color(.21f,.78f,.43f), .27f,1.33f);
+                    glow.shadows = LightShadows.None;
+                }
+                return body;
+            }
+
+            Text Monitor(Transform parent,Vector3 at,int fontSize)
+            {
+                var body = ConsoleHousing(parent,at,true);
+                return ScreenText(body.transform,new Vector3(0,.401f,.231f),.54f,.306f,fontSize);
+            }
+
+            (GameObject,MetroMechanism,MetroMechanism,Text) Service()
+            {
+                const float startX = -17.43f;
+                const float endZ = 99f;
+                var serviceSector = MakeMarker(root,"Rail_Maintenance_Service_Sector",Vector3.zero);
+                var ambient = CreateAudioEmitter(serviceSector,"Rail_Service_Extract",new Vector3(startX,2.82f,74f),
+                    3.4f,24f,"Environment");
+                ambient.clip = AtmosphereAudio("Facility_Extract_Vent.ogg");
+                ambient.loop = true;
+                ambient.playOnAwake = true;
+                ambient.volume = .17f;
+                AddLocalizedCreak(serviceSector,new Vector3(startX-.9f,2.6f,81f));
+                var threshold = MakeMarker(serviceSector,"Service_Threshold",new Vector3(-16.43f,0,51.4f));
+                BuildDetail("Service_Threshold_Floor",threshold,new Vector3(0,-.16f,0),new Vector3(2.65f,.32f,1.64f),floor,true);
+                for (int i = 0; i < 7; i++)
+                {
+                    float z = 53f+i*6.6f;
+                    BuildDetail("Service_Concrete_Slab",serviceSector,new Vector3(startX,-.17f,z),new Vector3(3.47f,.34f,6.61f),floor,true);
+                    BuildDetail("Service_RC_Soffit",serviceSector,new Vector3(startX,3.69f,z),new Vector3(3.70f,.27f,6.61f),ceiling,true);
+                    BuildDetail("Service_Long_West_Wall",serviceSector,new Vector3(startX-1.76f,1.80f,z),new Vector3(.28f,3.6f,6.61f),concrete,true);
+                    if (i == 0) BuildDetail("Service_Threshold_Return",serviceSector,new Vector3(startX,1.8f,49.65f),new Vector3(3.7f,3.6f,.23f),concrete,true);
+                    if (i >= 4)
+                        BuildDetail("Service_Long_East_Wall",serviceSector,new Vector3(startX+1.76f,1.8f,z),new Vector3(.28f,3.6f,6.61f),concrete,true);
+                    if (i % 2 == 0)
+                    {
+                        lightBank(serviceSector,new Vector3(startX+.39f,3.57f,z),3.15f,6.6f,67f,false);
+                        art.Place("modular_airduct_rectangular_01",serviceSector,new Vector3(startX-.95f,3.18f,z),90f,size:2.4f);
+                    }
+                    if (i % 3 == 1) art.Place("industrial_pastic_container",serviceSector,new Vector3(startX-1.48f,0,z),90f,size:.56f);
+                    BuildDetail("Service_Arch_Girder",serviceSector,new Vector3(startX,3.43f,z-3.1f),new Vector3(3.67f,.22f,.32f),steel);
+                }
+                var found = AddProp(serviceSector,"security_camera_02",new Vector3(startX-.71f,0,68.2f),32f,.32f,false).transform;
+                SetMoving(found);
+                MakeHit(found,Vector3.zero,new Vector3(.32f,.23f,.34f));
+                Bind(found,found,serviceSector,new Vector3(startX,0,67.62f),MetroAction.InspectCamera,
+                    "Hasarlı güvenlik kamerasını incele",HandGripProfile.Handle);
+                AddProp(serviceSector,"industrial_storage_cart",new Vector3(startX-1.13f,0,74.8f),0,1.24f,true);
+                art.Place("old_military_compressor",serviceSector,new Vector3(startX-1.22f,0,59.4f),90f,solid:true,size:.91f);
+                BuildDetail("Service_Observation_Threshold_Slab",serviceSector,new Vector3(startX,-.17f,96.20f),
+                    new Vector3(3.47f,.34f,.67f),floor,true);
+                BuildDetail("Control_Observation_Slab",serviceSector,new Vector3(-5.62f,-.17f,endZ),new Vector3(27.20f,.34f,4.98f),floor,true);
+                BuildDetail("Control_Observation_Soffit",serviceSector,new Vector3(-5.62f,3.72f,endZ),new Vector3(27.20f,.27f,4.98f),ceiling,true);
+                BuildDetail("Control_Observation_Back",serviceSector,new Vector3(-5.62f,1.8f,endZ+2.49f),new Vector3(27.20f,3.6f,.26f),concrete,true);
+                BuildDetail("Control_Observation_Front",serviceSector,new Vector3(-3.79f,1.8f,endZ-2.49f),new Vector3(23.13f,3.6f,.26f),concrete,true);
+                BuildDetail("Observation_Concrete_Window_Sill",serviceSector,new Vector3(7.70f,.45f,endZ),new Vector3(.26f,.9f,4.98f),concrete,true);
+                BuildDetail("Observation_Concrete_Window_Header",serviceSector,new Vector3(7.70f,3.08f,endZ),new Vector3(.26f,1.04f,4.98f),concrete,true);
+                // Transparent side through which the track mechanism is observed.
+                BuildDetail("Rail_Observation_Glass",serviceSector,new Vector3(7.70f,1.73f,endZ),new Vector3(.055f,1.68f,5.02f),glass,true);
+                for (int i=0;i<4;i++) lightBank(serviceSector,new Vector3(-16f+i*7.2f,3.57f,endZ),4.35f,7.15f,73f,false);
+                speakers.Add(speaker(serviceSector,new Vector3(4.6f,2.7f,endZ+2.25f),180f,15f));
+                art.Place("worn_metal_rack",serviceSector,new Vector3(-2.67f,0,endZ+1.49f),180f,solid:true,size:1.99f);
+                float barrierDesk = DeskTop(serviceSector,new Vector3(6.91f,0,endZ+1.39f),1.84f);
+                var panel = Monitor(serviceSector,new Vector3(6.91f,barrierDesk,endZ+1.43f),15);
+                var key = CAD(serviceSector,"Button",new Vector3(6.62f,barrierDesk+.035f,endZ+1.04f),Quaternion.Euler(90,0,0),4f,steel);
+                Button(key,serviceSector,new Vector3(6.9f,0,endZ+.46f),MetroAction.OperateBarrier,"BARİYERİ KALDIR");
+                var valve = MakeMarker(serviceSector,"Service_Manual_Hydraulic_Lock",new Vector3(7.32f,1.03f,endZ-.88f),-90f);
+                ValveMesh(valve,"ValveBody",Vector3.zero,.37883f,false);
+                var wheel = MakeMarker(valve,"Hydraulic_Lock_Handwheel",new Vector3(0,0,.148f));
+                ValveMesh(wheel,"ValveWheel",Vector3.zero,.1946f,true);
+                MakeHit(wheel,Vector3.zero,new Vector3(.59f,.59f,.33f));
+                var edge = MakeMarker(wheel,"Lock_Wheel_Grip",new Vector3(.17f,.04f,0));
+                Bind(wheel,edge,serviceSector,new Vector3(6.52f,0,endZ-.87f),MetroAction.ReleaseBarrierLock,
+                    "Manuel kilidi çevir",HandGripProfile.Lever);
+                var barrierLeaf = MakeMarker(root,"Rail_Lift_Mechanical_Leaf",new Vector3(11.68f,-1.1f,endZ+.62f));
+                prop("TR_SecurityScreen",barrierLeaf,Vector3.zero,0,true);
+                prop("TR_HatchDrive",root,new Vector3(14.62f,2.94f,endZ+.62f),0,true);
+                SetMoving(barrierLeaf);
+                return (serviceSector.gameObject,new MetroMechanism { part=barrierLeaf,shift=Vector3.up*5.20f },
+                    new MetroMechanism { part=wheel,turn=new Vector3(0,0,330f) },panel);
+            }
+
+            GameObject ValveMesh(Transform parent,string id,Vector3 point,float span,bool moving)
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(valvePath+id+".fbx");
+                if (prefab == null) throw new InvalidOperationException("Missing wheel asset: "+id);
+                var body = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+                body.transform.SetParent(parent,false);
+                body.transform.localPosition = point;
+                var bounds = BoundsIn(body.transform);
+                body.transform.localScale *= span / Mathf.Max(bounds.size.x,bounds.size.y,bounds.size.z);
+                foreach (var renderer in body.GetComponentsInChildren<MeshRenderer>()) renderer.sharedMaterial = valveSurface;
+                if (moving) SetMoving(body.transform);
+                return body;
+            }
+
+            void BuildJourney(Transform boardingRoute)
+            {
+                var train = station.Find(MetroTrainName);
+                var car = train.Find("Carriage_02");
+                var leaves = FindDeep(car,"DoorAssemblies").Cast<Transform>().Where(t=>t.name.StartsWith("Door_") &&
+                    car.InverseTransformPoint(t.position).x < 0).OrderBy(t=>Mathf.Abs(car.InverseTransformPoint(t.position).z)).Take(2).ToArray();
+                if (leaves.Length != 2) throw new InvalidOperationException("Metro boarding leaf pair not found.");
+                float z = leaves.Average(t=>station.InverseTransformPoint(t.position).z);
+                var motion = new List<MetroMechanism>();
+                foreach (var leaf in leaves)
+                {
+                    var limit = leaf.Find("FutureSlidingStop");
+                    motion.Add(new MetroMechanism { part=leaf,shift=leaf.parent.InverseTransformVector(limit.position-leaf.position) });
+                }
+                foreach (Transform rail in station.Cast<Transform>().Where(t=>t.name=="TR_PlatformGuard").ToArray())
+                    if (Mathf.Abs(rail.localPosition.z-z) < 2.35f) DestroyImmediateIfPresent(rail.gameObject);
+                DestroyImmediateIfPresent(station.Find("Station_Platform_Rail_Collider").gameObject);
+                Guard(0f,z-1f,station);
+                Guard(z+1f,60f,station);
+                var gate = MakeMarker(root,"Metro_Boarding_Locked_Gate",Vector3.zero);
+                Guard(z-1f,z+1f,gate);
+                var step = MakeMarker(boardingRoute,"Retractable_Boarding_Threshold",new Vector3(10.22f,.092f,z));
+                var metalDeck = prop("TR_DrainGrating",step,new Vector3(0,-.054f,0),90,false);
+                metalDeck.transform.localScale = new Vector3(.56f,1f,.78f);
+                MakeHit(step,new Vector3(.045f,-.093f,0),new Vector3(.47f,.10f,1.91f),false);
+                lights[5] = Guide(car,new Vector3(-1.33f,2.58f,z-car.localPosition.z-train.localPosition.z),90f,3.6f);
+                var pa = speaker(car,new Vector3(.88f,2.56f,-1.38f),90f,12f);
+                var railway = CreateAudioEmitter(train,"Metro_Bogie_Motion_Audio",Vector3.up*.56f,2.3f,19f,"Environment");
+                railway.dopplerLevel = 0f;
+                railway.volume = .62f;
+                foreach (int side in new[] {-1,1})
+                {
+                    var vestibule = MakeMarker(car,"Closed_Passenger_Vestibule",new Vector3(0,2.06f,side*8.39f));
+                    MakeHit(vestibule,Vector3.zero,new Vector3(2.55f,1.89f,.105f),false);
+                }
+                var window = MakeMarker(car,"Tifas_Window_End",new Vector3(1.42f,1.91f,2.48f),-90f);
+                var handLeft = MakeMarker(window,"Tifas_Window_Grip_L",new Vector3(-.44f,-.10f,-.05f));
+                var handRight = MakeMarker(window,"Tifas_Window_Grip_R",new Vector3(.44f,-.10f,-.05f));
+                var mascot = WindowMascot(root);
+                var sparks = MakeMarker(car,"Metro_Rail_Spark_Emission",new Vector3(1.1f,.07f,3.4f)).gameObject.AddComponent<ParticleSystem>();
+                var particleMain = sparks.main;
+                particleMain.playOnAwake = false;
+                particleMain.loop = false;
+                particleMain.duration = .44f;
+                particleMain.startLifetime = .26f;
+                particleMain.maxParticles = 35;
+                particleMain.startSpeed = new ParticleSystem.MinMaxCurve(1.3f,3.6f);
+                particleMain.startSize = new ParticleSystem.MinMaxCurve(.015f,.039f);
+                particleMain.startColor = new Color(1f,.66f,.25f);
+                var sparkRenderer = sparks.GetComponent<ParticleSystemRenderer>();
+                sparkRenderer.renderMode = ParticleSystemRenderMode.Stretch;
+                sparkRenderer.lengthScale = 2.7f;
+                sparkRenderer.velocityScale = .15f;
+                var emission = sparks.emission;
+                emission.rateOverTime = 0;
+                emission.SetBursts(new[] { new ParticleSystem.Burst(0f,(short)26) });
+                var tunnelRoot = MakeMarker(root,"Metro_Track_Tunnel_Pool",Vector3.zero);
+                var tunnel = tunnelRoot.gameObject.AddComponent<MetroTunnel>();
+                var pool = new Transform[13];
+                for (int i=0;i<pool.Length;i++)
+                {
+                    var tile = MakeMarker(tunnelRoot,"Track_Pooled_Segment_"+i,Vector3.forward*(MetroTunnel.FirstBoundary+i*MetroTunnel.SegmentLength));
+                    pool[i]=tile;
+                    BuildDetail("Track_Service_Slab",tile,new Vector3(11.68f,-1.35f,9f),new Vector3(8.33f,.37f,18.02f),shell);
+                    BuildDetail("Track_Tunnel_Soffit",tile,new Vector3(11.68f,5.81f,9f),new Vector3(8.35f,.36f,18.02f),ceiling);
+                    foreach (int side in new[] {-1,1})
+                        BuildDetail("Track_Tunnel_Concrete_Lining",tile,new Vector3(11.68f+side*4.02f,2.25f,9f),
+                            new Vector3(.22f,6.91f,18.02f),concrete);
+                    for (int j=0;j<3;j++) prop("TR_RailBayLow",tile,new Vector3(11.68f,-1.035f,3f+6f*j),0,false);
+                    prop("TR_CableTrayHanger",tile,new Vector3(13.41f,5.51f,9f),90f,false);
+                    if (i % 2 == 0) lightBank(tile,new Vector3(10.73f,5.62f,8f),1.64f,9f,55f,false);
+                    SetMoving(tile);
+                }
+                tunnel.Configure(station,pool);
+                var retire = station.Cast<Transform>().Where(t=>t!=root && t!=train).Select(t=>t.gameObject).Concat(
+                    new[] { sectorRoot.gameObject, serviceEntrance }).ToArray();
+                SetMoving(train);
+                journey.Configure(train,car,window,handLeft,handRight,step,gate.gameObject,motion.ToArray(),
+                    car.GetComponentsInChildren<Light>(true).Where(l=>l.name=="Train_Cabin_Lamp").ToArray(),
+                    retire,tunnel,mascot,sparks,pa,railway,RailSfx("Rail_Carriage_Rumble_CC0"),RailSfx("Rail_Metal_Scrape_CC0"),
+                    FinaleAudio("Finale/Cab_Motor_Fault"),FinaleAudio("Finale/Collapse_Impact"));
+
+                void Guard(float from,float to,Transform target)
+                {
+                    var plate = MakeMarker(target,"Platform_Protective_Collider",new Vector3(10.11f,.73f,(from+to)*.5f));
+                    MakeHit(plate,Vector3.zero,new Vector3(.08f,1.46f,to-from),false);
+                }
+            }
+        }
+
+        private static GameObject TurbinePart(Transform parent,string id,Material material)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(TransitModels+"MetroMotor/"+id+".fbx");
+            if (prefab == null) throw new InvalidOperationException("Missing turbine mesh: "+id);
+            var model = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            model.transform.SetParent(parent,false);
+            model.transform.localScale = Vector3.one*.41f;
+            foreach (var renderer in model.GetComponentsInChildren<MeshRenderer>()) renderer.sharedMaterial=material;
+            return model;
+        }
+
+        private static BoxCollider MakeHit(Transform t,Vector3 center,Vector3 size,bool trigger = true)
+        {
+            var box = t.gameObject.AddComponent<BoxCollider>();
+            box.center = center; box.size = size; box.isTrigger = trigger;
+            return box;
+        }
+
+        private static Transform CAD(Transform parent,string name,Vector3 at,Quaternion rotation,float factor,Material surface)
+        {
+            var pivot = MakeMarker(parent,name,at);
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(MetroExpansionCAD+name+".obj");
+            if (prefab == null) throw new InvalidOperationException("Missing KiCad model: "+name);
+            var model = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            model.transform.SetParent(pivot,false);
+            model.transform.localRotation = rotation;
+            model.transform.localScale = Vector3.one * factor;
+            foreach (var renderer in model.GetComponentsInChildren<MeshRenderer>()) renderer.sharedMaterial = surface;
+            return pivot;
+        }
+
+        private static float DeskTop(Transform room,Vector3 at,float size)
+        {
+            GameObject desk = PropModel(room,"metal_office_desk",at,180f,size);
+            var bounds = BoundsIn(desk.transform);
+            return room.InverseTransformPoint(desk.transform.TransformPoint(bounds.center + Vector3.up*bounds.extents.y)).y;
+        }
+
+        private static GameObject PropModel(Transform parent,string id,Vector3 at,float yaw,float scale,bool solid = true)
+        {
+            var instance = ExistingProp(parent,id,"Metro_"+id,at,yaw,scale,solid);
+            return instance != null ? instance : throw new InvalidOperationException("Metro workstation asset not found: "+id);
+        }
+
+        private static Text ScreenText(Transform parent,Vector3 at,float width,float height,int fontSize)
+        {
+            var go = new GameObject("HATTES_World_Screen",typeof(RectTransform),typeof(Canvas));
+            go.transform.SetParent(parent,false);
+            go.transform.localPosition=at;
+            go.transform.localRotation=Quaternion.Euler(0,180f,0);
+            go.transform.localScale=Vector3.one*.002f;
+            go.GetComponent<Canvas>().renderMode=RenderMode.WorldSpace;
+            var panel = (RectTransform)go.transform;
+            panel.sizeDelta = new Vector2(width,height)/.002f;
+            var copy = new GameObject("Screen_Copy",typeof(RectTransform),typeof(Text));
+            copy.transform.SetParent(go.transform,false);
+            var rt = (RectTransform)copy.transform;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = Vector2.one*4;
+            rt.offsetMax = Vector2.one*-4;
+            var text = copy.GetComponent<Text>();
+            text.font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            text.fontSize=fontSize;
+            text.color=new Color(.46f,1f,.65f);
+            text.alignment=TextAnchor.MiddleCenter;
+            text.raycastTarget=false;
+            return text;
+        }
+
+        private static AudioClip RailSfx(string name) =>
+            AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Chapter2/Metro/" + name + ".ogg")
+            ?? throw new InvalidOperationException("Missing Metro railway audio: " + name);
+
+        private static AudioClip MetroSfx(string name) => AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Chapter2/"+name+".wav");
+
+        private static void BuildMetroReport(Transform room)
+        {
+            const string path = "Assets/Resources/Documents/report_002_metro_maintenance.asset";
+            var doc = AssetDatabase.LoadAssetAtPath<CollectedDocument>(path);
+            if (doc == null)
+            {
+                doc = ScriptableObject.CreateInstance<CollectedDocument>();
+                AssetDatabase.CreateAsset(doc,path);
+            }
+            doc.id = "report_002_metro_maintenance";
+            doc.title = "BAKIM RAPORU — HATTES SYSTEMS";
+            doc.body = "Ana merkeze ulaşım hattında meydana gelen enerji dalgalanmaları nedeniyle metro sistemi geçici olarak devre dışı bırakılmıştır.\n\n" +
+                "Enerji dağıtımı yeniden başlatılmadan önce arızalı sigortaların değiştirilmesi zorunludur.\n\n" +
+                "Tünellerden gelen tanımlanamayan mekanik sesler nedeniyle gece bakım işlemleri askıya alınmıştır.";
+            doc.author = "";
+            EditorUtility.SetDirty(doc);
+            var report = MakeMarker(room,"Metro_Bakım_Raporu",new Vector3(-3.40f,1.16f,-6.03f));
+            var paperModel = PropModel(report,"office_notepads",Vector3.zero,3f,.24f,false);
+            SetMoving(paperModel.transform);
+            Transform paper = paperModel.GetComponentInChildren<MeshRenderer>().transform;
+            MakeHit(report,Vector3.zero,new Vector3(.25f,.12f,.32f));
+            var reach = report.gameObject.AddComponent<InteractionTarget>();
+            reach.Configure(report,PreferredInteractionHand.Left,"",.85f,.65f,1f);
+            reach.ConfigurePhysicalContact(1.75f,.5f,HandGripProfile.Paper);
+            reach.ConfigureApproach(MakeMarker(room,"Metro_Report_Approach",new Vector3(-2.83f,0,-6.03f)),null);
+            var audio = CreateAudioEmitter(report,"Paper_Handling",Vector3.zero,.4f,3f,"Interactions");
+            audio.clip = MetroSfx("Reception_Paper");
+            report.gameObject.AddComponent<DocumentPickup>().Configure(doc,reach,paper,audio);
+        }
+
+        private static TifasCrawl WindowMascot(Transform car)
+        {
+            var puppet = MakeMarker(car,"Metro_Tifas_Outside",new Vector3(2f,-1f,2.48f));
+            var source = AssetDatabase.LoadAssetAtPath<GameObject>(MascotAssets + "Tifas_Mascot.fbx");
+            var model = (GameObject)PrefabUtility.InstantiatePrefab(source);
+            model.transform.SetParent(puppet,false);
+            var skin = model.GetComponentInChildren<SkinnedMeshRenderer>();
+            skin.sharedMaterial = CreateCustomPbrMat("Mascot_Original_Casing",MascotAssets+"Mascot_Albedo.png",
+                MascotAssets+"Mascot_MetallicSmoothness.png",null,Color.white,.29f);
+            skin.quality=SkinQuality.Bone4;
+            FitTifasModel(model,skin,3.55f);
+            var fingersA = new Transform[15];
+            var fingersB = new Transform[15];
+            for (int i=0;i<15;i++) { fingersA[i]=FindDeep(model.transform,$"bone_{10+i}"); fingersB[i]=FindDeep(model.transform,$"bone_{29+i}"); }
+            var robot = puppet.gameObject.AddComponent<TifasCrawl>();
+            robot.Configure(model.transform,FindDeep(model.transform,"MascotNeck"),FindDeep(model.transform,"MascotHead"),
+                FindDeep(model.transform,"MascotJaw"),FindDeep(model.transform,"UpperA"),FindDeep(model.transform,"ElbowA"),
+                FindDeep(model.transform,"WristA"),FindDeep(model.transform,"UpperB"),FindDeep(model.transform,"ElbowB"),
+                FindDeep(model.transform,"WristB"),fingersA,fingersB,new Vector3(-.1758f,-.5000f,-.1649f),
+                new Vector3(.1758f,-.2032f,.1496f),null,null);
+            if (!robot.IsConfigured) throw new InvalidOperationException("Window Tıfas rig is incomplete.");
+            puppet.gameObject.SetActive(false);
+            return robot;
+        }
+    }
+}

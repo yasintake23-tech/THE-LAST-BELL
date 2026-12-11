@@ -32,8 +32,17 @@ namespace TheLastBell.Interaction
             body.ConfigureDock(this);
         }
 
+        private System.Predicate<FestekItem> acceptanceRule;
+        private string rejectionMessage;
+
+        public void InstallAcceptanceRule(System.Predicate<FestekItem> rule, string message = null)
+        {
+            acceptanceRule = rule;
+            rejectionMessage = message;
+        }
+
         public bool Accepts(FestekItem item) => item != null && (!hattesLatch || TheLastBell.Gameplay.HattesProgress.CanAccessHattes(item)) &&
-            (door == null || door.Accepts(item));
+            (door == null || door.Accepts(item)) && (acceptanceRule == null || acceptanceRule(item));
 
         public void Connected(FestekItem item)
         {
@@ -45,7 +54,7 @@ namespace TheLastBell.Interaction
         public void Reject(PlayerInteractor interactor)
         {
             SecurityTerminalAudio.Play(speaker, SecurityTerminalAudio.Cue.Reject);
-            interactor.ShowStatusMessage(door != null && door.NarrativeLocked ? "Kapı kilitli." : "Yetersiz güvenlik seviyesi.");
+            interactor.ShowStatusMessage(rejectionMessage ?? (door != null && door.NarrativeLocked ? "Kapı kilitli." : "Yetersiz güvenlik seviyesi."));
         }
 
         public void Disconnected() => SecurityTerminalAudio.Play(speaker, SecurityTerminalAudio.Cue.Select);

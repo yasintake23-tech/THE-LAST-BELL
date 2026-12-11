@@ -112,8 +112,8 @@ namespace TheLastBell.Editor
                     var ti = AssetImporter.GetAtPath(path) as TextureImporter;
                     if (ti != null)
                     {
-                        bool isNormal = low.Contains("_nor_gl") || low.Contains("normalgl") || low.Contains("_normal");
-                        bool isLinearMask = low.Contains("_metalsmooth") || low.Contains("_ao") || low.Contains("ambientocclusion") || low.Contains("_arm_") || low.Contains("roughness") || low.Contains("metalness") || low.Contains("metallicsmoothness") || (low.Contains("/metro/surfaces/") && low.EndsWith("/height.jpg"));
+                        bool isNormal = low.Contains("_nor_gl") || low.Contains("normalgl") || low.Contains("_normal") || low.EndsWith("/metroexpansion/valve/normal.jpg");
+                        bool isLinearMask = low.Contains("/metroexpansion/valve/metalsmooth") || low.Contains("/metroexpansion/valve/occlusion") || low.Contains("_metalsmooth") || low.Contains("_ao") || low.Contains("ambientocclusion") || low.Contains("_arm_") || low.Contains("roughness") || low.Contains("metalness") || low.Contains("metallicsmoothness") || (low.Contains("/metro/surfaces/") && low.EndsWith("/height.jpg"));
                         bool isHero2K = low.Contains("plaster007") || low.Contains("television_02") || low.Contains("festek_albedo") || low.Contains("harputsign") || low.Contains("mascot_") || low.Contains("/metro/metrocab/") || low.Contains("/metro/metromiddle/") || low.Contains("/opening/cracked_wall");
 
                         bool dirty = false;
@@ -177,7 +177,7 @@ namespace TheLastBell.Editor
                         if (dirty) mi.SaveAndReimport();
                     }
                 }
-                else if (low.EndsWith(".wav") || (low.StartsWith("assets/audio/chapter2/atmosphere/") && low.EndsWith(".ogg")) || path == RainClip)
+                else if (low.EndsWith(".wav") || ((low.StartsWith("assets/audio/chapter2/atmosphere/") || low.StartsWith("assets/audio/chapter2/metro/") || low.StartsWith("assets/audio/chapter2/maten/metro/")) && low.EndsWith(".ogg")) || path == RainClip)
                 {
                     var ai = AssetImporter.GetAtPath(path) as AudioImporter;
                     if (ai != null)
@@ -185,7 +185,7 @@ namespace TheLastBell.Editor
                         bool dirty = false;
                         if (!ai.forceToMono) { ai.forceToMono = true; dirty = true; }
                         var def = ai.defaultSampleSettings;
-                        bool isAmbLoop = low.EndsWith(".ogg") || low.Contains("amb_") || low.Contains("loop") || low.Contains("drag_textile_concrete");
+                        bool isAmbLoop = (low.EndsWith(".ogg") && !low.Contains("/maten/metro/")) || low.Contains("amb_") || low.Contains("loop") || low.Contains("drag_textile_concrete");
                         var expectedLoad = isAmbLoop ? AudioClipLoadType.Streaming : AudioClipLoadType.DecompressOnLoad;
                         if (def.loadType != expectedLoad || def.compressionFormat != AudioCompressionFormat.Vorbis)
                         {
@@ -554,7 +554,7 @@ namespace TheLastBell.Editor
             string ext = Path.GetExtension(path).ToLowerInvariant();
             if (ext != ".png" && ext != ".jpg" && ext != ".jpeg") return null;
             string low = path.ToLowerInvariant();
-            bool normal = low.Contains("_nor_gl") || low.Contains("normalgl") || low.Contains("_normal");
+            bool normal = low.Contains("_nor_gl") || low.Contains("normalgl") || low.Contains("_normal") || low.EndsWith("/metroexpansion/valve/normal.jpg");
             bool linear = normal || low.Contains("_metalsmooth") || low.Contains("_ao") ||
                 low.Contains("ambientocclusion") || low.Contains("_arm_") || low.Contains("roughness") ||
                 low.Contains("metalness") || low.Contains("metallicsmoothness");

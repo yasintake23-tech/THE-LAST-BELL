@@ -1,6 +1,6 @@
 # THE LAST BELL — Shared Agent Instructions and Project Memory
 
-Last updated: 2026-12-11. Initial baseline; verify against current HEAD before implementation.
+Last updated: 2026-12-11. Metro Expansion V1.0 is authored; verify the CI run and device behavior before treating it as released.
 
 ## Mandatory workflow (Codex, Freebuff and all other agents)
 - Read this entire file before starting any task. Inspect current branch, git status, recent commits, relevant source and nested AGENTS.md instructions. Never assume this file is more current than source.
@@ -14,7 +14,7 @@ Last updated: 2026-12-11. Initial baseline; verify against current HEAD before i
 ## Project baseline
 - Repository: yasintake23-tech/THE-LAST-BELL
 - Working branch: codex/chapter1-android-polish
-- Unity 6 (verify exact editor version in ProjectSettings/ProjectVersion.txt); Android is the established APK testing target. PC/iOS are intended targets, not verified release builds.
+- Unity 6000.6.7f1 (b22767f04f04) at `bc5d336`; verify ProjectSettings/ProjectVersion.txt on future revisions. Android is the established APK testing target. PC/iOS are intended targets, not verified release builds.
 - Scenes: Assets/Scenes/MainMenu.unity, OpeningCinematic.unity, AbandonedSchool.unity.
 - Key systems to inspect: FirstPersonController, ProtagonistAnimationController, OpeningCinematicManager, SeamlessIntroManager, MobileControlsUI, MobileControlManager, MainMenuManager, PlayerHUD, TouchLookZone, MobileHoldButton.
 - Git LFS stores large assets. Ensure actual LFS objects are available for Unity imports/builds; pointer-only inspection is not asset validation.
@@ -24,13 +24,13 @@ Last updated: 2026-12-11. Initial baseline; verify against current HEAD before i
 - Facility name: Harput Eğitim Tesisi.
 - Father returns five years after child's disappearance. Feştek is an electrical interaction device.
 - Underground elevator/gas sequence, security puzzles, service corridor, singing animatronic Tıfas, reception/HATTES, maintenance room, flashlight and electrical keycard, classrooms, chase/hiding, Maten activation/conversation, transit corridor and metro station.
-- Last known approved story checkpoint: Maten and the player reach the metro station; dialogue: “Pekâlâ, metroyu nasıl çalışacağız?” Await the user's current scenario before extending the story.
+- At baseline `bc5d336`, `ForgottenTransit` ends after the station arrival question and records `TransitArrivalFinished`. Metro Expansion V1.0 starts there. The authored endpoint is the eye-closing fade to black after the approved Tıfas rises outside the moving metro window. No story continues past that fade.
 - Preserve reception PC progress and exit behavior, Feştek sockets, one-use keycard, elevator interactions, Tıfas presentation and developer/test tools. Historical bugs must be rechecked rather than assumed open or fixed.
 
 ## Latest verified technical review
 Static GitHub inspection on 2026-12-11, not a Unity runtime test:
 - Assets/Characters/Protagonist/Protagonist_AnimatorController.controller: one Base Layer, 12 parameters, IK Pass disabled; turn-in-place states absent.
-- Assets/Editor/ProtagonistAnimationSetup.cs: SetupAll builds a seven-layer controller, four masks, registry, imports 52 specified clips and wires scene components. Whether CI invokes it remains unverified.
+- Assets/Editor/ProtagonistAnimationSetup.cs: SetupAll builds a seven-layer controller, four masks, registry, imports 52 specified clips and wires scene components. `Assets/Editor/AndroidBuildHelper.cs` invokes it during both batch validation and Android build. Live IK and animation quality still require runtime testing.
 - Assets/Resources/AnimationLibraryRegistry.asset: not found on inspected branch.
 - Assets/Scenes/AbandonedSchool.unity: Character_Model Animator prefab overrides do not include m_Controller; effective runtime assignment remains unverified.
 - Assets/Editor/AnimationImportPipeline.cs uses ModelImporterClipAnimation.events and CreateFromThisModel. Do not blindly convert normalized importer event times to seconds or change avatars without checking API and rig compatibility.
@@ -38,10 +38,22 @@ Static GitHub inspection on 2026-12-11, not a Unity runtime test:
 - Priority when animation work is authorized: verify CI setup invocation, generated controller/masks/registry, scene binding, real LFS clips, IK and APK behavior. Do not silently expand story tasks into an animation overhaul.
 
 ## Current build/test status
-No new APK, Unity runtime test or CI result verified by this documentation change. Check latest workflow runs before reporting status.
+The latest applicable baseline Android workflow inspected was [47633295171](https://github.com/yasintake23-tech/THE-LAST-BELL/actions/runs/47633295171) at `7835795`, before the docs-only `bc5d336`. Unity validation, the ARM64 IL2CPP APK build and artifact upload succeeded in that run. No Metro Expansion runtime test or APK has been run.
 
 ## Handoff log
 ### 2026-12-11 — Shared memory initialization
 - Added this root AGENTS.md to coordinate Codex and Freebuff.
 - No gameplay code or Unity assets changed.
 - Next: await user scenario, verify latest source and implement only approved scope.
+
+### 2026-12-11 — Metro Expansion V1.0 preflight
+- Read the root instructions and the [master story document](https://docs.google.com/document/d/1UzvL_ERAxfyclXYRSIUT-NHOuSum__8TGtOoF6Q8WEg/edit). Fast-forwarded to `bc5d336`. No nested AGENTS.md files were present.
+- Existing integration points: `Assets/Scripts/Cinematics/ForgottenTransit.cs` owns station arrival and dialogue; `Assets/Editor/Chapter1EnvironmentBuilder.Transit.cs` and `.MetroArt.cs` build the station and externally sourced three-car train. The train already has separate sliding leaves, threshold anchors and an interior deck collider. `FirstPersonController` moves a CharacterController; `HattesProgress` writes flags through the isolated developer-test session; `DocumentPickup` handles collectible papers.
+- The owner expressly approved the existing temporary speech generation method. Generated 51 Turkish clips using locally cached Supertonic 3 and the existing F3/M2 profiles, plus the F2 station PA. The existing arrival question remains in the previous conversation.
+- **Scene authoring:** `Assets/Editor/Chapter1EnvironmentBuilder.MetroExpansion.cs` constructs four functional room sectors, 47 m main service run with the observation room and track-side lift barrier, mount points, controls, dialogue speakers, guidance fixtures, physical targets and the train/tunnel wiring. The Transit and Atmosphere builder partials open the left envelope, integrate the existing train and add room-specific fog. The existing Android batch entry runs this builder before validation and APK packaging. Do not hand-edit the generated gameplay scene.
+- **Gameplay:** `MetroProgress.cs` owns the 28 sequential checkpoints and isolated test preparation. `MetroExpansion.cs` owns scene-level progression, electrical changes, terminals, door/guide states, item handling and networked rails. `MetroInteraction.cs` delegates reach, contact, approach, and control locks to the existing PhysicalContact system. Two standard Feştek docks use acceptance callbacks for charge and transfer. The item, security clearance and HATTES software continue to use the existing inventory and permission systems. The optional maintenance report uses DocumentPickup and the existing bag.
+- **Continue/checkpoints:** `MetroCheckpoint.cs` reconnects the existing scene and inventory when continuing a legitimate Metro save. Mid-travel saves resume at boarding. Test flags remain isolated through DeveloperTestSession. The nine new anchors are installed by the Developer builder and shown in Test Lab through DeveloperCheatMenu.
+- **Audio, animation and motion:** `MetroDialogue.cs` plays replaceable narration through room PA sources with existing subtitles and dialogue settings. The voice cue bank and 51 clips live under `Assets/Audio/Chapter2/Maten/Metro/`. `MetroVentMotor.cs` spins the reused rotor on charging power. `MetroJourney.cs` slides doors, retracts the threshold, moves the train, stages the two falls using the existing locomotion triggers, performs Tıfas's window contact on his original rig, and fades out. FirstPersonController receives the train displacement without being parented to the train. `MetroTunnel.cs` recycles 13 authored 18 m segments and expires station art after clearance.
+- **Assets:** [THIRD_PARTY_ASSETS.md](THIRD_PARTY_ASSETS.md) records eight KiCad CAD derivatives under CC BY-SA 4.0, the CC0 Poly Haven valve and four PBR maps, two CC0 rail recordings derived from Jidanni, and the owner-approved temporary dialogue. The shipped license notice is `Assets/StreamingAssets/Metro_Third_Party_Notice.txt`. Existing approved sound, environmental models, and animation clips have been reused.
+- **Validation completed locally:** Roslyn C# 9 syntax and scope passes, standalone .NET checks against the real 28-stage MetroProgress implementation, exact Turkish text comparison for 51 entries, ffprobe checks for 53 mono 24 kHz Vorbis files, Blender/FreeCAD model import and dimensions inspection. Added generated-scene checks to VerificationSuite for the Metro state guard, voice references, actions, and revised destination/socket counts. Unity Editor and Galaxy A56 were unavailable locally. The old Android run above is baseline evidence only.
+- **Next handoff:** Open the Android run for this commit and read the Unity report before claiming compilation or APK success. Play through each Metro phase from story entry and compare with the Test Lab starts. Verify reach, furniture spacing, especially the service observation opening, threshold traversal, moving-platform collisions, paused/resumed rail audio, Tıfas window framing, and Android performance. Time a first-time gameplay run against the 20 minute design target. Preserve the exact fade-to-black endpoint.

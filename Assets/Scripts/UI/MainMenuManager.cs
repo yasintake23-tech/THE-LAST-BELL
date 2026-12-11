@@ -186,6 +186,7 @@ namespace TheLastBell.UI
         public void OnNewGameClicked()
         {
             Debug.Log("[THE LAST BELL] Yeni Oyun başlatılıyor...");
+            TheLastBell.Gameplay.MetroCheckpoint.StartNewGame();
             // Yeni oyunda kayıt bayrağını oluştur
             PlayerPrefs.SetInt(PREF_HAS_SAVE, 1);
             PlayerPrefs.Save();
@@ -208,6 +209,7 @@ namespace TheLastBell.UI
         public void OnContinueClicked()
         {
             Debug.Log("[THE LAST BELL] Kayıtlı oyun yükleniyor...");
+            TheLastBell.Gameplay.MetroCheckpoint.RequestContinue();
             if (Application.CanStreamedLevelBeLoaded(gameplaySceneName))
             {
                 SceneManager.LoadScene(gameplaySceneName);

@@ -24,6 +24,8 @@ namespace TheLastBell.Gameplay
         }
 
         public static void Begin() => Active = MenuEnabled;
+        // Checkpoint restoration reuses scene reset routines but must never save their test overrides.
+        internal static void BeginCheckpointRestore() => Active = true;
         public static void End()
         {
             Active = false;

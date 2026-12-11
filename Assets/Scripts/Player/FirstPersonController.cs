@@ -308,6 +308,13 @@ namespace TheLastBell.Player
             }
         }
 
+        // The metro supplies only its frame displacement; normal walking and gravity
+        // continue through the CharacterController and are never inherited as input.
+        public void ApplyMetroPlatformDelta(Vector3 delta)
+        {
+            if (controller != null && controller.enabled && delta.sqrMagnitude > 0f) controller.Move(delta);
+        }
+
         private void Update()
         {
             if (Time.timeScale > 0f) StepController(Time.deltaTime);

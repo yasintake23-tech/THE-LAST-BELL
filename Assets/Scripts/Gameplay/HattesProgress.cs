@@ -13,6 +13,8 @@ namespace TheLastBell.Gameplay
             if (DeveloperTestSession.Active) DeveloperTestSession.Write(Prefix + flag, value);
         }
 
+        internal static void Clear(string flag) => DeveloperTestSession.Write(Prefix + flag, false);
+
         public const string Tutorial = "ReportRead";
         public const string Started = "SystemsOnline";
         public const string Administration = "AdministrationOpen";

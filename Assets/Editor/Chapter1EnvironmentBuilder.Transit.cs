@@ -185,6 +185,9 @@ namespace TheLastBell.Editor
             }
             Transform actor = GameObject.FindWithTag("Player").transform;
             var playerVoice = actor.Find("Maten_Player_Voice").GetComponent<AudioSource>();
+            BuildMetroExpansion(station, actor, art, mats, stationWall, shell, roof, girderPaint, platformFloor,
+                subtitles, objectives, playerVoice, stationSpeakers, Prop, Speaker, CeilingBank);
+
             var transit = hall.gameObject.AddComponent<ForgottenTransit>();
             transit.Configure(route,station,actor,receptionDoor,stationDoor,welcome,lamps,relayClip,subtitles,objectives,
                 playerVoice,routeSpeakers.ToArray(),stationSpeakers,script.lines);
@@ -219,8 +222,7 @@ namespace TheLastBell.Editor
                     BuildDetail("Station_Track_Slab",station,new Vector3(11.35f,-1.33f,z),new Vector3(8.8f,.32f,9.77f),shell,true);
                     BuildDetail("Station_Right_Retaining_Wall",station,new Vector3(StationWidth*.5f,5.94f,z),new Vector3(.37f,14.2f,9.77f),
                         stationWall,true);
-                    BuildDetail("Station_Left_Envelope",station,new Vector3(-StationWidth*.5f,6.4f,z),new Vector3(.39f,13.2f,9.77f),
-                        stationWall,true);
+
                     BuildDetail("Station_Overburden_Vault",station,new Vector3(0,StationCeiling+.25f,z),new Vector3(31.24f,.50f,9.77f),roof,true);
                     BuildDetail("Station_Portal_Girder",station,new Vector3(0,12.3f,z-4.64f),
                         new Vector3(31.14f,.95f,.86f),girderPaint);
@@ -287,12 +289,14 @@ namespace TheLastBell.Editor
                 for (int i = 0; i < 13; i++)
                     BuildDetail("Track_Ballast_Bed", station, new Vector3(track,-1.155f,3f+i*6f),
                         new Vector3(3.16f,.06f,6f),ballast);
-                for (int i = 0; i < 21; i++)
+                for (int i = 0; i < 20; i++)
                 {
                     var at = new Vector3(track,-1.035f,3f+i*6f);
                     if (i < 13) WithLod("TR_RailBay", "TR_RailBayLow", station, at);
                     else Prop("TR_RailBayLow", station, at);
                 }
+                Prop("TR_RailBayLow",station,new Vector3(track,-1.035f,121.21f)).transform.localScale =
+                    new Vector3(1f,1f,.402f);
                 Prop("TR_EndBuffer",station,new Vector3(track,-1.03f,1.36f),180f);
                 BuildImportedTrain(art, station, track);
                 Prop("TR_TractionControl",station,new Vector3(14.02f,-1.15f,36.93f),90f);
@@ -305,12 +309,26 @@ namespace TheLastBell.Editor
                     BuildDetail("Station_Track_Tunnel_Roof",station,new Vector3(track,5.84f,z),new Vector3(8.35f,.36f,14.84f),roof,true);
                     BuildDetail("Station_Track_Tunnel_Floor",station,new Vector3(track,-1.38f,z),new Vector3(8.35f,.44f,14.84f),shell,true);
                     foreach (int side in new[] {-1,1})
-                        BuildDetail("Station_Track_Tunnel_Wall",station,new Vector3(track+side*4.02f,2.25f,z),
-                            new Vector3(.21f,6.9f,14.84f),stationWall,true);
+                    {
+                        float wallX = track + side * 4.02f;
+                        if (side < 0 && i == 1)
+                        {
+                            var sections = new[] { new Vector2(z-7.42f,96.49f),new Vector2(101.51f,z+7.42f) };
+                            foreach (var r in sections)
+                                BuildDetail("Station_Track_Observation_Jamb",station,new Vector3(wallX,2.25f,(r.x+r.y)*.5f),
+                                    new Vector3(.21f,6.9f,r.y-r.x),stationWall,true);
+                            BuildDetail("Station_Track_Observation_Lintel",station,new Vector3(wallX,4.64f,99f),
+                                new Vector3(.21f,2.12f,5.02f),stationWall,true);
+                            BuildDetail("Station_Track_Observation_Plinth",station,new Vector3(wallX,-.14f,99f),
+                                new Vector3(.21f,2.12f,5.02f),stationWall,true);
+                        }
+                        else
+                            BuildDetail("Station_Track_Tunnel_Wall",station,new Vector3(wallX,2.25f,z),
+                                new Vector3(.21f,6.9f,14.84f),stationWall,true);
+                    }
                     BuildDetail("Station_Tunnel_Ridge",station,new Vector3(track,5.34f,z-7.3f),new Vector3(8.12f,.98f,.61f),girderPaint);
                 }
-                BuildDetail("Station_Concealed_Tunnel_Return",station,new Vector3(track,2.3f,122.37f),
-                    new Vector3(8.4f,6.9f,.45f),dark,true);
+
                 CeilingBank(station,new Vector3(9.6f,5.66f,81.5f),2.2f*1.3f,10f,56f,false);
                 CeilingBank(station,new Vector3(13.72f,5.66f,93.5f),1.26f*1.3f,8.5f,48f,false);
                 CeilingBank(station,new Vector3(-11.43f,12.98f,68.72f),2.3f*1.3f,17f,56f,false);
@@ -341,11 +359,12 @@ namespace TheLastBell.Editor
                 {
                     var door = MakeMarker(station,"Transit_Left_Sealed_" + (index+1), new Vector3(-15.14f,0,z),-90f);
                     float w = 1.67f + index*.16f, h = 2.58f + (index % 2)*.28f;
-                    BuildSealedPortal(door,sealedPortalMaterials,"KAPI "+(index+1).ToString("00"),w,h);
+                    Transform leaf = BuildSealedPortal(door,sealedPortalMaterials,"KAPI "+(index+1).ToString("00"),w,h,true);
                     for (int bar=0; bar<2+index; bar++)
-                        BuildDetail("Station_Door_Formed_Stiffener",door,new Vector3((bar+.5f)/(2+index)*w-w*.5f,.83f+index*.22f,-.084f),
+                        BuildDetail("Station_Door_Formed_Stiffener",leaf,new Vector3((bar+.5f)/(2+index)*w-w*.5f,.83f+index*.22f,-.084f),
                             new Vector3(.094f,.62f + index*.12f,.09f),oxide);
-                    BuildDetail("Station_Door_Lock_Case",door,new Vector3(w*.34f,1.19f,-.095f),new Vector3(.25f,.32f,.16f),steel);
+                    BuildDetail("Station_Door_Lock_Case",leaf,new Vector3(w*.34f,1.19f,-.095f),new Vector3(.25f,.32f,.16f),steel);
+                    SetMoving(leaf);
                     if (index % 2 == 0)
                         Prop("TR_FireCabinet",station,new Vector3(-15.12f,1.35f,z-1.88f),-90f);
                 }

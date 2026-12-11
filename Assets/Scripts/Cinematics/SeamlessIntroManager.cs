@@ -56,6 +56,7 @@ namespace TheLastBell.Cinematics
             playerController?.SetCrouch(false);
             if (introCanvasGroup != null) introCanvasGroup.alpha = 0f;
             FinishIntroImmediately();
+            if (TheLastBell.Gameplay.MetroCheckpoint.TryResume(playerController)) return;
             if (TheLastBell.Gameplay.DeveloperTestSession.LabMode)
                 TheLastBell.Gameplay.DeveloperTestLab.Install(playerController);
         }

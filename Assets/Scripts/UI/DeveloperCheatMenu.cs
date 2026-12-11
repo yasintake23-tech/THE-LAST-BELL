@@ -69,7 +69,7 @@ namespace TheLastBell.UI
             finale = FindFirstObjectByType<ChapterFinale>();
             lift = FindFirstObjectByType<FacilityLift>(FindObjectsInactive.Include);
             terminals = FindObjectsByType<HattesTerminal>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-            destinations = FindObjectsByType<DeveloperDestination>(FindObjectsInactive.Include, FindObjectsSortMode.None).OrderBy(item => item.Stage).ToArray();
+            destinations = FindObjectsByType<DeveloperDestination>(FindObjectsInactive.Include, FindObjectsSortMode.None).Where(item => item.Stage < 31 || DeveloperTestSession.LabMode).OrderBy(item => item.Stage).ToArray();
             selectedTarget = (interactor.CurrentInteractable as Component)?.name ?? "—";
             previousPause = controls.IsPaused;
             IsOpen = true;
@@ -350,6 +350,18 @@ namespace TheLastBell.UI
             MatenActivation.PrepareForDeveloper(stage >= 19, stage >= 20);
             MatenFirstContact.PrepareProgressForDeveloper(stage);
             ForgottenTransit.PrepareProgressForDeveloper(stage);
+            MetroProgress.PrepareTest(stage switch
+            {
+                31 => MetroStage.ControlRoom,
+                32 => MetroStage.EnergyRoom,
+                33 => MetroStage.DistributionRoom,
+                34 => MetroStage.DistributionRestored,
+                35 => MetroStage.ServiceAccess,
+                36 => MetroStage.BarrierDiagnosed,
+                37 => MetroStage.RouteRoom,
+                38 or 39 => MetroStage.Boarding,
+                _ => MetroStage.Arrival
+            });
             DeveloperTestSession.Write("CollectedDocument." + CollectedDocument.ReceptionId, skipReport || stage >= 10);
             HattesProgress.SetForTest(HattesProgress.Tutorial, skipReport || stage >= 10);
             HattesProgress.SetForTest(HattesProgress.Started, stage >= 10);
@@ -396,6 +408,13 @@ namespace TheLastBell.UI
             };
             objectives.PrepareForDeveloper(state);
             if (stage >= 3) objectives.SetFinaleObjective(skipReport ? "Merkezi kontrol sistemini başlat." : StageObjective(stage));
+            var metro = FindFirstObjectByType<MetroExpansion>(FindObjectsInactive.Include);
+            if (metro != null && metro.isActiveAndEnabled)
+            {
+                metro.ResetForDeveloper(stage == 39);
+                festek.SetMetroChargeAppearance(metro.Stage is >= MetroStage.Charged and < MetroStage.MetroPowered);
+            }
+            else festek.SetMetroChargeAppearance(false);
 
         }
 
@@ -469,12 +488,14 @@ namespace TheLastBell.UI
         private void RefreshDiagnostic()
         {
             var objective = ChapterObjectiveManager.Instance;
+            var metro = FindFirstObjectByType<MetroExpansion>();
+            string metroStatus = metro != null ? "\n" + metro.Diagnostics : "";
             diagnostic.text = $"Görev: {objective?.VisibleObjective ?? "—"}\n" +
                 $"İlerleme: {(objective != null ? ChapterObjectiveManager.GetObjectiveDescription(objective.CurrentState) : "—")}\n" +
                 $"Feştek: {FestekState()}   |   Güvenlik: {festek?.SecurityLevel ?? 0}   |   HATTES: {(HattesProgress.Has(HattesProgress.Software) ? "Açık" : "Kapalı")}\n" +
                 $"Seçili hedef: {selectedTarget}   |   Son ret: {InteractionDiagnostics.Target ?? "—"}\n" +
                 $"Neden: {InteractionDiagnostics.Reason ?? "—"}\nEngel: {InteractionDiagnostics.ColliderName ?? "—"}   |   Katman: {InteractionDiagnostics.Layer ?? "—"}\n" +
-                $"Ayrıntılı kayıt: {(InteractionDiagnostics.Detailed ? "Açık" : "Kapalı")}   |   FPS: {Mathf.RoundToInt(1f / Mathf.Max(.001f, averageFrame))}";
+                $"Ayrıntılı kayıt: {(InteractionDiagnostics.Detailed ? "Açık" : "Kapalı")}   |   FPS: {Mathf.RoundToInt(1f / Mathf.Max(.001f, averageFrame))}" + metroStatus;
         }
 
         private string FestekState() => festek == null ? "Bulunamadı" : festek.CurrentState switch

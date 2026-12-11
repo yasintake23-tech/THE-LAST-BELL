@@ -1,0 +1,310 @@
+{
+  "lines": [
+    {
+      "cue": "Intro",
+      "speaker": "Oyuncu",
+      "text": "Bu ne?",
+      "file": "Metro_01"
+    },
+    {
+      "cue": "Intro",
+      "speaker": "Maten",
+      "text": "Sadece gir...",
+      "file": "Metro_02"
+    },
+    {
+      "cue": "NoPower",
+      "speaker": "Oyuncu",
+      "text": "Bu ne? Elektrik vardı hani?",
+      "file": "Metro_03"
+    },
+    {
+      "cue": "NoPower",
+      "speaker": "Maten",
+      "text": "Bir metro çalıştıracak kadar yok...",
+      "file": "Metro_04"
+    },
+    {
+      "cue": "NoPower",
+      "speaker": "Oyuncu",
+      "text": "Harika...",
+      "file": "Metro_05"
+    },
+    {
+      "cue": "NoPower",
+      "speaker": "Maten",
+      "text": "Hadi odadan çık, ikinci kapıya gel. Elektrik işini halledelim.",
+      "file": "Metro_06"
+    },
+    {
+      "cue": "EnergyHint",
+      "speaker": "Maten",
+      "text": "Şu yerdeki kabloyu görüyor musun? Onu duvardaki cihaza bağla.",
+      "file": "Metro_07"
+    },
+    {
+      "cue": "Cable",
+      "speaker": "Maten",
+      "text": "Şimdi Feştek'i oraya tak.",
+      "file": "Metro_08"
+    },
+    {
+      "cue": "Charged",
+      "speaker": "Maten",
+      "text": "Dikkatli ol. Feştek'te epey fazla güç var. Sana zarar verebilir.",
+      "file": "Metro_09"
+    },
+    {
+      "cue": "Charged",
+      "speaker": "Oyuncu",
+      "text": "Anlaşılıyor. Şimdi ne yapacağım?",
+      "file": "Metro_10"
+    },
+    {
+      "cue": "Charged",
+      "speaker": "Maten",
+      "text": "Normalde ilk odaya dönüp enerjiyi sisteme aktarmamız gerekiyor ama...",
+      "file": "Metro_11"
+    },
+    {
+      "cue": "Charged",
+      "speaker": "Oyuncu",
+      "text": "Ama?",
+      "file": "Metro_12"
+    },
+    {
+      "cue": "Charged",
+      "speaker": "Maten",
+      "text": "Elektrik dağıtım hattı devre dışı. Bu gücü doğrudan verirsek bütün istasyonu yakabiliriz.",
+      "file": "Metro_13"
+    },
+    {
+      "cue": "Charged",
+      "speaker": "Oyuncu",
+      "text": "Bunu daha önce söyleyemez miydin?",
+      "file": "Metro_14"
+    },
+    {
+      "cue": "Charged",
+      "speaker": "Maten",
+      "text": "Şimdi söyledim.",
+      "file": "Metro_15"
+    },
+    {
+      "cue": "FuseHint",
+      "speaker": "Oyuncu",
+      "text": "Sanırım sorun burada.",
+      "file": "Metro_16"
+    },
+    {
+      "cue": "FuseHint",
+      "speaker": "Maten",
+      "text": "Evet. Yedek sigorta bulman gerekiyor. Bakım dolaplarına bak.",
+      "file": "Metro_17"
+    },
+    {
+      "cue": "Distribution",
+      "speaker": "Oyuncu",
+      "text": "O da neydi?",
+      "file": "Metro_18"
+    },
+    {
+      "cue": "Distribution",
+      "speaker": "Maten",
+      "text": "Eski makineler. Muhtemelen elektrik geldiği için çalışmaya başladılar.",
+      "file": "Metro_19"
+    },
+    {
+      "cue": "Distribution",
+      "speaker": "Oyuncu",
+      "text": "Muhtemelen mi?",
+      "file": "Metro_20"
+    },
+    {
+      "cue": "ReturnPower",
+      "speaker": "Maten",
+      "text": "Şimdi ilk odaya dön. Bilgisayarın yanındaki panoyu çıkar. Arkasında bir Feştek yuvası olması gerekiyor.",
+      "file": "Metro_21"
+    },
+    {
+      "cue": "RailError",
+      "speaker": "Oyuncu",
+      "text": "Şaka yapıyorsun...",
+      "file": "Metro_22"
+    },
+    {
+      "cue": "RailError",
+      "speaker": "Maten",
+      "text": "En azından artık elektriğimiz var.",
+      "file": "Metro_23"
+    },
+    {
+      "cue": "RailError",
+      "speaker": "Oyuncu",
+      "text": "Başka ne bozuk?",
+      "file": "Metro_24"
+    },
+    {
+      "cue": "RailError",
+      "speaker": "Maten",
+      "text": "Rayların üzerindeki bakım bariyeri kapanmış. Servis koridorundan kaldırmamız gerekiyor.",
+      "file": "Metro_25"
+    },
+    {
+      "cue": "BrokenCamera",
+      "speaker": "Oyuncu",
+      "text": "Bunu birisi mi kırmış?",
+      "file": "Metro_26"
+    },
+    {
+      "cue": "BrokenCamera",
+      "speaker": "Maten",
+      "text": "Uzun zamandır burada bakım yapılmadı. Her şeyin sağlam kalmasını bekleme.",
+      "file": "Metro_27"
+    },
+    {
+      "cue": "BarrierLocked",
+      "speaker": "Maten",
+      "text": "Sağ tarafta manuel kilit mekanizması olmalı. Önce onu aç.",
+      "file": "Metro_28"
+    },
+    {
+      "cue": "BarrierOpen",
+      "speaker": "Maten",
+      "text": "Güzel. Artık raylar açık.",
+      "file": "Metro_29"
+    },
+    {
+      "cue": "BarrierOpen",
+      "speaker": "Oyuncu",
+      "text": "Sonunda...",
+      "file": "Metro_30"
+    },
+    {
+      "cue": "BarrierOpen",
+      "speaker": "Oyuncu",
+      "text": "Maten, bunu sen de duydun değil mi?",
+      "file": "Metro_31"
+    },
+    {
+      "cue": "BarrierOpen",
+      "speaker": "Maten",
+      "text": "Evet.",
+      "file": "Metro_32"
+    },
+    {
+      "cue": "BarrierOpen",
+      "speaker": "Oyuncu",
+      "text": "Peki neydi?",
+      "file": "Metro_33"
+    },
+    {
+      "cue": "BarrierOpen",
+      "speaker": "Maten",
+      "text": "Bilmiyorum. Burada fazla oyalanmayalım.",
+      "file": "Metro_34"
+    },
+    {
+      "cue": "RouteHint",
+      "speaker": "Maten",
+      "text": "Son bir şey kaldı. Metroya nereye gideceğini söylememiz gerekiyor.",
+      "file": "Metro_35"
+    },
+    {
+      "cue": "RouteHint",
+      "speaker": "Oyuncu",
+      "text": "Gerçekten son mu?",
+      "file": "Metro_36"
+    },
+    {
+      "cue": "RouteHint",
+      "speaker": "Maten",
+      "text": "Bu sefer evet.",
+      "file": "Metro_37"
+    },
+    {
+      "cue": "SelectRoute",
+      "speaker": "Maten",
+      "text": "Ana merkezi seç.",
+      "file": "Metro_38"
+    },
+    {
+      "cue": "Ready",
+      "speaker": "Anons",
+      "text": "Ana merkez güzergâhı etkinleştirildi. Yolcuların araca binmesi rica olunur.",
+      "file": "Metro_39"
+    },
+    {
+      "cue": "Board",
+      "speaker": "Maten",
+      "text": "Hadi bakalım... Ana merkeze gitme vakti. Metroya bin hadi.",
+      "file": "Metro_40"
+    },
+    {
+      "cue": "Board",
+      "speaker": "Oyuncu",
+      "text": "Güvenli olduğundan emin misin?",
+      "file": "Metro_41"
+    },
+    {
+      "cue": "Board",
+      "speaker": "Maten",
+      "text": "Evet, yani... Umarım.",
+      "file": "Metro_42"
+    },
+    {
+      "cue": "Board",
+      "speaker": "Oyuncu",
+      "text": "Tamam, her neyse. Geri dönmek için çok geç.",
+      "file": "Metro_43"
+    },
+    {
+      "cue": "Close",
+      "speaker": "Anons",
+      "text": "Kapılar kapanıyor.",
+      "file": "Metro_44"
+    },
+    {
+      "cue": "Journey",
+      "speaker": "Oyuncu",
+      "text": "Nihayet biraz sessizlik.",
+      "file": "Metro_45"
+    },
+    {
+      "cue": "Journey",
+      "speaker": "Maten",
+      "text": "Ana merkeze vardığımızda aradığın cevaplara daha yakın olacaksın.",
+      "file": "Metro_46"
+    },
+    {
+      "cue": "Journey",
+      "speaker": "Oyuncu",
+      "text": "Umarım öyledir.",
+      "file": "Metro_47"
+    },
+    {
+      "cue": "Scrape",
+      "speaker": "Oyuncu",
+      "text": "Maten?",
+      "file": "Metro_48"
+    },
+    {
+      "cue": "Scrape",
+      "speaker": "Maten",
+      "text": "Evet?",
+      "file": "Metro_49"
+    },
+    {
+      "cue": "Scrape",
+      "speaker": "Oyuncu",
+      "text": "Metrodan gelen bu ses normal mi?",
+      "file": "Metro_50"
+    },
+    {
+      "cue": "Scrape",
+      "speaker": "Maten",
+      "text": "Hayır...",
+      "file": "Metro_51"
+    }
+  ]
+}

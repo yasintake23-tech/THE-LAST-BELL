@@ -1,0 +1,716 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using TheLastBell.Interaction;
+using TheLastBell.Player;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace TheLastBell.Gameplay
+{
+    [Serializable]
+    public sealed class MetroMechanism
+    {
+        public Transform part;
+        public Vector3 shift;
+        public Vector3 turn;
+        private Vector3 rest;
+        private Quaternion rotation;
+        private bool bound;
+
+        public void Set(float amount)
+        {
+            if (part == null) return;
+            if (!bound)
+            {
+                bound = true;
+                rest = part.localPosition;
+                rotation = part.localRotation;
+            }
+            part.localPosition = rest + shift * amount;
+            part.localRotation = rotation * Quaternion.Euler(turn * amount);
+        }
+    }
+
+    public sealed class MetroExpansion : MonoBehaviour
+    {
+        [SerializeField] private Transform actor, station;
+        [SerializeField] private MetroDialogue dialogue;
+        [SerializeField] private ChapterObjectiveManager objectives;
+        [SerializeField] private MetroJourney journey;
+        [SerializeField] private MetroMechanism[] doors;
+        [SerializeField] private MetroMechanism fusePanel, powerPanel, barrier, handwheel;
+        [SerializeField] private Transform cableConnector, cableSource, cableSocket, brokenFuse, spareFuse, fuseSlot, routeModule, moduleSlot;
+        [SerializeField] private LineRenderer cable;
+        [SerializeField] private MetroVentMotor chargingVent;
+        [SerializeField] private Light railSignal;
+        [SerializeField] private Renderer railSignalLens;
+        [SerializeField] private int railSignalSlot;
+        private MaterialPropertyBlock signalFinish;
+        [SerializeField] private FestekDockEndpoint chargingDock, powerDock;
+        [SerializeField] private GameObject serviceEntry, boardingAccess;
+        [SerializeField] private GameObject[] roomSectors, guideLamps, distributionLights;
+        [SerializeField] private Light[] stationPowerLights;
+        [SerializeField] private Text controlScreen, energyScreen, distributionScreen, barrierScreen, routeScreen;
+        [SerializeField] private Text[] routeStatuses;
+        [SerializeField] private AudioSource effects;
+        [SerializeField] private AudioClip metal, power, impact, motor;
+        private readonly MetroProgress progress = new();
+        private readonly Queue<string> dialogueQueue = new();
+        private Coroutine speech;
+        private InteractionFocus introFocus;
+        private bool ready, actionActive, charging, cableHeld, fuseHeld, moduleHeld, cameraInspected;
+        private bool returnedFromService, waitingForBoarding, switchError, hintedEnergy;
+        private int nextSwitch, guide = -1;
+        private float[] preExpansionBrightness;
+        private Vector3 cableRest, fuseRest, moduleRest;
+        private Quaternion cableRotation, fuseRotation, moduleRotation;
+        private string controlNotice = "", routeNotice = "";
+        private Transform carryHand;
+        private bool initialStateCaptured;
+
+        public MetroStage Stage => progress.Stage;
+        public string Diagnostics => $"Metro: {(int)Stage + 1}/28 • Tünel parçaları: {journey.ActiveTunnelSegments}/{journey.TunnelCapacity}";
+        private bool previewFinale;
+
+        internal Transform StationRoot => station;
+        internal void FinishCheckpointRestore() => Restore();
+
+        public void ResetForDeveloper(bool preview)
+        {
+            OnDisable();
+            previewFinale = preview;
+            journey.ResetJourney();
+            OnEnable();
+        }
+        public bool Busy => actionActive || introFocus != null || !ready || Stage >= MetroStage.Journey;
+        public bool IsConfigured => actor != null && station != null && dialogue != null && journey != null &&
+            doors?.Length == 5 && roomSectors?.Length == 5 && guideLamps?.Length == 6 &&
+            chargingDock != null && powerDock != null && routeStatuses?.Length == 3;
+
+        public void Configure(Transform player, Transform stationRoot, MetroDialogue voices, ChapterObjectiveManager task,
+            MetroJourney train, MetroMechanism[] roomDoors, MetroMechanism fuseAccess, MetroMechanism chargerAccess,
+            MetroMechanism trackBarrier, MetroMechanism manualRelease, Transform lead, Transform source, Transform connectorSocket,
+            LineRenderer leadVisual, Transform oldFuse, Transform newFuse, Transform replacementSlot, Transform module,
+            Transform dataSlot, FestekDockEndpoint charger, FestekDockEndpoint transfer, GameObject service,
+            GameObject boarding, GameObject[] rooms, GameObject[] guides, GameObject[] circuitLights, Light[] functionalLighting,
+            Text control, Text chargerDisplay, Text distribution, Text rail, Text routes, Text[] segments,
+            MetroVentMotor vent, Light signal, Renderer signalLens, int signalSlot,
+            AudioSource oneShots, AudioClip contactClip, AudioClip powerClip, AudioClip impactClip, AudioClip driveClip)
+        {
+            actor = player; station = stationRoot; dialogue = voices; objectives = task; journey = train;
+            doors = roomDoors; fusePanel = fuseAccess; powerPanel = chargerAccess; barrier = trackBarrier; handwheel = manualRelease;
+            cableConnector = lead; cableSource = source; cableSocket = connectorSocket; cable = leadVisual;
+            brokenFuse = oldFuse; spareFuse = newFuse; fuseSlot = replacementSlot; routeModule = module; moduleSlot = dataSlot;
+            chargingDock = charger; powerDock = transfer; serviceEntry = service; boardingAccess = boarding;
+            roomSectors = rooms; guideLamps = guides; distributionLights = circuitLights; stationPowerLights = functionalLighting;
+            controlScreen = control; energyScreen = chargerDisplay; distributionScreen = distribution;
+            barrierScreen = rail; routeScreen = routes; routeStatuses = segments;
+            chargingVent = vent; railSignal = signal; railSignalLens = signalLens; railSignalSlot = signalSlot;
+            effects = oneShots; metal = contactClip; power = powerClip; impact = impactClip; motor = driveClip;
+        }
+
+        private void OnEnable()
+        {
+            if (!IsConfigured) return;
+            chargingDock.OnAuthorized += BeginCharge;
+            powerDock.OnAuthorized += TransferPower;
+            chargingDock.InstallAcceptanceRule(_ => Stage == MetroStage.CableConnected, "Şarj yuvası henüz hazır değil.");
+            powerDock.InstallAcceptanceRule(_ => Stage == MetroStage.PowerPanelRemoved && IsFestekCharged, "Bu yuva şarj edilmiş Feştek gerektiriyor.");
+            if (!initialStateCaptured)
+            {
+                var rig = actor.GetComponentInChildren<ProtagonistAnimationController>(true);
+                rig?.InitializeIfNeeded();
+                var animator = rig != null ? rig.AnimatorComponent : null;
+                if (animator != null && animator.isHuman) carryHand = animator.GetBoneTransform(HumanBodyBones.LeftHand);
+                (cableRest, cableRotation) = (cableConnector.position, cableConnector.rotation);
+                (fuseRest, fuseRotation) = (spareFuse.position, spareFuse.rotation);
+                (moduleRest, moduleRotation) = (routeModule.position, routeModule.rotation);
+                preExpansionBrightness = Array.ConvertAll(stationPowerLights, l => l.intensity);
+                initialStateCaptured = true;
+            }
+            Restore();
+        }
+
+        private void OnDisable()
+        {
+            if (!IsConfigured) return;
+            chargingDock.OnAuthorized -= BeginCharge;
+            powerDock.OnAuthorized -= TransferPower;
+            introFocus?.End();
+            introFocus = null;
+            StopAllCoroutines();
+            dialogueQueue.Clear();
+            dialogue.StopPlayback();
+            speech = null;
+            waitingForBoarding = ready = charging = actionActive = false;
+        }
+
+        public void Restore()
+        {
+            progress.Restore();
+            cableHeld = fuseHeld = moduleHeld = actionActive = charging = returnedFromService = false;
+            nextSwitch = 0;
+            hintedEnergy = false;
+            controlNotice = Stage switch
+            {
+                >= MetroStage.ServiceAccess and < MetroStage.BarrierRaised => "HATA: RAY HATTI ENGELLİ.",
+                >= MetroStage.MetroPowered => "ENERJİ AKTARIMI TAMAMLANDI.\nMETRO GÜÇ SİSTEMİ AKTİF.",
+                >= MetroStage.EnergyRoom => "HATA: ELEKTRİK YETERSİZ.",
+                _ => ""
+            };
+            routeNotice = "";
+            ready = HattesProgress.Has(Cinematics.ForgottenTransit.StationFinished);
+            if (Stage == MetroStage.Arrival) ready = false;
+            Refresh();
+            if (Stage == MetroStage.Boarding) StartCoroutine(journey.OpenDoors());
+            else journey.PrepareStationTunnel();
+        }
+
+        private bool IsFestekCharged => Stage >= MetroStage.Charged && Stage < MetroStage.MetroPowered;
+
+        private void Update()
+        {
+            if (!ready && !HattesProgress.Has(Cinematics.ForgottenTransit.StationFinished)) return;
+            Vector3 spot = station.InverseTransformPoint(actor.position);
+            if (!ready)
+            {
+                if (Stage == MetroStage.Arrival && introFocus == null && spot.z > 1.2f && spot.z < 35f)
+                    StartCoroutine(WakeStation());
+                return;
+            }
+            if (Stage == MetroStage.EnergyRoom && !hintedEnergy && spot.x < -15.75f &&
+                spot.z > 19.4f && spot.z < 27.0f)
+            {
+                hintedEnergy = true;
+                Cue("EnergyHint");
+                Refresh();
+            }
+            if (cableHeld)
+            {
+                var energyPosition = roomSectors[1].transform.InverseTransformPoint(actor.position);
+                if (energyPosition.z > -.22f || energyPosition.z < -9.55f || Mathf.Abs(energyPosition.x) > 3.9f)
+                {
+                    cableHeld = false;
+                    cableConnector.SetPositionAndRotation(cableRest, cableRotation);
+                    actor.GetComponent<PlayerInteractor>()?.ShowStatusMessage("Kablo enerji odasında kalmalı.");
+                }
+            }
+            if (Stage == MetroStage.Charged && chargingDock.Item == null && !charging)
+            {
+                Advance(MetroStage.Charged, "Charged");
+            }
+            if (Stage == MetroStage.BarrierRaised && spot.x > -14.4f && spot.z > 0f && spot.z < 56f && !returnedFromService)
+            {
+                returnedFromService = true;
+                Cue("RouteHint");
+                Refresh();
+            }
+            if (Stage == MetroStage.RouteApproved && spot.x > -14.4f && spot.z > 0f && spot.z < 56f && speech == null)
+                StartCoroutine(PrepareBoarding());
+            if (Stage == MetroStage.Boarding && !waitingForBoarding && journey.ContainsPassenger(actor.position) && speech == null)
+                StartCoroutine(Depart());
+        }
+
+        private void LateUpdate()
+        {
+            if (carryHand != null)
+            {
+                if (cableHeld) Carry(cableConnector, carryHand);
+                if (fuseHeld) Carry(spareFuse, carryHand);
+                if (moduleHeld) Carry(routeModule, carryHand);
+            }
+            if (!cableConnector.gameObject.activeInHierarchy) return;
+            Vector3 start = cableSource.position;
+            Vector3 end = cableConnector.position;
+            float floor = station.position.y + .052f;
+            for (int i = 0; i < cable.positionCount; i++)
+            {
+                float t = i / (cable.positionCount - 1f);
+                Vector3 p = Vector3.Lerp(start, end, t);
+                p.y = Mathf.Max(floor, p.y - Mathf.Sin(t * Mathf.PI) * .54f);
+                cable.SetPosition(i, p);
+            }
+        }
+
+        private static void Carry(Transform item, Transform hand)
+        {
+            item.SetPositionAndRotation(hand.TransformPoint(new Vector3(.018f, -.031f, .052f)), hand.rotation);
+        }
+
+        private IEnumerator WakeStation()
+        {
+            introFocus = InteractionFocus.Begin(actor.gameObject, doors[0].part, this);
+            if (introFocus == null) yield break;
+            for (int i = 0; i < 4; i++)
+            {
+                SetGuide(i);
+                Play(power, .28f);
+                yield return new WaitForSeconds(.27f);
+            }
+            SetGuide(0);
+            yield return dialogue.Play("Intro", actor);
+            introFocus.End();
+            introFocus = null;
+            ready = true;
+            Advance(MetroStage.Arrival);
+        }
+
+        public bool Available(MetroAction action) => action switch
+        {
+            MetroAction.OpenControlRoom => Stage >= MetroStage.ControlRoom && Stage < MetroStage.Journey,
+            MetroAction.UseControl => Stage is >= MetroStage.ControlRoom and < MetroStage.Boarding,
+            MetroAction.OpenEnergyRoom => Stage >= MetroStage.EnergyRoom,
+            MetroAction.PickUpCable => Stage == MetroStage.EnergyRoom && !cableHeld && carryHand != null,
+            MetroAction.ConnectCable => Stage == MetroStage.EnergyRoom && cableHeld,
+            MetroAction.OpenDistributionRoom => Stage >= MetroStage.DistributionRoom,
+            MetroAction.OpenFusePanel => Stage == MetroStage.DistributionRoom,
+            MetroAction.TakeSpareFuse => Stage == MetroStage.FusePanelOpen && carryHand != null,
+            MetroAction.WithdrawFuse => Stage == MetroStage.SpareFuseCollected,
+            MetroAction.InsertFuse => Stage == MetroStage.FaultyFuseRemoved,
+            MetroAction.LightingSwitch or MetroAction.SecuritySwitch or MetroAction.LineSwitch => Stage == MetroStage.FuseInstalled,
+            MetroAction.RemoveAccessPanel => Stage == MetroStage.DistributionRestored,
+            MetroAction.OpenService => Stage >= MetroStage.ServiceAccess,
+            MetroAction.InspectCamera => Stage >= MetroStage.ServiceAccess && !cameraInspected,
+            MetroAction.OperateBarrier => Stage is MetroStage.ServiceAccess or MetroStage.BarrierDiagnosed or MetroStage.BarrierUnlocked,
+            MetroAction.ReleaseBarrierLock => Stage == MetroStage.BarrierDiagnosed,
+            MetroAction.OpenRouteRoom => Stage >= MetroStage.BarrierRaised,
+            MetroAction.SelectService or MetroAction.SelectStorage or MetroAction.SelectMainCenter => Stage is MetroStage.RouteRoom or MetroStage.MainCenterSelected,
+            MetroAction.EnableFirstTerminal => Stage == MetroStage.MainCenterSelected,
+            MetroAction.CollectModule => Stage == MetroStage.FirstTerminalOnline && carryHand != null,
+            MetroAction.InstallModule => Stage == MetroStage.ModuleCollected,
+            MetroAction.EnableSecondTerminal => Stage == MetroStage.ModuleInstalled,
+            _ => false
+        };
+
+        public string Unavailable(MetroAction action) => action switch
+        {
+            MetroAction.OpenEnergyRoom or MetroAction.OpenDistributionRoom or MetroAction.OpenRouteRoom or MetroAction.OpenService => "Kapı kilitli.",
+            MetroAction.ConnectCable => "Önce yerdeki kabloyu al.",
+            MetroAction.ReleaseBarrierLock => "Önce kontrol panelinden kilidi denetle.",
+            MetroAction.EnableSecondTerminal => "İkinci bağlantı için veri modülü gerekiyor.",
+            _ => "Bu işlem şu anda kullanılamıyor."
+        };
+
+        public IEnumerator Execute(MetroAction action, PhysicalContact contact)
+        {
+            if (actionActive || !Available(action)) yield break;
+            actionActive = true;
+            try
+            {
+                Play(metal, .41f);
+                switch (action)
+                {
+                    case MetroAction.OpenControlRoom: yield return OpenDoor(0); break;
+                    case MetroAction.OpenEnergyRoom: yield return OpenDoor(1); break;
+                    case MetroAction.OpenDistributionRoom: yield return OpenDoor(2); break;
+                    case MetroAction.OpenRouteRoom:
+                        yield return OpenDoor(3);
+                        Advance(MetroStage.BarrierRaised, "SelectRoute");
+                        break;
+                    case MetroAction.OpenService: yield return OpenDoor(4); break;
+                    case MetroAction.UseControl:
+                        if (Stage == MetroStage.ControlRoom)
+                        {
+                            controlNotice = "HATA: ELEKTRİK YETERSİZ.";
+                            Reject();
+                            Advance(MetroStage.ControlRoom, "NoPower");
+                        }
+                        else if (Stage == MetroStage.MetroPowered && powerDock.Item == null)
+                        {
+                            controlNotice = "HATA: RAY HATTI ENGELLİ.";
+                            Reject();
+                            Advance(MetroStage.MetroPowered, "RailError");
+                        }
+                        else actor.GetComponent<PlayerInteractor>()?.ShowStatusMessage(
+                            Stage < MetroStage.MetroPowered ? "Enerji hazırlığı tamamlanmadı." : "İstasyon hazırlığı devam ediyor.");
+                        break;
+                    case MetroAction.PickUpCable: cableHeld = true; break;
+                    case MetroAction.ConnectCable:
+                        cableHeld = false;
+                        yield return SetItem(cableConnector, cableSocket, .44f);
+                        Play(power, .42f);
+                        Advance(MetroStage.EnergyRoom, "Cable");
+                        break;
+                    case MetroAction.OpenFusePanel:
+                        yield return Animate(fusePanel, 0f, 1f, .78f);
+                        Advance(MetroStage.DistributionRoom, "FuseHint");
+                        break;
+                    case MetroAction.TakeSpareFuse:
+                        fuseHeld = true;
+                        Advance(MetroStage.FusePanelOpen);
+                        break;
+                    case MetroAction.WithdrawFuse:
+                        yield return WithdrawDamagedFuse();
+                        Advance(MetroStage.SpareFuseCollected);
+                        break;
+                    case MetroAction.InsertFuse:
+                        fuseHeld = false;
+                        yield return SetItem(spareFuse, fuseSlot, .53f);
+                        Advance(MetroStage.FaultyFuseRemoved);
+                        break;
+                    case MetroAction.LightingSwitch:
+                    case MetroAction.SecuritySwitch:
+                    case MetroAction.LineSwitch:
+                        yield return Switch((int)action - (int)MetroAction.LightingSwitch);
+                        break;
+                    case MetroAction.RemoveAccessPanel:
+                        yield return RemovePanel(contact);
+                        Advance(MetroStage.DistributionRestored);
+                        break;
+                    case MetroAction.InspectCamera:
+                        cameraInspected = true;
+                        Cue("BrokenCamera");
+                        break;
+                    case MetroAction.OperateBarrier:
+                        yield return OperateRailBarrier();
+                        break;
+                    case MetroAction.ReleaseBarrierLock:
+                        yield return AnimateHandwheel(contact);
+                        Advance(MetroStage.BarrierDiagnosed);
+                        break;
+                    case MetroAction.SelectService: routeNotice = "SERVİS İSTASYONU • BULUNDUĞUNUZ KONUM"; break;
+                    case MetroAction.SelectStorage: routeNotice = "GÜZERGÂH KAPALI."; Reject(); break;
+                    case MetroAction.SelectMainCenter: Advance(MetroStage.RouteRoom); break;
+                    case MetroAction.EnableFirstTerminal: Advance(MetroStage.MainCenterSelected); break;
+                    case MetroAction.CollectModule:
+                        moduleHeld = true;
+                        Advance(MetroStage.FirstTerminalOnline);
+                        break;
+                    case MetroAction.InstallModule:
+                        moduleHeld = false;
+                        yield return SetItem(routeModule, moduleSlot, .55f);
+                        Advance(MetroStage.ModuleCollected);
+                        break;
+                    case MetroAction.EnableSecondTerminal: Advance(MetroStage.ModuleInstalled, "Ready"); break;
+                }
+                Refresh();
+            }
+            finally { actionActive = false; }
+        }
+
+        private IEnumerator OpenDoor(int index)
+        {
+            if (doors[index].part == null) yield break;
+            if (roomSectors != null) roomSectors[index].SetActive(true);
+            Play(motor, .39f);
+            yield return Animate(doors[index], DoorOpened(index) ? 1f : 0f, 1f, 1.12f);
+            HattesProgress.Commit("MetroV1.Door" + index);
+        }
+
+        private static bool DoorOpened(int index) => HattesProgress.Has("MetroV1.Door" + index);
+
+        private IEnumerator WithdrawDamagedFuse()
+        {
+            Vector3 start = brokenFuse.position;
+            for (float time = 0f; time < .45f; time += Time.deltaTime)
+            {
+                brokenFuse.position = Vector3.Lerp(start, start + fuseSlot.forward * .21f - Vector3.up * .08f, time / .45f);
+                yield return null;
+            }
+            brokenFuse.gameObject.SetActive(false);
+        }
+
+        private IEnumerator RemovePanel(PhysicalContact contact)
+        {
+            var animator = actor.GetComponentInChildren<ProtagonistAnimationController>();
+            var torch = FindFirstObjectByType<FlashlightPhysicalItem>();
+            bool returnTorch = torch != null && torch.CurrentState == FlashlightPhysicalState.HeldInHandBone;
+            if (returnTorch) torch.AttachToCameraRig();
+            bool rightFree = animator != null;
+            for (float time = 0f; time < 1.16f; time += Time.deltaTime)
+            {
+                float t = Mathf.SmoothStep(0f, 1f, time / 1.16f);
+                powerPanel.Set(t);
+                if (rightFree)
+                {
+                    Vector3 grip = powerPanel.part.TransformPoint(Vector3.right * .21f);
+                    animator.SetPhysicalWrist(PreferredInteractionHand.Right, grip, powerPanel.part.rotation,
+                        HandGripProfile.Handle, Mathf.Sin(t * Mathf.PI) * .84f);
+                }
+                contact.RefreshGrip();
+                yield return null;
+            }
+            if (rightFree) animator.ClearPhysicalContact(PreferredInteractionHand.Right);
+            if (returnTorch) torch.AttachToHand();
+            powerPanel.Set(1f);
+        }
+
+        private IEnumerator Switch(int index)
+        {
+            if (index == nextSwitch)
+            {
+                distributionLights[index].SetActive(true);
+                Play(power, .34f);
+                nextSwitch++;
+                if (nextSwitch != 3) yield break;
+                Advance(MetroStage.FuseInstalled, "Distribution");
+                Play(impact, .58f);
+                Cue("ReturnPower");
+                yield break;
+            }
+            nextSwitch = 0;
+            switchError = true;
+            Reject();
+            foreach (var l in distributionLights) l.SetActive(false);
+            Refresh();
+            yield return new WaitForSeconds(.8f);
+            switchError = false;
+        }
+
+        private IEnumerator AnimateHandwheel(PhysicalContact contact)
+        {
+            Play(motor, .28f);
+            for (float elapsed = 0f; elapsed < 2.3f; elapsed += Time.deltaTime)
+            {
+                handwheel.Set(Mathf.SmoothStep(0f, 1f, elapsed / 2.3f));
+                contact.RefreshGrip();
+                yield return null;
+            }
+            handwheel.Set(1f);
+        }
+
+        private IEnumerator OperateRailBarrier()
+        {
+            Play(motor, .62f);
+            if (Stage == MetroStage.BarrierUnlocked)
+            {
+                yield return Animate(barrier, .14f, 1f, 3.1f);
+                Advance(MetroStage.BarrierUnlocked, "BarrierOpen");
+                Play(impact, .66f);
+            }
+            else
+            {
+                yield return Animate(barrier, 0f, .14f, .9f);
+                Reject();
+                Advance(MetroStage.ServiceAccess, "BarrierLocked");
+            }
+        }
+
+        private void BeginCharge(FestekItem item)
+        {
+            if (!charging && Stage == MetroStage.CableConnected) StartCoroutine(Charge(item));
+        }
+
+        private IEnumerator Charge(FestekItem item)
+        {
+            charging = true;
+            Play(power, .55f);
+            for (float time = 0f; time < 7f; time += Time.deltaTime)
+            {
+                if (chargingDock.Item != item)
+                {
+                    charging = false;
+                    Refresh();
+                    yield break;
+                }
+                energyScreen.text = $"FEŞTEK ŞARJ EDİLİYOR\n%{Mathf.FloorToInt(time / 7f * 100f):00}";
+                yield return null;
+            }
+            charging = false;
+            Advance(MetroStage.CableConnected);
+            item.SetMetroChargeAppearance(true);
+            SecurityTerminalAudio.Play(effects, SecurityTerminalAudio.Cue.Complete);
+        }
+
+        private void TransferPower(FestekItem item)
+        {
+            if (IsFestekCharged && Stage == MetroStage.PowerPanelRemoved) StartCoroutine(RestoreStationPower());
+        }
+
+        private IEnumerator RestoreStationPower()
+        {
+            Play(power, .80f);
+            for (int i = 0; i < stationPowerLights.Length; i++) stationPowerLights[i].intensity = preExpansionBrightness[i] * .18f;
+            yield return new WaitForSeconds(.48f);
+            if (powerDock.Item != null) powerDock.Item.SetMetroChargeAppearance(false);
+            for (float elapsed=0f; elapsed<1.18f; elapsed += Time.deltaTime)
+            {
+                for (int i=0;i<stationPowerLights.Length;i++)
+                {
+                    float t = Mathf.Clamp01((elapsed - (i % 5) * .07f) / .9f);
+                    stationPowerLights[i].intensity = preExpansionBrightness[i] * Mathf.Lerp(.18f, 1.35f, t);
+                }
+                yield return null;
+            }
+            Advance(MetroStage.PowerPanelRemoved);
+            controlNotice = "ENERJİ AKTARIMI TAMAMLANDI.\nMETRO GÜÇ SİSTEMİ AKTİF.";
+            Play(motor, .85f);
+            Refresh();
+        }
+
+        private IEnumerator PrepareBoarding()
+        {
+            Advance(MetroStage.RouteApproved, "Board");
+            yield return journey.OpenDoors();
+        }
+
+        private IEnumerator Depart()
+        {
+            waitingForBoarding = true;
+            while (speech != null) yield return null;
+            yield return dialogue.Play("Close", actor, journey.CarriageSpeaker);
+            if (!journey.ContainsPassenger(actor.position))
+            {
+                waitingForBoarding = false;
+                yield break;
+            }
+            Advance(MetroStage.Boarding);
+            yield return journey.Ride(actor, dialogue, previewFinale, () => Advance(MetroStage.InsideCarriage),
+                () => Advance(MetroStage.Journey), () => Advance(MetroStage.Incident));
+        }
+
+        private void Advance(MetroStage from, string cue = null)
+        {
+            if (!progress.Advance(from)) return;
+            if (cue != null) Cue(cue);
+            Refresh();
+        }
+
+        private void Cue(string id)
+        {
+            dialogueQueue.Enqueue(id);
+            if (speech == null) speech = StartCoroutine(PlayQueued());
+        }
+
+        private IEnumerator PlayQueued()
+        {
+            yield return null;
+            while (dialogueQueue.Count > 0) yield return dialogue.Play(dialogueQueue.Dequeue(), actor);
+            speech = null;
+        }
+
+        private void Reject() => SecurityTerminalAudio.Play(effects, SecurityTerminalAudio.Cue.Reject);
+        private void Play(AudioClip clip, float volume) { if (clip != null) effects.PlayOneShot(clip, volume); }
+
+        private static IEnumerator Animate(MetroMechanism mechanism, float from, float to, float duration)
+        {
+            for (float t = 0f; t < duration; t += Time.deltaTime)
+            {
+                mechanism.Set(Mathf.Lerp(from, to, Mathf.SmoothStep(0f, 1f, t / duration)));
+                yield return null;
+            }
+            mechanism.Set(to);
+        }
+
+        private static IEnumerator SetItem(Transform item, Transform slot, float duration)
+        {
+            Vector3 p = item.position;
+            Quaternion q = item.rotation;
+            for (float t = 0f; t < duration; t += Time.deltaTime)
+            {
+                float f = Mathf.SmoothStep(0f, 1f, t / duration);
+                item.SetPositionAndRotation(Vector3.Lerp(p, slot.position, f), Quaternion.Slerp(q, slot.rotation, f));
+                yield return null;
+            }
+            item.SetPositionAndRotation(slot.position, slot.rotation);
+        }
+
+        private void SetGuide(int active)
+        {
+            if (active == guide) return;
+            for (int i = 0; i < guideLamps.Length; i++) guideLamps[i].SetActive(i == active);
+            guide = active;
+        }
+
+        private bool RoomNeeded(int index) => index switch
+        {
+            0 => Stage is MetroStage.ControlRoom or >= MetroStage.DistributionRestored and <= MetroStage.MetroPowered,
+            1 => Stage is >= MetroStage.EnergyRoom and <= MetroStage.Charged,
+            2 => Stage is >= MetroStage.DistributionRoom and <= MetroStage.FuseInstalled,
+            3 => Stage is >= MetroStage.BarrierRaised and <= MetroStage.RouteApproved,
+            _ => true
+        };
+
+        private void Refresh()
+        {
+            for (int i = 0; i < doors.Length; i++)
+            {
+                bool open = DoorOpened(i);
+                doors[i].Set(open ? 1f : 0f);
+                if (i < 4) roomSectors[i].SetActive(open || (ready && RoomNeeded(i)));
+            }
+            fusePanel.Set(Stage >= MetroStage.FusePanelOpen ? 1f : 0f);
+            powerPanel.Set(Stage >= MetroStage.PowerPanelRemoved ? 1f : 0f);
+            barrier.Set(Stage >= MetroStage.BarrierRaised ? 1f : Stage >= MetroStage.BarrierDiagnosed ? .14f : 0f);
+            handwheel.Set(Stage >= MetroStage.BarrierUnlocked ? 1f : 0f);
+            for (int i = 0; i < stationPowerLights.Length; i++)
+                stationPowerLights[i].intensity = preExpansionBrightness[i] * (Stage >= MetroStage.MetroPowered ? 1.35f : 1f);
+            if (!cableHeld)
+                cableConnector.SetPositionAndRotation(Stage >= MetroStage.CableConnected ? cableSocket.position : cableRest,
+                    Stage >= MetroStage.CableConnected ? cableSocket.rotation : cableRotation);
+            if (!fuseHeld)
+                spareFuse.SetPositionAndRotation(Stage >= MetroStage.FuseInstalled ? fuseSlot.position : fuseRest,
+                    Stage >= MetroStage.FuseInstalled ? fuseSlot.rotation : fuseRotation);
+            if (!moduleHeld)
+                routeModule.SetPositionAndRotation(Stage >= MetroStage.ModuleInstalled ? moduleSlot.position : moduleRest,
+                    Stage >= MetroStage.ModuleInstalled ? moduleSlot.rotation : moduleRotation);
+            brokenFuse.gameObject.SetActive(Stage is >= MetroStage.FusePanelOpen and < MetroStage.FaultyFuseRemoved);
+            chargingDock.gameObject.SetActive(Stage is >= MetroStage.CableConnected and <= MetroStage.Charged);
+            powerDock.gameObject.SetActive(Stage >= MetroStage.PowerPanelRemoved);
+            for (int i = 0; i < 3; i++) distributionLights[i].SetActive(i < nextSwitch || Stage >= MetroStage.DistributionRestored);
+            chargingVent.SetPowered(ready && Stage >= MetroStage.CableConnected);
+            bool routeClear = Stage >= MetroStage.BarrierRaised;
+            railSignal.color = routeClear ? new Color(.19f, .88f, .35f) : new Color(.84f, .16f, .10f);
+            if (railSignalLens != null && railSignalSlot >= 0)
+            {
+                signalFinish ??= new MaterialPropertyBlock();
+                railSignalLens.GetPropertyBlock(signalFinish, railSignalSlot);
+                signalFinish.SetColor("_Color", railSignal.color);
+                signalFinish.SetColor("_EmissionColor", railSignal.color * .76f);
+                railSignalLens.SetPropertyBlock(signalFinish, railSignalSlot);
+            }
+            serviceEntry.SetActive(Stage >= MetroStage.ServiceAccess);
+            boardingAccess.SetActive(Stage is MetroStage.Boarding or MetroStage.InsideCarriage);
+            controlScreen.text = "HATTES SYSTEMS\nMETRO KONTROL SİSTEMİ\n\nSistem bağlantısı: Aktif\n" +
+                (Stage >= MetroStage.MetroPowered ? "Enerji seviyesi: Yeterli" : "Enerji seviyesi: Yetersiz") + "\n" +
+                (Stage >= MetroStage.BarrierRaised ? "Ray güvenliği: Açık" : "Ray güvenliği: Kontrol edilmedi") + "\n" +
+                (Stage >= MetroStage.RouteApproved ? "Güzergâh: Ana Merkez" : "Güzergâh: Belirlenmedi") + "\n\n" + (controlNotice.StartsWith("HATA:", StringComparison.Ordinal)
+                    ? "<color=#FF7368>" + controlNotice + "</color>" : controlNotice);
+            if (!charging) energyScreen.text = Stage >= MetroStage.Charged ? "FEŞTEK ŞARJ EDİLDİ\n%100" :
+                Stage >= MetroStage.CableConnected ? "ENERJİ TRANSFERİ\nFEŞTEK BEKLENİYOR" : "CİHAZ ÇEVRİMDIŞI";
+            distributionScreen.text = switchError ? "HATA: BAŞLATMA SIRASI GEÇERSİZ\nYENİDEN DENEYİN." :
+                Stage >= MetroStage.DistributionRestored ? "ELEKTRİK DAĞITIM HATTI AKTİF." :
+                Stage >= MetroStage.FuseInstalled ? "SİSTEMLERİ DOĞRU SIRAYLA BAŞLATIN." : "METRO GÜÇ HATTI ARIZASI";
+            barrierScreen.text = Stage >= MetroStage.BarrierRaised ? "BAKIM BARİYERİ AÇIK" :
+                Stage >= MetroStage.BarrierUnlocked ? "MEKANİK KİLİT AÇIK" :
+                Stage >= MetroStage.BarrierDiagnosed ? "MEKANİK KİLİT AKTİF" : "BAKIM BARİYERİ KAPALI";
+            routeScreen.text = Stage >= MetroStage.RouteApproved ? "GÜZERGÂH ONAYLANDI.\nMETRO KALKIŞA HAZIR." :
+                Stage >= MetroStage.MainCenterSelected ? "GÜZERGÂH ONAYI İÇİN İKİ BAĞLANTI NOKTASINI ETKİNLEŞTİRİN." :
+                string.IsNullOrEmpty(routeNotice) ? "ANA MERKEZ\nBAĞLANTI ONAYI BEKLENİYOR." : routeNotice;
+            routeStatuses[0].color = Stage >= MetroStage.MainCenterSelected ? Color.green : Color.white;
+            routeStatuses[1].color = Stage >= MetroStage.FirstTerminalOnline ? Color.green : Color.white;
+            routeStatuses[2].color = Stage >= MetroStage.RouteApproved ? Color.green : Color.white;
+
+            if (!ready) { if (introFocus == null) SetGuide(-1); return; }
+            SetGuide(Stage switch
+            {
+                MetroStage.ControlRoom => 0,
+                >= MetroStage.EnergyRoom and <= MetroStage.Charged => 1,
+                >= MetroStage.DistributionRoom and <= MetroStage.FuseInstalled => 2,
+                >= MetroStage.DistributionRestored and <= MetroStage.MetroPowered => 0,
+                >= MetroStage.ServiceAccess and <= MetroStage.BarrierUnlocked => 4,
+                MetroStage.BarrierRaised when !returnedFromService => -1,
+                >= MetroStage.BarrierRaised and <= MetroStage.ModuleInstalled => 3,
+                MetroStage.Boarding => 5,
+                _ => -1
+            });
+            objectives?.SetFinaleObjective(Stage switch
+            {
+                MetroStage.ControlRoom => "Birinci kontrol odasına gir.",
+                MetroStage.EnergyRoom => hintedEnergy ? "Kabloyu duvardaki cihaza bağla." : "Enerji odasına ulaş.",
+                MetroStage.CableConnected => "Feştek’i şarj et.",
+                MetroStage.Charged => "Şarj edilen Feştek’i çıkar.",
+                >= MetroStage.DistributionRoom and <= MetroStage.FuseInstalled => "Elektrik dağıtım sistemini onar.",
+                MetroStage.DistributionRestored => "İlk odaya dön ve güç panosunu çıkar.",
+                MetroStage.PowerPanelRemoved => "Şarj edilmiş Feştek’i yuvaya tak.",
+                MetroStage.MetroPowered => "Feştek’i al ve metroyu aktifleştir.",
+                >= MetroStage.ServiceAccess and <= MetroStage.BarrierUnlocked => "Ray hattındaki bakım bariyerini kaldır.",
+                MetroStage.BarrierRaised => "Metro istasyonuna geri dön.",
+                >= MetroStage.RouteRoom and <= MetroStage.ModuleInstalled => "Ana Merkez güzergâhını onayla.",
+                MetroStage.RouteApproved or MetroStage.Boarding => "Metroya bin.",
+                _ => ""
+            });
+        }
+    }
+}

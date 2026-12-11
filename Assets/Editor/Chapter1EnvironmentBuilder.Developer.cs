@@ -61,6 +61,17 @@ namespace TheLastBell.Editor
             At(29, "Yeraltı Metro İstasyonu", platform, new Vector3(0,.025f,4.2f));
             At(30, "Metro — Konuşma Sonrası", platform, new Vector3(0,.025f,8.3f));
 
+            At(31, "Metro — Kontrol Merkezi", FindDeep(platform,"Metro_Room_1"), new Vector3(-1.6f,.025f,-4.5f),180f);
+            At(32, "Metro — Kablo ve Şarj", FindDeep(platform,"Metro_Room_2"), new Vector3(-.5f,.025f,-3.2f),180f);
+            At(33, "Metro — Şarjlı Feştek ve Dağıtım", FindDeep(platform,"Metro_Room_3"), new Vector3(0,.025f,-3.9f),180f);
+            At(34, "Metro — Güç Aktarımı", FindDeep(platform,"Metro_Room_1"), new Vector3(0,.025f,-4.7f),180f);
+            At(35, "Metro — Ray Bakım Koridoru", FindDeep(platform,"Rail_Maintenance_Service_Sector"), new Vector3(-17.3f,.025f,54f),0f);
+            At(36, "Metro — Bariyer ve Manuel Kilit", FindDeep(platform,"Rail_Maintenance_Service_Sector"), new Vector3(5.4f,.025f,98.4f),40f);
+            At(37, "Metro — Güzergâh Merkezi", FindDeep(platform,"Metro_Room_4"), new Vector3(0,.025f,-4.5f),180f);
+            Transform carriage = FindDeep(platform,"Carriage_02");
+            At(38, "Metro — Vagon ve Yolculuk", carriage, new Vector3(0,1.13f,.8f),0f);
+            At(39, "Metro — Tıfas Pencere Önizlemesi", carriage, new Vector3(0,1.13f,2.48f),90f);
+
             void At(int index, string label, Transform frame, Vector3 local, float yaw = 0f)
             {
                 Anchor(index, label, frame.TransformPoint(local), frame.eulerAngles.y + yaw, frame == classrooms ? FindDeep(classrooms, "Classroom_Interior") : frame);

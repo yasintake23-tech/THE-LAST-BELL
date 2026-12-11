@@ -44,6 +44,12 @@ namespace TheLastBell.Editor
                 Zone("ChapterII_Conference_Hall", new Vector3(0, 4f, 17f), new Vector3(27.8f, 8f, 34f), .027f, steel),
                 Zone("ChapterII_Hattes_Workshop", new Vector3(0, 1.8f, 3.91f), new Vector3(4.1f, 3.6f, 7.8f), .017f, dust),
                 Zone("Maten_Transit_Corridor", new Vector3(0, 2.15f, ForgottenTransit.CorridorLength * .5f), new Vector3(6.4f, 4.6f, ForgottenTransit.CorridorLength), .0112f, steel),
+                Zone("Carriage_02", new Vector3(0,2.0f,0), new Vector3(2.9f,2.1f,17.6f), .007f, steel),
+                Zone("Metro_Room_1", new Vector3(0,1.75f,-4.9f), new Vector3(8f,3.5f,9.8f), .016f, dust),
+                Zone("Metro_Room_2", new Vector3(0,1.75f,-4.9f), new Vector3(8f,3.5f,9.8f), .021f, steel),
+                Zone("Metro_Room_3", new Vector3(0,2.17f,-6.4f), new Vector3(9.6f,4.35f,12.8f), .017f, steel),
+                Zone("Metro_Room_4", new Vector3(0,1.75f,-4.9f), new Vector3(8f,3.5f,9.8f), .015f, dust),
+                Zone("Rail_Maintenance_Service_Sector", new Vector3(-17.43f,1.8f,73f), new Vector3(3.5f,3.6f,47f), .023f, steel),
                 Zone("Harp_Transit_Station", new Vector3(0, 6.2f, 42f), new Vector3(31f, 15f, 84f), .0085f, dust)
             });
         }
