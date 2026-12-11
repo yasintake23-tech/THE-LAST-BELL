@@ -99,3 +99,12 @@ The latest applicable baseline Android workflow inspected was [47633295171](http
 - Files touched: `Assets/Editor/Chapter1EnvironmentBuilder.Transit.cs` (surface tints only, no geometry, no logic).
 - Static audit of the Metro chain: `MetroProgress` stages, the four room doors, the fuse/power/switch chain, the barrier lock sequence (`ServiceAccess → BarrierDiagnosed → BarrierUnlocked → BarrierRaised`), the two route terminals and the ride hand-off all advance exactly once, so no dead end was found in the stage machine.
 - NOT verified: Unity compile, in-scene brightness, grip/IK poses, object-to-wall clearances and the APK. A fresh CI run is required.
+
+### 2026-12-11 — Metro dead-lock and animation timing pass (Freebuff)
+- Fixed a real save lock: `MetroExpansion.Restore` set `ready` only from `TransitArrivalFinished`, so any Metro save without that legacy flag left every interaction disabled. `ready` is now also true when `Stage > Arrival`.
+- Fixed a real fall-through: `Refresh` deactivated a room sector as soon as the story no longer needed it, even when the actor was standing inside. `OccupiesRoom` keeps the sector the actor stands in active.
+- Added a watchdog: an interrupted action or intro focus can no longer disable interaction for good (15 s / 30 s ceilings).
+- Sound: the metal knock played on every interaction. It now plays only for moving hardware via `Mechanical(action)`.
+- Animation: the two ride falls used 1.18 s while the camera fell in 0.78 s, and the get-up took 1.44 s while the camera rose in 1.01 s. Durations now match, and `MetroJourney` resets `ProtagonistAnimationState` on disable so the actor cannot return prone.
+- Not changed: room layout, PC placement and the four rooms' dressing. Those need a visual pass in Unity; this pass is source-only.
+- NOT verified: Unity compile and the generated APK. Next run must confirm both.
