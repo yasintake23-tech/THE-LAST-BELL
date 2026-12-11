@@ -26,6 +26,7 @@ namespace TheLastBell.Gameplay
         private CameraModeController view;
         private FlashlightController flashlight;
         private MetroDialogue narration;
+        private ProtagonistAnimationController rig;
         private GameObject blackout;
         private Vector3 origin, stepExtended;
         private bool stepBound;
@@ -107,6 +108,7 @@ namespace TheLastBell.Gameplay
             driver = actor.GetComponent<FirstPersonController>();
             narration = dialogue;
             view = actor.GetComponent<CameraModeController>();
+            rig = actor.GetComponentInChildren<ProtagonistAnimationController>();
             focus = InteractionFocus.Begin(actor.gameObject, null, this, steerGaze: false);
             // InteractionFocus needs a persistent subject until the door safety lock releases.
             if (focus != null) focus.Follow(incidentWindow);
@@ -216,18 +218,21 @@ namespace TheLastBell.Gameplay
             yield return EyeMove(eye, eye + new Vector3(.035f,-.048f,0f), q, q * Quaternion.Euler(1f,0,-6f), .18f);
             for (int i = 1; i < interiorLamps.Length; i += 3) interiorLamps[i].enabled = true;
             yield return new WaitForSeconds(.16f);
-            anim?.TriggerFall(1.18f);
+            // Body and camera share one fall duration; the old 1.18 s fall with a 0.78 s
+            // camera drop made the player land after the view had already settled.
+            anim?.TriggerFall(.78f);
             yield return EyeMove(eye, floorEye, q, q * Quaternion.Euler(18f, 0f, -10f), .78f);
             Sound(fall, .66f);
             yield return new WaitForSeconds(.37f);
             anim?.TriggerGetUp(1.44f);
             Vector3 rise = Vector3.Lerp(floorEye, eye, .62f);
-            yield return EyeMove(floorEye, rise, q * Quaternion.Euler(18f, 0f, -10f), q, 1.01f);
+            // Keep the camera with the body for the whole get-up instead of arriving early.
+            yield return EyeMove(floorEye, rise, q * Quaternion.Euler(18f, 0f, -10f), q, 1.44f);
             Sound(impact, .92f);
             Sound(railFriction, .82f);
             sparks?.Play();
             for (int i = 0; i < interiorLamps.Length; i++) if (i % 3 != 0) interiorLamps[i].enabled = false;
-            anim?.TriggerFall(1.18f);
+            anim?.TriggerFall(.92f);
             Quaternion look = Quaternion.LookRotation(incidentWindow.position - passengerCar.TransformPoint(floorEye), Vector3.up);
             yield return EyeMove(rise, floorEye, q, look, .94f);
             for (float t = 0f; t < .85f; t += Time.deltaTime)
@@ -315,6 +320,8 @@ namespace TheLastBell.Gameplay
         private void OnDisable()
         {
             running = false;
+            // Drop any forced fall/get-up pose so the actor can never come back prone.
+            rig?.ResetAnimationState();
             focus?.End();
             focus = null;
             view?.ClearFinaleEyePose();

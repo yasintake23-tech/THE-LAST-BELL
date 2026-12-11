@@ -60,6 +60,7 @@ namespace TheLastBell.Gameplay
         private Coroutine speech;
         private InteractionFocus introFocus;
         private bool ready, actionActive, charging, cableHeld, fuseHeld, moduleHeld, cameraInspected;
+        private float actionWatch, introWatch;
         private bool returnedFromService, waitingForBoarding, switchError, hintedEnergy;
         private int nextSwitch, guide = -1;
         private float[] preExpansionBrightness;
@@ -160,7 +161,9 @@ namespace TheLastBell.Gameplay
                 _ => ""
             };
             routeNotice = "";
-            ready = HattesProgress.Has(Cinematics.ForgottenTransit.StationFinished);
+            // A save can carry Metro stages without the legacy arrival flag, for example an
+            // older build or a developer jump. The station must never lock in that case.
+            ready = HattesProgress.Has(Cinematics.ForgottenTransit.StationFinished) || Stage > MetroStage.Arrival;
             if (Stage == MetroStage.Arrival) ready = false;
             Refresh();
             if (Stage == MetroStage.Boarding) StartCoroutine(journey.OpenDoors());
@@ -171,6 +174,7 @@ namespace TheLastBell.Gameplay
 
         private void Update()
         {
+            Watchdog();
             if (!ready && !HattesProgress.Has(Cinematics.ForgottenTransit.StationFinished)) return;
             Vector3 spot = station.InverseTransformPoint(actor.position);
             if (!ready)
@@ -210,6 +214,29 @@ namespace TheLastBell.Gameplay
                 StartCoroutine(PrepareBoarding());
             if (Stage == MetroStage.Boarding && !waitingForBoarding && journey.ContainsPassenger(actor.position) && speech == null)
                 StartCoroutine(Depart());
+        }
+
+        // A cancelled coroutine must never leave interaction disabled for good.
+        private void Watchdog()
+        {
+            if (actionActive)
+            {
+                actionWatch += Time.deltaTime;
+                if (actionWatch > 15f) { actionActive = false; actionWatch = 0f; }
+            }
+            else actionWatch = 0f;
+            if (introFocus != null)
+            {
+                introWatch += Time.deltaTime;
+                if (introWatch > 30f)
+                {
+                    introFocus.End();
+                    introFocus = null;
+                    ready = true;
+                    if (Stage == MetroStage.Arrival) Advance(MetroStage.Arrival);
+                }
+            }
+            else introWatch = 0f;
         }
 
         private void LateUpdate()
@@ -309,7 +336,9 @@ namespace TheLastBell.Gameplay
             actionActive = true;
             try
             {
-                Play(metal, .41f);
+                // Only moving hardware clanks. Reading a screen or pressing a route key
+                // used to trigger the metal knock on every single action.
+                if (Mechanical(action)) Play(metal, .41f);
                 switch (action)
                 {
                     case MetroAction.OpenControlRoom: yield return OpenDoor(0); break;
@@ -591,6 +620,13 @@ namespace TheLastBell.Gameplay
             speech = null;
         }
 
+        private static bool Mechanical(MetroAction action) => action is MetroAction.OpenControlRoom
+            or MetroAction.OpenEnergyRoom or MetroAction.OpenDistributionRoom or MetroAction.OpenRouteRoom
+            or MetroAction.OpenService or MetroAction.OpenFusePanel or MetroAction.PickUpCable
+            or MetroAction.ConnectCable or MetroAction.TakeSpareFuse or MetroAction.WithdrawFuse
+            or MetroAction.InsertFuse or MetroAction.RemoveAccessPanel or MetroAction.OperateBarrier
+            or MetroAction.ReleaseBarrierLock or MetroAction.CollectModule or MetroAction.InstallModule;
+
         private void Reject() => SecurityTerminalAudio.Play(effects, SecurityTerminalAudio.Cue.Reject);
         private void Play(AudioClip clip, float volume) { if (clip != null) effects.PlayOneShot(clip, volume); }
 
@@ -624,6 +660,14 @@ namespace TheLastBell.Gameplay
             guide = active;
         }
 
+        private bool OccupiesRoom(int index)
+        {
+            Transform sector = roomSectors != null && index < roomSectors.Length ? roomSectors[index].transform : null;
+            if (sector == null || actor == null || !sector.gameObject.activeInHierarchy) return false;
+            Vector3 local = sector.InverseTransformPoint(actor.position);
+            return Mathf.Abs(local.x) < 5.4f && local.y > -1.6f && local.y < 8f && local.z > -13.8f && local.z < 1f;
+        }
+
         private bool RoomNeeded(int index) => index switch
         {
             0 => Stage is MetroStage.ControlRoom or >= MetroStage.DistributionRestored and <= MetroStage.MetroPowered,
@@ -639,7 +683,10 @@ namespace TheLastBell.Gameplay
             {
                 bool open = DoorOpened(i);
                 doors[i].Set(open ? 1f : 0f);
-                if (i < 4) roomSectors[i].SetActive(open || (ready && RoomNeeded(i)));
+                // Never switch off the sector the actor is standing in. The old test only
+                // asked whether the story still needed the room, so the floor could vanish
+                // under the player and drop them out of the level.
+                if (i < 4) roomSectors[i].SetActive(open || (ready && RoomNeeded(i)) || OccupiesRoom(i));
             }
             fusePanel.Set(Stage >= MetroStage.FusePanelOpen ? 1f : 0f);
             powerPanel.Set(Stage >= MetroStage.PowerPanelRemoved ? 1f : 0f);
