@@ -48,17 +48,19 @@ The parked consist is about 56 m long. Production changes include Unity FBX expo
 
 ## Architectural PBR textures
 
-| Source | Author | Download | Usage |
-| --- | --- | --- | --- |
-| [concrete_wall_008](https://polyhaven.com/a/concrete_wall_008) · CC0 | Dario Barresi, Charlotte Baglioni | [1K color](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_008/concrete_wall_008_diff_1k.jpg) | Corridor and station envelope |
-| [concrete_floor_02](https://polyhaven.com/a/concrete_floor_02) · CC0 | Rob Tuytel | [1K color](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_02/concrete_floor_02_diff_1k.jpg) | Corridor walking surface |
-| [rusty_metal_02](https://polyhaven.com/a/rusty_metal_02) · CC0 | Rob Tuytel | [1K color](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rusty_metal_02/rusty_metal_02_diff_1k.jpg) | Weathered structural metal |
-| [metal_plate](https://polyhaven.com/a/metal_plate) · CC0 | Rob Tuytel | [1K color](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/metal_plate/metal_plate_diff_1k.jpg) | Track steel and brackets |
-| [gravel_floor_02](https://polyhaven.com/a/gravel_floor_02) · CC0 | Jenelle van Heerden, Dimitrios Savva | [1K color](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/gravel_floor_02/gravel_floor_02_diff_1k.jpg) | Railway ballast bed |
-| [rusty_painted_metal](https://polyhaven.com/a/rusty_painted_metal) · CC0 | Amal Kumar | [1K color](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rusty_painted_metal/rusty_painted_metal_diff_1k.jpg) | Girders and enamel panels |
-| [concrete_floor_painted](https://polyhaven.com/a/concrete_floor_painted) · CC0 | Rob Tuytel | [1K color](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_painted/concrete_floor_painted_diff_1k.jpg) | Station platform |
+The aged set below replaced the cleaner 2026-12-04 surfaces on 2026-12-11. Folder names are unchanged, so materials, tinting and import metadata keep working. Each row lists the local folder and the current Poly Haven source.
 
-Standard materials use original albedo and tangent-space normal maps. R carries metallic, G carries ambient occlusion, and alpha carries inverse roughness. Height maps are retained for authoring. Android uses ASTC and mipmaps. This update adds no displacement or post-process pass.
+| Local folder | Source · author · license | Download | Usage |
+| --- | --- | --- | --- |
+| `concrete_wall_008` | [dirty_concrete](https://polyhaven.com/a/dirty_concrete) · Rob Tuytel · CC0 | [1K](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dirty_concrete/dirty_concrete_diff_1k.jpg) | Stained corridor and station retaining walls |
+| `concrete_floor_02` | [concrete_layers](https://polyhaven.com/a/concrete_layers) · Amal Kumar · CC0 | [1K](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_layers/concrete_layers_diff_1k.jpg) | Worn corridor walking surface |
+| `rusty_metal_02` | [green_metal_rust](https://polyhaven.com/a/green_metal_rust) · Rob Tuytel · CC0 | [1K](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/green_metal_rust/green_metal_rust_diff_1k.jpg) | Faded green painted pipes, frames and kick plates |
+| `metal_plate` | [metal_plate_02](https://polyhaven.com/a/metal_plate_02) · Rob Tuytel · CC0 | [1K](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/metal_plate_02/metal_plate_02_diff_1k.jpg) | Rusty track steel, plates and brackets |
+| `gravel_floor_02` | [gravel_concrete_03](https://polyhaven.com/a/gravel_concrete_03) · Charlotte Baglioni · CC0 | [1K](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/gravel_concrete_03/gravel_concrete_03_diff_1k.jpg) | Dark, oil-stained ballast bed |
+| `rusty_painted_metal` | [painted_metal_shutter](https://polyhaven.com/a/painted_metal_shutter) · Dario Barresi, Rico Cilliers, Charlotte Baglioni · CC0 | [1K](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/painted_metal_shutter/painted_metal_shutter_diff_1k.jpg) | Corrugated enamel panels and girders |
+| `concrete_floor_painted` | [dirty_tiles](https://polyhaven.com/a/dirty_tiles) · Matterfield, Jenelle van Heerden · CC0 | [1K](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dirty_tiles/dirty_tiles_diff_1k.jpg) | Dark, worn station platform tiles |
+
+Standard materials use the source albedo and tangent-space normal map. R carries metallic, G carries ambient occlusion, and alpha carries smoothness; the Poly Haven ARM map stores AO, roughness and metal, so it is repacked with `Tools/metro_textures.py`. Albedo, normal and packed maps are 1024 px JPEG/PNG with the existing `.meta` import settings. Height maps are retained for authoring. Android uses ASTC and mipmaps. This update adds no displacement or post-process pass.
 
 ## Layout and lighting
 

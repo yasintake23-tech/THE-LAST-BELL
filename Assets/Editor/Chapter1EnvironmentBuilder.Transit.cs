@@ -32,10 +32,12 @@ namespace TheLastBell.Editor
             var dimensions = JsonUtility.FromJson<TransitModelCatalog>(catalog.text).models.ToDictionary(m => m.id, m => m.span);
             var art = new TransitArt();
             var dressing = new TransitArt(MetroDressingPath, "MetroDressing_");
-            var shell = art.Surface("concrete_wall_008", "RetainingConcrete", new(1f, 1f), new Color(.74f,.77f,.73f));
-            var oxide = art.Surface("rusty_metal_02", "CorrodedSteel", new(1f, 1f), new Color(.64f,.68f,.63f));
+            // Tints are near white because the aged 2026-12-11 surface maps carry their own
+            // grime. A dark tint on a dark albedo collapsed the Metro rooms to muddy grey.
+            var shell = art.Surface("concrete_wall_008", "RetainingConcrete", new(1f, 1f), new Color(.93f,.91f,.86f));
+            var oxide = art.Surface("rusty_metal_02", "CorrodedSteel", new(1f, 1f), new Color(.87f,.86f,.81f));
             var dark = mats["PanelDark"];
-            var steel = art.Surface("metal_plate", "TrackSteel", new(1f, 1f), new Color(.80f,.84f,.83f));
+            var steel = art.Surface("metal_plate", "TrackSteel", new(1f, 1f), new Color(.95f,.94f,.91f));
             var optics = CreateSimpleStandardMat("Transit_Optical_Diffuser", new Color(.70f,.75f,.72f), .14f,.53f,
                 new Color(.12f,.13f,.11f));
             var metalGlass = CreateSimpleStandardMat("Transit_Dirty_Glazing", new Color(.08f,.135f,.145f), .28f,.77f);
@@ -48,13 +50,13 @@ namespace TheLastBell.Editor
                 ["Steel"] = steel, ["Oxide"] = oxide, ["Rubber"] = dark, ["Glass"] = metalGlass,
                 ["Enamel"] = paint, ["Signal"] = signal, ["Lens"] = optics, ["Concrete"] = shell, ["Alloy"] = alloy
             };
-            var corridorWall = Tiled("CorridorWall", shell, new(2.2f,5f), new Color(.75f,.79f,.73f));
-            var corridorFloor = Tiled("CorridorFloor", art.Surface("concrete_floor_02", "TrafficFloor", Vector2.one, Color.white), new(2.75f,5f), new Color(.67f,.69f,.65f));
-            var girderPaint = art.Surface("rusty_painted_metal", "WeatheredEnamel", new(2.3f,.8f), new Color(.64f,.68f,.63f));
-            var platformFloor = art.Surface("concrete_floor_painted", "PlatformFloor", new(11.3f,4.9f), new Color(.62f,.69f,.66f));
-            var stationWall = Tiled("StationWall", shell, new(7f,4.9f), new Color(.67f,.72f,.70f));
-            var corridorCeiling = Tiled("ServiceCeiling", shell, new(3.2f,5f), new Color(.58f,.62f,.60f));
-            var roof = Tiled("CofferCeiling", shell, new(15.5f,4.9f), new Color(.53f,.58f,.56f));
+            var corridorWall = Tiled("CorridorWall", shell, new(2.2f,5f), new Color(.94f,.92f,.87f));
+            var corridorFloor = Tiled("CorridorFloor", art.Surface("concrete_floor_02", "TrafficFloor", Vector2.one, Color.white), new(2.75f,5f), new Color(.91f,.90f,.86f));
+            var girderPaint = art.Surface("rusty_painted_metal", "WeatheredEnamel", new(2.3f,.8f), new Color(.89f,.88f,.83f));
+            var platformFloor = art.Surface("concrete_floor_painted", "PlatformFloor", new(11.3f,4.9f), new Color(.89f,.88f,.85f));
+            var stationWall = Tiled("StationWall", shell, new(7f,4.9f), new Color(.91f,.90f,.86f));
+            var corridorCeiling = Tiled("ServiceCeiling", shell, new(3.2f,5f), new Color(.85f,.86f,.83f));
+            var roof = Tiled("CofferCeiling", shell, new(15.5f,4.9f), new Color(.81f,.83f,.80f));
             var yellow = CreateSimpleStandardMat("Transit_Worn_Yellow", new Color(.57f,.41f,.17f), .04f,.30f);
             var haze = AssetDatabase.LoadAssetAtPath<Shader>("Assets/FacilityLocalizedHaze.shader");
             if (haze == null) throw new InvalidOperationException("Transit needs the mobile dust shader.");

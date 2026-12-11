@@ -1,6 +1,6 @@
 # THE LAST BELL — Shared Agent Instructions and Project Memory
 
-Last updated: 2026-12-11. Metro Expansion V1.0 is authored; verify the CI run and device behavior before treating it as released.
+Last updated: 2026-12-11. Metro Expansion V1.0 is authored; verify the CI run and device behavior before treating it as released. Metro surface textures were replaced with an aged CC0 set.
 
 ## Mandatory workflow (Codex, Freebuff and all other agents)
 - Read this entire file before starting any task. Inspect current branch, git status, recent commits, relevant source and nested AGENTS.md instructions. Never assume this file is more current than source.
@@ -86,3 +86,16 @@ The latest applicable baseline Android workflow inspected was [47633295171](http
 - Metro HATTES no longer enters the reception MATEN menu after activation, nor overwrites reception objectives; restored the original computer reach profile/housing and turned the barrier monitor toward the aisle. Direct non-hand actions bypass unnecessary IK planning but retain distance/raycast checks.
 - Distribution/charging/route cabinet positions are calculated from actual imported model bounds. Spare fuse/report share a measured workbench. Reused already imported industrial cable, duct and emergency fixture assets in the tunnel pool; improved existing carriage practical intensity/range and near LOD threshold. No new Internet asset acquisition claimed.
 - Source changes only; verify all placements, clearances, graphics, generated scene and actual APK. Old sections are inactive, not physically unloaded. No story continuation.
+
+### 2026-12-11 — Metro aged surface pass (Freebuff)
+- Fast-forwarded the workspace to `3b87b64` before any asset work. Earlier analysis in this chat ran on `7835795` and never saw Metro Expansion; that mistake is closed.
+- Replaced all seven environment surface sets under `Assets/Environment/External/Metro/Surfaces/` with aged CC0 Poly Haven textures: `dirty_concrete`, `concrete_layers`, `green_metal_rust`, `metal_plate_02`, `gravel_concrete_03`, `painted_metal_shutter`, `dirty_tiles`. Folder names, file names and `.meta` GUIDs are unchanged, so the builder, tinting and import settings keep working.
+- Added `Tools/metro_textures.py` (download + ARM repack to R=metal, G=AO, A=smoothness). All maps are 1024 px. Sources and authors are recorded in [Docs/FORGOTTEN_TRANSIT_METRO_ASSETS.md](Docs/FORGOTTEN_TRANSIT_METRO_ASSETS.md).
+- Verified: script ran with exit 0, all seven folders rewritten, every `MetallicSmoothness.png` is RGBA 1024×1024, and `git status` shows only the four map files per folder plus the two new tools/docs. Visual in-scene result, lighting balance and Android performance are NOT verified; Unity Editor and a device were unavailable.
+- Next: run the Android/Unity validation, then judge the aged palette in Play Mode and adjust the surface tints in `Chapter1EnvironmentBuilder.Transit.cs` if a room reads too dark or too warm.
+
+### 2026-12-11 — Aged palette tint correction (Freebuff)
+- The dark tint values were tuned for the previous light surface maps. On the new grime-heavy albedo they multiplied down to muddy grey, so every Metro tint moved to roughly 0.85–0.95 (corridor floor 0.91, station wall 0.91, platform 0.89, ceiling 0.85, roof 0.81, painted steel 0.87–0.89).
+- Files touched: `Assets/Editor/Chapter1EnvironmentBuilder.Transit.cs` (surface tints only, no geometry, no logic).
+- Static audit of the Metro chain: `MetroProgress` stages, the four room doors, the fuse/power/switch chain, the barrier lock sequence (`ServiceAccess → BarrierDiagnosed → BarrierUnlocked → BarrierRaised`), the two route terminals and the ride hand-off all advance exactly once, so no dead end was found in the stage machine.
+- NOT verified: Unity compile, in-scene brightness, grip/IK poses, object-to-wall clearances and the APK. A fresh CI run is required.
