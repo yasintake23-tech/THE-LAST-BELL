@@ -21,7 +21,7 @@ namespace TheLastBell.Editor
         [Serializable] private sealed class MetroVoiceDocument { public MetroVoiceEntry[] lines; }
         [Serializable] private sealed class MetroVoiceEntry { public string cue, speaker, text, file; }
 
-        private static void BuildMetroExpansion(Transform station, Transform actor, TransitArt art,
+        private static void BuildMetroExpansion(Transform station, Transform actor, TransitArt art, TransitArt dressing,
             Dictionary<string, Material> mats, Material concrete, Material shell, Material ceiling, Material steel, Material floor,
             ChapterDialogue captions, ChapterObjectiveManager objectives, AudioSource playerVoice, AudioSource[] stationSpeakers,
             Func<string, Transform, Vector3, float, bool, GameObject> prop,
@@ -117,15 +117,13 @@ namespace TheLastBell.Editor
 
             var controlRoom = rooms[0];
             float controlDesk = DeskTop(controlRoom,new Vector3(-1.72f,0,-6.7f),2.25f);
-            PropModel(controlRoom,"SchoolChair_01",new Vector3(-2.86f,0,-5.40f),0,.91f);
             float offlineDesk = DeskTop(controlRoom,new Vector3(2.03f,0,-7.28f),2.05f);
-            PropModel(controlRoom,"SchoolChair_01",new Vector3(2.11f,0,-6.16f),-19f,.91f);
             PropModel(controlRoom,"office_notepads",new Vector3(2.48f,offlineDesk,-7.13f),-12f,.42f,false);
             ConsoleHousing(controlRoom,new Vector3(2.05f,offlineDesk,-7.25f),false);
             var control = Monitor(controlRoom,new Vector3(-1.72f,controlDesk,-6.62f),11);
             var controlKey = CAD(controlRoom,"Button",new Vector3(-1.38f,controlDesk+.035f,-6.34f),Quaternion.Euler(90f,0,0),3.2f,steel);
             Button(controlKey, controlRoom, new Vector3(-1.71f,0,-5.72f), MetroAction.UseControl, "METROYU AKTİFLEŞTİR");
-            prop("TR_Distribution",controlRoom,new Vector3(3.12f,0,-2.72f),-90,true);
+            DressMetroControl(dressing, controlRoom, controlDesk, offlineDesk);
             var transferHinge = MakeMarker(controlRoom,"Metro_Transfer_Access_Panel",new Vector3(-.45f,1.07f,-7.95f));
             var transferCover = InstantiateFbx("Assets/Environment/Original/Elevator/Elevator_Leaf.fbx","Transfer_Stamped_Cover",transferHinge,
                 Vector3.zero,Quaternion.identity,new Vector3(.54f,.38f,.4f),false);
@@ -142,10 +140,8 @@ namespace TheLastBell.Editor
 
             var energyRoom = rooms[1];
             art.Place("portable_generator",energyRoom,new Vector3(-2.62f,0,-4.33f),90f,solid:true,size:1.35f);
-            art.Place("worn_metal_rack",energyRoom,new Vector3(2.49f,0,-3.78f),180f,solid:true,size:1.88f);
             art.Place("modular_airduct_rectangular_01",energyRoom,new Vector3(0,3.0f,-6.6f),90f,size:2.4f);
-            prop("TR_Distribution",energyRoom,new Vector3(-1.94f,0,-8.84f),0,true);
-            prop("TR_TractionControl",energyRoom,new Vector3(2.51f,0,-8.52f),0,true);
+            DressMetroEnergy(dressing, energyRoom);
             var chargingBox = MakeMarker(energyRoom,"Charge_Connection_Box",new Vector3(-.33f,0,-8.41f));
             var energy = Monitor(chargingBox,new Vector3(0,1.07f,0),13);
             var source = MakeMarker(energyRoom,"Generator_Hardwired_End",new Vector3(-2.1f,.58f,-4.63f));
@@ -210,10 +206,10 @@ namespace TheLastBell.Editor
             FacilitySign(distributionRoom,new Vector3(2.15f,1.78f,-4.11f),180f,
                 "BAŞLATMA SIRASI\n1. AYDINLATMA    2. GÜVENLİK SİSTEMLERİ    3. METRO GÜÇ HATTI",.053f,mats["PanelDark"]);
             BuildMetroReport(distributionRoom);
+            DressMetroDistribution(dressing, distributionRoom);
 
             var routeRoom = rooms[3];
             float routingDesk = DeskTop(routeRoom,new Vector3(0,0,-6.76f),2.25f);
-            PropModel(routeRoom,"SchoolChair_01",new Vector3(-2.18f,0,-5.36f),8f,.89f);
             PropModel(routeRoom,"office_notepads",new Vector3(.72f,routingDesk,-6.62f),12f,.43f,false);
             art.Place("worn_metal_rack",routeRoom,new Vector3(2.7f,0,-8.3f),180f,solid:true,size:1.88f);
             var route = Monitor(routeRoom,new Vector3(0,routingDesk,-6.73f),11);
@@ -240,6 +236,7 @@ namespace TheLastBell.Editor
             Bind(dataSlot,dataSlot,routeRoom,new Vector3(2.56f,0,-7.53f),MetroAction.InstallModule,"Veri modülünü tak",HandGripProfile.Card);
             art.Place("modular_electric_cables",routeRoom,new Vector3(-.43f,1.23f,-8.42f),size:3.35f);
 
+            DressMetroRoute(dressing, routeRoom);
             var (serviceEntrance, barrier, manual, serviceScreen) = Service();
             var mast = station.Find("TR_SignalMast");
             var mastLens = mast.GetComponentInChildren<MeshRenderer>();
@@ -414,7 +411,7 @@ namespace TheLastBell.Editor
                 BuildDetail("Rail_Observation_Glass",serviceSector,new Vector3(7.70f,1.73f,endZ),new Vector3(.055f,1.68f,5.02f),glass,true);
                 for (int i=0;i<4;i++) lightBank(serviceSector,new Vector3(-16f+i*7.2f,3.57f,endZ),4.35f,7.15f,73f,false);
                 speakers.Add(speaker(serviceSector,new Vector3(4.6f,2.7f,endZ+2.25f),180f,15f));
-                art.Place("worn_metal_rack",serviceSector,new Vector3(-2.67f,0,endZ+1.49f),180f,solid:true,size:1.99f);
+                DressMetroService(dressing, serviceSector, startX, endZ);
                 float barrierDesk = DeskTop(serviceSector,new Vector3(6.91f,0,endZ+1.39f),1.84f);
                 var panel = Monitor(serviceSector,new Vector3(6.91f,barrierDesk,endZ+1.43f),15);
                 var key = CAD(serviceSector,"Button",new Vector3(6.62f,barrierDesk+.035f,endZ+1.04f),Quaternion.Euler(90,0,0),4f,steel);
@@ -499,6 +496,22 @@ namespace TheLastBell.Editor
                 particleMain.startSize = new ParticleSystem.MinMaxCurve(.015f,.039f);
                 particleMain.startColor = new Color(1f,.66f,.25f);
                 var sparkRenderer = sparks.GetComponent<ParticleSystemRenderer>();
+                const string sparkMaterialPath = MAT_DIR + "/Metro_Rail_Sparks.mat";
+                var sparkShader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/FacilityLocalizedHaze.shader");
+                if (sparkShader == null) throw new InvalidOperationException("Missing rail spark shader.");
+                var sparkMaterial = AssetDatabase.LoadAssetAtPath<Material>(sparkMaterialPath);
+                if (sparkMaterial == null)
+                {
+                    sparkMaterial = new Material(sparkShader);
+                    AssetDatabase.CreateAsset(sparkMaterial, sparkMaterialPath);
+                }
+                sparkMaterial.shader = sparkShader;
+                sparkMaterial.SetColor("_Tint", new Color(1f,.54f,.16f));
+                sparkMaterial.SetFloat("_Dust", 1f);
+                EditorUtility.SetDirty(sparkMaterial);
+                sparkRenderer.sharedMaterial = sparkMaterial;
+                sparkRenderer.shadowCastingMode = ShadowCastingMode.Off;
+                sparkRenderer.receiveShadows = false;
                 sparkRenderer.renderMode = ParticleSystemRenderMode.Stretch;
                 sparkRenderer.lengthScale = 2.7f;
                 sparkRenderer.velocityScale = .15f;

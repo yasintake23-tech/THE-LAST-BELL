@@ -38,3 +38,7 @@ The charging ventilation rotor and housing are editable splits of the repository
 `Assets/Audio/Chapter2/Maten/Metro/Metro_01.ogg` through `Metro_51.ogg` contain individual owner-authorized Turkish temporary recordings, including two station announcements. They were rendered locally with Supertonic 3, using F3 for MATEN, M2 for the protagonist and band-limited F2 for the station PA. The project uses the clips offline. [Model license and use conditions](https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE). The UI discloses temporary AI voice generation. No model weights are shipped.
 
 `Dialogue.json` identifies the speaker, exact subtitle string, cue, and clip basename. Replace a recording at the same path and preserve its `.meta` file to retain the reference. The first arrival question retains the previously recorded `TRANSIT_PLAYER_09.ogg`.
+
+## Metro environmental dressing
+
+The 36 additional Poly Haven models and their source textures are listed with authors, download references, usage and optimisation in [Metro çevre donanımı ve kaynakları](Docs/METRO_DRESSING_ASSETS.md). All are CC0.

@@ -23,3 +23,8 @@ https://creativecommons.org/publicdomain/zero/1.0/
 Geçici seslendirme yapay zekâyla üretilmiştir.
 The temporary dialogue uses the project's approved Supertonic 3 voices.
 https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE
+
+Metro environmental dressing: 36 Poly Haven models and associated textures
+under CC0 1.0. Model sources, authors and placement are recorded in the
+repository's Docs/METRO_DRESSING_ASSETS.md and MetroDressing/Catalog.json.
+https://polyhaven.com/license

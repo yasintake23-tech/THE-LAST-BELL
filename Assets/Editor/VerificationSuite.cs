@@ -1612,7 +1612,11 @@ namespace TheLastBell.Editor
                 if (prop.GetComponentsInChildren<MeshRenderer>(true).Any(renderer =>
                     renderer.sharedMaterials.Any(mat => mat == null || mat.mainTexture == null)))
                     failures.Add("A V1.1 model has an untextured material: " + prop.name);
-            var report = reception.GetComponentInChildren<DocumentPickup>(true)?.Document;
+            var receptionReports = reception.GetComponentsInChildren<DocumentPickup>(true)
+                .Select(pickup => pickup.Document)
+                .Where(data => data != null && data.id == CollectedDocument.ReceptionId)
+                .ToArray();
+            var report = receptionReports.Length == 1 ? receptionReports[0] : null;
             if (report == null || report.id != CollectedDocument.ReceptionId || report.page == null ||
                 report.title != CollectedDocument.ReceptionTitle || report.body != CollectedDocument.ReceptionBody ||
                 report.author != CollectedDocument.ReceptionAuthor)
@@ -2038,11 +2042,12 @@ namespace TheLastBell.Editor
             var leftDoors = station.Cast<Transform>().Where(part => part.name.StartsWith("Transit_Left_Sealed_", StringComparison.Ordinal)).ToArray();
             if (leftDoors.Length != 4 || leftDoors.Any(part => part.localPosition.x >= 0f) ||
                 station.Find("Station_Transit_Train") == null || station.Find("Station_Transit_Train").localPosition.x <= 0f ||
-                station.Find("TR_SecurityScreen") == null || station.Find("Restricted_Screen_Collider") == null)
+                station.Find("Metro_Restricted_Fence_01") == null || station.Find("Restricted_Screen_Collider") == null)
                 failures.Add("Transit station layout must contain four sealed doors left, a train right, and a forward barrier.");
             if (stationDoor != null) VerifyTransitDoorPockets(stationDoor, failures);
             VerifyImportedMetroArt(route, station, failures);
             VerifyMetroExpansion(station, log, failures);
+            VerifyMetroDressing(station, log, failures);
             var props = route.GetComponentsInChildren<Transform>(true)
                 .Select(t => t.name).Where(n => n.StartsWith("TR_", StringComparison.Ordinal) && !n.EndsWith("Low", StringComparison.Ordinal))
                 .Distinct().Count();
@@ -2144,6 +2149,26 @@ namespace TheLastBell.Editor
             }
             finally { DeveloperTestSession.End(); }
             log.AppendLine($"  Metro Expansion: {ids.Count} local voices and {interactionCount} authored interactions.");
+        }
+
+        private static void VerifyMetroDressing(Transform station, StringBuilder log, List<string> failures)
+        {
+            const string path = "Assets/Environment/External/MetroDressing/";
+            var models = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var filter in station.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (filter.sharedMesh == null) continue;
+                string source = AssetDatabase.GetAssetPath(filter.sharedMesh);
+                if (!source.StartsWith(path, StringComparison.Ordinal)) continue;
+                models.Add(source);
+                var renderer = filter.GetComponent<MeshRenderer>();
+                if (renderer == null || renderer.sharedMaterials.Length == 0 ||
+                    renderer.sharedMaterials.Any(material => material == null || material.mainTexture == null))
+                    failures.Add("Metro dressing material is missing from " + filter.name);
+            }
+            if (models.Count != 36)
+                failures.Add($"Metro dressing expects 36 distinct placed source models; found {models.Count}.");
+            log.AppendLine($"  Metro dressing: {models.Count} distinct imported FBX models placed.");
         }
 
         private static void VerifyImportedMetroArt(Transform route, Transform station, List<string> failures)

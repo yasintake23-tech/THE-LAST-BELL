@@ -31,6 +31,7 @@ namespace TheLastBell.Editor
             var catalog = AssetDatabase.LoadAssetAtPath<TextAsset>(TransitModels + "ModelDimensions.json");
             var dimensions = JsonUtility.FromJson<TransitModelCatalog>(catalog.text).models.ToDictionary(m => m.id, m => m.span);
             var art = new TransitArt();
+            var dressing = new TransitArt(MetroDressingPath, "MetroDressing_");
             var shell = art.Surface("concrete_wall_008", "RetainingConcrete", new(1f, 1f), new Color(.74f,.77f,.73f));
             var oxide = art.Surface("rusty_metal_02", "CorrodedSteel", new(1f, 1f), new Color(.64f,.68f,.63f));
             var dark = mats["PanelDark"];
@@ -185,7 +186,7 @@ namespace TheLastBell.Editor
             }
             Transform actor = GameObject.FindWithTag("Player").transform;
             var playerVoice = actor.Find("Maten_Player_Voice").GetComponent<AudioSource>();
-            BuildMetroExpansion(station, actor, art, mats, stationWall, shell, roof, girderPaint, platformFloor,
+            BuildMetroExpansion(station, actor, art, dressing, mats, stationWall, shell, roof, girderPaint, platformFloor,
                 subtitles, objectives, playerVoice, stationSpeakers, Prop, Speaker, CeilingBank);
 
             var transit = hall.gameObject.AddComponent<ForgottenTransit>();
@@ -278,8 +279,7 @@ namespace TheLastBell.Editor
                 BuildDetail("Station_Platform_Rail_Collider",station,new Vector3(edge-.11f,.75f,29.99f),new Vector3(.085f,1.5f,60f),dark,true)
                     .GetComponent<Renderer>().enabled = false;
                 BuildDetail("Station_Platform_Warning_Stripe",station,new Vector3(edge-.58f,.006f,29.99f),new Vector3(.18f,.012f,60f),yellow);
-                for (int i = 0; i < 7; i++)
-                    Prop("TR_SecurityScreen",station,new Vector3(-13.83f+i*3.2f,0,58.65f));
+                BuildMetroRestrictedFence(dressing, station);
                 BuildDetail("Restricted_Screen_Return",station,new Vector3(7.66f,1.56f,58.65f),new Vector3(5.14f,3.12f,.18f),girderPaint,true);
                 BuildDetail("Restricted_Screen_Collider",station,new Vector3(-3.90f,2.20f,58.65f),new Vector3(24.1f,4.40f,.10f),dark,true)
                     .GetComponent<Renderer>().enabled = false;
@@ -344,7 +344,7 @@ namespace TheLastBell.Editor
                 Prop("TR_ExtractTurbine",station,new Vector3(-14.85f,9.7f,36.7f),-90f);
                 BuildDetail("Station_Extract_Pipe_Anchor",station,new Vector3(-15.15f,9.7f,36.7f),new Vector3(.35f,1.34f,1.48f),oxide);
                 AddProp(station,"industrial_storage_cart",new Vector3(-14.35f,0,19.83f),90f,1.60f,true);
-                Prop("TR_CableDrum",station,new Vector3(-14.39f,0,23.22f),86f,true);
+                dressing.Place("hand_truck", station, new Vector3(-14.40f,0,21.20f), 77f, solid:true, size:1.40f);
                 Prop("TR_PlatformBench",station,new Vector3(-8.7f,0,27.0f),0,true);
                 Prop("TR_PlatformBench",station,new Vector3(-8.1f,0,41.7f),180,true);
                 AtmosphereBed(station,new Vector3(12.4f,3.0f,54.7f),true,.18f,36f);
