@@ -90,6 +90,8 @@ namespace TheLastBell.Interaction
         public void ConfigureInventoryItem(InventoryItemDefinition definition) => inventoryItem = definition;
         public void ConfigureElevatorSocket() => elevatorSocket = true;
         public InteractionFocus ActiveFocus => focus;
+        private bool insertionEnabled = true;
+        public void SetInsertionEnabled(bool enabled) => insertionEnabled = enabled;
 
         private bool CanRemove => !elevatorSocket && IsActivated && seatedFestek != null && !removing && focus == null &&
             (dock != null || (powerManager != null && powerManager.IsPowerRestored));
@@ -127,7 +129,7 @@ namespace TheLastBell.Interaction
         }
 
         public bool CanInteract() => (!elevatorSocket || AllowElevatorUse) &&
-            (socketState == FestekSocketState.Empty || socketState == FestekSocketState.SeatedReadyToActivate || CanRemove);
+            ((insertionEnabled && socketState == FestekSocketState.Empty) || socketState == FestekSocketState.SeatedReadyToActivate || CanRemove);
 
         public void Interact(PlayerInteractor interactor)
         {

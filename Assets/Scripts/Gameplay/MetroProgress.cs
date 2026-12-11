@@ -15,14 +15,19 @@ namespace TheLastBell.Gameplay
     // switch sequences are rebuilt from that checkpoint instead of being serialized.
     public sealed class MetroProgress
     {
+        public const string EarlyFuse = "MetroV1.EarlySpareFuse";
         private const string Prefix = "MetroV1.";
         public MetroStage Stage { get; private set; }
+        public bool HasSpareFuse => Stage is >= MetroStage.SpareFuseCollected and < MetroStage.FuseInstalled ||
+            Stage == MetroStage.DistributionRoom && HattesProgress.Has(EarlyFuse);
 
         public void Restore()
         {
             Stage = MetroStage.Arrival;
             while (Stage < MetroStage.Complete && HattesProgress.Has(Key(Stage + 1)))
                 Stage++;
+            if (Stage == MetroStage.FusePanelOpen && HattesProgress.Has(EarlyFuse))
+                Advance(MetroStage.FusePanelOpen);
             if (Stage is >= MetroStage.InsideCarriage and < MetroStage.Complete)
             {
                 // The train is instantiated at its station berth on a fresh load.
@@ -39,8 +44,21 @@ namespace TheLastBell.Gameplay
             return true;
         }
 
+        public void RecordSpareFuse()
+        {
+            if (Stage == MetroStage.DistributionRoom) HattesProgress.Commit(EarlyFuse);
+            else Advance(MetroStage.FusePanelOpen);
+        }
+
+        public void RecordFusePanelOpen()
+        {
+            if (Advance(MetroStage.DistributionRoom) && HattesProgress.Has(EarlyFuse))
+                Advance(MetroStage.FusePanelOpen);
+        }
+
         public static void PrepareTest(MetroStage stage)
         {
+            HattesProgress.SetForTest(EarlyFuse, false);
             for (var flag = MetroStage.ControlRoom; flag <= MetroStage.Complete; flag++)
                 HattesProgress.SetForTest(Key(flag), flag <= stage);
             for (int i = 0; i < 5; i++) HattesProgress.SetForTest("MetroV1.Door" + i, false);

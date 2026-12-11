@@ -23,6 +23,7 @@ namespace TheLastBell.Gameplay
             for (var stage = MetroStage.ControlRoom; stage <= MetroStage.Complete; stage++)
                 HattesProgress.Clear(MetroProgress.Key(stage));
             for (int i = 0; i < 5; i++) HattesProgress.Clear("MetroV1.Door" + i);
+            HattesProgress.Clear(MetroProgress.EarlyFuse);
             HattesProgress.Clear(ForgottenTransit.StationFinished);
         }
 

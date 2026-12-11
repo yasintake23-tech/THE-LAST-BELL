@@ -42,3 +42,25 @@ The charging ventilation rotor and housing are editable splits of the repository
 ## Metro environmental dressing
 
 The 36 additional Poly Haven models and their source textures are listed with authors, download references, usage and optimisation in [Metro çevre donanımı ve kaynakları](Docs/METRO_DRESSING_ASSETS.md). All are CC0.
+
+## Metro room, station and carriage follow-up
+
+The following BlenderKit downloads are individually marked [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) in the asset records. The license permits commercial modification and redistribution with the project and APK. Attribution is optional and retained here. The local paths are under `Assets/Environment/External/MetroHardware/`. The Unity FBX files were exported from the downloaded GLB geometry. Image maps are capped at 1024 px and PBR channels are packed for the existing Unity material pipeline. Original asset IDs and measured source/runtime triangle counts are also in that directory's catalog.
+
+| Local asset | Original asset and creator | Adaptation and placement |
+| --- | --- | --- |
+| `metro_breaker_cabinet` | [Electrical control panel](https://www.blenderkit.com/asset-gallery-detail/014eedf5-987a-4dd2-952e-ce4822fdf1a9/), ALEX SAMUSENKO | Reoriented the imported assembly upright. Replaces the handmade cabinet at each of the three distribution controls. 7,489 triangles. |
+| `metro_control_enclosure` | [White Electric box](https://www.blenderkit.com/asset-gallery-detail/8073f8a9-e553-452f-9253-993dbba7f782/), Free poly | Simplified the scanned mesh to 9,000 triangles. Used at the energy device, route terminals and removable control-room cover. |
+| `metro_pa_horn` | [Megaphone 01](https://www.blenderkit.com/asset-gallery-detail/5f3031fd-bf36-4770-a848-0f55f67281cd/), Poly Haven | Isolated the source horn geometry from the portable assembly and mounted it on walls, columns and the passenger carriage. 5,422 triangles. |
+
+The following Poly Haven texture sets carry [CC0 1.0](https://polyhaven.com/license). Color, normal, displacement and ARM maps were downloaded in 1K, checked against source MD5 checksums, and copied to the listed Unity directories. Roughness was inverted to smoothness and combined with metallic and occlusion. The displacement maps are archived with the set. The runtime materials use color, normal and packed maps.
+
+| Surface path below `Assets/Environment/External/Metro/Surfaces/` | Source | Usage |
+| --- | --- | --- |
+| `concrete_wall_008/` | [Concrete Wall 007](https://polyhaven.com/a/concrete_wall_007), Dario Barresi, Rico Cilliers, Charlotte Baglioni | Retaining walls, room walls and soffits |
+| `concrete_floor_02/` | [Brushed Concrete 03](https://polyhaven.com/a/brushed_concrete_03), Amal Kumar | Guidance corridor and technical room floors |
+| `concrete_floor_painted/` | [Concrete Floor 01](https://polyhaven.com/a/concrete_floor_01), Rob Tuytel | Station platform |
+
+The middle carriage remains a derivative of [vinish.dev's Subway Trains](https://vinish.dev/free-3d-models/subway-trains), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The four aisle-center poles were removed from the existing source while the side handrails, door hierarchy and LOD slots were retained. See the original [download](https://vinish-models.pages.dev/subway-trains/metro-middle-car.glb).
+
+`Assets/Audio/Chapter2/Maten/Metro/WakeConcern.ogg` and `WakeUp.ogg` come from a single volunteer in Mozilla Common Voice 17 Turkish, sourced from the [_tr/train_ dataset mirror](https://huggingface.co/datasets/fixie-ai/common_voice_17_0) (Parquet shard `0001`, source files `common_voice_tr_30459233.mp3` and `common_voice_tr_30439138.mp3`). Common Voice distributes the dataset under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). See [Mozilla's dataset terms](https://commonvoice.mozilla.org/en/terms). The recordings are human-performed excerpts converted to mono 24 kHz Vorbis with level and high-pass adjustment. The carriage ending applies its low-pass effect at runtime.

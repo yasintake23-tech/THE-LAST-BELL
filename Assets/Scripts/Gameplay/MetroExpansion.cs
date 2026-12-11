@@ -40,8 +40,8 @@ namespace TheLastBell.Gameplay
         [SerializeField] private MetroJourney journey;
         [SerializeField] private MetroMechanism[] doors;
         [SerializeField] private MetroMechanism fusePanel, powerPanel, barrier, handwheel;
-        [SerializeField] private Transform cableConnector, cableSource, cableSocket, brokenFuse, spareFuse, fuseSlot, routeModule, moduleSlot;
-        [SerializeField] private LineRenderer cable;
+        [SerializeField] private Transform cableConnector, cableSocket, brokenFuse, spareFuse, fuseSlot, routeModule, moduleSlot;
+        [SerializeField] private MetroCable cable;
         [SerializeField] private MetroVentMotor chargingVent;
         [SerializeField] private Light railSignal;
         [SerializeField] private Renderer railSignalLens;
@@ -59,13 +59,15 @@ namespace TheLastBell.Gameplay
         private readonly Queue<string> dialogueQueue = new();
         private Coroutine speech;
         private InteractionFocus introFocus;
-        private bool ready, actionActive, charging, cableHeld, fuseHeld, moduleHeld, cameraInspected;
+        private bool ready, actionActive, charging, cableHeld, cameraInspected;
         private float actionWatch, introWatch;
         private bool returnedFromService, waitingForBoarding, switchError, hintedEnergy;
         private int nextSwitch, guide = -1;
         private float[] preExpansionBrightness;
-        private Vector3 cableRest, fuseRest, moduleRest;
-        private Quaternion cableRotation, fuseRotation, moduleRotation;
+        private Vector3 cableRest;
+        private MetroQuestItem fuseItem, moduleItem;
+        private PlayerInventory inventory;
+        private Quaternion cableRotation;
         private string controlNotice = "", routeNotice = "";
         private Transform carryHand;
         private bool initialStateCaptured;
@@ -91,8 +93,7 @@ namespace TheLastBell.Gameplay
 
         public void Configure(Transform player, Transform stationRoot, MetroDialogue voices, ChapterObjectiveManager task,
             MetroJourney train, MetroMechanism[] roomDoors, MetroMechanism fuseAccess, MetroMechanism chargerAccess,
-            MetroMechanism trackBarrier, MetroMechanism manualRelease, Transform lead, Transform source, Transform connectorSocket,
-            LineRenderer leadVisual, Transform oldFuse, Transform newFuse, Transform replacementSlot, Transform module,
+            MetroMechanism trackBarrier, MetroMechanism manualRelease, Transform lead, Transform connectorSocket, MetroCable leadPhysics, Transform oldFuse, Transform newFuse, Transform replacementSlot, Transform module,
             Transform dataSlot, FestekDockEndpoint charger, FestekDockEndpoint transfer, GameObject service,
             GameObject boarding, GameObject[] rooms, GameObject[] guides, GameObject[] circuitLights, Light[] functionalLighting,
             Text control, Text chargerDisplay, Text distribution, Text rail, Text routes, Text[] segments,
@@ -101,7 +102,7 @@ namespace TheLastBell.Gameplay
         {
             actor = player; station = stationRoot; dialogue = voices; objectives = task; journey = train;
             doors = roomDoors; fusePanel = fuseAccess; powerPanel = chargerAccess; barrier = trackBarrier; handwheel = manualRelease;
-            cableConnector = lead; cableSource = source; cableSocket = connectorSocket; cable = leadVisual;
+            cableConnector = lead; cableSocket = connectorSocket; cable = leadPhysics;
             brokenFuse = oldFuse; spareFuse = newFuse; fuseSlot = replacementSlot; routeModule = module; moduleSlot = dataSlot;
             chargingDock = charger; powerDock = transfer; serviceEntry = service; boardingAccess = boarding;
             roomSectors = rooms; guideLamps = guides; distributionLights = circuitLights; stationPowerLights = functionalLighting;
@@ -125,8 +126,9 @@ namespace TheLastBell.Gameplay
                 var animator = rig != null ? rig.AnimatorComponent : null;
                 if (animator != null && animator.isHuman) carryHand = animator.GetBoneTransform(HumanBodyBones.LeftHand);
                 (cableRest, cableRotation) = (cableConnector.position, cableConnector.rotation);
-                (fuseRest, fuseRotation) = (spareFuse.position, spareFuse.rotation);
-                (moduleRest, moduleRotation) = (routeModule.position, routeModule.rotation);
+                fuseItem = spareFuse.GetComponent<MetroQuestItem>();
+                moduleItem = routeModule.GetComponent<MetroQuestItem>();
+                inventory = actor.GetComponent<PlayerInventory>();
                 preExpansionBrightness = Array.ConvertAll(stationPowerLights, l => l.intensity);
                 initialStateCaptured = true;
             }
@@ -150,9 +152,13 @@ namespace TheLastBell.Gameplay
         public void Restore()
         {
             progress.Restore();
-            cableHeld = fuseHeld = moduleHeld = actionActive = charging = returnedFromService = false;
+            cableHeld = actionActive = charging = returnedFromService = false;
+            RestorePart(fuseItem, progress.HasSpareFuse, Stage >= MetroStage.FuseInstalled, fuseSlot);
+            RestorePart(moduleItem, Stage >= MetroStage.ModuleCollected, Stage >= MetroStage.ModuleInstalled, moduleSlot);
             nextSwitch = 0;
+            switchError = cameraInspected = false;
             hintedEnergy = false;
+            returnedFromService = Stage > MetroStage.BarrierRaised;
             controlNotice = Stage switch
             {
                 >= MetroStage.ServiceAccess and < MetroStage.BarrierRaised => "HATA: RAY HATTI ENGELLİ.",
@@ -166,6 +172,7 @@ namespace TheLastBell.Gameplay
             ready = HattesProgress.Has(Cinematics.ForgottenTransit.StationFinished) || Stage > MetroStage.Arrival;
             if (Stage == MetroStage.Arrival) ready = false;
             Refresh();
+            cable.ResetLead();
             if (Stage == MetroStage.Boarding) StartCoroutine(journey.OpenDoors());
             else journey.PrepareStationTunnel();
         }
@@ -197,7 +204,9 @@ namespace TheLastBell.Gameplay
                 {
                     cableHeld = false;
                     cableConnector.SetPositionAndRotation(cableRest, cableRotation);
+                    cable.ResetLead();
                     actor.GetComponent<PlayerInteractor>()?.ShowStatusMessage("Kablo enerji odasında kalmalı.");
+                    Refresh();
                 }
             }
             if (Stage == MetroStage.Charged && chargingDock.Item == null && !charging)
@@ -244,20 +253,24 @@ namespace TheLastBell.Gameplay
             if (carryHand != null)
             {
                 if (cableHeld) Carry(cableConnector, carryHand);
-                if (fuseHeld) Carry(spareFuse, carryHand);
-                if (moduleHeld) Carry(routeModule, carryHand);
             }
-            if (!cableConnector.gameObject.activeInHierarchy) return;
-            Vector3 start = cableSource.position;
-            Vector3 end = cableConnector.position;
-            float floor = station.position.y + .052f;
-            for (int i = 0; i < cable.positionCount; i++)
+        }
+
+        private IEnumerator LiftCable(PhysicalContact contact)
+        {
+            Vector3 start = cableConnector.position;
+            Quaternion startRotation = cableConnector.rotation;
+            const float reach = .24f;
+            for (float t = 0f; t < reach; t += Time.deltaTime)
             {
-                float t = i / (cable.positionCount - 1f);
-                Vector3 p = Vector3.Lerp(start, end, t);
-                p.y = Mathf.Max(floor, p.y - Mathf.Sin(t * Mathf.PI) * .54f);
-                cable.SetPosition(i, p);
+                float lift = Mathf.SmoothStep(0f,1f,t/reach);
+                cableConnector.SetPositionAndRotation(
+                    Vector3.Lerp(start,carryHand.TransformPoint(new Vector3(.018f,-.031f,.052f)),lift),
+                    Quaternion.Slerp(startRotation,carryHand.rotation,lift));
+                contact?.RefreshGrip();
+                yield return null;
             }
+            Carry(cableConnector,carryHand);
         }
 
         private static void Carry(Transform item, Transform hand)
@@ -267,7 +280,7 @@ namespace TheLastBell.Gameplay
 
         private IEnumerator WakeStation()
         {
-            introFocus = InteractionFocus.Begin(actor.gameObject, doors[0].part, this);
+            introFocus = InteractionFocus.Begin(actor.gameObject, guideLamps[0].transform, this);
             if (introFocus == null) yield break;
             for (int i = 0; i < 4; i++)
             {
@@ -292,20 +305,20 @@ namespace TheLastBell.Gameplay
             MetroAction.ConnectCable => Stage == MetroStage.EnergyRoom && cableHeld,
             MetroAction.OpenDistributionRoom => Stage >= MetroStage.DistributionRoom,
             MetroAction.OpenFusePanel => Stage == MetroStage.DistributionRoom,
-            MetroAction.TakeSpareFuse => Stage == MetroStage.FusePanelOpen && carryHand != null,
+            MetroAction.TakeSpareFuse => (Stage is MetroStage.DistributionRoom or MetroStage.FusePanelOpen) && !HasPart(fuseItem),
             MetroAction.WithdrawFuse => Stage == MetroStage.SpareFuseCollected,
-            MetroAction.InsertFuse => Stage == MetroStage.FaultyFuseRemoved,
+            MetroAction.InsertFuse => Stage == MetroStage.FaultyFuseRemoved && HasPart(fuseItem),
             MetroAction.LightingSwitch or MetroAction.SecuritySwitch or MetroAction.LineSwitch => Stage == MetroStage.FuseInstalled,
             MetroAction.RemoveAccessPanel => Stage == MetroStage.DistributionRestored,
             MetroAction.OpenService => Stage >= MetroStage.ServiceAccess,
             MetroAction.InspectCamera => Stage >= MetroStage.ServiceAccess && !cameraInspected,
-            MetroAction.OperateBarrier => Stage is MetroStage.ServiceAccess or MetroStage.BarrierDiagnosed or MetroStage.BarrierUnlocked,
+            MetroAction.OperateBarrier => Stage is MetroStage.ServiceAccess or MetroStage.BarrierDiagnosed or MetroStage.BarrierUnlocked or MetroStage.BarrierRaised,
             MetroAction.ReleaseBarrierLock => Stage == MetroStage.BarrierDiagnosed,
-            MetroAction.OpenRouteRoom => Stage >= MetroStage.BarrierRaised,
+            MetroAction.OpenRouteRoom => Stage > MetroStage.BarrierRaised || Stage == MetroStage.BarrierRaised && returnedFromService,
             MetroAction.SelectService or MetroAction.SelectStorage or MetroAction.SelectMainCenter => Stage is MetroStage.RouteRoom or MetroStage.MainCenterSelected,
             MetroAction.EnableFirstTerminal => Stage == MetroStage.MainCenterSelected,
-            MetroAction.CollectModule => Stage == MetroStage.FirstTerminalOnline && carryHand != null,
-            MetroAction.InstallModule => Stage == MetroStage.ModuleCollected,
+            MetroAction.CollectModule => Stage == MetroStage.FirstTerminalOnline && !HasPart(moduleItem),
+            MetroAction.InstallModule => Stage == MetroStage.ModuleCollected && HasPart(moduleItem),
             MetroAction.EnableSecondTerminal => Stage == MetroStage.ModuleInstalled,
             _ => false
         };
@@ -314,6 +327,7 @@ namespace TheLastBell.Gameplay
         {
             MetroAction.OpenEnergyRoom or MetroAction.OpenDistributionRoom or MetroAction.OpenRouteRoom or MetroAction.OpenService => "Kapı kilitli.",
             MetroAction.ConnectCable => "Önce yerdeki kabloyu al.",
+            MetroAction.InsertFuse => "Yuvanın boş ve yedek sigortanın çantanda olması gerekiyor.",
             MetroAction.ReleaseBarrierLock => "Önce kontrol panelinden kilidi denetle.",
             MetroAction.EnableSecondTerminal => "İkinci bağlantı için veri modülü gerekiyor.",
             _ => "Bu işlem şu anda kullanılamıyor."
@@ -365,28 +379,31 @@ namespace TheLastBell.Gameplay
                         else actor.GetComponent<PlayerInteractor>()?.ShowStatusMessage(
                             Stage < MetroStage.MetroPowered ? "Enerji hazırlığı tamamlanmadı." : "İstasyon hazırlığı devam ediyor.");
                         break;
-                    case MetroAction.PickUpCable: cableHeld = true; break;
+                    case MetroAction.PickUpCable:
+                        yield return LiftCable(contact);
+                        cableHeld = true;
+                        break;
                     case MetroAction.ConnectCable:
                         cableHeld = false;
-                        yield return SetItem(cableConnector, cableSocket, .44f);
+                        yield return SetItem(cableConnector, cableSocket, .68f, contact);
                         Play(power, .42f);
                         Advance(MetroStage.EnergyRoom, "Cable");
                         break;
                     case MetroAction.OpenFusePanel:
                         yield return Animate(fusePanel, 0f, 1f, .78f);
-                        Advance(MetroStage.DistributionRoom, "FuseHint");
+                        progress.RecordFusePanelOpen();
+                        if (!HasPart(fuseItem)) Cue("FuseHint");
                         break;
                     case MetroAction.TakeSpareFuse:
-                        fuseHeld = true;
-                        Advance(MetroStage.FusePanelOpen);
+                        if (!StorePart(fuseItem)) break;
+                        progress.RecordSpareFuse();
                         break;
                     case MetroAction.WithdrawFuse:
                         yield return WithdrawDamagedFuse();
                         Advance(MetroStage.SpareFuseCollected);
                         break;
                     case MetroAction.InsertFuse:
-                        fuseHeld = false;
-                        yield return SetItem(spareFuse, fuseSlot, .53f);
+                        yield return InstallPart(fuseItem, fuseSlot, .53f);
                         Advance(MetroStage.FaultyFuseRemoved);
                         break;
                     case MetroAction.LightingSwitch:
@@ -414,12 +431,10 @@ namespace TheLastBell.Gameplay
                     case MetroAction.SelectMainCenter: Advance(MetroStage.RouteRoom); break;
                     case MetroAction.EnableFirstTerminal: Advance(MetroStage.MainCenterSelected); break;
                     case MetroAction.CollectModule:
-                        moduleHeld = true;
-                        Advance(MetroStage.FirstTerminalOnline);
+                        if (StorePart(moduleItem)) Advance(MetroStage.FirstTerminalOnline);
                         break;
                     case MetroAction.InstallModule:
-                        moduleHeld = false;
-                        yield return SetItem(routeModule, moduleSlot, .55f);
+                        yield return InstallPart(moduleItem, moduleSlot, .55f);
                         Advance(MetroStage.ModuleCollected);
                         break;
                     case MetroAction.EnableSecondTerminal: Advance(MetroStage.ModuleInstalled, "Ready"); break;
@@ -431,10 +446,10 @@ namespace TheLastBell.Gameplay
 
         private IEnumerator OpenDoor(int index)
         {
-            if (doors[index].part == null) yield break;
+            if (doors[index].part == null || DoorOpened(index)) yield break;
             if (roomSectors != null) roomSectors[index].SetActive(true);
             Play(motor, .39f);
-            yield return Animate(doors[index], DoorOpened(index) ? 1f : 0f, 1f, 1.12f);
+            yield return Animate(doors[index], 0f, 1f, 1.12f);
             HattesProgress.Commit("MetroV1.Door" + index);
         }
 
@@ -512,6 +527,12 @@ namespace TheLastBell.Gameplay
 
         private IEnumerator OperateRailBarrier()
         {
+            if (Stage is MetroStage.BarrierDiagnosed or MetroStage.BarrierRaised)
+            {
+                actor.GetComponent<PlayerInteractor>()?.ShowStatusMessage(Stage == MetroStage.BarrierDiagnosed
+                    ? "Önce manuel hidrolik kilidi aç." : "Bariyer zaten açık.");
+                yield break;
+            }
             Play(motor, .62f);
             if (Stage == MetroStage.BarrierUnlocked)
             {
@@ -640,14 +661,48 @@ namespace TheLastBell.Gameplay
             mechanism.Set(to);
         }
 
-        private static IEnumerator SetItem(Transform item, Transform slot, float duration)
+        private bool HasPart(MetroQuestItem item)
+        {
+            if (item == null || inventory == null) return false;
+            foreach (var entry in inventory.PhysicalItems)
+                if (ReferenceEquals(entry.Instance, item)) return true;
+            return false;
+        }
+
+        private bool StorePart(MetroQuestItem item) =>
+            item != null && inventory != null && inventory.TryCollectStored(item.Definition, item);
+
+        private void RestorePart(MetroQuestItem item, bool collected, bool installed, Transform slot)
+        {
+            if (item == null || inventory == null) return;
+            if (HasPart(item)) inventory.ReleasePhysicalItem(item);
+            item.ResetWorld(!installed && !collected);
+            if (installed) item.ShowForInstallation(slot);
+            else if (collected) StorePart(item);
+        }
+
+        private IEnumerator InstallPart(MetroQuestItem item, Transform slot, float duration)
+        {
+            if (!inventory.IsEquipped(item)) item.TryEquip(actor.gameObject);
+            // Keep the same physical instance and slide it into the measured socket.
+            Vector3 position = item.transform.position;
+            Quaternion rotation = item.transform.rotation;
+            inventory.ReleasePhysicalItem(item);
+            item.ShowForInstallation(slot);
+            item.transform.SetPositionAndRotation(position, rotation);
+            yield return SetItem(item.transform, slot, duration);
+        }
+
+        private static IEnumerator SetItem(Transform item, Transform slot, float duration, PhysicalContact contact = null)
         {
             Vector3 p = item.position;
             Quaternion q = item.rotation;
+            contact?.FollowGrip(item);
             for (float t = 0f; t < duration; t += Time.deltaTime)
             {
                 float f = Mathf.SmoothStep(0f, 1f, t / duration);
                 item.SetPositionAndRotation(Vector3.Lerp(p, slot.position, f), Quaternion.Slerp(q, slot.rotation, f));
+                contact?.RefreshGrip();
                 yield return null;
             }
             item.SetPositionAndRotation(slot.position, slot.rotation);
@@ -697,15 +752,9 @@ namespace TheLastBell.Gameplay
             if (!cableHeld)
                 cableConnector.SetPositionAndRotation(Stage >= MetroStage.CableConnected ? cableSocket.position : cableRest,
                     Stage >= MetroStage.CableConnected ? cableSocket.rotation : cableRotation);
-            if (!fuseHeld)
-                spareFuse.SetPositionAndRotation(Stage >= MetroStage.FuseInstalled ? fuseSlot.position : fuseRest,
-                    Stage >= MetroStage.FuseInstalled ? fuseSlot.rotation : fuseRotation);
-            if (!moduleHeld)
-                routeModule.SetPositionAndRotation(Stage >= MetroStage.ModuleInstalled ? moduleSlot.position : moduleRest,
-                    Stage >= MetroStage.ModuleInstalled ? moduleSlot.rotation : moduleRotation);
             brokenFuse.gameObject.SetActive(Stage is >= MetroStage.FusePanelOpen and < MetroStage.FaultyFuseRemoved);
-            chargingDock.gameObject.SetActive(Stage is >= MetroStage.CableConnected and <= MetroStage.Charged);
-            powerDock.gameObject.SetActive(Stage >= MetroStage.PowerPanelRemoved);
+            chargingDock.Socket.SetInsertionEnabled(Stage == MetroStage.CableConnected);
+            powerDock.Socket.SetInsertionEnabled(Stage == MetroStage.PowerPanelRemoved);
             for (int i = 0; i < 3; i++) distributionLights[i].SetActive(i < nextSwitch || Stage >= MetroStage.DistributionRestored);
             chargingVent.SetPowered(ready && Stage >= MetroStage.CableConnected);
             bool routeClear = Stage >= MetroStage.BarrierRaised;
@@ -755,17 +804,31 @@ namespace TheLastBell.Gameplay
             });
             objectives?.SetFinaleObjective(Stage switch
             {
+                MetroStage.ControlRoom when DoorOpened(0) => "İşletim bilgisayarını incele.",
                 MetroStage.ControlRoom => "Birinci kontrol odasına gir.",
-                MetroStage.EnergyRoom => hintedEnergy ? "Kabloyu duvardaki cihaza bağla." : "Enerji odasına ulaş.",
+                MetroStage.EnergyRoom when hintedEnergy && cableHeld => "Kabloyu duvardaki cihaza bağla.",
+                MetroStage.EnergyRoom when hintedEnergy => "Jeneratörün kablosunu al.",
+                MetroStage.EnergyRoom => "Enerji odasına ulaş.",
                 MetroStage.CableConnected => "Feştek’i şarj et.",
                 MetroStage.Charged => "Şarj edilen Feştek’i çıkar.",
-                >= MetroStage.DistributionRoom and <= MetroStage.FuseInstalled => "Elektrik dağıtım sistemini onar.",
+                MetroStage.DistributionRoom when HasPart(fuseItem) => "Metro güç hattının sigorta kapağını aç.",
+                MetroStage.DistributionRoom => "Yedek sigortayı bul ve güç hattını incele.",
+                MetroStage.FusePanelOpen => "Tezgâhtaki yedek sigortayı çantana al.",
+                MetroStage.SpareFuseCollected => "Arızalı sigortayı çıkar.",
+                MetroStage.FaultyFuseRemoved => "Çantandaki yedek sigortayı yuvaya tak.",
+                MetroStage.FuseInstalled => "Dağıtım panolarını talimattaki sırayla başlat.",
                 MetroStage.DistributionRestored => "İlk odaya dön ve güç panosunu çıkar.",
                 MetroStage.PowerPanelRemoved => "Şarj edilmiş Feştek’i yuvaya tak.",
                 MetroStage.MetroPowered => "Feştek’i al ve metroyu aktifleştir.",
-                >= MetroStage.ServiceAccess and <= MetroStage.BarrierUnlocked => "Ray hattındaki bakım bariyerini kaldır.",
-                MetroStage.BarrierRaised => "Metro istasyonuna geri dön.",
-                >= MetroStage.RouteRoom and <= MetroStage.ModuleInstalled => "Ana Merkez güzergâhını onayla.",
+                MetroStage.ServiceAccess => "Bakım konsolundan bariyeri kaldırmayı dene.",
+                MetroStage.BarrierDiagnosed => "Hidrolik kilidin çarkını çevir.",
+                MetroStage.BarrierUnlocked => "Bakım konsoluna dön ve bariyeri kaldır.",
+                MetroStage.BarrierRaised => returnedFromService ? "Güzergâh kontrol merkezine gir." : "Metro istasyonuna geri dön.",
+                MetroStage.RouteRoom => "Bilgisayardan Ana Merkez güzergâhını seç.",
+                MetroStage.MainCenterSelected => "İlk bağlantı terminalini etkinleştir.",
+                MetroStage.FirstTerminalOnline => "İkinci terminalin veri modülünü al.",
+                MetroStage.ModuleCollected => "Veri modülünü ikinci terminale tak.",
+                MetroStage.ModuleInstalled => "İkinci bağlantı terminalini etkinleştir.",
                 MetroStage.RouteApproved or MetroStage.Boarding => "Metroya bin.",
                 _ => ""
             });

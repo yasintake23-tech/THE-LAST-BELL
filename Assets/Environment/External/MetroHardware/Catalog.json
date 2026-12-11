@@ -1,0 +1,202 @@
+{
+  "models": [
+    {
+      "id": "metro_breaker_cabinet",
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "Outdoor electrical panel",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_0.png",
+          "normal": "image_1_normal.png",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ],
+      "sourceTriangles": 7489,
+      "triangles": 7489,
+      "farTriangles": 0,
+      "bounds": [
+        [
+          -0.2999745011329651,
+          -0.15687529742717743,
+          -5.241324174676265e-08
+        ],
+        [
+          0.2999745011329651,
+          0.15687502920627594,
+          1.9044690132141113
+        ]
+      ],
+      "textures": [
+        {
+          "file": "TransitMat00_MetallicSmoothness.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_0.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_1_normal.png",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "author": "ALEX SAMUSENKO",
+      "license": "CC0",
+      "source": "https://www.blenderkit.com/asset-gallery-detail/014eedf5-987a-4dd2-952e-ce4822fdf1a9/",
+      "download": "https://www.blenderkit.com/asset-gallery-detail/014eedf5-987a-4dd2-952e-ce4822fdf1a9/",
+      "span": 1.904469065627353
+    },
+    {
+      "id": "metro_control_enclosure",
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "White_Electric_box.1001",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 0,
+          "smoothness": 0,
+          "albedo": "image_0.png",
+          "normal": "image_1_normal.png",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ],
+      "sourceTriangles": 149999,
+      "triangles": 9000,
+      "farTriangles": 0,
+      "bounds": [
+        [
+          -0.5150464177131653,
+          -0.31524723768234253,
+          5.9079378843307495e-05
+        ],
+        [
+          0.513180673122406,
+          0.3175765573978424,
+          1.6463348865509033
+        ]
+      ],
+      "textures": [
+        {
+          "file": "TransitMat00_MetallicSmoothness.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_0.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_1_normal.png",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "author": "Free poly",
+      "license": "CC0",
+      "source": "https://www.blenderkit.com/asset-gallery-detail/8073f8a9-e553-452f-9253-993dbba7f782/",
+      "download": "https://www.blenderkit.com/asset-gallery-detail/8073f8a9-e553-452f-9253-993dbba7f782/",
+      "span": 1.64627580717206
+    },
+    {
+      "id": "metro_pa_horn",
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "Megaphone_01",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_0.png",
+          "normal": "image_1_normal.png",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ],
+      "sourceTriangles": 5422,
+      "triangles": 5422,
+      "farTriangles": 0,
+      "bounds": [
+        [
+          -0.11348706483840942,
+          -0.10405244678258896,
+          0.0
+        ],
+        [
+          0.11348706483840942,
+          0.10405241698026657,
+          0.2281053215265274
+        ]
+      ],
+      "textures": [
+        {
+          "file": "TransitMat00_MetallicSmoothness.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_0.png",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_1_normal.png",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "author": "Poly Haven ",
+      "license": "CC0",
+      "source": "https://www.blenderkit.com/asset-gallery-detail/5f3031fd-bf36-4770-a848-0f55f67281cd/",
+      "download": "https://www.blenderkit.com/asset-gallery-detail/5f3031fd-bf36-4770-a848-0f55f67281cd/",
+      "span": 0.2281053215265274
+    }
+  ]
+}

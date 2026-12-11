@@ -20,6 +20,7 @@ namespace TheLastBell.Gameplay
         [SerializeField] private MetroAction action;
         [SerializeField] private string prompt;
         private PhysicalContact contact;
+        private Player.CameraModeController closeCamera;
 
         public void Configure(MetroExpansion owner, MetroAction kind, string text)
         {
@@ -54,7 +55,13 @@ namespace TheLastBell.Gameplay
                 return;
             }
             contact = PhysicalContact.TryBegin(interactor.gameObject, GetComponent<InteractionTarget>(), this);
-            if (contact != null) StartCoroutine(Execute());
+            if (contact == null) return;
+            if (action is MetroAction.PickUpCable or MetroAction.ConnectCable)
+            {
+                closeCamera = interactor.GetComponent<Player.CameraModeController>();
+                closeCamera?.SetCloseContactCamera(true);
+            }
+            StartCoroutine(Execute());
         }
 
         private IEnumerator Execute()
@@ -75,8 +82,10 @@ namespace TheLastBell.Gameplay
                     yield return null;
                 }
             }
-            contact.End();
+            contact?.End();
             contact = null;
+            closeCamera?.SetCloseContactCamera(false);
+            closeCamera = null;
         }
 
         private void OnDisable()
@@ -84,6 +93,8 @@ namespace TheLastBell.Gameplay
             StopAllCoroutines();
             contact?.End();
             contact = null;
+            closeCamera?.SetCloseContactCamera(false);
+            closeCamera = null;
         }
     }
 }

@@ -1,0 +1,98 @@
+using UnityEngine;
+
+namespace TheLastBell.Gameplay
+{
+    [RequireComponent(typeof(LineRenderer))]
+    public sealed class MetroCable : MonoBehaviour
+    {
+        [SerializeField] private Transform supply, connector, player;
+        [SerializeField] private float length = 5.8f;
+        private const int Sections = 22;
+        private const float Radius = .014f;
+        private readonly Vector3[] points = new Vector3[Sections + 1];
+        private readonly Vector3[] old = new Vector3[Sections + 1];
+        private readonly Vector3[] collisionStart = new Vector3[Sections + 1];
+        private readonly RaycastHit[] hits = new RaycastHit[8];
+        private LineRenderer lead;
+        [SerializeField] private LineRenderer crossSection;
+
+        public void Configure(Transform start, Transform end, Transform actor, LineRenderer cross)
+        {
+            supply = start;
+            connector = end;
+            player = actor;
+            crossSection = cross;
+        }
+
+        private void OnEnable()
+        {
+            lead = GetComponent<LineRenderer>();
+            lead.positionCount = points.Length;
+            if (supply == null || connector == null || crossSection == null) { enabled = false; return; }
+            crossSection.positionCount = points.Length;
+            ResetLead();
+        }
+
+        public void ResetLead()
+        {
+            if (supply == null || connector == null) return;
+            for (int i = 0; i <= Sections; i++)
+                old[i] = points[i] = Vector3.Lerp(supply.position, connector.position, i / (float)Sections);
+        }
+
+        private void FixedUpdate()
+        {
+            float dt = Time.fixedDeltaTime;
+            Vector3 gravity = Physics.gravity * (dt * dt);
+            for (int i = 1; i < Sections; i++)
+            {
+                Vector3 current = points[i];
+                collisionStart[i] = current;
+                points[i] = current + (current-old[i])*.88f+gravity;
+                old[i] = current;
+            }
+
+            float spacing = Mathf.Max(length, Vector3.Distance(supply.position, connector.position)) / Sections;
+            for (int iteration = 0; iteration < 5; iteration++)
+            {
+                points[0] = supply.position;
+                points[Sections] = connector.position;
+                for (int i = 0; i < Sections; i++)
+                {
+                    Vector3 span = points[i + 1] - points[i];
+                    float distance = span.magnitude;
+                    if (distance <= .0001f) continue;
+                    Vector3 correction = span * ((distance - spacing) / distance);
+                    if (i > 0) points[i] += correction * (i == Sections - 1 ? 1f : .5f);
+                    if (i < Sections - 1) points[i + 1] -= correction * (i == 0 ? 1f : .5f);
+                }
+            }
+            for (int i = 1; i < Sections; i++) points[i] = Sweep(collisionStart[i],points[i]);
+        }
+
+        private Vector3 Sweep(Vector3 start, Vector3 goal)
+        {
+            Vector3 delta = goal - start;
+            float distance = delta.magnitude;
+            if (distance <= .0002f) return start;
+            Vector3 direction = delta / distance;
+            int count = Physics.SphereCastNonAlloc(start, Radius, direction, hits, distance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            float allowed = distance;
+            for (int i = 0; i < count; i++)
+            {
+                Transform surface = hits[i].collider.transform;
+                if (surface.IsChildOf(player) || surface.IsChildOf(connector)) continue;
+                allowed = Mathf.Min(allowed, Mathf.Max(0f, hits[i].distance - .002f));
+            }
+            return start + direction * allowed;
+        }
+
+        private void LateUpdate()
+        {
+            points[0] = supply.position;
+            points[Sections] = connector.position;
+            lead.SetPositions(points);
+            crossSection.SetPositions(points);
+        }
+    }
+}

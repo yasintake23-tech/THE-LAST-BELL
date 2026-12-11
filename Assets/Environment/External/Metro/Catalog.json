@@ -4048,8 +4048,8 @@
         }
       ],
       "sourceTriangles": 105734,
-      "triangles": 103510,
-      "farTriangles": 29462,
+      "triangles": 103376,
+      "farTriangles": 29423,
       "bounds": [
         [
           -1.5,

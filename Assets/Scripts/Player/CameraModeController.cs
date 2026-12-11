@@ -483,6 +483,21 @@ namespace TheLastBell.Player
             }
         }
 
+        private bool closeContactCamera;
+        private bool hideActorDuringShot;
+
+        public void SetCloseContactCamera(bool active)
+        {
+            closeContactCamera = active;
+            ApplyMeshVisibility(IsThirdPerson);
+        }
+
+        public void SetActorHiddenDuringShot(bool hidden)
+        {
+            hideActorDuringShot = hidden;
+            ApplyMeshVisibility(IsThirdPerson);
+        }
+
         public void ApplyMeshVisibility(bool showFullHeadAndBody)
         {
             if (characterRenderers == null || characterRenderers.Length == 0)
@@ -499,6 +514,16 @@ namespace TheLastBell.Player
                 var r = characterRenderers[i];
                 if (r == null) continue;
 
+                string meshName = r.gameObject.name;
+                bool torso = meshName.IndexOf("spine", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    meshName.IndexOf("torso", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    meshName.IndexOf("body", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    meshName.IndexOf("jacket", StringComparison.OrdinalIgnoreCase) >= 0;
+                if (hideActorDuringShot || (closeContactCamera && torso))
+                {
+                    r.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+                    continue;
+                }
                 if (showFullHeadAndBody)
                 {
                     r.shadowCastingMode = ShadowCastingMode.On;

@@ -36,11 +36,6 @@
       "triangles": 552
     },
     {
-      "id": "TR_PA_Horn",
-      "span": 0.52,
-      "triangles": 500
-    },
-    {
       "id": "TR_PlatformGuard",
       "span": 3.18,
       "triangles": 588
@@ -69,11 +64,6 @@
       "id": "TR_DuctTee",
       "span": 1.75,
       "triangles": 628
-    },
-    {
-      "id": "TR_Distribution",
-      "span": 2.03,
-      "triangles": 1560
     },
     {
       "id": "TR_TractionControl",

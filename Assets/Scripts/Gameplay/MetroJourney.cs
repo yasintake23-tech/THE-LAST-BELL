@@ -20,7 +20,7 @@ namespace TheLastBell.Gameplay
         [SerializeField] private TifasCrawl tifas;
         [SerializeField] private ParticleSystem sparks;
         [SerializeField] private AudioSource carriageSpeaker, railAudio;
-        [SerializeField] private AudioClip engine, railFriction, impact, fall;
+        [SerializeField] private AudioClip engine, railFriction, impact, fall, wakeConcern, wakeUp;
         private FirstPersonController driver;
         private InteractionFocus focus;
         private CameraModeController view;
@@ -28,10 +28,17 @@ namespace TheLastBell.Gameplay
         private MetroDialogue narration;
         private ProtagonistAnimationController rig;
         private GameObject blackout;
+        private AudioSource wakeSpeaker;
+        private AudioLowPassFilter wakeFilter;
         private Vector3 origin, stepExtended;
         private bool stepBound;
         private float position, speed, elapsed;
-        private bool running, retired;
+        private bool running, retired, ownCamera;
+        private bool backgrounded, wakePaused;
+        private Vector3 shotEye;
+        private Quaternion shotLook;
+        private ChapterDialogue wakeCaptions;
+        private readonly SubtitleSegment[] wakeSubtitle = new SubtitleSegment[1];
         public AudioSource CarriageSpeaker => carriageSpeaker;
         public float Elapsed => elapsed;
         public int ActiveTunnelSegments => tunnel != null ? tunnel.ActiveSegments : 0;
@@ -40,12 +47,13 @@ namespace TheLastBell.Gameplay
         public void Configure(Transform root, Transform car, Transform window, Transform grabLeft, Transform grabRight,
             Transform step, GameObject gate, MetroMechanism[] doorLeaves, Light[] lamps, GameObject[] retirement, MetroTunnel tracks,
             TifasCrawl mascot, ParticleSystem sparkEmitter, AudioSource pa, AudioSource railway,
-            AudioClip motor, AudioClip scraping, AudioClip impactClip, AudioClip collapse)
+            AudioClip motor, AudioClip scraping, AudioClip impactClip, AudioClip collapse, AudioClip concern, AudioClip wake)
         {
             train = root; passengerCar = car; incidentWindow = window; handLeft = grabLeft; handRight = grabRight;
             frontStep = step; boardingGate = gate; leaves = doorLeaves; interiorLamps = lamps; retireAfterDeparture = retirement;
             tunnel = tracks; tifas = mascot; sparks = sparkEmitter; carriageSpeaker = pa; railAudio = railway;
             engine = motor; railFriction = scraping; impact = impactClip; fall = collapse;
+            wakeConcern = concern; wakeUp = wake;
         }
 
         [SerializeField] private ForgottenTransit previousTransit;
@@ -147,6 +155,7 @@ namespace TheLastBell.Gameplay
             incident();
             yield return Reveal(actor);
             yield return exchange;
+            yield return Fade();
             ended();
         }
 
@@ -156,7 +165,7 @@ namespace TheLastBell.Gameplay
             float dt = Time.deltaTime;
             elapsed += dt;
             speed = Mathf.MoveTowards(speed, 8.4f, 1.3f * dt);
-            if (elapsed < 49f)
+            if (blackout == null)
                 railAudio.volume = Mathf.MoveTowards(railAudio.volume,
                     narration != null && narration.IsPlaying ? .25f : .57f, .87f * dt);
             position += speed * dt;
@@ -164,6 +173,7 @@ namespace TheLastBell.Gameplay
             train.position = origin + train.forward * position;
             Physics.SyncTransforms();
             if (driver != null) driver.ApplyMetroPlatformDelta(train.position - previous);
+            if (ownCamera) SetShotPose(shotEye,shotLook);
             tunnel.Follow(train);
             view?.SetFreightVibration(elapsed < 40f ? .14f : .58f);
             if (!retired && position >= 149f)
@@ -203,101 +213,268 @@ namespace TheLastBell.Gameplay
 
         private IEnumerator Reveal(Transform actor)
         {
-            focus = InteractionFocus.Begin(actor.gameObject, incidentWindow, this);
-            if (focus == null) focus = actor.GetComponent<InteractionFocus>();
-            var anim = actor.GetComponentInChildren<ProtagonistAnimationController>();
+            while (focus == null)
+            {
+                focus = InteractionFocus.Begin(actor.gameObject,incidentWindow,this);
+                if (focus == null) yield return null;
+            }
             flashlight = actor.GetComponentInChildren<FlashlightController>();
             var camera = Camera.main;
-            Vector3 eye = passengerCar.InverseTransformPoint(camera != null ? camera.transform.position : actor.position + Vector3.up * 1.6f);
-            Quaternion q = camera != null ? camera.transform.rotation : actor.rotation;
-            Vector3 floorEye = new(Mathf.Clamp(eye.x, -.72f, .72f), 1.35f, Mathf.Clamp(eye.z, -7f, 7f));
-            Sound(impact, .83f);
+            Vector3 eyeOffset = passengerCar.InverseTransformVector(
+                (camera != null ? camera.transform.position : actor.position + Vector3.up * 1.6f) - actor.position);
+            eyeOffset.x = Mathf.Clamp(eyeOffset.x,-.18f,.18f);
+            eyeOffset.z = Mathf.Clamp(eyeOffset.z,-.18f,.18f);
+            eyeOffset.y = Mathf.Clamp(eyeOffset.y,1.14f,1.67f);
+            Quaternion startLook = Quaternion.Inverse(passengerCar.rotation) * (camera != null ? camera.transform.rotation : actor.rotation);
+            Vector3 localWindow = passengerCar.InverseTransformPoint(incidentWindow.position);
+            Vector3 bogie = new(2.89f,.26f,localWindow.z+.34f);
+            Vector3 current = passengerCar.InverseTransformPoint(actor.position);
+            Vector3 aisle = new(0f,current.y,localWindow.z-.12f);
+            Vector3 windowStand = new(.69f,current.y,aisle.z);
+
+            Sound(railFriction,.72f);
             sparks?.Play();
-            anim?.TriggerStumble(.46f);
-            for (int i = 1; i < interiorLamps.Length; i += 3) interiorLamps[i].enabled = false;
-            yield return EyeMove(eye, eye + new Vector3(.035f,-.048f,0f), q, q * Quaternion.Euler(1f,0,-6f), .18f);
-            for (int i = 1; i < interiorLamps.Length; i += 3) interiorLamps[i].enabled = true;
-            yield return new WaitForSeconds(.16f);
-            // Body and camera share one fall duration; the old 1.18 s fall with a 0.78 s
-            // camera drop made the player land after the view had already settled.
-            anim?.TriggerFall(.78f);
-            yield return EyeMove(eye, floorEye, q, q * Quaternion.Euler(18f, 0f, -10f), .78f);
-            Sound(fall, .66f);
-            yield return new WaitForSeconds(.37f);
-            anim?.TriggerGetUp(1.44f);
-            Vector3 rise = Vector3.Lerp(floorEye, eye, .62f);
-            // Keep the camera with the body for the whole get-up instead of arriving early.
-            yield return EyeMove(floorEye, rise, q * Quaternion.Euler(18f, 0f, -10f), q, 1.44f);
-            Sound(impact, .92f);
-            Sound(railFriction, .82f);
+            var entry = new Vector3(0f,current.y,current.z);
+            yield return WalkShot(actor,entry,eyeOffset,bogie,startLook,1.65f);
+            Vector3 entryEye = passengerCar.InverseTransformPoint(actor.position)+eyeOffset;
+            yield return WalkShot(actor,aisle,eyeOffset,bogie,LookAtLocal(entryEye,bogie),12f);
+            Vector3 aisleEye = passengerCar.InverseTransformPoint(actor.position)+eyeOffset;
+            yield return WalkShot(actor,windowStand,eyeOffset,bogie,LookAtLocal(aisleEye,bogie),2.1f);
+
+            Vector3 standingEye = passengerCar.InverseTransformPoint(actor.position) + eyeOffset;
+            Vector3 leaningEye = new(Mathf.Min(.94f, standingEye.x+.19f),standingEye.y-.18f,standingEye.z);
+            Quaternion down = LookAtLocal(leaningEye,bogie);
+            yield return EyeMove(standingEye,leaningEye,LookAtLocal(standingEye,bogie),down,.48f);
             sparks?.Play();
-            for (int i = 0; i < interiorLamps.Length; i++) if (i % 3 != 0) interiorLamps[i].enabled = false;
-            anim?.TriggerFall(.92f);
-            Quaternion look = Quaternion.LookRotation(incidentWindow.position - passengerCar.TransformPoint(floorEye), Vector3.up);
-            yield return EyeMove(rise, floorEye, q, look, .94f);
-            for (float t = 0f; t < .85f; t += Time.deltaTime)
-            {
-                view?.SetFinaleEyePose(passengerCar.TransformPoint(floorEye), look);
-                yield return null;
-            }
+            yield return HoldEye(leaningEye,down,.62f);
+
             tifas.gameObject.SetActive(true);
-            for (float t = 0f; t < 4.4f; t += Time.deltaTime)
+            Vector3 facePoint = new(localWindow.x+.38f,leaningEye.y-.12f,localWindow.z);
+            Quaternion faceLook = LookAtLocal(leaningEye,facePoint);
+            const float strikeAt = 1.18f;
+            for (float t = 0f; t < strikeAt; t += Time.deltaTime)
             {
-                float lift = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - .61f) / 2.9f));
-                Vector3 sill = incidentWindow.position;
-                Vector3 basePoint = sill - incidentWindow.forward * .78f - Vector3.up * 2.35f;
-                Vector3 palmDrop = Vector3.down * (1f - Mathf.SmoothStep(0f, 1f, t / .71f)) * .56f;
-                tifas.Perform(basePoint, incidentWindow.forward, lift * 1.56f, 1.5f, -6f, 0f,
-                    Mathf.Lerp(5f, 16f, lift), handLeft.position + palmDrop, handRight.position + palmDrop,
-                    Mathf.SmoothStep(0f, 1f, t / .71f), true, true);
-                Vector3 eyeWorld = passengerCar.TransformPoint(floorEye);
-                if (lift > .30f && flashlight != null && flashlight.IsOn)
-                    flashlight.AimForSequence(tifas.Face, Vector3.zero, Vector3.zero);
-                view?.SetFinaleEyePose(eyeWorld, Quaternion.Slerp(look,
-                    Quaternion.LookRotation(tifas.Face.position - eyeWorld, Vector3.up), lift * .72f));
+                float lift = Mathf.SmoothStep(0f,1f,t/.65f);
+                PoseTifas(lift,Mathf.SmoothStep(0f,1f,(t-.67f)/.46f));
+                SetShotPose(leaningEye,Quaternion.Slerp(down,faceLook,Mathf.SmoothStep(0f,1f,t/.68f)));
+                if (lift > .38f && flashlight != null && flashlight.IsOn)
+                    flashlight.AimForSequence(tifas.Face,Vector3.zero,Vector3.zero);
                 yield return null;
             }
-            yield return Fade();
+            PoseTifas(1f,1f);
+            Sound(impact,.94f);
+            sparks?.Play();
+            for (int i = 1; i < interiorLamps.Length; i += 2) interiorLamps[i].enabled = false;
+            var floorEye = new Vector3(-.45f,passengerCar.InverseTransformPoint(actor.position).y+.24f,leaningEye.z);
+            Quaternion floorLook = LookAtLocal(floorEye,facePoint+Vector3.up*.20f) * Quaternion.Euler(-7f,0f,-18f);
+            rig?.TriggerStumble(.23f);
+            yield return HoldEye(leaningEye,faceLook*Quaternion.Euler(-3f,0f,4f),.15f);
+            rig?.TriggerFall(.69f);
+            driver?.SetInteractionHeading(false);
+            // The fall camera follows its own collision-safe carriage-local path. Body geometry
+            // must stay outside the view even if a locomotion blend is still active.
+            view?.SetActorHiddenDuringShot(true);
+            yield return EyeMove(leaningEye,floorEye,faceLook,floorLook,.69f,true,true);
+            Sound(fall,.82f);
+            yield return EyeMove(floorEye,floorEye+Vector3.up*.016f,floorLook,floorLook*Quaternion.Euler(2f,0f,3f),.16f,true);
         }
 
-        private IEnumerator EyeMove(Vector3 from, Vector3 to, Quaternion fromLook, Quaternion toLook, float duration)
+        private IEnumerator WalkShot(Transform actor, Vector3 target, Vector3 eyeOffset, Vector3 gaze, Quaternion initialLook, float limit)
+        {
+            for (float t = 0f; t < limit; t += Time.deltaTime)
+            {
+                Vector3 from = passengerCar.InverseTransformPoint(actor.position);
+                Vector3 delta = Vector3.ProjectOnPlane(target-from,Vector3.up);
+                if (delta.sqrMagnitude < .0016f) yield break;
+                if (Time.deltaTime > 0f)
+                {
+                    Vector3 step = Vector3.ClampMagnitude(delta,1.04f*Time.deltaTime);
+                    Vector3 worldStep = passengerCar.TransformVector(step);
+                    driver?.SetInteractionHeading(true,Mathf.Atan2(worldStep.x,worldStep.z)*Mathf.Rad2Deg);
+                    driver?.MoveForInteraction(worldStep,Time.deltaTime);
+                }
+                Vector3 eye = passengerCar.InverseTransformPoint(actor.position)+eyeOffset;
+                Quaternion look = Quaternion.Slerp(initialLook,LookAtLocal(eye,gaze),Mathf.SmoothStep(0f,1f,t/.78f));
+                SetShotPose(eye,look);
+                yield return null;
+            }
+        }
+
+        private Quaternion LookAtLocal(Vector3 eye, Vector3 target) => Quaternion.LookRotation(target-eye,Vector3.up);
+
+        private void PoseTifas(float lift, float strike)
+        {
+            Vector3 sill = incidentWindow.position;
+            Vector3 basePoint = sill - incidentWindow.forward*.78f - Vector3.up*2.35f;
+            Vector3 palmDrop = Vector3.down*(1f-lift)*.63f;
+            Vector3 strikeHand = handRight.position + incidentWindow.up*.21f - incidentWindow.forward*.008f;
+            Vector3 drawBack = handRight.position - incidentWindow.forward*.33f + incidentWindow.up*.30f;
+            Vector3 hand = strike < .5f
+                ? Vector3.Lerp(handRight.position+palmDrop,drawBack,strike*2f)
+                : Vector3.Lerp(drawBack,strikeHand,(strike-.5f)*2f);
+            tifas.Perform(basePoint,incidentWindow.forward,lift*1.56f,1.5f,-6f,0f,
+                Mathf.Lerp(5f,16f,lift),handLeft.position+palmDrop,hand,lift,true,true);
+        }
+
+        private IEnumerator HoldEye(Vector3 eye, Quaternion look, float duration)
         {
             for (float t = 0f; t < duration; t += Time.deltaTime)
             {
-                float f = Mathf.SmoothStep(0f, 1f, t / duration);
-                float jolt = 1f - f;
-                Vector3 displacement = new(Mathf.Sin(t * 39f) * .016f * jolt, Mathf.Cos(t * 43f) * .009f * jolt, 0f);
-                view?.SetFinaleEyePose(passengerCar.TransformPoint(Vector3.Lerp(from, to, f) + displacement),
-                    Quaternion.Slerp(fromLook, toLook, f));
+                SetShotPose(eye,look);
                 yield return null;
             }
+        }
+
+        private IEnumerator EyeMove(Vector3 from, Vector3 to, Quaternion fromLook, Quaternion toLook, float duration,
+            bool holdMascot = false, bool fallBack = false)
+        {
+            float actorX = fallBack && driver != null ? passengerCar.InverseTransformPoint(driver.transform.position).x : 0f;
+            for (float t = 0f; t < duration; t += Time.deltaTime)
+            {
+                float f = Mathf.SmoothStep(0f,1f,t/duration);
+                Vector3 displacement = new(Mathf.Sin(t*39f)*.013f*(1f-f),0f,0f);
+                SetShotPose(Vector3.Lerp(from,to,f)+displacement,Quaternion.Slerp(fromLook,toLook,f));
+                if (fallBack && driver != null && Time.deltaTime > 0f)
+                {
+                    float x = passengerCar.InverseTransformPoint(driver.transform.position).x;
+                    float backStep = Mathf.Lerp(actorX,-.29f,f)-x;
+                    driver.MoveForInteraction(passengerCar.TransformVector(new Vector3(backStep,0f,0f)),Time.deltaTime);
+                }
+                if (holdMascot) PoseTifas(1f,1f);
+                yield return null;
+            }
+            SetShotPose(to,toLook);
         }
 
         private IEnumerator Fade()
         {
-            blackout = new GameObject("Metro_End_Blackout", typeof(Canvas), typeof(CanvasGroup));
-            blackout.transform.SetParent(transform, false);
+            blackout = new GameObject("Metro_End_Blackout",typeof(Canvas),typeof(CanvasScaler),typeof(CanvasGroup));
+            blackout.transform.SetParent(transform,false);
             var canvas = blackout.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 2900;
+            var scaler = blackout.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920,1080);
             var group = blackout.GetComponent<CanvasGroup>();
-            var image = new GameObject("Fade", typeof(RectTransform), typeof(Image));
-            image.transform.SetParent(blackout.transform, false);
-            var rt = (RectTransform)image.transform;
-            rt.anchorMax = Vector2.one;
-            rt.offsetMax = rt.offsetMin = Vector2.zero;
-            image.GetComponent<Image>().color = Color.black;
-            for (float t = 0f; t < 2.3f; t += Time.deltaTime)
+            group.alpha = 1f;
+            group.blocksRaycasts = false;
+            var screen = new GameObject("Fade",typeof(RectTransform),typeof(Image));
+            screen.transform.SetParent(blackout.transform,false);
+            var rect = (RectTransform)screen.transform;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMax = rect.offsetMin = Vector2.zero;
+            var image = screen.GetComponent<Image>();
+            image.color = Color.clear;
+            image.raycastTarget = false;
+            var upperLid = BuildEyelid(screen.transform, "UpperEyelid");
+            var lowerLid = BuildEyelid(screen.transform, "LowerEyelid");
+
+            if (wakeSpeaker == null)
             {
-                group.alpha = Mathf.SmoothStep(0f, 1f, t / 2.3f);
-                railAudio.volume = Mathf.Lerp(.65f, 0f, group.alpha);
+                var relay = new GameObject("Metro_Fading_Maten_Voice");
+                relay.transform.SetParent(carriageSpeaker.transform,false);
+                wakeSpeaker = relay.AddComponent<AudioSource>();
+                wakeSpeaker.playOnAwake = false;
+                wakeSpeaker.outputAudioMixerGroup = carriageSpeaker.outputAudioMixerGroup;
+                wakeSpeaker.spatialBlend = .32f;
+                wakeSpeaker.minDistance = 3f;
+                wakeSpeaker.maxDistance = 14f;
+                wakeFilter = relay.AddComponent<AudioLowPassFilter>();
+            }
+            wakeFilter.cutoffFrequency = 1090f;
+            wakeSpeaker.volume = .82f;
+            PlayWakeLine(wakeConcern,"İyi misin?");
+            float wakeAt = (wakeConcern != null ? wakeConcern.length : .9f)+.28f;
+            float duration = Mathf.Max(3.1f,wakeAt+(wakeUp != null ? wakeUp.length : .7f)+.5f);
+            bool secondLine = false;
+            for (float t = 0f; t < duration; t += Time.deltaTime)
+            {
+                if (!secondLine && t >= wakeAt)
+                {
+                    secondLine = true;
+                    PlayWakeLine(wakeUp,"Uyan.");
+                }
+                bool pause = backgrounded || Time.timeScale <= 0f;
+                if (pause != wakePaused)
+                {
+                    wakePaused = pause;
+                    if (pause) wakeSpeaker.Pause();
+                    else wakeSpeaker.UnPause();
+                }
+                float closure = Mathf.SmoothStep(0f,1f,t/1.55f)*.5f;
+                upperLid.anchorMin = new Vector2(0f,1f-closure);
+                upperLid.anchorMax = Vector2.one;
+                lowerLid.anchorMax = new Vector2(1f,closure);
+                railAudio.volume = .54f*(1f-closure*2f);
+                wakeFilter.cutoffFrequency = Mathf.Lerp(1090f,260f,t/duration);
+                wakeSpeaker.volume = (wakeCaptions != null ? wakeCaptions.DialogueVolume : 1f)*Mathf.Lerp(.82f,.42f,t/duration);
+                PoseTifas(1f,1f);
                 yield return null;
             }
-            group.alpha = 1f;
+            wakeCaptions?.ShowSpatialSubtitles(null,null);
             railAudio.Stop();
             flashlight?.ClearSequenceAim();
             running = false;
+            image.color = Color.black;
+            upperLid.gameObject.SetActive(false);
+            lowerLid.gameObject.SetActive(false);
+
+            var title = new GameObject("Question",typeof(RectTransform),typeof(Text));
+            title.transform.SetParent(screen.transform,false);
+            var titleRect = (RectTransform)title.transform;
+            titleRect.anchorMax = Vector2.one;
+            titleRect.offsetMin = titleRect.offsetMax = Vector2.zero;
+            var label = title.GetComponent<Text>();
+            label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            label.fontSize = 65;
+            label.alignment = TextAnchor.MiddleCenter;
+            label.text = "İyi misin?";
+            label.raycastTarget = false;
+            for (float t = 0f; t < 1.08f; t += Time.deltaTime)
+            {
+                float white = Mathf.SmoothStep(0f,1f,t/1.08f);
+                image.color = Color.Lerp(Color.black,Color.white,white);
+                label.color = new Color(.04f,.04f,.04f,white);
+                yield return null;
+            }
+            image.color = Color.white;
+            label.color = new Color(.04f,.04f,.04f);
         }
+
+        private static RectTransform BuildEyelid(Transform parent, string name)
+        {
+            var lid = new GameObject(name,typeof(RectTransform),typeof(Image));
+            lid.transform.SetParent(parent,false);
+            var image = lid.GetComponent<Image>();
+            image.color = Color.black;
+            image.raycastTarget = false;
+            var rect = image.rectTransform;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            return rect;
+        }
+
+        private void SetShotPose(Vector3 eye, Quaternion look)
+        {
+            ownCamera = true;
+            shotEye = eye;
+            shotLook = look;
+            view?.SetFinaleEyePose(passengerCar.TransformPoint(eye),passengerCar.rotation*look);
+        }
+
+        private void PlayWakeLine(AudioClip clip, string subtitle)
+        {
+            if (clip == null) return;
+            if (wakeCaptions == null) wakeCaptions = FindFirstObjectByType<ChapterDialogue>();
+            wakeSpeaker.clip = clip;
+            wakeSpeaker.Play();
+            wakeSubtitle[0] = new SubtitleSegment { start=0f, end=clip.length, text="Maten: "+subtitle };
+            wakeCaptions?.ShowSpatialSubtitles(wakeSpeaker,wakeSubtitle,large:true);
+        }
+
+        private void OnApplicationPause(bool paused) => backgrounded = paused;
 
         private void Sound(AudioClip clip, float gain) { if (clip != null) railAudio.PlayOneShot(clip, gain); }
 
@@ -319,12 +496,16 @@ namespace TheLastBell.Gameplay
 
         private void OnDisable()
         {
-            running = false;
+            running = ownCamera = wakePaused = false;
+            wakeCaptions?.ShowSpatialSubtitles(null,null);
             // Drop any forced fall/get-up pose so the actor can never come back prone.
             rig?.ResetAnimationState();
             focus?.End();
             focus = null;
+            driver?.SetInteractionHeading(false);
             view?.ClearFinaleEyePose();
+            view?.SetActorHiddenDuringShot(false);
+            if (wakeSpeaker != null) wakeSpeaker.Stop();
             view?.SetFreightVibration(0f);
             flashlight?.ClearSequenceAim();
             if (railAudio != null) railAudio.Stop();

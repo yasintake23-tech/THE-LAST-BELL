@@ -86,7 +86,7 @@ namespace TheLastBell.Interaction
         private readonly InteractionFocus focus;
         private readonly Component owner;
         private readonly PreferredInteractionHand hand;
-        private readonly Transform point;
+        private Transform point;
         private readonly Transform heldDevice;
         private readonly InteractionApproach approach;
         private readonly FirstPersonController movement;
@@ -128,6 +128,11 @@ namespace TheLastBell.Interaction
             var focus = InteractionFocus.Begin(actor, grip, owner, reserveHeading: true);
             if (doorFrame != null) focus?.FrameDoor(doorFrame);
             return focus == null ? null : new PhysicalContact(actor, target, focus, owner, grip, device);
+        }
+
+        public void FollowGrip(Transform grip)
+        {
+            if (Ready && grip != null) point = grip;
         }
 
         public void Step(float dt)
