@@ -29,13 +29,30 @@ transit_captions = [
     *(f'KAPI {i:02}' for i in range(1, 5)),
 ]
 
+metro_captions = [
+    'METRO KONTROL MERKEZİ',
+    'ENERJİ ODASI',
+    'ELEKTRİK DAĞITIM MERKEZİ',
+    'GÜZERGÂH KONTROL MERKEZİ',
+    'RAY BAKIM SERVİSİ',
+    'AYDINLATMA',
+    'GÜVENLİK SİSTEMLERİ',
+    'METRO GÜÇ HATTI',
+    'BAŞLATMA SIRASI\n1. AYDINLATMA    2. GÜVENLİK SİSTEMLERİ    3. METRO GÜÇ HATTI',
+]
+
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--transit-only', action='store_true', help='Select only the transit signs.')
+selection = parser.add_mutually_exclusive_group()
+selection.add_argument('--metro-only', action='store_true', help='Select only the Metro Expansion signs.')
+selection.add_argument('--transit-only', action='store_true', help='Select only the transit signs.')
 parser.add_argument('--check', action='store_true', help='Check that the selected signs and metadata exist; do not regenerate.')
 args = parser.parse_args()
-captions = transit_captions if args.transit_only else captions + [
-    caption for caption in transit_captions if caption not in captions
-]
+if args.metro_only:
+    captions = metro_captions
+elif args.transit_only:
+    captions = transit_captions
+else:
+    captions = list(dict.fromkeys(captions + transit_captions + metro_captions))
 
 
 def sign_path(caption):
@@ -75,10 +92,10 @@ for caption in captions:
         a = image.getpixel((x,y))
         draw.point((x,y), tuple(max(0, t-r.randint(3,28)) for t in a))
     asset = sign_path(caption)
-    if not args.transit_only or not asset.exists():
+    if not (args.transit_only or args.metro_only) or not asset.exists():
         image.save(asset)
 
-if args.transit_only:
+if args.transit_only or args.metro_only:
     raise SystemExit(0)
 
 body = '2 gündür burda çalışıyorum çalışanlar bana çok garip davranıyor neyin olup olmadığını bilmiyorum ama her şey fazla ürkünç sebebini kesinlikle bilmiyorum umarım başımıza bir şey gelmez.'
