@@ -439,7 +439,7 @@ namespace TheLastBell.Editor
                 source.shadowResolution = LightShadowResolution.Low;
                 source.enabled = false;
                 var relay = CreateAudioEmitter(body,"Transit_Optical_Ballast",Vector3.down*.12f,1.5f,9f,"Environment");
-                var (renderer, lensIndex) = art.FixtureEmitter(body);
+                var (renderer, lensIndex) = art.FixtureEmitter(body, "hanging_industrial_lamp", "TransitMat00");
                 var particles = dust ? AddScannerDust(source.transform) : null;
                 if (particles != null)
                 {

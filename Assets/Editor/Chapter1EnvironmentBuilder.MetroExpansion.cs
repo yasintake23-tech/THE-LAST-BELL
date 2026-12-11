@@ -51,7 +51,7 @@ namespace TheLastBell.Editor
             var actions = new[] { MetroAction.OpenControlRoom, MetroAction.OpenEnergyRoom, MetroAction.OpenDistributionRoom,
                 MetroAction.OpenRouteRoom, MetroAction.OpenService };
             var sectorRoot = MakeMarker(root, "Left_Service_And_Technical_Sectors", Vector3.zero);
-            var green = CreateSimpleStandardMat("MetroExpansion_ActiveLens", new Color(.08f,.19f,.13f), .1f, .5f, new Color(.03f,.58f,.20f));
+            Material guideLens = null;
             var rubber = CreateSimpleStandardMat("MetroExpansion_CableRubber", new Color(.16f,.12f,.079f), .01f,.46f);
             var amber = CreateSimpleStandardMat("MetroExpansion_PlugHousing", new Color(.46f,.29f,.07f), .08f,.34f);
             var aged = CreateSimpleStandardMat("MetroExpansion_OxidizedContact", new Color(.20f,.18f,.14f), .65f,.21f);
@@ -288,18 +288,26 @@ namespace TheLastBell.Editor
 
             GameObject Guide(Transform parent,Vector3 at,float yaw,float intensity)
             {
-                var fixture = art.Place("industrial_pipe_lamp",parent,at,yaw,size:.41f);
+                const string fixtureId = "industrial_pipe_lamp";
+                const string lensSlot = "TransitMat01";
+                var fixture = art.Place(fixtureId,parent,at,yaw,size:.41f);
                 var lamp = CreateFinaleLight(fixture,"Metro_Physical_Guide",new Vector3(0,-.14f,.13f),
                     new Color(.75f,.96f,.88f),intensity,5.1f);
                 AimPracticalAtFloor(lamp,65f,33f);
                 lamp.shadows = LightShadows.None;
-                var (renderer, slot) = art.FixtureEmitter(fixture);
-                if (renderer != null && slot >= 0 && slot < renderer.sharedMaterials.Length)
+                var (renderer, slot) = art.FixtureEmitter(fixture, fixtureId, lensSlot);
+                var assigned = renderer.sharedMaterials;
+                if (guideLens == null)
                 {
-                    var assigned = renderer.sharedMaterials;
-                    assigned[slot] = green;
-                    renderer.sharedMaterials = assigned;
+                    // Keep the imported glass and maps. Tint a separate finish for the Metro guides.
+                    guideLens = LoadOrCreateStandardMat($"{MAT_DIR}/MetroExpansion_ActiveLens.mat");
+                    guideLens.CopyPropertiesFromMaterial(assigned[slot]);
+                    guideLens.SetColor("_EmissionColor", new Color(.03f,.58f,.20f));
+                    guideLens.EnableKeyword("_EMISSION");
+                    EditorUtility.SetDirty(guideLens);
                 }
+                assigned[slot] = guideLens;
+                renderer.sharedMaterials = assigned;
                 return fixture.gameObject;
             }
 

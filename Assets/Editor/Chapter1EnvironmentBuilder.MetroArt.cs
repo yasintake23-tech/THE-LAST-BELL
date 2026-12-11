@@ -140,15 +140,15 @@ namespace TheLastBell.Editor
                 return pivot;
             }
 
-            public (Renderer renderer, int index) FixtureEmitter(Transform fixture)
+            public (Renderer renderer, int index) FixtureEmitter(Transform fixture, string modelId, string materialSlot)
             {
-                var active = finishes["hanging_industrial_lamp"]["TransitMat00"];
+                var active = finishes[modelId][materialSlot];
                 foreach (var renderer in fixture.GetComponentsInChildren<MeshRenderer>())
                 {
                     int index = Array.IndexOf(renderer.sharedMaterials, active);
                     if (index >= 0) return (renderer, index);
                 }
-                throw new InvalidOperationException("The imported transit pendant is missing its emissive shade.");
+                throw new InvalidOperationException($"Metro fixture {fixture.name} ({modelId}) is missing emitter material {materialSlot}.");
             }
 
             private static void ApplyMaps(Material material, string folder, string albedo, string normal, string packed,

@@ -38,7 +38,7 @@ Static GitHub inspection on 2026-12-11, not a Unity runtime test:
 - Priority when animation work is authorized: verify CI setup invocation, generated controller/masks/registry, scene binding, real LFS clips, IK and APK behavior. Do not silently expand story tasks into an animation overhaul.
 
 ## Current build/test status
-The latest applicable baseline Android workflow inspected was [47633295171](https://github.com/yasintake23-tech/THE-LAST-BELL/actions/runs/47633295171) at `7835795`, before the docs-only `bc5d336`. Unity validation, the ARM64 IL2CPP APK build and artifact upload succeeded in that run. No Metro Expansion runtime test or APK has been run.
+The latest applicable baseline Android workflow inspected was [47633295171](https://github.com/yasintake23-tech/THE-LAST-BELL/actions/runs/47633295171) at `7835795`, before the docs-only `bc5d336`. Unity validation, the ARM64 IL2CPP APK build and artifact upload succeeded in that run. Metro Android runs 48830586577 and 48835230473 reached scene authoring and aborted before APK packaging. Metro runtime remains unverified.
 
 ## Handoff log
 ### 2026-12-11 — Shared memory initialization
@@ -62,3 +62,9 @@ The latest applicable baseline Android workflow inspected was [47633295171](http
 - [Android run 48830586577](https://github.com/yasintake23-tech/THE-LAST-BELL/actions/runs/48830586577) reached the Unity scene builder. It aborted in `SignTexture` because the Metro Control Centre caption had no matching PNG. The report was therefore not written and the APK build was skipped. `Library` restored successfully from run 47633295171.
 - Added all nine Metro captions to `Docs/FacilitySources/build_printed_art.py` and checked in their hashed PNGs and Unity metadata using the existing printed-art style and DejaVu font. The `--metro-only` option selects this set for targeted generation or checking.
 - The local caption manifest check passed for all 85 signs; the nine new PNGs were also decoded locally. The replacement run must complete Unity validation and APK packaging before release.
+
+
+### 2026-12-11 — Metro guide fixture build repair
+- [Android run 48835230473](https://github.com/yasintake23-tech/THE-LAST-BELL/actions/runs/48835230473) passed the missing-sign point. Scene generation then aborted because the new wall-mounted `industrial_pipe_lamp` was searched for the ceiling pendant's material instance.
+- `MetroArt.FixtureEmitter` now resolves an explicit model and material slot. Transit pendants retain `TransitMat00` on `hanging_industrial_lamp`. Metro wall and boarding guides use the emissive glass in `TransitMat01` on `industrial_pipe_lamp`. The guide-specific colour is applied via a separate material copied from the imported glass.
+- Local checks confirmed both slots in the actual FBXs and catalog emission maps, the presence of nine relevant catalog packages, valid C# syntax, and the nine Metro sign files. The earlier run restored the Unity Library cache. The new CI result is still needed for scene-generation and APK verification.
