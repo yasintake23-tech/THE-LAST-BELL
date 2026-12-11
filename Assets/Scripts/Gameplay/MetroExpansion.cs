@@ -292,6 +292,17 @@ namespace TheLastBell.Gameplay
             _ => "Bu işlem şu anda kullanılamıyor."
         };
 
+        public bool TryUseDirect(MetroAction action, PlayerInteractor interactor)
+        {
+            if (Busy || !Available(action))
+            {
+                interactor?.ShowStatusMessage(Unavailable(action));
+                return false;
+            }
+            StartCoroutine(Execute(action,null));
+            return true;
+        }
+
         public IEnumerator Execute(MetroAction action, PhysicalContact contact)
         {
             if (actionActive || !Available(action)) yield break;

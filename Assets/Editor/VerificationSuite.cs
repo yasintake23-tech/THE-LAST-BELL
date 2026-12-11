@@ -1634,7 +1634,7 @@ namespace TheLastBell.Editor
             var v12 = facility.GetComponentsInChildren<Transform>(true)
                 .Where(node => node.name.StartsWith("V12_Prop_", StringComparison.Ordinal)).ToArray();
             if (v12.Select(node => node.name).Distinct().Count() < 25 ||
-                facility.GetComponentsInChildren<HattesTerminal>(true).Length != 2)
+                facility.GetComponentsInChildren<HattesTerminal>(true).Count(terminal => !terminal.IsMetroTerminal) != 2)
                 failures.Add("HATTES route needs two terminals and at least 25 distinct prop types.");
             foreach (var node in v12)
                 if (node.GetComponentsInChildren<MeshRenderer>(true).Any(r => r.sharedMaterials.Any(m => m == null || m.mainTexture == null)))
@@ -2127,6 +2127,8 @@ namespace TheLastBell.Editor
                     failures.Add("Missing or duplicated metro voice: " + id);
             }
             if (ids.Count != 51) failures.Add("Expected 51 metro voice assets.");
+            if (station.GetComponentsInChildren<HattesTerminal>(true).Count(terminal => terminal.IsMetroTerminal) != 3)
+                failures.Add("Metro needs three HATTES computer sessions.");
             var interactionCount = metro.transform.parent.GetComponentsInChildren<MetroInteraction>(true).Length;
             if (interactionCount != System.Enum.GetValues(typeof(MetroAction)).Length)
                 failures.Add("Metro interactions are missing from the authored rooms.");

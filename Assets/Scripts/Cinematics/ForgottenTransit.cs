@@ -93,6 +93,7 @@ namespace TheLastBell.Cinematics
         internal void ResetForDeveloper()
         {
             if (!DeveloperTestSession.Active) return;
+            metroSealed = false;
             StopPlayback();
             RestoreState();
         }
@@ -118,9 +119,19 @@ namespace TheLastBell.Cinematics
             if (receptionAuthorized && !enteredCorridor) SwapLamp(-1);
         }
 
+        private bool metroSealed;
+        public IEnumerator SealForMetro()
+        {
+            metroSealed = true;
+            StopPlayback();
+            yield return stationDoor.CloseForMetro();
+        }
+
+        public void RestoreMetroAccess() { metroSealed = false; }
+
         private void Update()
         {
-            if (Paused || actor == null) return;
+            if (metroSealed || Paused || actor == null) return;
             UpdateLighting();
             if (Time.time < nextSpatial) return;
             nextSpatial = Time.time + .12f;

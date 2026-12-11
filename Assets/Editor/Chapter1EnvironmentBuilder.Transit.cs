@@ -192,6 +192,14 @@ namespace TheLastBell.Editor
             var transit = hall.gameObject.AddComponent<ForgottenTransit>();
             transit.Configure(route,station,actor,receptionDoor,stationDoor,welcome,lamps,relayClip,subtitles,objectives,
                 playerVoice,routeSpeakers.ToArray(),stationSpeakers,script.lines);
+            var previousArea = new List<GameObject>();
+            for (Transform keep = station; keep != hall && keep.parent != null; keep = keep.parent)
+                foreach (Transform sibling in keep.parent)
+                    if (sibling != keep && sibling != portal && !actor.IsChildOf(sibling) &&
+                        sibling.GetComponentInChildren<ChapterDialogue>(true) == null &&
+                        sibling.GetComponentInChildren<ChapterObjectiveManager>(true) == null)
+                        previousArea.Add(sibling.gameObject);
+            station.GetComponentInChildren<MetroJourney>(true).ConfigurePreviousArea(transit,previousArea.ToArray());
             station.gameObject.SetActive(false);
             route.gameObject.SetActive(false);
 

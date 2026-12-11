@@ -130,6 +130,29 @@ namespace TheLastBell.Interaction
             if (followingSector != null) followingSector.SetActive(open);
         }
 
+        public IEnumerator CloseForMetro()
+        {
+            if (!storyControlled || leaf == null) yield break;
+            InitializeLeaf();
+            StopAllCoroutines();
+            ReleaseDoorFrame();
+            if (motor != null && travel != null) motor.PlayOneShot(travel,.5f);
+            Vector3 start = leaf.localPosition;
+            Vector3 pairedStart = secondLeaf != null ? secondLeaf.localPosition : Vector3.zero;
+            float duration = Mathf.Max(.4f,travelSeconds);
+            for (float t=0f;t<duration;t+=Time.deltaTime)
+            {
+                float blend = Mathf.SmoothStep(0f,1f,t/duration);
+                leaf.localPosition = Vector3.Lerp(start,closedPosition,blend);
+                if (secondLeaf != null) secondLeaf.localPosition = Vector3.Lerp(pairedStart,secondClosed,blend);
+                yield return null;
+            }
+            leaf.localPosition = closedPosition;
+            if (secondLeaf != null) secondLeaf.localPosition = secondClosed;
+            IsOpen = false;
+            if (indicator != null) indicator.SetPropertyBlock(null);
+        }
+
         private void OnEnable()
         {
             if (authorized && !IsOpen) StartCoroutine(Open());

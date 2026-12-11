@@ -69,7 +69,7 @@ namespace TheLastBell.UI
             finale = FindFirstObjectByType<ChapterFinale>();
             lift = FindFirstObjectByType<FacilityLift>(FindObjectsInactive.Include);
             terminals = FindObjectsByType<HattesTerminal>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-            destinations = FindObjectsByType<DeveloperDestination>(FindObjectsInactive.Include, FindObjectsSortMode.None).Where(item => item.Stage < 31 || DeveloperTestSession.LabMode).OrderBy(item => item.Stage).ToArray();
+            destinations = FindObjectsByType<DeveloperDestination>(FindObjectsInactive.Include, FindObjectsSortMode.None).OrderBy(item => item.Stage).ToArray();
             selectedTarget = (interactor.CurrentInteractable as Component)?.name ?? "—";
             previousPause = controls.IsPaused;
             IsOpen = true;
@@ -159,8 +159,11 @@ namespace TheLastBell.UI
             Section("IŞINLANMA");
             var mode = ActionRow(ModeText(), () => { prepare = !prepare; modeLabel.text = ModeText(); }, false);
             modeLabel = mode.GetComponentInChildren<Text>();
-            foreach (var destination in destinations)
+            foreach (var destination in destinations.Where(item => item.Stage < 31))
                 ActionRow(destination.Label, () => Teleport(destination, prepare), false);
+            Section("METRO — BÖLÜM BÖLÜM TEST");
+            foreach (var destination in destinations.Where(item => item.Stage >= 31))
+                ActionRow(destination.Label, () => Teleport(destination, true), false);
 
             Section("GÜVENLİK SEVİYESİ");
             ActionRow("Güvenlik Seviyesi +", () => ChangeClearance(1));
@@ -345,6 +348,7 @@ namespace TheLastBell.UI
 
         private void Prepare(int stage, bool skipReport = false)
         {
+            FindFirstObjectByType<MetroJourney>(FindObjectsInactive.Include)?.RestorePreviousArea();
             var objectives = ChapterObjectiveManager.Instance;
             var route = FindFirstObjectByType<ClassroomRoute>(FindObjectsInactive.Include);
             MatenActivation.PrepareForDeveloper(stage >= 19, stage >= 20);

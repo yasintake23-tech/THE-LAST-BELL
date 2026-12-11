@@ -47,6 +47,35 @@ namespace TheLastBell.Gameplay
             engine = motor; railFriction = scraping; impact = impactClip; fall = collapse;
         }
 
+        [SerializeField] private ForgottenTransit previousTransit;
+        [SerializeField] private GameObject[] previousArea;
+        private bool[] previousActive;
+
+        public void ConfigurePreviousArea(ForgottenTransit transit, GameObject[] area)
+        { previousTransit = transit; previousArea = area; }
+
+        private void RetirePreviousArea()
+        {
+            if (previousActive != null || previousArea == null) return;
+            previousActive = new bool[previousArea.Length];
+            for (int n=0;n<previousArea.Length;n++)
+            {
+                var obj = previousArea[n];
+                if (obj == null) continue;
+                previousActive[n] = obj.activeSelf;
+                obj.SetActive(false);
+            }
+        }
+
+        public void RestorePreviousArea()
+        {
+            if (previousActive != null && previousArea != null)
+                for (int n=0;n<previousArea.Length;n++)
+                    if (previousArea[n] != null) previousArea[n].SetActive(previousActive[n]);
+            previousActive = null;
+            if (previousTransit != null) previousTransit.RestoreMetroAccess();
+        }
+
         public void PrepareStationTunnel() => tunnel.ResetPool();
 
         public bool ContainsPassenger(Vector3 world)
@@ -85,6 +114,8 @@ namespace TheLastBell.Gameplay
             yield return MoveStep(0f, 1f);
             frontStep.gameObject.SetActive(false);
             boardingGate.SetActive(true);
+            if (previousTransit != null) yield return previousTransit.SealForMetro();
+            RetirePreviousArea();
             focus?.End();
             focus = null;
             origin = train.position;
@@ -272,6 +303,7 @@ namespace TheLastBell.Gameplay
             if (position > 0f) train.position = origin;
             position = 0f;
             if (retired) foreach (GameObject obj in retireAfterDeparture) obj.SetActive(true);
+            RestorePreviousArea();
             retired = false;
             foreach (var leaf in leaves) leaf.Set(0f);
             foreach (var lamp in interiorLamps) lamp.enabled = false;

@@ -38,6 +38,13 @@ namespace TheLastBell.Gameplay
                 interactor.ShowStatusMessage(metro.Unavailable(action));
                 return;
             }
+            if (action is MetroAction.OpenControlRoom or MetroAction.OpenEnergyRoom or MetroAction.OpenDistributionRoom
+                or MetroAction.OpenRouteRoom or MetroAction.OpenService or MetroAction.UseControl or MetroAction.OperateBarrier
+                or MetroAction.SelectService or MetroAction.SelectStorage or MetroAction.SelectMainCenter)
+            {
+                metro.TryUseDirect(action,interactor);
+                return;
+            }
             var animation = interactor.GetComponentInChildren<Player.ProtagonistAnimationController>(true);
             if (animation != null && animation.IsHoldingFestek)
             {

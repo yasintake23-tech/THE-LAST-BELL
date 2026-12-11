@@ -92,8 +92,10 @@ namespace TheLastBell.Editor
                             new Vector3(.105f,height,.24f),steel,false);
                 }
                 var leaf = portal.Find("Sealed_Tracked_Leaf");
-                doors[i] = new MetroMechanism { part = leaf, shift = Vector3.up * (height + .12f) };
-                SetMoving(leaf);
+                var hinge = MakeMarker(portal,"Metro_Side_Hinge",new Vector3(-width*.5f,0,0));
+                leaf.SetParent(hinge,true);
+                doors[i] = new MetroMechanism { part = hinge, turn = new Vector3(0,-92f,0) };
+                SetMoving(hinge);
                 // Handle follows the leaf, while the approach reference and structural jambs remain fixed.
                 var handle = MakeMarker(leaf, "Metro_Physical_Door_Handle", new Vector3(.37f,1.18f,-.18f));
                 var doorHit = portal.GetComponentInChildren<BoxCollider>();
@@ -118,43 +120,48 @@ namespace TheLastBell.Editor
             var controlRoom = rooms[0];
             float controlDesk = DeskTop(controlRoom,new Vector3(-1.72f,0,-6.7f),2.25f);
             float offlineDesk = DeskTop(controlRoom,new Vector3(2.03f,0,-7.28f),2.05f);
+            float meetingTop = DeskTop(controlRoom,new Vector3(0,0,-3.35f),2.05f);
+            PropModel(controlRoom,"office_notepads",new Vector3(.35f,meetingTop,-3.35f),8f,.34f,false);
+            dressing.Place("metal_stool_01",controlRoom,new Vector3(-1.05f,0,-3.35f),90f,solid:true,size:.74f);
+            dressing.Place("metal_stool_03",controlRoom,new Vector3(1.05f,0,-3.35f),-90f,solid:true,size:.74f);
             PropModel(controlRoom,"office_notepads",new Vector3(2.48f,offlineDesk,-7.13f),-12f,.42f,false);
             ConsoleHousing(controlRoom,new Vector3(2.05f,offlineDesk,-7.25f),false);
             var control = Monitor(controlRoom,new Vector3(-1.72f,controlDesk,-6.62f),11);
             var controlKey = CAD(controlRoom,"Button",new Vector3(-1.38f,controlDesk+.035f,-6.34f),Quaternion.Euler(90f,0,0),3.2f,steel);
             Button(controlKey, controlRoom, new Vector3(-1.71f,0,-5.72f), MetroAction.UseControl, "METROYU AKTİFLEŞTİR");
+            InstallMetroComputer(control,controlRoom,new Vector3(-1.72f,0,-5.38f),MetroAction.UseControl);
             DressMetroControl(dressing, controlRoom, controlDesk, offlineDesk);
-            var transferHinge = MakeMarker(controlRoom,"Metro_Transfer_Access_Panel",new Vector3(-.45f,1.07f,-7.95f));
+            var transferHinge = MakeMarker(controlRoom,"Metro_Transfer_Access_Panel",new Vector3(-.45f,1.07f,-9.46f));
             var transferCover = InstantiateFbx("Assets/Environment/Original/Elevator/Elevator_Leaf.fbx","Transfer_Stamped_Cover",transferHinge,
                 Vector3.zero,Quaternion.identity,new Vector3(.54f,.38f,.4f),false);
             ApplyCabMaterials(transferCover,mats);
             var coverHandle = MakeMarker(transferHinge,"Transfer_Cover_TwoHand_Grip",new Vector3(0,.08f,.085f));
             MakeHit(transferHinge,Vector3.zero,new Vector3(.68f,.72f,.24f));
-            Bind(transferHinge,coverHandle,controlRoom,new Vector3(-.45f,0,-7.22f),MetroAction.RemoveAccessPanel,
+            Bind(transferHinge,coverHandle,controlRoom,new Vector3(-.45f,0,-8.72f),MetroAction.RemoveAccessPanel,
                 "Güç panosunu çıkar",HandGripProfile.Handle);
             SetMoving(transferHinge);
             var transferMotion = new MetroMechanism { part = transferHinge, shift = new Vector3(.81f,-.54f,.25f), turn = new Vector3(19f,62f,0) };
-            var transfer = BuildAccessDock(mats,controlRoom,"Metro_Charged_Festek_Transfer",new Vector3(-.45f,1.07f,-8.02f),.53f,"Şarj edilmiş Feştek’i tak");
+            var transfer = BuildAccessDock(mats,controlRoom,"Metro_Charged_Festek_Transfer",new Vector3(-.45f,1.07f,-9.53f),.53f,"Şarj edilmiş Feştek’i tak");
             transfer.RetainDeviceForUpgrade();
-            art.Place("modular_electric_cables",controlRoom,new Vector3(-.79f,1.34f,-8.08f),90f,size:1.52f);
+            art.Place("modular_electric_cables",controlRoom,new Vector3(-.79f,1.34f,-9.55f),90f,size:1.52f);
 
             var energyRoom = rooms[1];
             art.Place("portable_generator",energyRoom,new Vector3(-2.62f,0,-4.33f),90f,solid:true,size:1.35f);
             art.Place("modular_airduct_rectangular_01",energyRoom,new Vector3(0,3.0f,-6.6f),90f,size:2.4f);
             DressMetroEnergy(dressing, energyRoom);
-            var chargingBox = MakeMarker(energyRoom,"Charge_Connection_Box",new Vector3(-.33f,0,-8.41f));
+            var chargingBox = MakeMarker(energyRoom,"Charge_Connection_Box",new Vector3(-.33f,0,-9.32f));
             var energy = Monitor(chargingBox,new Vector3(0,1.07f,0),13);
             var source = MakeMarker(energyRoom,"Generator_Hardwired_End",new Vector3(-2.1f,.58f,-4.63f));
             var plug = CAD(energyRoom,"Plug",new Vector3(-1.31f,.074f,-4.96f),Quaternion.Euler(0,75f,0),5.9f,amber);
             MakeHit(plug,Vector3.zero,new Vector3(.24f,.21f,.22f));
             Bind(plug,plug,energyRoom,new Vector3(-.97f,0,-4.35f),MetroAction.PickUpCable,"Kabloyu al",HandGripProfile.Handle);
-            var receptacle = CAD(energyRoom,"Receptacle",new Vector3(-.35f,.84f,-8.17f),Quaternion.Euler(90f,0,0),5.9f,steel);
+            var receptacle = CAD(energyRoom,"Receptacle",new Vector3(-.35f,.84f,-9.18f),Quaternion.Euler(90f,0,0),5.9f,steel);
             var socket = MakeMarker(receptacle,"Cabinet_XT60_Seat",new Vector3(0,0,.058f),180f);
             MakeHit(receptacle,Vector3.zero,new Vector3(.25f,.29f,.28f));
-            Bind(receptacle,receptacle,energyRoom,new Vector3(-.35f,0,-7.49f),MetroAction.ConnectCable,"Kabloyu bağla",HandGripProfile.Handle);
-            var charging = BuildAccessDock(mats,energyRoom,"Metro_Feştek_Şarj_Yuvası",new Vector3(.70f,1.07f,-8.38f),.59f,"Feştek’i şarj yuvasına tak");
+            Bind(receptacle,receptacle,energyRoom,new Vector3(-.35f,0,-8.45f),MetroAction.ConnectCable,"Kabloyu bağla",HandGripProfile.Handle);
+            var charging = BuildAccessDock(mats,energyRoom,"Metro_Feştek_Şarj_Yuvası",new Vector3(.70f,1.07f,-9.34f),.59f,"Feştek’i şarj yuvasına tak");
             charging.RetainDeviceForUpgrade();
-            var vent = MakeMarker(energyRoom,"Charging_Device_Ventilation",new Vector3(.85f,2.71f,-8.9f));
+            var vent = MakeMarker(energyRoom,"Charging_Device_Ventilation",new Vector3(.85f,2.71f,-9.40f));
             var fanHousing = TurbinePart(vent,"TurbineHousing",steel);
             var fanRotor = TurbinePart(vent,"TurbineRotor",mats["PanelSteel"]);
             var fanAudio = CreateAudioEmitter(fanHousing.transform,"Charger_Exhaust_Fans",Vector3.zero,1.0f,7f,"Environment");
@@ -223,11 +230,13 @@ namespace TheLastBell.Editor
                 routeOptions[i] = ScreenText(routeRoom,new Vector3(x,routingDesk+.12f,-6.27f),.55f,.145f,11);
                 routeOptions[i].text = names[i];
             }
+            prop("TR_Distribution",routeRoom,new Vector3(-2.48f,0,-9.06f),180f,true);
+            prop("TR_Distribution",routeRoom,new Vector3(2.56f,0,-9.06f),180f,true);
             var firstTerminal = CAD(routeRoom,"Terminal",new Vector3(-2.48f,1.13f,-8.22f),Quaternion.identity,8.5f,steel);
             var secondTerminal = CAD(routeRoom,"Terminal",new Vector3(2.56f,1.13f,-8.22f),Quaternion.identity,8.5f,steel);
             Button(firstTerminal,routeRoom,new Vector3(-2.48f,0,-7.53f),MetroAction.EnableFirstTerminal,"Birinci bağlantıyı etkinleştir");
             Button(secondTerminal,routeRoom,new Vector3(2.56f,0,-7.53f),MetroAction.EnableSecondTerminal,"İkinci bağlantıyı etkinleştir");
-            var dataModule = CAD(routeRoom,"DataModule",new Vector3(2.42f,.39f,-8.07f),Quaternion.identity,3.1f,clean);
+            var dataModule = CAD(routeRoom,"DataModule",new Vector3(2.42f,.10f,-8.07f),Quaternion.identity,3.1f,clean);
             MakeHit(dataModule,Vector3.zero,new Vector3(.27f,.19f,.22f));
             Bind(dataModule,dataModule,routeRoom,new Vector3(2.42f,0,-7.53f),MetroAction.CollectModule,"Veri modülünü al",HandGripProfile.Card);
             var dataSlot = MakeMarker(routeRoom,"Second_Terminal_Data_Seat",new Vector3(2.56f,.93f,-8.02f));
@@ -236,6 +245,7 @@ namespace TheLastBell.Editor
             Bind(dataSlot,dataSlot,routeRoom,new Vector3(2.56f,0,-7.53f),MetroAction.InstallModule,"Veri modülünü tak",HandGripProfile.Card);
             art.Place("modular_electric_cables",routeRoom,new Vector3(-.43f,1.23f,-8.42f),size:3.35f);
 
+            InstallMetroComputer(route,routeRoom,new Vector3(0,0,-5.48f),MetroAction.SelectMainCenter);
             DressMetroRoute(dressing, routeRoom);
             var (serviceEntrance, barrier, manual, serviceScreen) = Service();
             var mast = station.Find("TR_SignalMast");
@@ -361,6 +371,24 @@ namespace TheLastBell.Editor
                 return ScreenText(body.transform,new Vector3(0,.401f,.231f),.54f,.306f,fontSize);
             }
 
+            void InstallMetroComputer(Text readout, Transform room, Vector3 stand, MetroAction action)
+            {
+                Transform canvas = readout.transform.parent;
+                Transform housing = canvas.parent;
+                var screen = MakeMarker(housing,"Metro_HATTES_Screen",canvas.localPosition);
+                screen.localRotation = canvas.localRotation;
+                var target = MakeMarker(housing,"Metro_HATTES_Interaction",canvas.localPosition);
+                MakeHit(target,Vector3.zero,new Vector3(.59f,.37f,.15f));
+                var reach = target.gameObject.AddComponent<InteractionTarget>();
+                reach.Configure(screen,PreferredInteractionHand.Left,"",1.0f,.75f,1f);
+                reach.ConfigureApproach(MakeMarker(room,"Metro_HATTES_Approach",stand),null);
+                var audio = CreateAudioEmitter(housing,"HATTES_Computer_Audio",Vector3.zero,.5f,4f,"Interactions");
+                var terminal = target.gameObject.AddComponent<HattesTerminal>();
+                terminal.Configure(reach,screen,audio,null,null,objectives);
+                terminal.ConfigureMetro(metro,action,readout);
+                readout.enabled = false;
+            }
+
             (GameObject,MetroMechanism,MetroMechanism,Text) Service()
             {
                 const float startX = -17.43f;
@@ -416,6 +444,7 @@ namespace TheLastBell.Editor
                 var panel = Monitor(serviceSector,new Vector3(6.91f,barrierDesk,endZ+1.43f),15);
                 var key = CAD(serviceSector,"Button",new Vector3(6.62f,barrierDesk+.035f,endZ+1.04f),Quaternion.Euler(90,0,0),4f,steel);
                 Button(key,serviceSector,new Vector3(6.9f,0,endZ+.46f),MetroAction.OperateBarrier,"BARİYERİ KALDIR");
+                InstallMetroComputer(panel,serviceSector,new Vector3(6.9f,0,endZ+.12f),MetroAction.OperateBarrier);
                 var valve = MakeMarker(serviceSector,"Service_Manual_Hydraulic_Lock",new Vector3(7.32f,1.03f,endZ-.88f),-90f);
                 ValveMesh(valve,"ValveBody",Vector3.zero,.37883f,false);
                 var wheel = MakeMarker(valve,"Hydraulic_Lock_Handwheel",new Vector3(0,0,.148f));

@@ -25,6 +25,13 @@ namespace TheLastBell.Interaction
         [SerializeField] private float receptionPoweredGain = 1f;
         private static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
         private bool IsUpgrade => dock != null;
+        [SerializeField] private MetroExpansion metroOwner;
+        [SerializeField] private MetroAction metroAction;
+        [SerializeField] private Text metroReadout;
+        private int metroSelection = 2;
+        public bool IsMetroTerminal => metroOwner != null;
+        public void ConfigureMetro(MetroExpansion owner, MetroAction action, Text readout)
+        { metroOwner = owner; metroAction = action; metroReadout = readout; }
         private InteractionFocus focus;
         private CameraModeController cameraOwner;
         private Vector3 restingPosition;
@@ -78,7 +85,7 @@ namespace TheLastBell.Interaction
 
         private void Start()
         {
-            if (!IsUpgrade)
+            if (!IsUpgrade && !IsMetroTerminal)
             {
                 SyncSystems();
                 RefreshMatenState();
@@ -90,6 +97,7 @@ namespace TheLastBell.Interaction
         internal void RefreshForDeveloper(bool resetMinigame)
         {
             if (!DeveloperTestSession.Active) return;
+            if (IsMetroTerminal) { if (panel != null) RefreshDisplay(); return; }
             if (resetMinigame && IsUpgrade)
             {
                 rounds = null;
@@ -129,8 +137,9 @@ namespace TheLastBell.Interaction
             matenLighting?.Refresh();
         }
 
-        public string GetInteractionPrompt() => IsUpgrade && !dock.IsConnected ? "Güncelleme bilgisayarını incele" : IsUpgrade ? "Güncelleme bilgisayarını kullan" : "Merkezi kontrolü kullan";
-        public bool CanInteract() => !opening && !returning && controls == null && (IsUpgrade || HattesProgress.Has(HattesProgress.Tutorial));
+        public string GetInteractionPrompt() => IsMetroTerminal ? "Bilgisayarı kullan" : IsUpgrade && !dock.IsConnected ? "Güncelleme bilgisayarını incele" : IsUpgrade ? "Güncelleme bilgisayarını kullan" : "Merkezi kontrolü kullan";
+        public bool CanInteract() => !opening && !returning && controls == null &&
+            (IsMetroTerminal ? !metroOwner.Busy : IsUpgrade || HattesProgress.Has(HattesProgress.Tutorial));
 
         public void Interact(PlayerInteractor interactor)
         {
@@ -206,7 +215,7 @@ namespace TheLastBell.Interaction
         {
             panel = Rect(screen, new(.5f,.5f), new(.5f,.5f), "HATTES_Display");
             panel.sizeDelta = new Vector2(960,600);
-            panel.localScale = Vector3.one * .000608f;
+            panel.localScale = Vector3.one * (IsMetroTerminal ? .00050f : .000608f);
             terminalCanvas = panel.gameObject.AddComponent<Canvas>();
             terminalCanvas.renderMode = RenderMode.WorldSpace;
             terminalRaycaster = panel.gameObject.AddComponent<GraphicRaycaster>();
@@ -230,6 +239,7 @@ namespace TheLastBell.Interaction
 
         private void RefreshDisplay()
         {
+            if (IsMetroTerminal) { ShowMetro(); return; }
             displayConnected = !IsUpgrade || dock.IsConnected;
             if (!displayConnected)
             {
@@ -244,6 +254,45 @@ namespace TheLastBell.Interaction
                 headline.text = "HARPUT YERALTI TESİSİ\nMERKEZİ KONTROL SİSTEMİ";
             }
             ShowAction();
+        }
+
+        private void ShowMetro()
+        {
+            ClearArena();
+            bool route = metroAction == MetroAction.SelectMainCenter;
+            headline.text = route ? "HATTES SYSTEMS / GÜZERGÂH" :
+                metroAction == MetroAction.OperateBarrier ? "HATTES SYSTEMS / RAY BAKIMI" : "HATTES SYSTEMS / METRO KONTROL";
+            if (route)
+            {
+                string[] names = { "SERVİS İSTASYONU", "DEPOLAMA MERKEZİ", "ANA MERKEZ" };
+                for (int index = 0; index < names.Length; index++)
+                {
+                    int option = index;
+                    float top = .96f - index*.31f;
+                    var skin = Button(arena,names[index],new(.06f,top-.25f),new(.94f,top),() => { metroSelection=option; ConfirmMetro(); ShowMetro(); });
+                    if (index == metroSelection) skin.color = new Color(.19f,.38f,.27f);
+                }
+            }
+            else Button(arena,metroAction == MetroAction.UseControl ? "METROYU AKTİFLEŞTİR" : "BARİYERİ KALDIR",
+                new(.08f,.32f),new(.92f,.66f),ConfirmMetro);
+            UpdateMetroReadout();
+        }
+
+        private void UpdateMetroReadout()
+        {
+            if (status == null || metroReadout == null) return;
+            status.text = metroReadout.text.Replace("HATTES SYSTEMS\nMETRO KONTROL SİSTEMİ\n\n","");
+            status.color = status.text.Contains("HATA:") || status.text.Contains("KİLİT AKTİF")
+                ? new Color(1f,.40f,.35f) : new Color(.66f,1f,.76f);
+        }
+
+        private void ConfirmMetro()
+        {
+            if (player == null) return;
+            var action = metroAction == MetroAction.SelectMainCenter
+                ? (MetroAction)((int)MetroAction.SelectService + metroSelection) : metroAction;
+            metroOwner.TryUseDirect(action,player.GetComponent<PlayerInteractor>());
+            UpdateMetroReadout();
         }
 
         private void ShowAction()
@@ -279,6 +328,7 @@ namespace TheLastBell.Interaction
 
         private void Navigate(int direction)
         {
+            if (IsMetroTerminal) { metroSelection = Mathf.Clamp(metroSelection + direction,0,2); ShowMetro(); return; }
             if (IsMaten) { NavigateMaten(direction); return; }
             if (panel == null || rounds == null || rounds.Complete || token == null) return;
             if (feedback > 0f) return;
@@ -288,6 +338,7 @@ namespace TheLastBell.Interaction
 
         private void Confirm()
         {
+            if (IsMetroTerminal) { ConfirmMetro(); return; }
             if (IsMaten) { ConfirmMaten(); return; }
             if (panel == null || token != null || startup >= 0f || (IsUpgrade && HattesProgress.Has(HattesProgress.Software))) return;
             BeginAction();
@@ -395,6 +446,7 @@ namespace TheLastBell.Interaction
                     PressMatenKey(9);
                 else { Close(); return; }
             }
+            if (IsMetroTerminal) { UpdateMetroReadout(); return; }
             if (IsMaten) { TickMaten(); return; }
             if (!IsUpgrade && startup >= 0f && !HattesProgress.Has(HattesProgress.Started))
             {

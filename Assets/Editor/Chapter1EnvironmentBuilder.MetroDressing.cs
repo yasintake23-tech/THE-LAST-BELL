@@ -24,7 +24,7 @@ namespace TheLastBell.Editor
             dressing.Place("metal_jerrycan", room, new Vector3(-3.46f,0,-5.65f), -15f, size:.455f);
             dressing.Place("plastic_jerrycan", room, new Vector3(-3.49f,0,-6.28f), 26f, size:.34f);
             dressing.Place("plastic_container", room, new Vector3(3.31f,0,-5.45f), 90f, solid:true, size:.80f);
-            dressing.Place("old_gas_mask", room, new Vector3(-3.67f,1.08f,-7.57f), 90f, size:1.125f);
+            dressing.Place("old_gas_mask", room, new Vector3(-3.20f,0,-7.93f), 90f, size:1.125f);
             dressing.Place("rubber_boots", room, new Vector3(-3.54f,0,-7.55f), 42f, size:.373f);
             var supply = dressing.Place("modular_pipes", room, new Vector3(-3.73f,2.71f,-9.58f), size:2f);
             supply.localRotation = Quaternion.Euler(90f, 0f, 0f);
@@ -45,7 +45,7 @@ namespace TheLastBell.Editor
             dressing.Place("metal_stool_03", room, new Vector3(-2.18f,0,-5.36f), 8f, solid:true, size:.81f);
             dressing.Place("wooden_military_crate", room, new Vector3(-3.14f,0,-4.18f), 90f, solid:true, size:1.03f);
             // Keep the live route controls and detachable data module clear; this torch is stored on the crate.
-            dressing.Place("signal_flashlight", room, new Vector3(-3.14f,.385f,-4.18f), -21f, size:.15f);
+            dressing.Place("signal_flashlight", room, new Vector3(-3.14f,0,-3.58f), -21f, size:.15f);
         }
 
         private static void DressMetroService(TransitArt dressing, Transform sector, float corridorX, float endZ)
