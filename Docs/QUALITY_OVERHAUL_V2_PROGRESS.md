@@ -4,12 +4,12 @@ Parent and baseline 1bb0aa20cdf6294eb7e297d84a9abc99f960f23b on codex/chapter1-a
 
 | Tasks in dependency order | Status | Acceptance and next step |
 | --- | --- | --- |
-| B00 baseline, Q01 QA bootstrap | IN PROGRESS | Repair VisualQARunner.Start discovery, inspect real player captures and profile before changing gameplay |
-| A01 rig, A02 protected sockets, A03 contacts, A04 doors | NOT STARTED | Compare generated animator, grip, hands and swept leaf evidence against baseline |
-| S01–S04 opening through lift, S05–S08 song through locker, S09–S10 MATEN and transit, S11–S13 rooms, mechanisms and ride | NOT STARTED | Inspect each zone, play normal sequence, compare eye and observer captures and checkpoints |
-| V01–V03 art, materials and placement, AU01 sound | NOT STARTED | Check mounts, clearances, light state and synchronized cues against licensed sources |
-| P01–P02 mobile profile and retirement | NOT STARTED | Measure device frames, memory and safe restoration |
-| Q01 coverage, Q02–Q04 route, evidence and release | NOT STARTED | Verify real interactions, PNG/MP4, exact SHA workflows and handoff |
+| B00 baseline, Q01 QA bootstrap | IN PROGRESS | Bootstrap observed once. Verify EntityId fix and anchor 31, inspect captures and profile |
+| A01 rig, A02 protected sockets, A03 contacts, A04 doors | PARTIAL, NOT ACCEPTED | Compare generated animator, grip, hands and swept leaf evidence against baseline |
+| S01–S04 opening through lift, S05–S08 song through locker, S09–S10 MATEN and transit, S11–S13 rooms, mechanisms and ride | PARTIAL, NOT ACCEPTED | Inspect each zone, play normal sequence, compare eye and observer captures and checkpoints |
+| V01–V03 art, materials and placement, AU01 sound | PARTIAL, NOT ACCEPTED | Check mounts, clearances, light state and synchronized cues against licensed sources |
+| P01–P02 mobile profile and retirement | PARTIAL, NOT ACCEPTED | Measure device frames, memory and safe restoration |
+| Q01 coverage, Q02–Q04 route, evidence and release | PARTIAL, NOT ACCEPTED | Verify real interactions, PNG/MP4, exact SHA workflows and handoff |
 
 2026-12-12 initial checkpoint. Read AGENTS.md and owner brief. git fetch origin codex/chapter1-android-polish and git merge --ff-only FETCH_HEAD advanced 2e4da35 to clean baseline. git log -6 --oneline confirmed ownership repair. gh run view 48982188981 --log-failed shows Unity launched but gameplay/menu/camera discovery failed. No images verified. APK 48976566497 passed on 30686ba. Docs only, no new assets or LFS.
 
@@ -47,3 +47,56 @@ Python read KiCad source Plug.obj (1664 vertices) and Receptacle.obj (2350), bot
 
 ### Q01 compile recovery — IMPLEMENTED UNVERIFIED
 Confirmed parent 985dd1c07cd7106b3dda78adbfac8cc10434edb1, APK 48990895241 in progress. gh run view 48990221498 --log reports CS0619 at VisualQABuild.cs:84 and explicitly names the successor. Replaced obsolete identity API, retaining BROKEN vs empty classification. Roslyn syntax passed, no remaining obsolete calls in project C#. Supplemental external module/uGUI analysis is inconclusive due to 65 third-party source errors. No asset changes. Next verify actual Unity compilation, then read exported bindings and capture evidence.
+
+## FreeBuff resume point — 2026-12-12, owner quota stop, PARTIAL
+
+Last source commit 7507894c06334bc7884b8b70d42d8aa171c1a314 confirmed on origin. Clean working tree before this documentation checkpoint. This checkpoint changes AGENTS.md and this ledger only. Resolve its own SHA with git log -1 -- AGENTS.md. No outstanding local implementation edits. Full brief THE_LAST_BELL_QUALITY_OVERHAUL_V2_1_CODEX.txt is an owner attachment, not a repo asset. Read it alongside AGENTS.md and Docs/QUALITY_OVERHAUL_V2.md. Keep the owner's quota stop until asked to resume.
+
+### Evidence and pending builds
+At handoff, [QA 48991206007](https://github.com/yasintake23-tech/THE-LAST-BELL/actions/runs/48991206007) on 7507894 and [APK 48990895241](https://github.com/yasintake23-tech/THE-LAST-BELL/actions/runs/48990895241) on 985dd1c were running. Different path filters. Do not infer either result. 48990346296 and 48990221446 cancelled. No APK workflow edits. Linux 48987890618 discovered the player, camera, menu and nine anchors but rejected jump 31. 48989742987 compilation failed, 48990221498 confirmed CS0619. Latest API change has only passed syntax. No accepted Linux gameplay frames, full build, device timing, Android interaction or visual sign-off for this series.
+
+### Implementation map and remaining checks
+- 4e9ce0f baseline. bf17286, 6025353, 0efda37, 653d17d and 7507894 cover Q01 discovery, generated bindings, isolated captures/audio, sector reactivation and compile recovery. Tooling fixture and source checks above passed. No implication of a successful real route.
+- e42bd97 A04 ordinary door input and collision safeguards. Test blocked sweeps, locked prompts and held items. 59cde97 S11 six guide housings. Check mounts in every lighting state. c023fc1 S13 seven strikes, rig recoil and three licensed audio files. Verify palms/glass, camera, sound, moving train and fade. 9c79c23 V01/V02 clothing and art notes. Inspect flashlight response. 9070f55 P02 speech buffer retirement. Verify return and memory. 985dd1c A03/S12 cable. Verify reach, crouch, pickup retry and insertion. Runtime acceptance outstanding for every change.
+- Confirmed limits include P02 geometry ownership blocker documented in V2.md, incomplete scene inventory, no generated rig evidence yet and no local Unity/device. A suspected race remains untested. MetroExpansion restores Boarding via StartCoroutine(journey.OpenDoors()) while Update can start Depart if an actor is already inside without speech. Compare stages 38/39 against normal boarding and pause, ensure the step and gate finish before closing. No change made for this hypothesis.
+- On resume, read both pending runs once. For failure inspect first diagnostic. Retrieve qa-output/player.log, report.txt, bindings.tsv and actual frames where present. If gh run download returns blob 403 use the GitHub artifact connector. Check sector refusal at 31 before measuring cable contact at 32. Preserve validation failures. Compare generated seven layers, masks, clips and IK before editing A01. Capture A02 protected Feştek unchanged. No new animation or timing edits to its insertion/turn.
+- Remaining work includes B00 inventory completion, A01–03 motion and contact coverage, A04 acceptance, S01–10 scene passes, S11–13 full route and mechanism regressions including early fuse, distribution, wheel and checkpoint retries, V01–03 visual and placement evidence, AU01 listening and mix, P01 device profiling and P02 ownership-safe retirement, Q01–04 capture, route, evidence and release. See dated entries for exact checks. Preserve final white card, removed module puzzle and commercial asset rules. Commit both handoff files with each milestone and confirm remote SHA. No polling.
+
+### Exact changed paths from 1bb0aa2 through 7507894
+```
+.github/workflows/visual-qa.yml
+AGENTS.md
+Assets/Audio/Chapter2/Tifas_Window_Growl.wav
+Assets/Audio/Chapter2/Tifas_Window_Growl.wav.meta
+Assets/Audio/Chapter2/Tifas_Window_Hit_A.wav
+Assets/Audio/Chapter2/Tifas_Window_Hit_A.wav.meta
+Assets/Audio/Chapter2/Tifas_Window_Hit_B.wav
+Assets/Audio/Chapter2/Tifas_Window_Hit_B.wav.meta
+Assets/Characters/Protagonist/Materials/M_Protagonist_Bottom.mat
+Assets/Characters/Protagonist/Materials/M_Protagonist_Top.mat
+Assets/Characters/Protagonist/Materials/jacket_Ergates_UnityMetallicSmoothness_1K.png.meta
+Assets/Characters/Protagonist/Materials/pants_Ergates_UnityMetallicSmoothness_1K.png.meta
+Assets/Editor/Chapter1EnvironmentBuilder.MetroExpansion.cs
+Assets/Editor/Chapter1EnvironmentBuilder.Transit.cs
+Assets/Editor/InteractionRuntimeChecks.cs
+Assets/Editor/VerificationSuite.cs
+Assets/Scripts/Cinematics/TifasCrawl.cs
+Assets/Scripts/Gameplay/MetroExpansion.cs
+Assets/Scripts/Gameplay/MetroGuideLamp.cs
+Assets/Scripts/Gameplay/MetroGuideLamp.cs.meta
+Assets/Scripts/Gameplay/MetroInteraction.cs
+Assets/Scripts/Gameplay/MetroJourney.Audio.cs
+Assets/Scripts/Gameplay/MetroJourney.Audio.cs.meta
+Assets/Scripts/Gameplay/MetroJourney.Window.cs
+Assets/Scripts/Gameplay/MetroJourney.Window.cs.meta
+Assets/Scripts/Gameplay/MetroJourney.cs
+Assets/Scripts/Interaction/DoorInteractable.cs
+Assets/Scripts/Interaction/PlayerInteractor.cs
+Assets/Scripts/UI/DeveloperCheatMenu.cs
+Docs/QUALITY_OVERHAUL_V2.md
+Docs/QUALITY_OVERHAUL_V2_PROGRESS.md
+THIRD_PARTY_ASSETS.md
+Tools/VisualQA/README.md
+Tools/VisualQA/VisualQABuild.cs
+Tools/VisualQA/VisualQARunner.cs
+```
