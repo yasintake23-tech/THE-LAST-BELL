@@ -84,6 +84,14 @@ namespace TheLastBell.Cinematics
             float tilt = Mathf.Lerp(84f + Mathf.Sin(time * 9f) * 1.4f * activity, 66f, catchAmount);
             float gape = (Mathf.Sin(time * 20f) * 6f + 8f) * activity + catchAmount * 13f;
             Quaternion aim = SetBase(floor, forward, height, tilt, -43f - catchAmount * 12f, headYaw, gape);
+            float gait = time * 2.38f * Mathf.PI;
+            float weight = Mathf.Clamp01(activity) * (narrow ? .6f : 1f);
+            // Put the cabinet's mass over the planted hand, then counter-rotate the head so it
+            // stays level: the head lag is what sells the weight of the crawl.
+            transform.position += aim * (Vector3.right * (Mathf.Sin(gait) * .022f * weight) +
+                Vector3.up * (Mathf.Cos(gait * 2f) * .006f * weight));
+            head.rotation = Quaternion.AngleAxis(-Mathf.Sin(gait) * 3.2f * weight, aim * Vector3.up) * head.rotation;
+            jaw.rotation = Quaternion.AngleAxis(Mathf.Sin(gait * 2f) * 1.8f * weight, aim * Vector3.right) * jaw.rotation;
             float trackWidth = narrow ? .235f : .42f;
             PlaceArm(0, upperA, elbowA, handA, fingersA, fingerRestsA, fingerAxesA, floor, aim, trackWidth, time, activity, null);
             PlaceArm(1, upperB, elbowB, handB, fingersB, fingerRestsB, fingerAxesB, floor, aim, -trackWidth, time, activity, jamb);
@@ -205,6 +213,9 @@ namespace TheLastBell.Cinematics
                 point.y += Mathf.Sin(swing * Mathf.PI) * .15f;
             }
             point = Vector3.Lerp(rest, point, Mathf.Clamp01(activity));
+            // Absorb the plant: the palm sinks a few millimetres after contact and recovers.
+            if (!jamb.HasValue && fraction < .22f)
+                point.y -= .007f * Mathf.Sin(fraction / .22f * Mathf.PI) * Mathf.Clamp01(activity);
             if (jamb.HasValue) point = jamb.Value;
 
             if (!jamb.HasValue) point = KeepPalmForward(upper.position, point, aim, side);

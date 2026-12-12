@@ -228,3 +228,9 @@ Partial V2.1 only. Last source SHA 7507894c06334bc7884b8b70d42d8aa171c1a314 conf
 - Added `TryFallbackPickup`/`FallbackPickup`/`CableInSight` and wired them into `MetroInteraction` for both contact start and contact failure. The fallback keeps the stage, 2.6 m reach and a line-of-sight raycast, so walls still block it.
 - The hydraulic wheel no longer aborts when the rim calibration misses; the mandatory barrier lock continues with the authored pose.
 - Static balance and whitespace checks only. No compile, runtime or device evidence. Feştek animation, story and APK workflow unchanged.
+
+### 2026-12-12 — V2.2 interaction gate and Tıfas crawl weight (FreeBuff)
+- `PhysicalContact` no longer fails a precise button/paper/card grip when the fingers miss, as long as the planned reach stays clear. Other mandatory interactions use the same gate.
+- `TifasCrawl.Pose` gained planted-hand weight shift, a level-seeking head counter-rotation, a jaw secondary motion and a millimetre-scale palm plant absorb.
+- `MatenFirstContact` keeps the scanner hatch open after a completed scan, matching the restored-save appearance.
+- Static balance checks only; no compile, frame or device evidence.

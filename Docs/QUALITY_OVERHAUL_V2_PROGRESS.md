@@ -168,3 +168,11 @@ Changes:
 Static checks: brace/paren/bracket balance on both files, `git diff --check` clean. Not verified: C# compilation, runtime pickup, crouch/standing approaches, repeated attempts, checkpoint restore, carrying and socket insertion. The approved Feştek insertion/rotation animation and the APK workflow are untouched.
 
 Remaining for Codex/device: play the energy room from the story entry and from a restored save; test pickup while standing, crouched and from both sides of the plug; press twice; carry out and back in; seat the plug; then confirm charger stage progression.
+
+## 2026-12-12 — V2.2 interaction reliability and crawl weight (FreeBuff)
+
+- `PhysicalContact.StepReach`: a precise grip (button, paper, card) used to fail when the fingers did not touch within 0.30 s unless the target was flagged guided. It now fails only when the planned reach is no longer clear, so a mandatory button or card press cannot be cancelled by a few centimetres of hand error. The obstacle check is unchanged.
+- `TifasCrawl.Pose`: the cabinet now shifts its mass over the planted hand (lateral and vertical gait offset), the head counter-rotates to stay level and the jaw oscillates at twice the stride rate, all scaled by current activity and reduced when squeezing through a narrow gap. Each palm plant now absorbs 7 mm and recovers over the first 22% of the stride, so the crawl reads with weight instead of sliding.
+- `MatenFirstContact.WalkAndScan`: the scanner hatch used to close after a completed scan while a restored save showed it open. The hatch now stays open with the beam dark in both cases.
+
+Static checks only: brace balance on the three files and a clean `git diff --check`. Not verified: Unity compile, crawl appearance, button reach and the scanner state on a device. No story, Feştek or APK workflow change.

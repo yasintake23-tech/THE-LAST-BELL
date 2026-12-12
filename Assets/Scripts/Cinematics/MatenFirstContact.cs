@@ -329,7 +329,10 @@ namespace TheLastBell.Cinematics
                 dust.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
                 HattesProgress.Commit(Scanned);
                 ReleaseMovement();
-                yield return AnimateScanner(false);
+                // Keep the revealed housing open, exactly as a restored save shows it. The beam
+                // is dark, so closing the hatch again only made the live and restored states differ.
+                opened = true;
+                SetScanner(1f, false);
             }
             ReleaseMovement();
         }

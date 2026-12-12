@@ -193,7 +193,9 @@ namespace TheLastBell.Interaction
                 if (!touching && phaseTime < duration + 0.22f) closure = 0f;
                 if (precise && !touching && phaseTime >= duration + 0.30f)
                 {
-                    if (!profile.GuidedTouch || !InteractionApproach.HasClearReach(player, profile, point, report: true))
+                    // The clear-reach plan is the gameplay authority. A finger pose that misses a
+                    // few centimetres must not cancel a mandatory button, card or paper action.
+                    if (!InteractionApproach.HasClearReach(player, profile, point, report: true))
                     {
                         Fail("Parmak teması kurulamadı");
                         return;
