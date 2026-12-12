@@ -28,9 +28,19 @@ namespace TheLastBell.Editor
                 PlayerSettings.defaultScreenWidth=1920;
                 PlayerSettings.defaultScreenHeight=1080;
                 PlayerSettings.runInBackground=true;
-                Directory.CreateDirectory("build/VisualQA");
+                // Honor GameCI's actual output path, including platform directory and build name.
+                string output=null;
+                var args=Environment.GetCommandLineArgs();
+                for(int i=0;i<args.Length-1;i++)
+                    if(args[i]=="-customBuildPath") { output=args[i+1]; break; }
+                if(string.IsNullOrWhiteSpace(output)) output="build/StandaloneLinux64/VisualQA.x86_64";
+                else if(!output.EndsWith(".x86_64",StringComparison.OrdinalIgnoreCase))
+                    output=Directory.Exists(output) || output.EndsWith("/") ? Path.Combine(output,"VisualQA.x86_64") : output+".x86_64";
+                output=Path.GetFullPath(output);
+                Directory.CreateDirectory(Path.GetDirectoryName(output));
+                Debug.Log("Visual QA executable path: "+output);
                 var result=BuildPipeline.BuildPlayer(new BuildPlayerOptions {
-                    scenes=new[]{scene.path}, locationPathName="build/VisualQA/VisualQA.x86_64",
+                    scenes=new[]{scene.path}, locationPathName=output,
                     target=BuildTarget.StandaloneLinux64, targetGroup=BuildTargetGroup.Standalone,
                     options=BuildOptions.Development
                 });

@@ -65,6 +65,8 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
           targetPlatform: StandaloneLinux64
+          buildName: VisualQA
+          buildsPath: build
           unityVersion: auto
           containerRegistryImageVersion: '4'
           buildMethod: TheLastBell.Editor.VisualQABuild.BuildLinux
@@ -81,8 +83,15 @@ jobs:
           TLB_QA_OUTPUT: ${{ github.workspace }}/qa-output
           TLB_QA_VIDEO: ${{ github.event_name == 'push' || inputs.video }}
         run: |
-          chmod +x build/VisualQA/VisualQA.x86_64
-          timeout 30m xvfb-run -a -s "-screen 0 1920x1080x24" build/VisualQA/VisualQA.x86_64 -force-glcore -screen-width 1920 -screen-height 1080 -screen-fullscreen 0 -logFile "$TLB_QA_OUTPUT/player.log"
+          set -euo pipefail
+          find build -maxdepth 3 -type f -name '*.x86_64' -print
+          executable=$(find build -type f -name 'VisualQA.x86_64' -print -quit)
+          if [[ -z "$executable" || ! -s "$executable" ]]; then
+            echo "::error::Linux QA executable missing"
+            exit 1
+          fi
+          chmod +x "$executable"
+          timeout 30m xvfb-run -a -s "-screen 0 1920x1080x24" "$executable" -force-glcore -screen-width 1920 -screen-height 1080 -screen-fullscreen 0 -logFile "$TLB_QA_OUTPUT/player.log"
       - name: Encode captured frames
         if: always()
         run: |
