@@ -185,6 +185,8 @@ namespace TheLastBell.QA
                         Record("FAIL: cable pickup did not enable connection");
                         failure=true;
                     }
+                    if (wanted == "PickUpCable" && metro != null && metro.Available(MetroAction.ConnectCable))
+                        yield return TestCableConnection(destination, metro, interactor, folder);
                     if(wanted=="ReleaseBarrierLock" && (metro==null||metro.Stage!=MetroStage.BarrierUnlocked)) failure=true;
                     yield return Screenshot(Path.Combine(folder,"after-"+wanted+".png"));
                 }
@@ -229,6 +231,61 @@ namespace TheLastBell.QA
             try {File.WriteAllBytes(path,tex.EncodeToPNG());}
             finally {Destroy(tex);}
         }
+        private IEnumerator TestCableConnection(DeveloperDestination destination, MetroExpansion metro,
+            PlayerInteractor interactor, string folder)
+        {
+            var target = destination.Sector.GetComponentsInChildren<MetroInteraction>(true)
+                .FirstOrDefault(item => Equals(typeof(MetroInteraction).GetField("action", Private)?.GetValue(item),
+                    MetroAction.ConnectCable));
+            var profile = target != null ? target.GetComponent<InteractionTarget>() : null;
+            var stand = profile != null ? profile.StandAnchor : null;
+            if (stand == null)
+            {
+                Record("FAIL: no authored cable socket or stance");
+                failure = true;
+                yield break;
+            }
+
+            target.Interact(interactor);
+            if (metro.Busy || metro.Stage != MetroStage.EnergyRoom)
+            {
+                Record("FAIL: cable connection accepted from pickup distance");
+                failure = true;
+                yield break;
+            }
+
+            var marker = new GameObject("Visual QA cable stance");
+            var anchor = marker.AddComponent<DeveloperDestination>();
+            marker.transform.position = stand.position + destination.Sector.transform.right * .28f;
+            anchor.Configure(32, destination.Label, destination.Sector);
+            bool safe = anchor.TryGetSafePosition(player.GetComponent<CharacterController>(), out Vector3 floor);
+            Destroy(marker);
+            if (!safe)
+            {
+                Record("FAIL: cable approach has no safe floor");
+                failure = true;
+                yield break;
+            }
+            Vector3 heading = Vector3.ProjectOnPlane(profile.HandTarget.position - floor, Vector3.up);
+            player.RelocateForDeveloper(floor, Quaternion.LookRotation(heading));
+            Physics.SyncTransforms();
+            yield return null;
+            target.Interact(interactor);
+            if (video) yield return RecordFrames(Path.Combine(folder, "ConnectCable"), 2f);
+            else yield return new WaitForSeconds(2f);
+
+            var socket = typeof(MetroExpansion).GetField("cableSocket", Private)?.GetValue(metro) as Transform;
+            var plug = typeof(MetroExpansion).GetField("cableConnector", Private)?.GetValue(metro) as Transform;
+            bool seated = IsSeated();
+            metro.Restore();
+            bool restored = IsSeated();
+            Record($"Cable interaction from offset stance: seated={seated} restored={restored}");
+            if (!seated || !restored) failure = true;
+
+            bool IsSeated() => metro.Stage == MetroStage.CableConnected && socket != null && plug != null &&
+                (socket.position - plug.position).sqrMagnitude < .000001f && Quaternion.Angle(plug.rotation, socket.rotation) < .2f;
+        }
+
         private IEnumerator RecordReceptionOpening(string folder)
         {
             var entry = GameObject.Find("North_Future_Clearance")?.GetComponent<SecurityAccessDoor>();

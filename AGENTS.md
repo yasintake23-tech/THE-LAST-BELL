@@ -274,3 +274,7 @@ Partial V2.1 only. Last source SHA 7507894c06334bc7884b8b70d42d8aa171c1a314 conf
 - Started from 88a729c after reviewing V2.1 and V2.2 history. Its APK run 49012342818 succeeded. Owner still observed a pop at the reception entrance.
 - Transit builder keeps the first architectural bay under a fixed vestibule separate from the activated corridor and moves the leaf along a pocket behind the façade. ForgottenTransit prepares the remaining corridor during closed-door authorization. VerificationSuite checks authored geometry and the QA stage 25 video logs per-frame structure stability from the actual gameplay camera.
 - Syntax checks passed. The generated scene, recorded opening and device result remain pending. Next priorities are retirement ownership, then cable seating. No new external assets.
+
+### 2026-12-12 — V2.3 cable socket
+- MetroInteraction sends the valid cable action to MetroExpansion.TrySeatCable. The same reach profile, a front-side check and a solid-world sightline protect the socket. MoveCableInHand advances along the pre-seat and plug axis, then commits exactly once. IK follows the connector and cannot veto its installation. Focus is released on completion, disable and restore. Approved Feştek code untouched.
+- Stage 32 QA now checks out-of-range refusal, seated position and rotation from an offset stance, and Restore. Roslyn C# syntax and git diff --check passed. Runtime, charging handoff and visuals are pending.

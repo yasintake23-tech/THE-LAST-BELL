@@ -59,7 +59,13 @@ namespace TheLastBell.Gameplay
                 interactor.ShowStatusMessage("Ellerini kullanmak için Feştek’i cebine koy.");
                 return;
             }
-            contact = PhysicalContact.TryBegin(interactor.gameObject, GetComponent<InteractionTarget>(), this);
+            var target = GetComponent<InteractionTarget>();
+            if (action == MetroAction.ConnectCable)
+            {
+                metro.TrySeatCable(interactor, target);
+                return;
+            }
+            contact = PhysicalContact.TryBegin(interactor.gameObject, target, this);
             if (contact == null)
             {
                 // The cable is mandatory: a contact sequence that cannot start must not
@@ -68,7 +74,7 @@ namespace TheLastBell.Gameplay
                 interactor.ShowStatusMessage("Etkileşim için hedefe yaklaş ve önünü açık tut.");
                 return;
             }
-            if (action is MetroAction.PickUpCable or MetroAction.ConnectCable)
+            if (action == MetroAction.PickUpCable)
             {
                 closeCamera = interactor.GetComponent<Player.CameraModeController>();
                 closeCamera?.SetCloseContactCamera(true);
@@ -81,8 +87,6 @@ namespace TheLastBell.Gameplay
             while (!contact.Ready && !contact.Failed)
             {
                 contact.Step(Time.deltaTime);
-                if (action==MetroAction.ConnectCable && contact.Phase==PhysicalContactPhase.Reach)
-                    metro.SetCableSeating(true);
                 yield return null;
             }
             if (!contact.Failed)
@@ -97,7 +101,6 @@ namespace TheLastBell.Gameplay
                 }
             }
             bool failed = contact != null && contact.Failed;
-            if (action==MetroAction.ConnectCable) metro.SetCableSeating(false);
             contact?.End();
             contact = null;
             // A failed contact sequence still collects the cable when the player is close and
@@ -107,7 +110,6 @@ namespace TheLastBell.Gameplay
                 interactor?.ShowStatusMessage(action switch
                 {
                     MetroAction.ReleaseBarrierLock => "Çarkın önünde durup yeniden dene.",
-                    MetroAction.ConnectCable => "Fiş oturmadı. Yuvaya yaklaş ve yeniden dene.",
                     MetroAction.PickUpCable => "Fişe biraz daha yaklaş ve yeniden dene.",
                     _ => "Etkileşim tamamlanamadı. Yeniden dene."
                 });
@@ -118,7 +120,6 @@ namespace TheLastBell.Gameplay
         private void OnDisable()
         {
             StopAllCoroutines();
-            if (action==MetroAction.ConnectCable && metro!=null) metro.SetCableSeating(false);
             contact?.End();
             contact = null;
             closeCamera?.SetCloseContactCamera(false);
