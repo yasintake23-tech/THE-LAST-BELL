@@ -21,6 +21,9 @@ namespace TheLastBell.Player
         private Color outdoorFog;
         private float outdoorDensity;
         [SerializeField] private Transform entrance;
+        private Vector3 entrancePlane;
+        private bool hasEntrancePlane;
+        private bool? appliedInterior;
         private Color sky, equator, ground;
         private float reflection;
         private Light moon;
@@ -32,14 +35,11 @@ namespace TheLastBell.Player
         private Color originalBackground;
         private bool initialized, moonInitiallyEnabled;
         private Light[] practicals;
-        private float nextBudget;
+        private float nextPracticalPoll;
         private int originalPixels;
         private float originalShadowDistance;
-        private readonly Light[] selected = new Light[2];
+        private Light dustPractical;
         [SerializeField] private Shader hazeShader;
-        private Material hazeMaterial;
-        private Mesh hazeMesh;
-        private readonly MeshRenderer[] haze = new MeshRenderer[2];
         private float averagedFrame = .0167f, lowTime, highTime;
         private bool reduced;
         private FlashlightController torch;
@@ -60,6 +60,8 @@ namespace TheLastBell.Player
 
         private void Awake()
         {
+            hasEntrancePlane = entrance != null;
+            if (hasEntrancePlane) entrancePlane = entrance.position;
             outdoorFog = RenderSettings.fogColor;
             outdoorDensity = RenderSettings.fogDensity;
             sky = RenderSettings.ambientSkyColor; equator = RenderSettings.ambientEquatorColor; ground = RenderSettings.ambientGroundColor;
@@ -72,12 +74,22 @@ namespace TheLastBell.Player
             practicals = FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             originalPixels = QualitySettings.pixelLightCount;
             originalShadowDistance = QualitySettings.shadowDistance;
-            QualitySettings.pixelLightCount = Mathf.Max(4, originalPixels);
-            foreach (var lamp in practicals) if (lamp != null && lamp.type != LightType.Directional) lamp.renderMode = LightRenderMode.ForcePixel;
-            QualitySettings.shadowDistance = Mathf.Min(24f, originalShadowDistance);
+            foreach (var lamp in practicals)
+                if (lamp != null && lamp.type != LightType.Directional) lamp.renderMode = LightRenderMode.ForcePixel;
+            // Only the dragging scene uses the dedicated weak-light dust pass.
+            practicals = Array.FindAll(practicals, lamp => lamp != null && lamp.type == LightType.Spot &&
+                lamp.name.StartsWith("Weak_Industrial_Practical_", StringComparison.Ordinal));
             initialized = true;
             // Crossed transparent planes looked like moving geometric wedges. Use only true light and dust.
             CreateDust();
+        }
+
+        private void OnEnable()
+        {
+            if (!initialized) return;
+            appliedInterior = null;
+            QualitySettings.pixelLightCount = Mathf.Max(4, originalPixels);
+            QualitySettings.shadowDistance = Mathf.Min(24f, originalShadowDistance);
         }
 
         private void LateUpdate()
@@ -95,7 +107,9 @@ namespace TheLastBell.Player
             float density = outdoorDensity;
             bool practicalDust = false;
             Vector3 view = captureView?.position ?? transform.position;
-            bool interior = entrance != null && (view.z >= entrance.position.z + .08f || view.y < entrance.position.y - 1.5f);
+            // The entrance mesh can be retired while the metro is still moving.
+            // Keep its authored boundary independent of the old object's lifetime.
+            bool interior = hasEntrancePlane && (view.z >= entrancePlane.z + .08f || view.y < entrancePlane.y - 1.5f);
             if (zones != null)
             {
                 foreach (var zone in zones)
@@ -111,76 +125,41 @@ namespace TheLastBell.Player
             }
             float blend = 1f - Mathf.Exp(-3.5f * Time.unscaledDeltaTime);
             RenderSettings.fogColor = Color.Lerp(RenderSettings.fogColor, interior ? color * .24f : color, blend);
-            RenderSettings.ambientSkyColor = interior ? Color.black : sky;
-            RenderSettings.ambientEquatorColor = interior ? Color.black : equator;
-            RenderSettings.ambientGroundColor = interior ? Color.black : ground;
-            RenderSettings.reflectionIntensity = interior ? .16f : reflection;
-            if (moon != null) moon.enabled = !interior && moonInitiallyEnabled;
-            if (viewCamera != null)
+            if (appliedInterior != interior)
             {
-                viewCamera.clearFlags = interior ? CameraClearFlags.SolidColor : originalClear;
-                viewCamera.backgroundColor = interior ? Color.black : originalBackground;
+                appliedInterior = interior;
+                RenderSettings.ambientSkyColor = interior ? Color.black : sky;
+                RenderSettings.ambientEquatorColor = interior ? Color.black : equator;
+                RenderSettings.ambientGroundColor = interior ? Color.black : ground;
+                RenderSettings.reflectionIntensity = interior ? .16f : reflection;
+                if (moon != null) moon.enabled = !interior && moonInitiallyEnabled;
+                if (viewCamera != null)
+                {
+                    viewCamera.clearFlags = interior ? CameraClearFlags.SolidColor : originalClear;
+                    viewCamera.backgroundColor = interior ? Color.black : originalBackground;
+                }
             }
-            if (Time.unscaledTime >= nextBudget)
+            if (practicalDust && Time.unscaledTime >= nextPracticalPoll)
             {
-                nextBudget = Time.unscaledTime + .35f;
-                UpdateShadowBudget(view);
+                nextPracticalPoll = Time.unscaledTime + .35f;
+                ChooseDustPractical(view);
             }
+            else if (!practicalDust) dustPractical = null;
             RenderSettings.fogDensity = Mathf.Lerp(RenderSettings.fogDensity, density * FogDensityScale, blend);
             UpdateDust(practicalDust);
         }
 
-        private void UpdateShadowBudget(Vector3 view)
+        private void ChooseDustPractical(Vector3 view)
         {
-            if (practicals == null) return;
-            selected[0] = selected[1] = null;
-            float first = float.PositiveInfinity, second = float.PositiveInfinity;
+            dustPractical = null;
+            float closest = float.PositiveInfinity;
             foreach (var light in practicals)
             {
-                if (light == null || light.type != LightType.Spot || !light.name.Contains("Practical") || !light.isActiveAndEnabled || light.intensity <= .02f) continue;
-                float d = (light.transform.position - view).sqrMagnitude;
-                if (d > (light.range + 2f) * (light.range + 2f)) continue;
-                if (d < first) { second = first; selected[1] = selected[0]; first = d; selected[0] = light; }
-                else if (d < second) { second = d; selected[1] = light; }
-            }
-            // Never change the lighting algorithm or shadow state as the player walks.
-        }
-
-        private void CreateHaze()
-        {
-            if (hazeShader == null || !hazeShader.isSupported) return;
-            hazeBlock ??= new MaterialPropertyBlock();
-            hazeMaterial = new Material(hazeShader);
-            hazeMesh = new Mesh { name = "Practical_Crossed_Haze" };
-            hazeMesh.vertices = new[] { new Vector3(-.08f,0,0),new Vector3(.08f,0,0),new Vector3(-1,0,1),new Vector3(1,0,1), new Vector3(0,-.08f,0),new Vector3(0,.08f,0),new Vector3(0,-1,1),new Vector3(0,1,1) };
-            hazeMesh.uv = new[] { new Vector2(0,0),new Vector2(1,0),new Vector2(0,1),new Vector2(1,1),new Vector2(0,0),new Vector2(1,0),new Vector2(0,1),new Vector2(1,1) };
-            hazeMesh.triangles = new[] {0,2,1,1,2,3,4,6,5,5,6,7}; hazeMesh.RecalculateBounds();
-            for (int i = 0; i < haze.Length; i++)
-            {
-                var go = new GameObject("Local_Practical_Haze"); go.transform.SetParent(transform,false);
-                go.AddComponent<MeshFilter>().sharedMesh = hazeMesh;
-                haze[i] = go.AddComponent<MeshRenderer>(); haze[i].sharedMaterial = hazeMaterial;
-                haze[i].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; haze[i].receiveShadows = false; haze[i].enabled = false;
-            }
-        }
-
-        private MaterialPropertyBlock hazeBlock;
-        private void UpdateHaze()
-        {
-            for (int i = 0; i < haze.Length; i++)
-            {
-                var effect = haze[i]; if (effect == null) continue;
-                var source = selected[i];
-                if (reduced || source == null || !source.isActiveAndEnabled) { effect.enabled = false; continue; }
-                float length = Mathf.Min(2.4f, source.range * .47f);
-                Vector3 start = source.transform.position + source.transform.forward * .08f;
-                if (Physics.Raycast(start,source.transform.forward,out var hit,length,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)) length = Mathf.Max(0f,hit.distance-.04f);
-                if (length < .4f) { effect.enabled = false; continue; }
-                float width = Mathf.Min(1.15f, length * .44f);
-                effect.transform.SetPositionAndRotation(start,source.transform.rotation);
-                effect.transform.localScale = new Vector3(width,width,length);
-                hazeBlock.SetColor("_Tint",source.color * Mathf.Min(.055f,source.intensity*.04f));
-                effect.SetPropertyBlock(hazeBlock); effect.enabled = true;
+                if (light == null || !light.isActiveAndEnabled || light.intensity <= .02f) continue;
+                float distance = (light.transform.position - view).sqrMagnitude;
+                if (distance >= closest || distance > (light.range + 2f) * (light.range + 2f)) continue;
+                dustPractical = light;
+                closest = distance;
             }
         }
 
@@ -232,17 +211,7 @@ namespace TheLastBell.Player
             if(lens!=null && (torchLight==null || torchLight.transform!=lens)) torchLight=lens.GetComponent<Light>();
             bool torchLit = torch != null && torch.isActiveAndEnabled && torch.IsOn &&
                 torchLight != null && torchLight.isActiveAndEnabled;
-            Light source = torchLit ? torchLight : null;
-            if (practicalDust && !torchLit)
-            {
-                foreach (var spot in selected)
-                {
-                    if (spot == null || !spot.isActiveAndEnabled ||
-                        !spot.name.StartsWith("Weak_Industrial_Practical_", StringComparison.Ordinal)) continue;
-                    source = spot;
-                    break;
-                }
-            }
+            Light source = torchLit ? torchLight : practicalDust ? dustPractical : null;
             if (source == null) { dustRenderer.enabled = false; return; }
             if(Time.unscaledTime<nextDust) return;
             nextDust=Time.unscaledTime+.12f;
@@ -294,14 +263,11 @@ namespace TheLastBell.Player
             if(dustRenderer!=null) Destroy(dustRenderer.gameObject);
             if(dustMesh!=null) Destroy(dustMesh);
             if(dustMaterial!=null) Destroy(dustMaterial);
-            if (hazeMesh != null) Destroy(hazeMesh);
-            if (hazeMaterial != null) Destroy(hazeMaterial);
         }
 
         private void OnDisable()
         {
             if (!initialized) return;
-            foreach (var effect in haze) if (effect != null) effect.enabled = false;
             if (dustRenderer != null) dustRenderer.enabled = false;
             RenderSettings.ambientSkyColor = sky; RenderSettings.ambientEquatorColor = equator; RenderSettings.ambientGroundColor = ground;
             RenderSettings.reflectionIntensity = reflection;

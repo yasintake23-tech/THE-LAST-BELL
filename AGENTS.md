@@ -298,3 +298,8 @@ Partial V2.1 only. Last source SHA 7507894c06334bc7884b8b70d42d8aa171c1a314 conf
 - ChapterFinale snapshots the evaluated humanoid pose before starting the fall clip and blends bones into the first .29 s of motion. The cinematic camera uses the eye frame through impact and blends back on gameplay handoff. No change to beat order, authored motion clips or Feştek recovery sequence.
 - MetroJourney, MetroExpansion and SecurityAccessDoor use localized recordings at the moving carriage leaves, transfer panel and retirement lock. Three verified PDSounds recordings are documented in AUDIO_PROVENANCE.json, THIRD_PARTY_ASSETS.md and the shipped notice. Existing dialogue kept.
 - Roslyn syntax/scope and audio decode/peak checks passed. The exact motion and sound sync requires gameplay capture. Stage 25 QA 49039054899 was dispatched from 1eac1bd; Android 49039046688 for that SHA remains in progress. See ledger.
+
+### 2026-12-12 — V2.3 atmosphere after sector release
+- RoomAtmosphere caches the authored entrance boundary before earlier scene roots can be destroyed. Interior lighting and camera clear settings are only written when crossing that boundary or a zone edge. The selected weak industrial dust practical is updated only in the relevant zone. Removed the unused geometric haze path.
+- The atmosphere builder reduces reception fog density from .022 to .015 and the classroom corridor from .030 to .021, before the existing 1.4 multiplier. Exterior sky, lamp settings and singing freight cabin values are preserved.
+- Source checks passed. Look for indoor sky flashes after Metro arrival and tunnel departure, compare silhouette contrast and record representative Android frame times. No measurement or visual acceptance yet.
