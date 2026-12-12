@@ -158,3 +158,6 @@ The latest applicable baseline Android workflow inspected was [47633295171](http
 - Run 48976566512 / job 150639277150 passed the Unity build, success-marker check and host graphics-tool installation. It failed before launching the player at chmod: Operation not permitted, because the Docker-produced executable is owned by a different UID. No player runtime report or visual output was produced.
 - QA workflow now normalizes ownership of only the disposable Linux player directory to the runner UID/GID, changes execute permission only if necessary, verifies executable access and prints the player log tail on nonzero exit while preserving the exit code. Unity success-marker and runtime evidence gates remain mandatory. No APK workflow or gameplay changes.
 - Static replacement verification only; retry must prove actual player launch and runtime capture. Previous license cleanup warning remains a separate issue. Do not claim visual or Android acceptance from this fix.
+
+### 2026-12-12 — Quality Overhaul V2.1 baseline
+Follow Docs/QUALITY_OVERHAUL_V2_PROGRESS.md for checkpoints and current acceptance gates. First repair the independent Visual QA runtime discovery failure in run 48982188981. Retain the current route handshake and the white “İyi misin?” ending. No gameplay, build or asset edits at this checkpoint.
