@@ -10,6 +10,84 @@ namespace TheLastBell.Editor
 {
     public static class VisualQABuild
     {
+        static string Location(Transform node)
+        {
+            string path = "";
+            while (node != null)
+            {
+                path = "/" + node.name + "[" + node.GetSiblingIndex() + "]" + path;
+                node = node.parent;
+            }
+            return path;
+        }
+
+        static string Reference(UnityEngine.Object obj)
+        {
+            if (!obj) return "(none)";
+            if (obj is Component c) return Location(c.transform) + ":" + c.GetType().Name;
+            if (obj is GameObject go) return Location(go.transform);
+            return AssetDatabase.GetAssetPath(obj) + "#" + obj.name;
+        }
+
+        // Snapshot the rebuilt scene, including inactive sectors, before injecting QA.
+        static void Inventory(UnityEngine.SceneManagement.Scene scene)
+        {
+            Directory.CreateDirectory("qa-output");
+            using var file = new StreamWriter("qa-output/bindings.tsv");
+            file.WriteLine("path\tkind\tdetail");
+            void Row(string path, string kind, string value) =>
+                file.WriteLine($"{path}\t{kind}\t{value}".Replace('\n',' ').Replace('\r',' '));
+            var library = AssetDatabase.LoadAssetAtPath<TheLastBell.Player.AnimationLibraryRegistry>(
+                ProtagonistAnimationSetup.REGISTRY_PATH);
+            if (!library) Row(scene.path,"missing","AnimationLibraryRegistry");
+            else foreach (var entry in library.Entries)
+                Row("Registry",entry.id,$"{entry.targetLayer} {entry.approvalStatus} {Reference(entry.clip)}");
+
+            foreach (var root in scene.GetRootGameObjects())
+            foreach (var t in root.GetComponentsInChildren<Transform>(true))
+            {
+                string path = Location(t);
+                foreach (var component in t.GetComponents<Component>())
+                {
+                    if (!component) { Row(path,"missing","script"); continue; }
+                    if (component is Animator animator)
+                    {
+                        Row(path,"Animator",$"{Reference(animator.runtimeAnimatorController)} avatar={Reference(animator.avatar)} rootMotion={animator.applyRootMotion}");
+                        if (animator.runtimeAnimatorController is UnityEditor.Animations.AnimatorController controller)
+                        {
+                            foreach (var layer in controller.layers)
+                                Row(path,"layer",$"{layer.name} IK={layer.iKPass} weight={layer.defaultWeight} mask={Reference(layer.avatarMask)}");
+                            foreach (var clip in controller.animationClips)
+                                if (clip) Row(path,"clip",$"{Reference(clip)} seconds={clip.length} events={clip.events.Length}");
+                        }
+                    }
+                    if (component is Renderer renderer)
+                    {
+                        Mesh mesh = renderer is SkinnedMeshRenderer skin ? skin.sharedMesh : t.GetComponent<MeshFilter>()?.sharedMesh;
+                        Row(path,renderer.GetType().Name,$"{Reference(mesh)} bounds={renderer.bounds} active={t.gameObject.activeInHierarchy}");
+                        foreach (var mat in renderer.sharedMaterials)
+                            Row(path,"material",mat ? Reference(mat)+" "+Reference(mat.shader) : "(none)");
+                    }
+                    if (component is Light light)
+                        Row(path,"Light",$"{light.type} enabled={light.enabled} intensity={light.intensity} range={light.range} shadows={light.shadows} position={t.position}");
+                    if (component is AudioSource audio)
+                        Row(path,"AudioSource",$"{Reference(audio.clip)} mixer={Reference(audio.outputAudioMixerGroup)} spatial={audio.spatialBlend}");
+                    if (component is not MonoBehaviour script || !(script.GetType().Namespace ?? "").StartsWith("TheLastBell",StringComparison.Ordinal)) continue;
+                    string type = script.GetType().Name;
+                    Row(path,type,Reference(MonoScript.FromMonoBehaviour(script)));
+                    using var fields = new SerializedObject(script);
+                    var field = fields.GetIterator();
+                    while (field.Next(true))
+                    {
+                        if (field.propertyType != SerializedPropertyType.ObjectReference || field.propertyPath == "m_Script") continue;
+                        var target = field.objectReferenceValue;
+                        if (target || field.objectReferenceInstanceIDValue != 0)
+                            Row(path,type+"."+field.propertyPath,target ? Reference(target) : "BROKEN");
+                    }
+                }
+            }
+        }
+
         public static void BuildLinux()
         {
             int code=1;
@@ -20,6 +98,7 @@ namespace TheLastBell.Editor
                 ProtagonistAnimationSetup.SetupAll();
                 Chapter1EnvironmentBuilder.SetupChapter1();
                 var scene=EditorSceneManager.OpenScene("Assets/Scenes/AbandonedSchool.unity");
+                Inventory(scene);
                 new GameObject("Visual_QA_Only").AddComponent<TheLastBell.QA.VisualQARunner>();
                 EditorSceneManager.SaveScene(scene);
                 PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone,ScriptingImplementation.Mono2x);
