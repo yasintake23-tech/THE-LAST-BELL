@@ -8,13 +8,6 @@ using UnityEngine.Profiling;
 
 namespace TheLastBell.Gameplay
 {
-    /// <summary>
-    /// Sector lifecycle for the linear story. A completed area is sealed, locked and then
-    /// released: the sector roots are destroyed so Unity can free the meshes, materials,
-    /// textures and clips those objects were the only owners of, and the released memory is
-    /// logged. Only the geometry is touched; player, inventory, save data, objectives and
-    /// dialogue stay alive.
-    /// </summary>
     [DefaultExecutionOrder(120)]
     public sealed class SectorRetirement : MonoBehaviour
     {
@@ -33,31 +26,27 @@ namespace TheLastBell.Gameplay
 
         private const string Prefix = "TLB.Sector.";
         private static readonly HashSet<string> retired = new HashSet<string>();
+        private readonly HashSet<string> closing = new HashSet<string>();
         private static SectorRetirement instance;
-
+        public static bool HasRetiredWorld { get; private set; }
+        private static bool TestWorld => DeveloperTestSession.Active || DeveloperTestSession.LabMode;
         [SerializeField] private Sector[] sectors;
         [SerializeField] private Transform actor;
+        private CharacterController capsule;
+        private PlayerInteractor interactor;
         private float nextCheck;
+        private bool releasing;
 
-        public void Configure(Transform player, Sector[] items)
-        {
-            actor = player;
-            sectors = items;
-        }
-
-        public static bool IsRetired(string key) =>
-            !string.IsNullOrEmpty(key) && retired.Contains(key);
-
-        private static bool Stored(string key) =>
-            !string.IsNullOrEmpty(key) && PlayerPrefs.GetInt(Prefix + key, 0) == 1;
+        public void Configure(Transform player, Sector[] items) { actor = player; sectors = items; }
+        public static bool IsRetired(string key) => !TestWorld && !string.IsNullOrEmpty(key) && retired.Contains(key);
+        public static void MarkRetiredWorld() { if (!TestWorld) HasRetiredWorld = true; }
+        private static bool Stored(string key) => !string.IsNullOrEmpty(key) && PlayerPrefs.GetInt(Prefix + key, 0) == 1;
 
         private void Awake()
         {
             instance = this;
             retired.Clear();
-            if (sectors == null) return;
-            foreach (var sector in sectors)
-                if (sector != null && Stored(sector.key)) retired.Add(sector.key);
+            HasRetiredWorld = false;
         }
 
         private void Start()
@@ -67,150 +56,156 @@ namespace TheLastBell.Gameplay
                 var player = FindFirstObjectByType<FirstPersonController>();
                 if (player != null) actor = player.transform;
             }
-            if (sectors == null) return;
-            // A save that already passed this area must never show it again. The door is put
-            // in its locked pose and the interior is released on the next frame, after the
-            // other systems have finished their own Start pass.
-            foreach (var sector in sectors)
+            if (actor != null)
             {
-                if (sector == null || !IsRetired(sector.key) || sector.root == null) continue;
-                Lock(sector);
-                sector.root.SetActive(false);
-                StartCoroutine(ReleaseLater(sector));
+                capsule = actor.GetComponent<CharacterController>();
+                interactor = actor.GetComponent<PlayerInteractor>();
             }
         }
 
         private void OnDestroy()
         {
-            if (instance == this) instance = null;
+            if (instance != this) return;
+            instance = null;
+            retired.Clear();
+            HasRetiredWorld = false;
         }
 
         private void Update()
         {
-            if (sectors == null || actor == null || Time.time < nextCheck) return;
+            if (TestWorld || sectors == null || actor == null || Time.timeScale <= 0f || Time.time < nextCheck) return;
             nextCheck = Time.time + .4f;
             foreach (var sector in sectors)
             {
-                if (sector == null || sector.root == null || IsRetired(sector.key)) continue;
-                if (!HattesProgress.Has(sector.completeFlag) || !Crossed(sector)) continue;
-                StartCoroutine(Retire(sector));
+                if (sector == null || sector.root == null || IsRetired(sector.key) || closing.Contains(sector.key)) continue;
+                if (!HattesProgress.Has(sector.completeFlag) || !Crossed(sector) || !CanRelease(sector.root)) continue;
+                if (sector.key == "Administration" &&
+                    (!HattesProgress.Has(ClassroomRoute.Torch) || !HattesProgress.Has(HattesProgress.Software))) continue;
+                closing.Add(sector.key);
+                StartCoroutine(Retire(sector, Stored(sector.key)));
             }
         }
 
-        /// <summary>True when the player has fully left the area, past the threshold point.</summary>
         private bool Crossed(Sector sector)
         {
-            if (sector.threshold == null) return true;
-            Vector3 planar = Vector3.ProjectOnPlane(actor.position - sector.threshold.position, Vector3.up);
-            if (planar.magnitude <= sector.clearance) return false;
+            if (actor == null || sector.threshold == null) return false;
             Vector3 away = Vector3.ProjectOnPlane(sector.exitDirection, Vector3.up);
-            return away.sqrMagnitude < .0001f || Vector3.Dot(planar.normalized, away.normalized) > .25f;
+            if (away.sqrMagnitude < .0001f) return false;
+            Vector3 center = capsule != null ? capsule.transform.TransformPoint(capsule.center) : actor.position;
+            float radius = capsule != null ? capsule.radius * Mathf.Max(Mathf.Abs(capsule.transform.lossyScale.x), Mathf.Abs(capsule.transform.lossyScale.z)) : .4f;
+            return Vector3.Dot(center - sector.threshold.position, away.normalized) > sector.clearance + radius;
         }
 
-        private IEnumerator Retire(Sector sector)
+        // The CharacterController is not parented to its current room.
+        private bool Occupies(GameObject root)
         {
-            if (sector == null || sector.root == null || IsRetired(sector.key)) yield break;
-            // Mark the key first: no second coroutine and no restore may race this pass.
-            retired.Add(sector.key);
-            yield return Close(sector);
-            if (sector.root == null) yield break;
-            PlayerPrefs.SetInt(Prefix + sector.key, 1);
-            PlayerPrefs.Save();
-            sector.root.SetActive(false);
-            yield return ReleaseLater(sector);
-            Debug.Log($"[SectorRetirement] '{sector.key}' emekliye ayrıldı.");
+            if (root == null || actor == null) return true;
+            if (actor.IsChildOf(root.transform)) return true;
+            Bounds player = capsule != null && capsule.enabled ? capsule.bounds : new Bounds(actor.position + Vector3.up*.9f, new Vector3(.8f,1.8f,.8f));
+            bool found = false;
+            Bounds envelope = default;
+            foreach (var collider in root.GetComponentsInChildren<Collider>(true))
+            {
+                if (collider == null || !collider.enabled || collider.isTrigger || !collider.gameObject.activeInHierarchy) continue;
+                if (!found) { envelope = collider.bounds; found = true; }
+                else envelope.Encapsulate(collider.bounds);
+            }
+            if (found && envelope.Intersects(player)) return true;
+            Vector3 feet = new Vector3(player.center.x,player.min.y+.15f,player.center.z);
+            foreach (var hit in Physics.RaycastAll(feet,Vector3.down,.8f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+                if (hit.collider != null && hit.collider.transform.IsChildOf(root.transform)) return true;
+            return false;
         }
 
-        private IEnumerator Close(Sector sector)
+        private bool CanRelease(GameObject root)
         {
-            if (sector.securityDoor != null) yield return sector.securityDoor.ClosePermanently();
-            else if (sector.swingDoor != null) sector.swingDoor.ClosePermanently();
+            if (root == null || actor == null || root == gameObject || transform.IsChildOf(root.transform) || Occupies(root)) return false;
+            return root.GetComponentInChildren<FirstPersonController>(true) == null &&
+                root.GetComponentInChildren<PlayerInventory>(true) == null &&
+                root.GetComponentInChildren<FestekItem>(true) == null &&
+                root.GetComponentInChildren<FlashlightPhysicalItem>(true) == null &&
+                root.GetComponentInChildren<ChapterDialogue>(true) == null &&
+                root.GetComponentInChildren<ChapterObjectiveManager>(true) == null &&
+                root.GetComponentInChildren<MetroJourney>(true) == null &&
+                root.GetComponentInChildren<MetroExpansion>(true) == null;
         }
 
-        private void Lock(Sector sector)
+        private IEnumerator Retire(Sector sector, bool restore)
         {
-            if (sector.securityDoor != null) sector.securityDoor.LockPermanently();
-            if (sector.swingDoor != null) sector.swingDoor.ClosePermanently();
+            try
+            {
+                if (TestWorld || sector.root == null || !Crossed(sector) || !CanRelease(sector.root)) yield break;
+                if (sector.securityDoor != null)
+                {
+                    if (restore) sector.securityDoor.RestorePermanentClosure();
+                    else yield return sector.securityDoor.ClosePermanently(() => !TestWorld && Crossed(sector));
+                }
+                else if (sector.swingDoor != null)
+                {
+                    if (restore) sector.swingDoor.ClosePermanently();
+                    else yield return sector.swingDoor.CloseForRetirement(interactor);
+                }
+                while (!TestWorld && sector.root != null && (!Crossed(sector) || Occupies(sector.root))) yield return null;
+                if (TestWorld || sector.root == null || !CanRelease(sector.root)) yield break;
+                if (sector.securityDoor != null && sector.securityDoor.IsOpen) yield break;
+                if (sector.swingDoor != null && sector.swingDoor.IsOpen) yield break;
+                MarkRetiredWorld();
+                retired.Add(sector.key);
+                PlayerPrefs.SetInt(Prefix + sector.key, 1);
+                PlayerPrefs.Save();
+                yield return ReleaseAll(new[] { sector.root });
+                // Do not erase the managed reference if the safety gate deferred destruction.
+                if (sector.root == null) sector.root = null;
+                else retired.Remove(sector.key);
+            }
+            finally { closing.Remove(sector.key); }
         }
 
-        private IEnumerator ReleaseLater(Sector sector)
-        {
-            var root = sector.root;
-            if (root == null) yield break;
-            yield return null;
-            yield return Release(root);
-            sector.root = null;
-        }
-
-        /// <summary>
-        /// Destroys the given roots and asks Unity to free every asset they alone referenced.
-        /// Nothing is released while the player occupies one of the roots.
-        /// </summary>
         public static Coroutine ReleaseSet(GameObject[] roots)
         {
-            if (roots == null || roots.Length == 0) return null;
-            if (instance == null)
-                instance = FindFirstObjectByType<SectorRetirement>(FindObjectsInactive.Include);
-            if (instance == null)
-            {
-                foreach (var root in roots) if (root != null) root.SetActive(false);
-                return null;
-            }
+            if (TestWorld || roots == null || roots.Length == 0) return null;
+            if (instance == null) instance = FindFirstObjectByType<SectorRetirement>(FindObjectsInactive.Include);
+            if (instance == null || !instance.isActiveAndEnabled) return null;
             return instance.StartCoroutine(instance.ReleaseAll(roots));
         }
 
         private IEnumerator ReleaseAll(GameObject[] roots)
         {
-            var pending = new List<GameObject>();
-            var names = new List<string>();
-            foreach (var root in roots)
+            while (releasing && !TestWorld) yield return null;
+            if (TestWorld) yield break;
+            releasing = true;
+            try
             {
-                if (root == null) continue;
-                if (actor != null && actor.IsChildOf(root.transform)) yield break;
-                pending.Add(root);
-                names.Add(root.name);
+                var pending = new List<GameObject>();
+                var names = new List<string>();
+                foreach (var root in roots)
+                {
+                    if (!CanRelease(root)) continue;
+                    pending.Add(root);
+                    names.Add(root.name);
+                }
+                if (pending.Count == 0) yield break;
+                long before = Profiler.GetTotalAllocatedMemoryLong();
+                MarkRetiredWorld();
+                foreach (var root in pending) if (root != null) { root.SetActive(false); Destroy(root); }
+                yield return null;
+                var unload = Resources.UnloadUnusedAssets();
+                while (!unload.isDone) yield return null;
+                long after = Profiler.GetTotalAllocatedMemoryLong();
+                Debug.Log($"[SectorRetirement] {pending.Count} roots ({string.Join(", ", names)}): allocated memory {before / 1048576f:F1} MB -> {after / 1048576f:F1} MB. Shared assets may remain.");
             }
-            if (pending.Count == 0) yield break;
-            long before = Profiler.GetTotalAllocatedMemoryLong();
-            foreach (var root in pending) root.SetActive(false);
-            yield return null;
-            foreach (var root in pending) if (root != null) Destroy(root);
-            yield return null;
-            var unload = Resources.UnloadUnusedAssets();
-            while (!unload.isDone) yield return null;
-            long after = Profiler.GetTotalAllocatedMemoryLong();
-            Debug.Log($"[SectorRetirement] {pending.Count} kök serbest bırakıldı ({string.Join(", ", names)}): " +
-                $"{before / 1048576f:F1} MB -> {after / 1048576f:F1} MB ({(after - before) / 1048576f:+#0.0;-#0.0;0} MB).");
+            finally { releasing = false; }
         }
 
-        private IEnumerator Release(GameObject root)
-        {
-            if (root == null) yield break;
-            if (actor != null && actor.IsChildOf(root.transform)) yield break;
-            string name = root.name;
-            long before = Profiler.GetTotalAllocatedMemoryLong();
-            root.SetActive(false);
-            yield return null;
-            Destroy(root);
-            yield return null;
-            var unload = Resources.UnloadUnusedAssets();
-            while (!unload.isDone) yield return null;
-            long after = Profiler.GetTotalAllocatedMemoryLong();
-            Debug.Log($"[SectorRetirement] '{name}' serbest bırakıldı: " +
-                $"{before / 1048576f:F1} MB -> {after / 1048576f:F1} MB ({(after - before) / 1048576f:+#0.0;-#0.0;0} MB).");
-        }
-
-        /// <summary>New Game must forget every retirement so the story can be replayed.</summary>
         public static void ForgetAll()
         {
-            var manager = instance != null
-                ? instance
-                : FindFirstObjectByType<SectorRetirement>(FindObjectsInactive.Include);
             retired.Clear();
-            if (manager?.sectors == null) return;
-            foreach (var sector in manager.sectors)
-                if (sector != null && !string.IsNullOrEmpty(sector.key))
-                    PlayerPrefs.DeleteKey(Prefix + sector.key);
+            HasRetiredWorld = false;
+            PlayerPrefs.DeleteKey(Prefix + "Administration");
+            PlayerPrefs.DeleteKey(Prefix + "Classrooms");
+            if (instance != null && instance.sectors != null)
+                foreach (var sector in instance.sectors)
+                    if (sector != null && !string.IsNullOrEmpty(sector.key)) PlayerPrefs.DeleteKey(Prefix + sector.key);
             PlayerPrefs.Save();
         }
     }

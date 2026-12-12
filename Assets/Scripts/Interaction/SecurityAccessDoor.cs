@@ -55,7 +55,7 @@ namespace TheLastBell.Interaction
         public void ConfigureAdministration() => administration = true;
         private void Start()
         {
-            if (!administration || !HattesProgress.Has(HattesProgress.Administration)) return;
+            if (permanentlyLocked || !administration || !HattesProgress.Has(HattesProgress.Administration)) return;
             authorized = true;
             leaf.localPosition = openPosition.localPosition;
             IsOpen = true;
@@ -82,7 +82,7 @@ namespace TheLastBell.Interaction
         public static bool GrantsAccess(int itemLevel, int required, bool storyLock) =>
             !storyLock && itemLevel >= required;
 
-        public bool Accepts(FestekItem item) => item != null && GrantsAccess(item.SecurityLevel, requiredLevel, narrativeLocked || (administration && !HattesProgress.Has(HattesProgress.Started)));
+        public bool Accepts(FestekItem item) => !permanentlyLocked && item != null && GrantsAccess(item.SecurityLevel, requiredLevel, narrativeLocked || (administration && !HattesProgress.Has(HattesProgress.Started)));
 
         public void Authorize(FestekItem item)
         {
@@ -134,7 +134,7 @@ namespace TheLastBell.Interaction
 
         public IEnumerator CloseForMetro()
         {
-            if (!storyControlled || leaf == null) yield break;
+            if (!storyControlled || permanentlyLocked || leaf == null) yield break;
             InitializeLeaf();
             StopAllCoroutines();
             ReleaseDoorFrame();
@@ -172,7 +172,19 @@ namespace TheLastBell.Interaction
             authorized = false;
         }
 
-        public IEnumerator ClosePermanently()
+        public void RestorePermanentClosure()
+        {
+            LockPermanently();
+            StopAllCoroutines();
+            ReleaseDoorFrame();
+            InitializeLeaf();
+            if (leaf != null) leaf.localPosition = closedPosition;
+            if (secondLeaf != null) secondLeaf.localPosition = secondClosed;
+            IsOpen = false;
+            if (indicator != null) indicator.SetPropertyBlock(null);
+        }
+
+        public IEnumerator ClosePermanently(System.Func<bool> clearance = null)
         {
             LockPermanently();
             if (leaf == null) yield break;
@@ -183,8 +195,10 @@ namespace TheLastBell.Interaction
             Vector3 start = leaf.localPosition;
             Vector3 pairedStart = secondLeaf != null ? secondLeaf.localPosition : Vector3.zero;
             float duration = Mathf.Max(.4f, travelSeconds);
-            for (float t = 0f; t < duration; t += Time.deltaTime)
+            for (float t = 0f; t < duration;)
             {
+                if (clearance != null && !clearance()) { yield return null; continue; }
+                t += Time.deltaTime;
                 float blend = Mathf.SmoothStep(0f, 1f, t / duration);
                 leaf.localPosition = Vector3.Lerp(start, closedPosition, blend);
                 if (secondLeaf != null) secondLeaf.localPosition = Vector3.Lerp(pairedStart, secondClosed, blend);

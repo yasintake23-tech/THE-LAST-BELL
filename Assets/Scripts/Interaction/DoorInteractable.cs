@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using TheLastBell.Player;
 
@@ -65,6 +66,7 @@ namespace TheLastBell.Interaction
         private CharacterController occupant;
         private BoxCollider leftBox, rightBox;
         private bool blocked;
+        private bool retirementLocked;
 
         public InteractionTarget DoorInteractionTarget => interactionTarget;
         public bool IsOpen => isOpen;
@@ -166,7 +168,7 @@ namespace TheLastBell.Interaction
                 interactor?.ShowStatusMessage("Derslik kapısı elektrik kartı bekliyor.");
                 return;
             }
-            if (!isActiveAndEnabled || isAnimating || (doorLeafLeft == null && doorLeafRight == null)) return;
+            if (retirementLocked || !isActiveAndEnabled || isAnimating || (doorLeafLeft == null && doorLeafRight == null)) return;
 
             lockedAttempt = false;
             if (isLocked)
@@ -328,6 +330,7 @@ namespace TheLastBell.Interaction
 
         public void SetOpenImmediate(bool open)
         {
+            if (open && retirementLocked) return;
             InitializePose();
             FinishDoor(open);
         }
@@ -386,8 +389,23 @@ namespace TheLastBell.Interaction
         /// Shuts the leaf and locks the door permanently for this run. The closed pose keeps
         /// the retired sector sealed and no interaction can open it again.
         /// </summary>
+        public IEnumerator CloseForRetirement(PlayerInteractor actor)
+        {
+            retirementLocked = true;
+            SetLockState(true, string.Empty, lockedNotice);
+            while (isAnimating) yield return null;
+            if (isOpen)
+            {
+                lockedAttempt = false;
+                BeginSwing(actor);
+                while (isAnimating) yield return null;
+            }
+            ClosePermanently();
+        }
+
         public void ClosePermanently()
         {
+            retirementLocked = true;
             SetLockState(true, string.Empty, lockedNotice);
             SetOpenImmediate(false);
             enabled = false;

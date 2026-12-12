@@ -28,19 +28,18 @@ namespace TheLastBell.Editor
             var retirement = lifecycle.AddComponent<SectorRetirement>();
             var actor = GameObject.FindWithTag("Player");
             if (actor == null) throw new InvalidOperationException("Player tag missing for sector retirement.");
-            var adminThreshold = MakeMarker(hall, "Administration_Exit_Threshold", new Vector3(11.4f, 0f, 14.8f));
-            var classroomThreshold = MakeMarker(hall, "Classroom_Exit_Threshold", new Vector3(-11.4f, 0f, 14.8f));
+            var adminThreshold = MakeMarker(administrationPortal, "Administration_Exit_Threshold", Vector3.zero);
+            var classroomThreshold = MakeMarker(classroomDoor.transform, "Classroom_Exit_Threshold", Vector3.zero);
             retirement.Configure(actor.transform, new[]
             {
-                // Both interiors are only unused after the classroom encounter, because the
-                // service room and the HATTES workshop share that corridor.
+                // Card use in reception proves the maintenance trip is finished.
                 new SectorRetirement.Sector
                 {
                     key = "Administration",
                     root = adminRoot.gameObject,
-                    completeFlag = ClassroomRoute.Finished,
+                    completeFlag = ClassroomRoute.CardUsed,
                     threshold = adminThreshold,
-                    exitDirection = Vector3.left,
+                    exitDirection = -administrationPortal.forward,
                     clearance = 1.4f,
                     securityDoor = adminDoor
                 },
@@ -50,7 +49,7 @@ namespace TheLastBell.Editor
                     root = classroomSector,
                     completeFlag = ClassroomRoute.Finished,
                     threshold = classroomThreshold,
-                    exitDirection = Vector3.right,
+                    exitDirection = -classroomDoor.transform.forward,
                     clearance = 1.4f,
                     swingDoor = classroomDoor
                 }

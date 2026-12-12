@@ -86,7 +86,7 @@ namespace TheLastBell.Gameplay
             if (Time.timeScale <= 0f) return;
             if (actor == null) actor = FindFirstObjectByType<FirstPersonController>();
             if (actor == null || administration == null || !FacilityLift.ReceptionEnteredThisSession) return;
-            if (SectorRetirement.IsRetired("Classrooms") && (chase == null || !chase.OwnsObjective)) return;
+            if (SectorRetirement.IsRetired("Classrooms")) return;
             if (actorInventory == null) actorInventory = actor.GetComponent<PlayerInventory>();
             if (!syncedCard && actorInventory != null)
             {
@@ -233,9 +233,12 @@ namespace TheLastBell.Gameplay
                 serviceHinge.localRotation = OwnsObjective ? Quaternion.Euler(0, 102f, 0) : Quaternion.identity;
             if (authorizedLight != null) authorizedLight.enabled = AccessGranted;
             if (classroomSector != null) classroomSector.SetActive(AccessGranted);
-            classroomDoor.SetOpenImmediate(AccessGranted);
-            chase.ResetEncounter();
-            if (stage == 17) chase.OfferLockerTest();
+            if (classroomDoor != null) classroomDoor.SetOpenImmediate(AccessGranted);
+            if (chase != null)
+            {
+                chase.ResetEncounter();
+                if (stage == 17) chase.OfferLockerTest();
+            }
             shown = null;
         }
     }
