@@ -859,11 +859,14 @@ namespace TheLastBell.Editor
 
         private static void ApplyArchitecturalSurfaceMaterials(Dictionary<string, Material> mats)
         {
+            Transform protagonist = GameObject.Find("Player_Protagonist")?.transform;
+            var schoolPlaster = new TransitArt().Surface("plaster_grey_04", "SchoolInteriorPlaster",
+                Vector2.one, new Color(.79f,.78f,.74f));
+            var plasterScales = new Dictionary<Vector2Int, Material>();
             var allRenderers = UnityEngine.Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include);
             foreach (var mr in allRenderers)
             {
-                if (mr == null || mr.transform.IsChildOf(GameObject.Find("Player_Protagonist")?.transform ?? mr.transform))
-                    continue;
+                if (mr == null || (protagonist != null && mr.transform.IsChildOf(protagonist))) continue;
                 if (mr.gameObject.name.Contains("Player")) continue;
 
                 string n = mr.gameObject.name;
@@ -873,6 +876,11 @@ namespace TheLastBell.Editor
                 else if (n.StartsWith("School_FrontFacade")) mr.sharedMaterial = mats["FacadePlaster"];
                 else if (n.EndsWith("_Floor") || n == "Corridor_Floor") mr.sharedMaterial = mats["FloorTiles"];
                 else if (n.EndsWith("_Ceiling") || n.Contains("Pillar") || n.Contains("Stair")) mr.sharedMaterial = mats["Concrete"];
+                else if (n.StartsWith("Wall_L_", StringComparison.Ordinal) ||
+                    n.StartsWith("Wall_R_", StringComparison.Ordinal) ||
+                    n.EndsWith("_Wall_Back", StringComparison.Ordinal) ||
+                    n.EndsWith("_Wall_Front", StringComparison.Ordinal))
+                    mr.sharedMaterial = ScaledPlaster(mr);
                 else if (n.Contains("Wall") || n.Contains("Lintel")) mr.sharedMaterial = mats["Plaster"];
                 else if (n.StartsWith("Elevator_Door") || n.Contains("IronGate") || n.Contains("Locker")) mr.sharedMaterial = mats["RustedMetal"];
                 else if (n.Contains("Door") && !n.StartsWith("Door_Visual_")) mr.sharedMaterial = mats["PaintedWood"];
@@ -882,6 +890,25 @@ namespace TheLastBell.Editor
                     mr.sharedMaterial = mats["ClassroomGlass"];
                     mr.shadowCastingMode = ShadowCastingMode.Off;
                 }
+            }
+
+            Material ScaledPlaster(MeshRenderer face)
+            {
+                Vector3 meshSize = face.localBounds.size;
+                float width = Mathf.Max(face.transform.TransformVector(Vector3.right * meshSize.x).magnitude,
+                    face.transform.TransformVector(Vector3.forward * meshSize.z).magnitude);
+                float height = face.transform.TransformVector(Vector3.up * meshSize.y).magnitude;
+                // The scanned tile covers 1.5 m square. Use half-tile steps so
+                // wall stretches that share dimensions also share a material.
+                var scale = new Vector2Int(Mathf.Clamp(Mathf.RoundToInt(width / .75f), 1, 32),
+                    Mathf.Clamp(Mathf.RoundToInt(height / .75f), 1, 14));
+                if (!plasterScales.TryGetValue(scale, out var material))
+                {
+                    material = Tiled($"School_Plaster_{scale.x}_{scale.y}", schoolPlaster,
+                        new Vector2(scale.x, scale.y) * .5f, schoolPlaster.color);
+                    plasterScales.Add(scale, material);
+                }
+                return material;
             }
 
             // C103 doğaüstü sembol çıkartmasını gizle (Bölüm I tamamen gerçekçi psikolojik ton)

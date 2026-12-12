@@ -79,6 +79,9 @@ namespace TheLastBell.Gameplay
         private bool wheelCompleted;
         private InteractionFocus cableSeatFocus;
         private CameraModeController cableSeatCamera;
+        private InteractionFocus panelFocus;
+        private FlashlightPhysicalItem panelTorch;
+        private bool panelPosing;
 
         private static HandGripProfile CableCarryGrip()
         {
@@ -184,6 +187,7 @@ namespace TheLastBell.Gameplay
             introFocus = null;
             StopAllCoroutines();
             EndCableSeatFocus();
+            RestorePanelGrip();
             dialogueQueue.Clear();
             dialogue.StopPlayback();
             speech = null;
@@ -201,6 +205,7 @@ namespace TheLastBell.Gameplay
         public void Restore()
         {
             EndCableSeatFocus();
+            RestorePanelGrip();
             progress.Restore();
             cableTracking = cableHeld = actionActive = charging = returnedFromService = false;
             ReleaseCablePose();
@@ -789,32 +794,81 @@ namespace TheLastBell.Gameplay
             brokenFuse.gameObject.SetActive(false);
         }
 
-        private IEnumerator RemovePanel(PhysicalContact contact)
+        internal bool TryFallbackPanel(PlayerInteractor interactor, InteractionTarget target)
+        {
+            if (interactor == null || interactor.transform != actor || target == null || powerPanel.part == null ||
+                Busy || !Available(MetroAction.RemoveAccessPanel) || !target.IsWithinReach(actor.position))
+                return false;
+            Vector3 eye = actor.position + Vector3.up * (playerCapsule != null ? playerCapsule.height * .8f : 1.3f);
+            if (Vector3.Dot(actor.position - powerPanel.part.position, powerPanel.part.forward) <= .18f ||
+                !InteractionApproach.ClearTargetLine(eye, target.HandTarget.position, actor, target.transform, target, out _))
+                return false;
+            StartCoroutine(RemovePanelFromReach(target.HandTarget));
+            return true;
+        }
+
+        private IEnumerator RemovePanelFromReach(Transform hand)
+        {
+            actionActive = true;
+            panelFocus = InteractionFocus.Begin(actor.gameObject, hand, this, steerGaze: false);
+            try
+            {
+                yield return RemovePanel(null, hand);
+                Advance(MetroStage.DistributionRestored);
+            }
+            finally
+            {
+                RestorePanelGrip();
+                actionActive = false;
+            }
+        }
+
+        private IEnumerator RemovePanel(PhysicalContact contact, Transform leftGrip = null)
         {
             if (transferPanelAudio != null && transferPanelRelease != null)
                 transferPanelAudio.PlayOneShot(transferPanelRelease, .64f);
             else Play(latch, .42f);
-            var animator = actor.GetComponentInChildren<ProtagonistAnimationController>();
+
             var torch = FindFirstObjectByType<FlashlightPhysicalItem>();
-            bool returnTorch = torch != null && torch.CurrentState == FlashlightPhysicalState.HeldInHandBone;
-            if (returnTorch) torch.AttachToCameraRig();
-            bool rightFree = animator != null;
-            for (float time = 0f; time < 1.16f; time += Time.deltaTime)
+            if (torch != null && torch.CurrentState == FlashlightPhysicalState.HeldInHandBone)
             {
-                float t = Mathf.SmoothStep(0f, 1f, time / 1.16f);
-                powerPanel.Set(t);
-                if (rightFree)
-                {
-                    Vector3 grip = powerPanel.part.TransformPoint(Vector3.right * .21f);
-                    animator.SetPhysicalWrist(PreferredInteractionHand.Right, grip, powerPanel.part.rotation,
-                        HandGripProfile.Handle, Mathf.Sin(t * Mathf.PI) * .84f);
-                }
-                contact?.RefreshGrip();
-                yield return null;
+                panelTorch = torch;
+                torch.AttachToCameraRig();
             }
-            if (rightFree) animator.ClearPhysicalContact(PreferredInteractionHand.Right);
-            if (returnTorch) torch.AttachToHand();
-            powerPanel.Set(1f);
+            panelPosing = true;
+            try
+            {
+                for (float time = 0f; time < 1.16f; time += Time.deltaTime)
+                {
+                    float t = Mathf.SmoothStep(0f, 1f, time / 1.16f);
+                    powerPanel.Set(t);
+                    float weight = Mathf.Sin(t * Mathf.PI) * .94f;
+                    if (carryRig != null)
+                    {
+                        Vector3 grip = powerPanel.part.TransformPoint(Vector3.right * .21f);
+                        carryRig.SetPhysicalWrist(PreferredInteractionHand.Right, grip, powerPanel.part.rotation,
+                            HandGripProfile.Handle, weight);
+                        if (leftGrip != null)
+                            carryRig.SetPhysicalContact(PreferredInteractionHand.Left, leftGrip, HandGripProfile.Handle, weight);
+                    }
+                    contact?.RefreshGrip();
+                    yield return null;
+                }
+                powerPanel.Set(1f);
+            }
+            finally { RestorePanelGrip(); }
+        }
+
+        private void RestorePanelGrip()
+        {
+            if (panelPosing) carryRig?.ClearPhysicalContact(PreferredInteractionHand.Right);
+            panelPosing = false;
+            if (panelTorch != null) panelTorch.AttachToHand();
+            panelTorch = null;
+            if (panelFocus == null) return;
+            if (panelFocus.IsOwnedBy(this)) panelFocus.End();
+            panelFocus = null;
+            carryRig?.ClearPhysicalContact(PreferredInteractionHand.Left);
         }
 
         private IEnumerator Switch(int index)
@@ -1157,6 +1211,7 @@ namespace TheLastBell.Gameplay
             // No station reference may be dereferenced after the trailing car clears.
             if (Stage >= MetroStage.Journey)
             {
+                if (Stage == MetroStage.Journey && changingGuide) ApplyGuide(1f);
                 changingGuide = false;
                 return;
             }

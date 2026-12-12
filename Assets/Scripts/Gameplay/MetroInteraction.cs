@@ -68,9 +68,7 @@ namespace TheLastBell.Gameplay
             contact = PhysicalContact.TryBegin(interactor.gameObject, target, this);
             if (contact == null)
             {
-                // The cable is mandatory: a contact sequence that cannot start must not
-                // remove the pickup. The fallback still checks reach, stage and line of sight.
-                if (action == MetroAction.PickUpCable && metro.TryFallbackPickup(interactor)) return;
+                if (TryFallback(interactor, target)) return;
                 interactor.ShowStatusMessage("Etkileşim için hedefe yaklaş ve önünü açık tut.");
                 return;
             }
@@ -103,9 +101,9 @@ namespace TheLastBell.Gameplay
             bool failed = contact != null && contact.Failed;
             contact?.End();
             contact = null;
-            // A failed contact sequence still collects the cable when the player is close and
-            // has a clear view of it. The animation never decides whether this item is taken.
-            if (failed && action == MetroAction.PickUpCable && metro.TryFallbackPickup(interactor)) failed = false;
+            // Mandatory props use their authored mechanism when the avatar's planned
+            // hand contact couldn't start, provided the player can actually reach them.
+            if (failed && TryFallback(interactor, GetComponent<InteractionTarget>())) failed = false;
             if (failed)
                 interactor?.ShowStatusMessage(action switch
                 {
@@ -116,6 +114,13 @@ namespace TheLastBell.Gameplay
             closeCamera?.SetCloseContactCamera(false);
             closeCamera = null;
         }
+
+        private bool TryFallback(PlayerInteractor interactor, InteractionTarget target) => action switch
+        {
+            MetroAction.PickUpCable => metro.TryFallbackPickup(interactor),
+            MetroAction.RemoveAccessPanel => metro.TryFallbackPanel(interactor, target),
+            _ => false
+        };
 
         private void OnDisable()
         {
