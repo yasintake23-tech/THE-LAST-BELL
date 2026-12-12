@@ -161,3 +161,5 @@ The latest applicable baseline Android workflow inspected was [47633295171](http
 
 ### 2026-12-12 — Quality Overhaul V2.1 baseline
 Follow Docs/QUALITY_OVERHAUL_V2_PROGRESS.md for checkpoints and current acceptance gates. First repair the independent Visual QA runtime discovery failure in run 48982188981. Retain the current route handshake and the white “İyi misin?” ending. No gameplay, build or asset edits at this checkpoint.
+
+- Q01 bootstrap checkpoint after 4e9ce0f. Independent Linux QA restores touch-root startup for menu installation and checks pickup state. See the V2 progress ledger for tests and pending runtime verification.

@@ -12,3 +12,6 @@ Parent and baseline 1bb0aa20cdf6294eb7e297d84a9abc99f960f23b on codex/chapter1-a
 | Q01 coverage, Q02–Q04 route, evidence and release | NOT STARTED | Verify real interactions, PNG/MP4, exact SHA workflows and handoff |
 
 2026-12-12 initial checkpoint. Read AGENTS.md and owner brief. git fetch origin codex/chapter1-android-polish and git merge --ff-only FETCH_HEAD advanced 2e4da35 to clean baseline. git log -6 --oneline confirmed ownership repair. gh run view 48982188981 --log-failed shows Unity launched but gameplay/menu/camera discovery failed. No images verified. APK 48976566497 passed on 30686ba. Docs only, no new assets or LFS.
+
+### Q01 bootstrap — IMPLEMENTED UNVERIFIED
+Parent 4e9ce0fc5f426295446e73c015a0de887e8e8173 confirmed by git ls-remote. Tools/VisualQA/VisualQARunner.cs Start temporarily activates the Linux-disabled touch root for MobileControlsUI.Start to install the real developer menu. Restore platform controls after discovery. Jump fails immediately if relocation fails while paused. Pickup requires ConnectCable availability. Roslyn Check.dll syntax Tools/VisualQA/*.cs returned 0 errors. git lfs fsck --pointers HEAD and git lfs fsck --objects HEAD both passed. No new assets. Check next independent QA report and player.log for Bootstrap and Ready, then review captured stages. No full route or device verification.

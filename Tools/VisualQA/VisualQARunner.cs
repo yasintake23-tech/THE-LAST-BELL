@@ -41,6 +41,17 @@ namespace TheLastBell.QA
             }
             Record("Graphics: "+SystemInfo.graphicsDeviceName+"; "+SystemInfo.graphicsDeviceType);
             yield return new WaitForSecondsRealtime(2f);
+            // Linux disables the touch root before MobileControlsUI.Start can install
+            // the real developer menu. Enable it once after the platform startup pass.
+            var controls = FindFirstObjectByType<MobileControlsUI>(FindObjectsInactive.Include);
+            var manager = MobileControlManager.Instance;
+            Record($"Bootstrap: scene={gameObject.scene.name} mobile={Application.isMobilePlatform} " +
+                $"controls={controls} active={controls != null && controls.isActiveAndEnabled} manager={manager}");
+            if (!Application.isMobilePlatform && controls != null && !controls.isActiveAndEnabled && manager != null)
+            {
+                manager.SetMobileUIActive(true);
+                yield return null;
+            }
             for (int n=0;n<300;n++)
             {
                 player=FindFirstObjectByType<FirstPersonController>();
@@ -50,7 +61,14 @@ namespace TheLastBell.QA
                 yield return null;
             }
             if (player==null || menu==null || camera==null)
-            { Record("FAIL: Gameplay / developer menu / camera unavailable"); Finish(1); yield break; }
+            {
+                Record($"FAIL: player={player} menu={menu} camera={camera} " +
+                    $"controlsActive={controls != null && controls.isActiveAndEnabled} menuEnabled={DeveloperTestSession.MenuEnabled}");
+                Finish(1);
+                yield break;
+            }
+            Record($"Ready: player={player.name} menu={menu.name} camera={camera.name}");
+            manager?.ApplyPlatformControls();
             var stages=FindObjectsByType<DeveloperDestination>(FindObjectsInactive.Include,FindObjectsSortMode.None)
                 .Where(d=>d.Stage>=31&&d.Stage<=39).OrderBy(d=>d.Stage).ToArray();
             Record("Discovered Metro anchors: "+stages.Length);
@@ -62,7 +80,7 @@ namespace TheLastBell.QA
                 if(destination.Stage==38 && video) continue;
                 bool moved=false;
                 yield return Jump(destination,b=>moved=b);
-                if(!moved){failure=true; continue;}
+                if(!moved){Finish(1); yield break;}
                 string folder=Path.Combine(output,"stage-"+destination.Stage.ToString("00"));
                 Directory.CreateDirectory(folder);
                 Record("STAGE "+destination.Stage+" "+destination.Label+" player="+player.transform.position);
@@ -120,6 +138,11 @@ namespace TheLastBell.QA
                     else yield return new WaitForSeconds(8f);
                     var metro=FindFirstObjectByType<MetroExpansion>();
                     Record("ACTION "+wanted+" post-stage="+(metro!=null?metro.Stage.ToString():"missing"));
+                    if (wanted=="PickUpCable" && (metro==null || !metro.Available(MetroAction.ConnectCable)))
+                    {
+                        Record("FAIL: cable pickup did not enable connection");
+                        failure=true;
+                    }
                     if(wanted=="ReleaseBarrierLock" && (metro==null||metro.Stage!=MetroStage.BarrierUnlocked)) failure=true;
                     yield return Screenshot(Path.Combine(folder,"after-"+wanted+".png"));
                 }
@@ -140,7 +163,7 @@ namespace TheLastBell.QA
             bool ok=!DeveloperCheatMenu.IsOpen && Vector3.Distance(player.transform.position,d.transform.position)<2f;
             if(!ok) Record("FAIL: safe teleport "+d.Stage);
             done(ok);
-            yield return new WaitForSeconds(.5f);
+            if (ok) yield return new WaitForSeconds(.5f);
         }
         private IEnumerator Screenshot(string path)
         {
