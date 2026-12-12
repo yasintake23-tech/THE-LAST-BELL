@@ -30,6 +30,32 @@ jobs:
           mkdir -p Assets/Editor Assets/VisualQA qa-output
           cp Tools/VisualQA/VisualQABuild.cs Assets/Editor/
           cp Tools/VisualQA/VisualQARunner.cs Assets/VisualQA/
+      - name: Increase Docker shared memory for Unity imports
+        run: |
+          set -euo pipefail
+          real_docker=$(command -v docker)
+          mkdir -p "$RUNNER_TEMP/visual-qa-bin"
+          cat > "$RUNNER_TEMP/visual-qa-bin/docker" <<'SH'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          real="${TLB_REAL_DOCKER:?}"
+          if [[ "${1:-}" == run || "${1:-}" == create ]]; then
+            sub="$1"; shift
+            args=()
+            while (($#)); do
+              case "$1" in
+                --shm-size) shift 2 ;;
+                --shm-size=*) shift ;;
+                *) args+=("$1"); shift ;;
+              esac
+            done
+            exec "$real" "$sub" --shm-size=6g "${args[@]}"
+          fi
+          exec "$real" "$@"
+          SH
+          chmod +x "$RUNNER_TEMP/visual-qa-bin/docker"
+          echo "TLB_REAL_DOCKER=$real_docker" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/visual-qa-bin" >> "$GITHUB_PATH"
       - name: Build temporary Linux preview (not APK)
         uses: game-ci/unity-builder@v6
         env:
