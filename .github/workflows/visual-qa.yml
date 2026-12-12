@@ -111,8 +111,19 @@ jobs:
             echo "::error::Linux QA executable missing"
             exit 1
           fi
-          chmod +x "$executable"
-          timeout 30m xvfb-run -a -s "-screen 0 1920x1080x24" "$executable" -force-glcore -screen-width 1920 -screen-height 1080 -screen-fullscreen 0 -logFile "$TLB_QA_OUTPUT/player.log"
+          # GameCI creates the Linux player inside Docker under a different UID.
+          # Normalize only the disposable player directory, then run unprivileged.
+          directory=$(dirname "$executable")
+          sudo chown -R -- "$(id -u):$(id -g)" "$directory"
+          if [[ ! -x "$executable" ]]; then chmod u+x "$executable"; fi
+          test -x "$executable"
+          stat -c 'QA player: %U:%G %a %n' "$executable"
+          status=0
+          timeout 30m xvfb-run -a -s "-screen 0 1920x1080x24" "$executable" -force-glcore -screen-width 1920 -screen-height 1080 -screen-fullscreen 0 -logFile "$TLB_QA_OUTPUT/player.log" || status=$?
+          if [[ "$status" -ne 0 && -f "$TLB_QA_OUTPUT/player.log" ]]; then
+            tail -n 100 "$TLB_QA_OUTPUT/player.log"
+          fi
+          exit "$status"
       - name: Encode captured frames
         if: always()
         run: |
