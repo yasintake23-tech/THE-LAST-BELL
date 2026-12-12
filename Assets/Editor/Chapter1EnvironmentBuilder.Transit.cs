@@ -27,6 +27,12 @@ namespace TheLastBell.Editor
             var existing = FindDeep(hall, "North_Future_Clearance");
             var receptionDoor = existing.GetComponent<SecurityAccessDoor>();
             var route = MakeMarker(existing, "Maten_Transit_Corridor", Vector3.zero);
+            var vestibule = MakeMarker(existing, "Transit_Fixed_Entrance_Vestibule", Vector3.zero);
+            // The reception wall's near face is at +.13. Put the moving leaf behind it,
+            // so it disappears into the wall pocket and never travels across its visible face.
+            const float pocketDepth = .28f;
+            existing.Find("Sealed_Tracked_Leaf").localPosition = Vector3.forward * pocketDepth;
+            existing.Find("Unfinished_Area_Lock").localPosition = new Vector3(-3.1f, 0f, pocketDepth);
             var station = MakeMarker(route, "Harp_Transit_Station", Vector3.forward * ForgottenTransit.CorridorLength);
             var catalog = AssetDatabase.LoadAssetAtPath<TextAsset>(TransitModels + "ModelDimensions.json");
             var dimensions = JsonUtility.FromJson<TransitModelCatalog>(catalog.text).models.ToDictionary(m => m.id, m => m.span);
@@ -84,15 +90,21 @@ namespace TheLastBell.Editor
             for (int bay = 0; bay < ForgottenTransit.CorridorLength / 10; bay++)
             {
                 float z = 5f + bay * 10f;
-                BuildDetail("Transit_Corridor_Floor", route, new Vector3(0,-.145f,z), new Vector3(6.40f,.29f,10f), corridorFloor, true);
-                BuildDetail("Transit_Corridor_Roof", route,new Vector3(0,4.52f,z), new Vector3(6.40f,.38f,10f), corridorCeiling,true);
+                Transform envelope = bay == 0 ? vestibule : route;
+                // Only the walkable floor starts at the threshold. The first visible
+                // supports sit behind the full thickness of the reception wall (+.35).
+                float wallStart = bay == 0 ? .35f : z - 5f;
+                float wallLength = z + 5f - wallStart;
+                float wallCenter = wallStart + wallLength * .5f;
+                BuildDetail("Transit_Corridor_Floor", envelope, new Vector3(0,-.145f,z), new Vector3(6.40f,.29f,10f), corridorFloor, true);
+                BuildDetail("Transit_Corridor_Roof", envelope,new Vector3(0,4.52f,wallCenter), new Vector3(6.40f,.38f,wallLength), corridorCeiling,true);
                 for (int side = -1; side <= 1; side += 2)
                 {
                     bool alcove = bay > 0 && bay < ForgottenTransit.CorridorLength / 10 - 1 && (bay + side) % 3 == 1;
                     float x = side * (alcove ? 3.06f : 2.66f);
-                    BuildDetail("Transit_Concrete_Retaining_Wall", route,new Vector3(x,2.23f,z),new Vector3(.24f,4.47f,10f),
+                    BuildDetail("Transit_Concrete_Retaining_Wall", envelope,new Vector3(x,2.23f,wallCenter),new Vector3(.24f,4.47f,wallLength),
                         bay % 3 == 0 ? shell : corridorWall,true);
-                    BuildDetail("Transit_Reinforced_Bay_Pier", route,new Vector3(side*2.66f,2.19f,z-4.86f),
+                    BuildDetail("Transit_Reinforced_Bay_Pier", envelope,new Vector3(side*2.66f,2.19f,wallStart+.24f),
                         new Vector3(alcove ? 1.08f : .72f,4.39f,.42f),girderPaint,true);
                     BuildDetail("Transit_Kick_Protection", route,new Vector3(x - side*.14f,.40f,z),
                         new Vector3(.06f,.77f,9.62f),oxide);
@@ -107,7 +119,7 @@ namespace TheLastBell.Editor
                         Prop("TR_DrainGrating",route,new Vector3(side*2.05f,-.047f,z+1.55f));
                     }
                 }
-                BuildDetail("Transit_Cross_Brace", route, new Vector3(0,4.22f,z-4.84f), new Vector3(5.37f,.23f,.25f),girderPaint);
+                BuildDetail("Transit_Cross_Brace", envelope, new Vector3(0,4.22f,wallStart+.24f), new Vector3(5.37f,.23f,.25f),girderPaint);
                 Prop("TR_CableTrayHanger", route, new Vector3(-1.66f,4.34f,z-1.6f));
                 if (bay % 2 == 0) BuildTransitDuct(art, route, new Vector3(1.68f,3.77f,z+2.39f), steel);
                 if (bay % 2 == 0) routeSpeakers.Add(Speaker(route, new Vector3(-2.52f,3.50f,z-2f), -90f, 19f));

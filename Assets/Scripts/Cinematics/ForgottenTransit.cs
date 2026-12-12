@@ -168,7 +168,12 @@ namespace TheLastBell.Cinematics
             {
                 firstContactReady |= HattesProgress.Has(MatenFirstContact.Complete);
                 if (!firstContactReady || (subtitles != null && subtitles.IsSpeaking)) return;
-                if (firstDelay == 0f) firstDelay = Time.time + 1.45f;
+                if (firstDelay == 0f)
+                {
+                    // Prepare the deeper route while the leaf still seals the fixed aperture.
+                    corridor.gameObject.SetActive(true);
+                    firstDelay = Time.time + 1.45f;
+                }
                 if (Time.time < firstDelay) return;
                 HattesProgress.Commit(ReceptionAuthorized);
                 receptionAuthorized = true;

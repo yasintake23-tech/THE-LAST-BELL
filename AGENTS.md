@@ -269,3 +269,8 @@ Partial V2.1 only. Last source SHA 7507894c06334bc7884b8b70d42d8aa171c1a314 conf
 ### 2026-12-12 — FacilityPowerManager Unity initialization repair (ChatGPT)
 - Android run 49010492034 / job 150748192135 restored CLI v0.1.79 successfully, then failed during scene authoring at Chapter1EnvironmentBuilder.cs:1643–1644. Stack trace identifies FacilityPowerManager.cs:213 static MaterialPropertyBlock construction (UnityException CreateImpl during component construction).
 - Move property block creation into SetFixtureEmission, which is invoked from main-thread Awake/Configure/gameplay; reuse one block per manager, keep albedo cache per instance and clear it on reconfiguration; skip renderers without material slots. Preserve original switched-off albedo and lighting behavior. No workflow or FPS changes, no validation bypass. Source anchor checks only; new Unity build and device acceptance pending.
+
+### 2026-12-12 — V2.3 reception transit entrance
+- Started from 88a729c after reviewing V2.1 and V2.2 history. Its APK run 49012342818 succeeded. Owner still observed a pop at the reception entrance.
+- Transit builder keeps the first architectural bay under a fixed vestibule separate from the activated corridor and moves the leaf along a pocket behind the façade. ForgottenTransit prepares the remaining corridor during closed-door authorization. VerificationSuite checks authored geometry and the QA stage 25 video logs per-frame structure stability from the actual gameplay camera.
+- Syntax checks passed. The generated scene, recorded opening and device result remain pending. Next priorities are retirement ownership, then cable seating. No new external assets.

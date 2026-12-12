@@ -104,6 +104,11 @@ namespace TheLastBell.QA
                     $"allocatedBytes={UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong()} " +
                     $"managedBytes={UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong()} " +
                     $"objective={ChapterObjectiveManager.Instance?.VisibleObjective}");
+                if (destination.Stage == 25 && video)
+                {
+                    yield return RecordReceptionOpening(folder);
+                    continue;
+                }
                 if (isolated && video && stage<31)
                 {
                     yield return RecordFrames(folder,15f);
@@ -224,7 +229,51 @@ namespace TheLastBell.QA
             try {File.WriteAllBytes(path,tex.EncodeToPNG());}
             finally {Destroy(tex);}
         }
-        private IEnumerator RecordFrames(string folder,float seconds,MetroExpansion journey=null)
+        private IEnumerator RecordReceptionOpening(string folder)
+        {
+            var entry = GameObject.Find("North_Future_Clearance")?.GetComponent<SecurityAccessDoor>();
+            var vestibule = entry != null ? entry.transform.Find("Transit_Fixed_Entrance_Vestibule") : null;
+            var leaf = entry != null ? entry.transform.Find("Sealed_Tracked_Leaf") : null;
+            if (vestibule == null || leaf == null || entry.IsOpen)
+            {
+                Record("FAIL: reception opening must start with a closed leaf and an existing vestibule");
+                failure = true;
+                yield break;
+            }
+            var fixedMeshes = vestibule.GetComponentsInChildren<Renderer>()
+                .Concat(entry.transform.parent.GetComponentsInChildren<Renderer>().Where(r =>
+                    r.name.StartsWith("Reception_Far_Wall_", StringComparison.Ordinal))).ToArray();
+            var matrices = fixedMeshes.Select(renderer => renderer.localToWorldMatrix).ToArray();
+            var centers = fixedMeshes.Select(renderer => renderer.bounds.center).ToArray();
+            var leafStart = leaf.position;
+            bool stable = fixedMeshes.Length >= 10;
+            Vector3 direction = entry.transform.position - player.transform.position;
+            float yaw = Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg;
+            player.SetScriptedGazeOverride(true, yaw, 0f);
+            try
+            {
+                yield return RecordFrames(folder, 6f, inspect: () =>
+                {
+                    for (int i = 0; i < fixedMeshes.Length; i++)
+                    {
+                        var renderer = fixedMeshes[i];
+                        if (renderer == null || !renderer.enabled || !renderer.gameObject.activeInHierarchy ||
+                            renderer.localToWorldMatrix != matrices[i] ||
+                            (renderer.bounds.center - centers[i]).sqrMagnitude > .000001f)
+                            stable = false;
+                    }
+                });
+            }
+            finally { player.SetScriptedGazeOverride(false, 0f, 0f); }
+            if (!stable || !entry.IsOpen || (leaf.position - leafStart).sqrMagnitude < 1f)
+            {
+                Record($"FAIL: reception opening stable={stable} open={entry.IsOpen} leaf travel={Vector3.Distance(leaf.position, leafStart):F2}");
+                failure = true;
+            }
+            else Record("Reception opening: fixed doorway stayed active and unchanged on every captured frame");
+        }
+
+        private IEnumerator RecordFrames(string folder,float seconds,MetroExpansion journey=null, Action inspect=null)
         {
             Directory.CreateDirectory(folder);
             int frames = Mathf.RoundToInt(seconds*30);
@@ -262,6 +311,7 @@ namespace TheLastBell.QA
                         }
                         samples += count;
                     }
+                    inspect?.Invoke();
                     WriteFrame(Path.Combine(folder,"frame-"+frame.ToString("00000")+".png"));
                     if (journey!=null && journey.Stage==MetroStage.Complete)
                     {

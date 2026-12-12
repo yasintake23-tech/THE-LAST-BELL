@@ -2044,6 +2044,7 @@ namespace TheLastBell.Editor
                 station.Find("Station_Transit_Train") == null || station.Find("Station_Transit_Train").localPosition.x <= 0f ||
                 station.Find("Metro_Restricted_Fence_01") == null || station.Find("Restricted_Screen_Collider") == null)
                 failures.Add("Transit station layout must contain four sealed doors left, a train right, and a forward barrier.");
+            if (door != null) VerifyReceptionTransitVestibule(door, route, failures);
             if (stationDoor != null) VerifyTransitDoorPockets(stationDoor, failures);
             VerifyImportedMetroArt(route, station, failures);
             VerifyMetroExpansion(station, log, failures);
@@ -2066,6 +2067,33 @@ namespace TheLastBell.Editor
             if (lines.GetArrayElementAtIndex(lines.arraySize - 1).FindPropertyRelative("text").stringValue != "pekâlâ metroyu nasıl çalışacağız?")
                 failures.Add("Transit does not end on the specified last line.");
             log.AppendLine($"  Forgotten Transit: {props} placed original types, {milestones.Length} guidance fixtures and {ids.Count} voiced lines.");
+        }
+
+        private static void VerifyReceptionTransitVestibule(SecurityAccessDoor door, Transform route, List<string> failures)
+        {
+            Transform portal = door.transform;
+            Transform vestibule = portal.Find("Transit_Fixed_Entrance_Vestibule");
+            var state = new SerializedObject(door);
+            var leaf = state.FindProperty("leaf").objectReferenceValue as Transform;
+            var stop = state.FindProperty("openPosition").objectReferenceValue as Transform;
+            if (vestibule == null || !vestibule.gameObject.activeSelf || vestibule.IsChildOf(route) ||
+                leaf == null || vestibule.IsChildOf(leaf) || stop == null || !Mathf.Approximately(leaf.localPosition.z, stop.localPosition.z))
+            {
+                failures.Add("Reception passage structure and leaf pocket must be independent of corridor activation.");
+                return;
+            }
+
+            Bounds leafBounds = Chapter1EnvironmentBuilder.BoundsIn(leaf);
+            if (leaf.localPosition.z + leafBounds.min.z < .13f ||
+                stop.localPosition.x + leafBounds.max.x > -1.45f ||
+                leaf.GetComponentsInChildren<Renderer>(true).Any(renderer =>
+                    (GameObjectUtility.GetStaticEditorFlags(renderer.gameObject) & StaticEditorFlags.BatchingStatic) != 0))
+                failures.Add("Reception door leaf must travel behind the façade and remain eligible for motion.");
+
+            foreach (var pair in new[] { ("Transit_Corridor_Floor", 1), ("Transit_Corridor_Roof", 1),
+                ("Transit_Reinforced_Bay_Pier", 2), ("Transit_Concrete_Retaining_Wall", 2), ("Transit_Cross_Brace", 1) })
+                if (vestibule.Cast<Transform>().Count(part => part.name == pair.Item1) != pair.Item2)
+                    failures.Add("Fixed transit entrance structure missing: " + pair.Item1);
         }
 
         private static void VerifyTransitDoorPockets(SecurityAccessDoor door, List<string> failures)
@@ -2244,7 +2272,7 @@ namespace TheLastBell.Editor
         private static void VerifyImportedMetroArt(Transform route, Transform station, List<string> failures)
         {
             if (Mathf.Abs(station.localPosition.z - ForgottenTransit.CorridorLength) > .01f ||
-                route.Cast<Transform>().Count(part => part.name == "Transit_Corridor_Floor") != 12)
+                route.Cast<Transform>().Count(part => part.name == "Transit_Corridor_Floor") != 11)
                 failures.Add("The extended guidance corridor must have twelve connected 10 m bays.");
             var imports = route.GetComponentsInChildren<Transform>(true)
                 .Where(part => part.name.StartsWith("MetroProp_", StringComparison.Ordinal)).ToArray();
