@@ -33,3 +33,24 @@ Paths relative to Assets/Scripts. Each row is a capture target, not a test resul
 ## AU01 file baseline
 
 ffprobe -v error -select_streams a:0 -show_entries stream=codec_name,channels,sample_rate -of csv=p=0 on each WAV/OGG/MP3 under Assets. 210 readable headers. Mono Vorbis 24/32/44.1 kHz = 93/2/1, stereo Vorbis 44.1 = 1. Mono PCM16 24/32/44.1 = 5/76/13, stereo PCM16 44.1 = 18. Stereo MP3 44.1 = 1. No playback, loudness, clipping or cue timing conclusion from headers.
+
+## V01 art direction and inspection targets
+
+Keep Harput signage and the approved palette. The following are comparison criteria, not verified results. Reuse existing fixture families, worn finishes and built-in shading. Keep a single visual priority per view. Do not tile conspicuous stains across adjacent bays, use props as punctuation at work points, and inspect placement and collision before changing dressing.
+
+| Zone | Material, light and focus | Cost constraint |
+|---|---|---|
+| S01 | Cold wet asphalt, irregular specular patches, cloudy silhouette. Frame the entrance along pale walkway slabs. | Existing rain and reflection setup, no extra full-screen layer |
+| S02 | Chipped institutional paint, warm joinery, electrical hardware. Let the torch pick out the lever and socket indicators. | No extra door geometry or fill |
+| S03 | Worn steel sill, dark rubber, lit ceiling apertures revealed from below. | Keep masked lighting changes local to the trap and drag |
+| S04 | Cool utility concrete, insulated cable, matte housings. Use security status as focal point. | Share service practicals, leave unpowered surfaces dark |
+| S05 | Retain singing lift exposure and mascot contrast. | No new effects in the cabin |
+| S06 | Reception workstation green, administration paint, brushed workshop metal. Separate CRT glass highlights from printed documents. | No duplicate monitor lights |
+| S07–08 | School desks and lockers, scuffed corridors, restrained emergency indicators. Keep Tıfas silhouette clear against wall. | Use sector visibility and current torch |
+| S09 | Emerald optical assembly over reception, dry ceiling metal. Return to powered reception after scan. | Reuse powered fixture budget |
+| S10 | Alternating service bays, neutral overhead guides, worn path. Keep the next lamp dominant. | Adjacent transition only |
+| S11 | Private transit hall with cooler steel, concrete and a low-saturation green portal cue. Distinguish CRT, generator, three breakers, route rack. | Six persistent housings, only changing lenses need property updates |
+| S12 | Dark rubber grip and metal contacts, safety labels and hydraulic assembly. Keep contact silhouettes unobstructed. | No additional lighting for hand shots |
+| S13 | Rail sparks and exterior motion behind glass. Existing carriage practical and flashlight pick out the head and knuckles. | Bounded tunnel pool and no new window fill |
+
+V02 clothing. AbandonedSchool.unity references M_Protagonist_Top and Bottom directly. Existing jacket/pants Ergates 1K RGBA masks have mean alpha 107.49/111.40 of 255. Their Standard _GlossMapScale of 0.4 now follows the previous Metro-only finish throughout the scene. This means mean smoothness input about 0.169/0.175, not a measurement of screen brightness. Linear data maps retain red metallic and alpha smoothness. Keep normal maps and original albedos as-is. Check in exterior sky, overhead, hand flashlight and cinematic fall.

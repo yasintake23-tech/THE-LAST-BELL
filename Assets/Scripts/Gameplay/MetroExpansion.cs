@@ -76,36 +76,7 @@ namespace TheLastBell.Gameplay
         private ProtagonistAnimationController carryRig;
         private bool ownsCarryPose;
         private bool wheelCompleted, cableSeating;
-        private readonly List<(Renderer renderer,int slot,MaterialPropertyBlock previous)> metroCloth = new();
         public void SetCableSeating(bool active) => cableSeating=active;
-        private void ApplyMetroClothFinish()
-        {
-            if (actor==null || metroCloth.Count>0) return;
-            foreach (var renderer in actor.GetComponentsInChildren<Renderer>(true))
-            {
-                var materials=renderer.sharedMaterials;
-                for (int slot=0;slot<materials.Length;slot++)
-                {
-                    var material=materials[slot];
-                    if (material==null || !(material.name.StartsWith("M_Protagonist_Top",StringComparison.Ordinal) ||
-                        material.name.StartsWith("M_Protagonist_Bottom",StringComparison.Ordinal))) continue;
-                    var prior=new MaterialPropertyBlock();
-                    renderer.GetPropertyBlock(prior,slot);
-                    metroCloth.Add((renderer,slot,prior));
-                    var finish=new MaterialPropertyBlock();
-                    renderer.GetPropertyBlock(finish,slot);
-                    finish.SetFloat("_Glossiness",.18f);
-                    finish.SetFloat("_GlossMapScale",.40f);
-                    renderer.SetPropertyBlock(finish,slot);
-                }
-            }
-        }
-        private void RestoreMetroClothFinish()
-        {
-            foreach (var entry in metroCloth)
-                if (entry.renderer!=null) entry.renderer.SetPropertyBlock(entry.previous,entry.slot);
-            metroCloth.Clear();
-        }
         private static HandGripProfile CableCarryGrip()
         {
             var grip=HandGripProfile.Handle;
@@ -192,7 +163,6 @@ namespace TheLastBell.Gameplay
                 preExpansionBrightness = Array.ConvertAll(stationPowerLights, l => l.intensity);
                 initialStateCaptured = true;
             }
-            ApplyMetroClothFinish();
             Restore();
         }
 
@@ -215,7 +185,6 @@ namespace TheLastBell.Gameplay
                 carryRig.ClearPhysicalContact(PreferredInteractionHand.Left);
                 handwheel.Set(Stage>=MetroStage.BarrierUnlocked?1f:0f);
             }
-            RestoreMetroClothFinish();
         }
 
         public void Restore()
