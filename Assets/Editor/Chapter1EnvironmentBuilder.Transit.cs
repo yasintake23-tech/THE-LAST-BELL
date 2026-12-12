@@ -57,11 +57,15 @@ namespace TheLastBell.Editor
                 ["Steel"] = steel, ["Oxide"] = oxide, ["Rubber"] = dark, ["Glass"] = metalGlass,
                 ["Enamel"] = paint, ["Signal"] = signal, ["Lens"] = optics, ["Concrete"] = shell, ["Alloy"] = alloy
             };
-            var corridorWall = Tiled("CorridorWall", shell, new(2f,1.2f), new Color(.94f,.92f,.87f));
+            // Smoother formwork faces serve as the visual field. Retain the stained
+            // set around damp piers and use construction joints on alternate bays.
+            var corridorWall = art.Surface("concrete_wall_007", "PassageBoardForm", new(4.6f, 2.1f),
+                new Color(.87f,.88f,.85f));
             var corridorFloor = Tiled("CorridorFloor", art.Surface("concrete_floor_02", "TrafficFloor", Vector2.one, Color.white), new(2.4f,3.2f), new Color(.91f,.90f,.86f));
             var girderPaint = art.Surface("rusty_painted_metal", "WeatheredEnamel", new(2.3f,.8f), new Color(.89f,.88f,.83f));
             var platformFloor = art.Surface("concrete_floor_painted", "PlatformFloor", new(6.8f,2.8f), new Color(.89f,.88f,.85f));
-            var stationWall = Tiled("StationWall", shell, new(3.1f,2f), new Color(.91f,.90f,.86f));
+            var stationWall = art.Surface("concrete_wall_009", "VaultFormwork", new(5.4f,7.2f),
+                new Color(.87f,.89f,.88f));
             var corridorCeiling = Tiled("ServiceCeiling", shell, new(2f,1.6f), new Color(.85f,.86f,.83f));
             var roof = Tiled("CofferCeiling", shell, new(7.4f,2.5f), new Color(.81f,.83f,.80f));
             var yellow = CreateSimpleStandardMat("Transit_Worn_Yellow", new Color(.57f,.41f,.17f), .04f,.30f);
@@ -201,7 +205,8 @@ namespace TheLastBell.Editor
             }
             Transform actor = GameObject.FindWithTag("Player").transform;
             var playerVoice = actor.Find("Maten_Player_Voice").GetComponent<AudioSource>();
-            var roomWall = Tiled("TechnicalRoomWall", shell, new(1.65f,1.10f), new Color(.94f,.95f,.95f));
+            var roomWall = art.Surface("plaster_grey_04", "TechnicalRoomPaint", new(4.8f,2.3f),
+                new Color(.92f,.94f,.93f));
             var roomCeiling = Tiled("TechnicalRoomCeiling", shell, new(1.6f,1.2f), new Color(.88f,.89f,.90f));
             var roomFloor = art.Surface("concrete_floor_02","TechnicalRoomFloor",new(2.4f,2.8f),new Color(.84f,.86f,.87f));
             BuildMetroExpansion(station, actor, art, dressing, hardware, mats, roomWall, shell, roomCeiling, girderPaint, roomFloor,

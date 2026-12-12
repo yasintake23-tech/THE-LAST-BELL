@@ -259,7 +259,18 @@ namespace TheLastBell.Editor
             DecorV12(room,"adjustable_wrench",-.79f,top,6.71f,.21f,43);
             DecorV12(room,"measuring_tape_01",.84f,top,6.66f,.12f,13);
             DecorV12(room,"clipboard",-.75f,top,6.92f,.29f,-29);
-            DecorV12(room,"office_notepads",.71f,top,7.0f,.27f,13);
+            // The optical inspection tool replaces desk clutter beside the upgrade dock.
+            // It is set back on the rear of the measured bench footprint.
+            Bounds worktop = MetroBoundsInFrame(bench.transform, room);
+            float toolSize = Mathf.Min(.43f, worktop.size.z - .08f);
+            var microscope = new TransitArt(MetroDressingPath, "MetroDressing_").Place("industrial_microscope",
+                room, new Vector3(worktop.center.x + worktop.extents.x * .68f, top,
+                    worktop.max.z - toolSize * .55f), 180f, size: toolSize);
+            Bounds instrument = MetroBoundsInFrame(microscope, room);
+            if (instrument.min.x < worktop.min.x || instrument.max.x > worktop.max.x ||
+                instrument.min.z < worktop.min.z || instrument.max.z > worktop.max.z ||
+                Mathf.Abs(instrument.min.y - top) > .009f)
+                throw new InvalidOperationException("The optics inspection tool is outside the HATTES worktop.");
             DecorV12(room,"power_box_01",1.97f,1.42f,2.39f,.57f,-90,wall:2.08f);
             DecorV12(room,"metal_tool_chest",1.56f,0,4.23f,.92f,-90,true);
             DecorV12(room,"painted_wooden_chair_01",-1.55f,0,4.94f,.76f,35,true);

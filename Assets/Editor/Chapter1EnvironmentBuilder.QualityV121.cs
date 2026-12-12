@@ -123,16 +123,6 @@ namespace TheLastBell.Editor
         private static void DressWorkshopV121(Transform room, float top, float front, Dictionary<string, Material> mats)
         {
             Material steel = mats["PanelSteel"], dark = mats["PanelDark"], metal = mats["RustedMetal"];
-            BuildDetail("V121_Electronics_Instrument_Back_Rail",room,new Vector3(.21f,top+.05f,7.24f),
-                new Vector3(1.43f,.098f,.18f),metal);
-            BuildDetail("V121_Instrument_Connection_Box",room,new Vector3(.63f,top+.102f,7.18f),
-                new Vector3(.36f,.205f,.20f),steel);
-            for (int i = 0; i < 4; i++)
-            {
-                float x = .51f + i * .071f;
-                Pipe(room,"V121_Instrument_Patch_Jack",new Vector3(x,top+.14f,7.078f),
-                    new Vector3(x,top+.14f,7.052f),.021f,dark);
-            }
             BuildDetail("V121_Socket_Lead_Strain_Relief",room,new Vector3(.62f,top+.11f,front+.025f),
                 new Vector3(.071f,.048f,.094f),dark);
             BuildDetail("V121_Electronics_Small_Parts_Tray",room,new Vector3(-.66f,top+.018f,7.12f),

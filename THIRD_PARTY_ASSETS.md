@@ -73,3 +73,17 @@ Both sources are individually marked [CC0 1.0](https://creativecommons.org/publi
 - [Knocking Then Pounding on Cabin Window](https://freesound.org/people/lukiacostello/sounds/446253/) by lukiacostello. [MP3](https://cdn.freesound.org/previews/446/446253_932203-hq.mp3) 18.338–18.818 s → `Tifas_Window_Hit_A.wav`, 22.084–22.684 s → `Tifas_Window_Hit_B.wav`.
 
 Existing Tifas_Classroom_Roar, Tifas_Crawl_Palm and Tifas_Kick_Recoil clips retain the credits in Docs/FacilitySources/README.md.
+
+## V2.3 transit surfaces and HATTES workshop
+
+All five packages below are [Poly Haven CC0](https://polyhaven.com/license). Commercial use, modification and redistribution are allowed without required attribution. Exact 1K download paths and MD5 values are in [V23_ART_SOURCES.json](Docs/V23_ART_SOURCES.json). Base color and OpenGL normals are kept as JPEGs. ARM was repacked to Unity metallic in R, AO in G and inverse roughness in A. The existing import pass selects Android ASTC and linear mask/normal settings.
+
+| Source | Author | Use | Runtime raster size |
+| --- | --- | --- | --- |
+| [Concrete Wall 007](https://polyhaven.com/a/concrete_wall_007) | Dario Barresi, Rico Cilliers, Charlotte Baglioni | Transit board-formed walls | 1024×1024 |
+| [Concrete Wall 009](https://polyhaven.com/a/concrete_wall_009) | Charlotte Baglioni | Station walls and columns | 1024×1024 |
+| [Plaster Grey 04](https://polyhaven.com/a/plaster_grey_04) | Rob Tuytel | Technical room walls | 1024×1024 |
+| [Rubber Tiles](https://polyhaven.com/a/rubber_tiles) | Amal Kumar | Energy room floor | 512×512 |
+| [Industrial Microscope](https://polyhaven.com/a/industrial_microscope) | Lukas Walzer | HATTES inspection bench | 512×512 |
+
+Surface maps are under `Assets/Environment/External/Metro/Surfaces/<source ID>/`. The microscope is under `Assets/Environment/External/MetroDressing/industrial_microscope/`. It was imported from the verified glTF package and exported as FBX 7.4 with its original UVs and a single material. Blender reported 16,598 source triangles and 7,857 exported triangles with 8,621 vertices across both meshes. The cable mesh is preserved. Reimported bounds measured 0.215 × 0.498 × 0.462 m in Blender. The builder fits the instrument on the measured tabletop and the prop uses the existing LOD and shared material path.

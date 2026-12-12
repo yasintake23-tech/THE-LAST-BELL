@@ -63,7 +63,12 @@ namespace TheLastBell.Editor
                     }
                     if (component is Renderer renderer)
                     {
-                        Mesh mesh = renderer is SkinnedMeshRenderer skin ? skin.sharedMesh : t.GetComponent<MeshFilter>()?.sharedMesh;
+                        Mesh mesh = null;
+                        if (renderer is SkinnedMeshRenderer skin) mesh = skin.sharedMesh;
+                        else if (renderer is MeshRenderer && t.TryGetComponent<MeshFilter>(out var filter) && filter)
+                            mesh = filter.sharedMesh;
+                        // TextMesh, lines and particles can render without a MeshFilter.
+                        // Keep them in the inventory without querying a missing component.
                         Row(path,renderer.GetType().Name,$"{Reference(mesh)} bounds={renderer.bounds} active={t.gameObject.activeInHierarchy}");
                         foreach (var mat in renderer.sharedMaterials)
                             Row(path,"material",mat ? Reference(mat)+" "+Reference(mat.shader) : "(none)");

@@ -135,6 +135,9 @@ namespace TheLastBell.Editor
                 }
             }
             Wall(cursor,78.3f,0f,13.05f);
+            var energySafetyFloor = art.Surface("rubber_tiles", "EnergyInsulatingFloor",
+                new Vector2(4f,4.9f), new Color(.83f,.86f,.85f));
+            rooms[1].Find("Metro_Room_Finished_Slab").GetComponent<Renderer>().sharedMaterial = energySafetyFloor;
 
             var controlRoom = rooms[0];
             float controlDesk = DeskTop(controlRoom,new Vector3(-1.72f,0,-6.7f),2.25f);

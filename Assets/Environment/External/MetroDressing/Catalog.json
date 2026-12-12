@@ -2765,6 +2765,39 @@
       "source": "https://polyhaven.com/a/signal_flashlight",
       "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/signal_flashlight/signal_flashlight_1k.gltf",
       "span": 0.14994274179777034
+    },
+    {
+      "id": "industrial_microscope",
+      "span": 0.43,
+      "source": "https://polyhaven.com/a/industrial_microscope",
+      "license": "CC0",
+      "authors": [
+        "Lukas Walzer"
+      ],
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "Industrial microscope",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "albedo": "Diffuse.jpg",
+          "normal": "surface_nor_gl.jpg",
+          "packed": "MetallicSmoothness.png",
+          "metallic": 1,
+          "smoothness": 1,
+          "alpha": "OPAQUE",
+          "cutoff": 0.5
+        }
+      ]
     }
   ]
 }
