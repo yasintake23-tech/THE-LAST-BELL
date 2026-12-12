@@ -30,7 +30,6 @@ namespace TheLastBell.Gameplay
         private float windowTime;
         private bool windowPaused;
         private Light windowPractical;
-        private Quaternion fixtureRest;
         private float fixtureOutput;
         public int WindowContactFaults { get; private set; }
         public int WindowBlows => nextBlow;
@@ -59,11 +58,9 @@ namespace TheLastBell.Gameplay
                 best=distance;
                 windowPractical=lamp;
             }
-            if (windowPractical!=null)
-            {
-                fixtureRest=windowPractical.transform.localRotation;
-                fixtureOutput=windowPractical.intensity;
-            }
+            // Only the lamp output changes. The housing stays mounted where the builder put it,
+            // because a rotating ceiling fixture reads as broken geometry, not as light.
+            if (windowPractical!=null) fixtureOutput=windowPractical.intensity;
             windowVoice.PlayOneShot(growl,.59f);
         }
 
@@ -71,7 +68,6 @@ namespace TheLastBell.Gameplay
         {
             if (windowPractical!=null)
             {
-                windowPractical.transform.localRotation=fixtureRest;
                 windowPractical.intensity=fixtureOutput;
                 windowPractical=null;
             }
@@ -169,9 +165,6 @@ namespace TheLastBell.Gameplay
                 left,right,catchRail*(.85f-.52f*tension-.38f*drive),.31f*drive-.22f*recoil,side);
             if (windowPractical==null) return;
             float blend=Mathf.SmoothStep(0f,1f,t/1.2f);
-            Quaternion target=Quaternion.LookRotation(incidentWindow.position-windowPractical.transform.position,Vector3.up);
-            windowPractical.transform.localRotation=Quaternion.Slerp(fixtureRest,
-                Quaternion.Inverse(windowPractical.transform.parent.rotation)*target,blend);
             windowPractical.intensity=fixtureOutput*(1f+blend*(1.8f-.74f*drive));
         }
 

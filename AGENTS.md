@@ -198,3 +198,9 @@ Partial V2.1 only. Last source SHA 7507894c06334bc7884b8b70d42d8aa171c1a314 conf
 - `.github/workflows/visual-qa.yml`: wipes `build` before authoring, prints the build tree, checks each required player file, finds the `*_Data` folder by name, and reports the missing file as an annotation. Gate strength unchanged; Android workflow untouched.
 - `MetroJourney.StepWindow` now consumes every strike marker a frame crosses instead of one, so slow frames cannot compress or skip blows. `MetroJourney` gained `DoorsMoving`/`BoardingReady`; `MetroExpansion.Update` and `Depart` wait for settled doors so a restored or early passenger cannot close the doors while `OpenDoors` is still running.
 - Not verified: C# compilation and any runtime or visual result. The next QA run must show a green build step and real PNG/MP4 before A04, S11–S13 or any visual claim is revisited.
+
+### 2026-12-12 — V2.2 S05 mascot continuity and S13 fixture light (FreeBuff)
+- `FacilityMascot` now keeps performing between lines: the last gesture eases out over 1.15 s, and breath, weight shift and servo idle drive the torso, head and shoulders across the whole 62.64 s song. Head tracking toward the player continues at reduced weight outside the two greeting lines. Envelope rate checked (2505 bytes / 62.64 s = 40 Hz); the timeline's 16 phrases and their boundaries were re-read and are unchanged.
+- `MetroJourney.Window` now changes only the finale lamp intensity. The mounted housing no longer rotates, so a fixture cannot swing away from its bracket during the attack.
+- Elevator shake reviewed and left alone: the first descent uses the stronger `ElevatorMotion.Offset(..., true)` profile and the singing lift the calmer `false` profile.
+- Not verified: no Unity compile, no captured frames, no listening. Static checks only.

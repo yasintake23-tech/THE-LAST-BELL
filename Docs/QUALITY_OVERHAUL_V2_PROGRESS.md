@@ -83,6 +83,15 @@ The workflow gate now: wipes the whole `build` directory before authoring so any
 ### Checks in this checkpoint
 Brace/parenthesis balance clean on the four changed C# files; `visual-qa.yml` parses as YAML and every `run` block passes `bash -n`. No local C# compiler and no Unity, so compilation is unverified here; the successor QA run must show a green build step and, for the first time, actual `qa-output` PNG/MP4.
 
+### V2.2 S05 mascot continuity and S13 fixture light — IMPLEMENTED UNVERIFIED
+`FacilityMascot.Apply` no longer holds the last phrase pose like a mannequin between lines: the gesture now eases out over 1.15 s after its subtitle ends, and a continuous breath, weight shift and servo idle move the torso, head and shoulders for the whole song. The head also keeps a reduced gaze on the player outside the two lines that used full tracking. The audio envelope rate was checked against the asset: `Rabbit_Vocal_Envelope.bytes` is 2505 bytes for the 62.64 s song, so the existing 40 Hz lookup is correct and was not changed. Timeline count and cue boundaries were re-read: 16 phrases, contiguous where they touch (27.30, 41.02, 48.10, 50.30).
+
+`MetroJourney.Window` no longer rotates the ceiling lamp housing to aim the finale light. Only its intensity reacts to the strikes, which keeps a mounted fixture geometrically still, as S11 requires. `fixtureRest` is gone.
+
+Elevator shake was checked without change: `ChapterFinale` calls `ElevatorMotion.Offset(..., true)` for the first descent and `FacilityLift` calls it with `false` for the singing lift, so the second lift is already the calmer one.
+
+Checks: brace/parenthesis balance clean on both files, `git diff --check` clean. No local Unity, so no compile, frame or audio evidence.
+
 ### Exact changed paths from 1bb0aa2 through 7507894
 ```
 .github/workflows/visual-qa.yml

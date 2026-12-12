@@ -207,6 +207,10 @@ namespace TheLastBell.Interaction
             float fraction = gesture >= 0 ? Mathf.InverseLerp(cue.subtitle.start, cue.subtitle.end, time) : 0f;
             float strike = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.06f, .44f, fraction));
             float settle = Mathf.Lerp(strike, .62f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.67f, .99f, fraction)));
+            // After a line ends the gesture eases out over the gap. Holding the final pose until the
+            // next cue read as a frozen mannequin; the body now relaxes on its own.
+            if (gesture >= 0 && time > cue.subtitle.end)
+                settle *= 1f - Mathf.SmoothStep(0f, 1f, (time - cue.subtitle.end) / 1.15f);
             Vector3 body = gesture >= 0 ? BodyAndElbows[gesture] * settle : Vector3.zero;
             Vector2 shoulders = gesture >= 0 ? ShoulderTurns[gesture] * settle : Vector2.zero;
             float envelope = index >= 0 && vocal.Length > 0
@@ -220,21 +224,30 @@ namespace TheLastBell.Interaction
                     emphasis += 6f * Mathf.Exp(-Mathf.Pow((time - beat) * 12f, 2f));
             }
             float jitter = Mathf.Sin(time * 48f) * malfunction;
+            // Continuous performance: slow breathing, a weight shift and a servo idle keep the
+            // rig alive while no line is being delivered.
+            float breath = Mathf.Sin(time * 1.9f) * active;
+            float sway = Mathf.Sin(time * .57f) * active;
+            float idle = Mathf.Sin(time * 7.3f) * .18f * active;
             float blend = immediate ? 1f : 1f - Mathf.Exp(-dt * 11f);
             Vector3 aim = Vector3.zero;
-            if (observer != null && active > 0f && index >= 0 && (index == 1 || index == 11))
+            if (observer != null && active > 0f && gesture >= 0)
             {
+                float weight = index == 1 || index == 11 ? 1f : .42f;
                 Vector3 relative = transform.InverseTransformPoint(observer.position);
-                aim.y = Mathf.Clamp(Mathf.Atan2(relative.x, Mathf.Max(.3f, Mathf.Abs(relative.z))) * Mathf.Rad2Deg, -9f, 9f);
+                aim.y = Mathf.Clamp(Mathf.Atan2(relative.x, Mathf.Max(.3f, Mathf.Abs(relative.z))) * Mathf.Rad2Deg, -9f, 9f) * weight;
             }
             if (lift != null)
             {
-                lift.localPosition = Vector3.Lerp(lift.localPosition, liftRest + liftStroke * (active - 1f), blend);
-                var rock = torsoBasis * Quaternion.Euler(-body.x * .23f, body.x * active, -body.x * .18f) * Quaternion.Inverse(torsoBasis);
+                lift.localPosition = Vector3.Lerp(lift.localPosition,
+                    liftRest + liftStroke * (active - 1f + breath * .028f), blend);
+                var rock = torsoBasis * Quaternion.Euler(-body.x * .23f + breath * .6f,
+                    body.x * active + sway * 1.3f, -body.x * .18f - sway * .7f) * Quaternion.Inverse(torsoBasis);
                 lift.localRotation = Quaternion.Slerp(lift.localRotation, torsoNeutral * rock, blend);
             }
-            Joint(0, new Vector3((1f - active) * 9f, 0, 0), blend);
-            Joint(1, (cue.head + aim + new Vector3(emphasis, jitter * 4f, jitter * 2f)) * active +
+            Joint(0, new Vector3((1f - active) * 9f + breath * .5f, 0, 0), blend);
+            Joint(1, (cue.head + aim + new Vector3(emphasis + breath * 1.2f + idle * .5f,
+                jitter * 4f + sway * 1.1f, jitter * 2f)) * active +
                 new Vector3((1f - active) * 14f, 0, 0), blend);
             Joint(2, new Vector3((envelope * 18f + Mathf.Max(0f, jitter) * 5f) * active, 0, 0), blend);
             Joint(3, new Vector3(emphasis * .24f + jitter, 0, -2f * active), blend);
@@ -242,8 +255,8 @@ namespace TheLastBell.Interaction
             float arms = active * (1f - malfunction * (.61f + .19f * Mathf.Abs(Mathf.Sin(time * 4.7f))));
             float leftSweep = Mathf.Clamp(cue.armA * (.86f + settle * .68f), -49f, 28f);
             float rightSweep = Mathf.Clamp(cue.armB * (.86f + settle * .68f), -49f, 28f);
-            Joint(5, new Vector3((leftSweep + emphasis) * arms * .78f, shoulders.x * arms, -leftSweep * arms - 33f * (1f - arms)), blend);
-            Joint(6, new Vector3((rightSweep - emphasis) * arms * .78f, shoulders.y * arms, rightSweep * arms + 33f * (1f - arms)), blend);
+            Joint(5, new Vector3((leftSweep + emphasis) * arms * .78f, (shoulders.x + sway) * arms, -leftSweep * arms - 33f * (1f - arms)), blend);
+            Joint(6, new Vector3((rightSweep - emphasis) * arms * .78f, (shoulders.y + sway) * arms, rightSweep * arms + 33f * (1f - arms)), blend);
             Joint(7, new Vector3((12f + body.y * arms), 0, -shoulders.x * .32f * arms), blend);
             Joint(8, new Vector3((12f + body.z * arms), 0, -shoulders.y * .32f * arms), blend);
             Joint(9, new Vector3(emphasis * .55f, 0, -8f * active), blend);
