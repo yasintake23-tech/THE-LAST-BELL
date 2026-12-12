@@ -97,10 +97,11 @@ namespace TheLastBell.Cinematics
             waitingForScan = cursor == ScanAfterLine && !HattesProgress.Has(Scanned);
             blocked = false;
             nextCheck = 0f;
-            // A save after the scan must not leave the housing closed and the beam dark: the
-            // progress flag says the scanner was already revealed.
-            opened = HattesProgress.Has(Scanned) || cursor > ScanAfterLine;
-            if (opened && hatchLeft != null && hatchRight != null && optics != null) SetScanner(1f, true);
+            // The approved sequence ends with the housing shut and the scan light off. A
+            // completed save is restored in that state and the scan is never replayed.
+            opened = false;
+            if (hatchLeft != null && hatchRight != null && optics != null && greenLight != null)
+                SetScanner(0f, false);
         }
 
         internal static void PrepareProgressForDeveloper(int stage)
@@ -284,6 +285,7 @@ namespace TheLastBell.Cinematics
             bool visible = illuminate && opening > .61f;
             greenLight.enabled = visible;
             greenLight.intensity = 7f * Mathf.InverseLerp(.61f, 1f, opening);
+            if (dust == null) return;
             if (visible && !dust.isPlaying) dust.Play();
             else if (!visible && dust.isPlaying) dust.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         }
@@ -329,10 +331,9 @@ namespace TheLastBell.Cinematics
                 dust.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
                 HattesProgress.Commit(Scanned);
                 ReleaseMovement();
-                // Keep the revealed housing open, exactly as a restored save shows it. The beam
-                // is dark, so closing the hatch again only made the live and restored states differ.
-                opened = true;
-                SetScanner(1f, false);
+                // The scan is finished: shut the hatch with the same mechanical travel sound
+                // and leave the optics dark. The live state now matches a restored save.
+                yield return AnimateScanner(false);
             }
             ReleaseMovement();
         }

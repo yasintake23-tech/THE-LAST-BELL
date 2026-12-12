@@ -19,6 +19,7 @@ namespace TheLastBell.Gameplay
         public static void StartNewGame()
         {
             resumeRequested = false;
+            SectorRetirement.ForgetAll();
             // The existing opening flow owns the pre-metro progression keys.
             for (var stage = MetroStage.ControlRoom; stage <= MetroStage.Complete; stage++)
                 HattesProgress.Clear(MetroProgress.Key(stage));

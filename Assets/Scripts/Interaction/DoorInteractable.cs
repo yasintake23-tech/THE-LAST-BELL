@@ -381,5 +381,16 @@ namespace TheLastBell.Interaction
             requiredKeyId = keyId;
             lockedNotice = lockNotice;
         }
+
+        /// <summary>
+        /// Shuts the leaf and locks the door permanently for this run. The closed pose keeps
+        /// the retired sector sealed and no interaction can open it again.
+        /// </summary>
+        public void ClosePermanently()
+        {
+            SetLockState(true, string.Empty, lockedNotice);
+            SetOpenImmediate(false);
+            enabled = false;
+        }
     }
 }

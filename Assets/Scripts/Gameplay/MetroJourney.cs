@@ -179,6 +179,9 @@ namespace TheLastBell.Gameplay
             yield return exchange;
             yield return Fade();
             ended();
+            // The station is dark and behind the camera now. Release its roots so the meshes,
+            // materials and station-only clips can leave memory while the train and tunnel stay.
+            SectorRetirement.ReleaseSet(retireAfterDeparture);
         }
 
         private void Update()
@@ -201,7 +204,10 @@ namespace TheLastBell.Gameplay
             if (!retired && position >= 149f)
             {
                 retired = true;
-                foreach (GameObject obj in retireAfterDeparture) obj.SetActive(false);
+                // Only hide the station here; destruction waits for the fade to black so no
+                // live dialogue speaker or guide light disappears mid-cinematic.
+                foreach (GameObject obj in retireAfterDeparture)
+                    if (obj != null) obj.SetActive(false);
             }
         }
 

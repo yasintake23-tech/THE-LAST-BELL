@@ -95,10 +95,26 @@ namespace TheLastBell.Editor
                         new Vector3(.16f,.055f,.07f),steel);
                 }
                 var leaf = portal.Find("Sealed_Tracked_Leaf");
-                var hinge = MakeMarker(portal,"Metro_Side_Hinge",new Vector3(-width*.5f,0,0));
+                // The sealed portal art carries decorative stiffener bars and a lock case that
+                // stand proud of the leaf face. On a swinging leaf they sweep through the fixed
+                // jambs and the adjacent wall, which is the reported "wooden bars" flash. Only
+                // the pressed leaf and its own lock hardware may move.
+                foreach (var decoration in leaf.GetComponentsInChildren<Transform>(true))
+                    if (decoration.name is "Station_Door_Formed_Stiffener" or "Station_Door_Lock_Case")
+                        UnityEngine.Object.DestroyImmediate(decoration.gameObject);
+                // Flush every remaining leaf detail with the leaf front so nothing can clip the
+                // frame during the swing. The pressed leaf front sits at local z = -.047.
+                foreach (var detail in leaf.GetComponentsInChildren<Transform>(true))
+                    if (detail != leaf && detail.localPosition.z < -.045f)
+                        detail.localPosition = new Vector3(detail.localPosition.x, detail.localPosition.y, -.044f);
+                // Pivot the swing 14 cm inside the room. The leaf keeps its exact closed pose but
+                // its arc now clears the jamb, headframe and sill completely.
+                var hinge = MakeMarker(portal,"Metro_Side_Hinge",new Vector3(-width*.5f,0,.14f));
                 leaf.SetParent(hinge,true);
                 doors[i] = new MetroMechanism { part = hinge, turn = new Vector3(0,-92f,0) };
                 SetMoving(hinge);
+                if (leaf.Cast<Transform>().Any(child => child.name is "Station_Door_Formed_Stiffener" or "Station_Door_Lock_Case"))
+                    throw new InvalidOperationException("Moving metro door still carries sealed-door trim: " + portal.name);
                 // Handle follows the leaf, while the approach reference and structural jambs remain fixed.
                 var handle = MakeMarker(leaf, "Metro_Physical_Door_Handle", new Vector3(.37f,1.18f,-.18f));
                 var doorHit = portal.GetComponentInChildren<BoxCollider>();

@@ -72,17 +72,21 @@ namespace TheLastBell.Gameplay
 
         private void Start()
         {
-            if (OwnsObjective) serviceHinge.localRotation = Quaternion.Euler(0, 102f, 0);
-            authorizedLight.enabled = AccessGranted;
-            classroomSector.SetActive(AccessGranted);
-            if (AccessGranted) classroomDoor.SetOpenImmediate(true);
+            if (OwnsObjective && serviceHinge != null) serviceHinge.localRotation = Quaternion.Euler(0, 102f, 0);
+            if (authorizedLight != null) authorizedLight.enabled = AccessGranted;
+            // A retired classroom sector is already destroyed or releasing. Never reactivate it.
+            if (classroomSector != null && !SectorRetirement.IsRetired("Classrooms"))
+                classroomSector.SetActive(AccessGranted);
+            if (AccessGranted && classroomDoor != null && !classroomDoor.IsPermanentlyLocked)
+                classroomDoor.SetOpenImmediate(true);
         }
 
         private void Update()
         {
             if (Time.timeScale <= 0f) return;
             if (actor == null) actor = FindFirstObjectByType<FirstPersonController>();
-            if (actor == null || !FacilityLift.ReceptionEnteredThisSession) return;
+            if (actor == null || administration == null || !FacilityLift.ReceptionEnteredThisSession) return;
+            if (SectorRetirement.IsRetired("Classrooms") && (chase == null || !chase.OwnsObjective)) return;
             if (actorInventory == null) actorInventory = actor.GetComponent<PlayerInventory>();
             if (!syncedCard && actorInventory != null)
             {
@@ -109,7 +113,8 @@ namespace TheLastBell.Gameplay
                 return;
             }
 
-            if (chase.OwnsObjective) return;
+            if (chase != null && chase.OwnsObjective) return;
+            if (classroomDoor == null) return;
             string next = !HasTorch && !HasKeycard && !AccessGranted ? "Açılan odaya gir. Feneri ve elektrik kartını bul."
                 : !HasTorch ? "Bakım dolabındaki feneri al."
                 : !AccessGranted && !HasKeycard ? "Elektrik kartını bul."
@@ -183,8 +188,8 @@ namespace TheLastBell.Gameplay
         {
             if (!HasKeycard || AccessGranted) return;
             HattesProgress.Commit(CardUsed);
-            classroomSector.SetActive(true);
-            authorizedLight.enabled = true;
+            if (classroomSector != null) classroomSector.SetActive(true);
+            if (authorizedLight != null) authorizedLight.enabled = true;
             if (readerAudio != null) readerAudio.Play();
             SetObjective("Derslikler kapısını aç.");
             if (actor != null)
@@ -224,9 +229,10 @@ namespace TheLastBell.Gameplay
             SyncCard(inventory);
             syncedCard = true;
             torchRestored = stage >= 14;
-            serviceHinge.localRotation = OwnsObjective ? Quaternion.Euler(0, 102f, 0) : Quaternion.identity;
-            authorizedLight.enabled = AccessGranted;
-            classroomSector.SetActive(AccessGranted);
+            if (serviceHinge != null)
+                serviceHinge.localRotation = OwnsObjective ? Quaternion.Euler(0, 102f, 0) : Quaternion.identity;
+            if (authorizedLight != null) authorizedLight.enabled = AccessGranted;
+            if (classroomSector != null) classroomSector.SetActive(AccessGranted);
             classroomDoor.SetOpenImmediate(AccessGranted);
             chase.ResetEncounter();
             if (stage == 17) chase.OfferLockerTest();

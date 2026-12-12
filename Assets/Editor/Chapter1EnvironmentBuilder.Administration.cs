@@ -15,23 +15,27 @@ namespace TheLastBell.Editor
             Material concrete = mats["Concrete"];
             Material metal = mats["PanelSteel"];
             Material dark = mats["PanelDark"];
+            // The door frame and its leaf stay on the portal; every interior part moves into
+            // one owned group so the sector lifecycle can release it as a unit.
+            Transform doorPortal = portal;
+            portal = CreateGroup("Administration_Sector_Interior", doorPortal).transform;
             BuildDetail("Administration_Wall_South_Return", reception, new Vector3(14.11f,2.73f,6.63f),
                 new Vector3(.22f,5.48f,13.50f),concrete,true);
             BuildDetail("Administration_Wall_North_Return", reception, new Vector3(14.11f,2.73f,21.17f),
                 new Vector3(.22f,5.48f,9.84f),concrete,true);
             BuildDetail("Administration_Entrance_Header", reception, new Vector3(14.11f,4.29f,14.8f),
                 new Vector3(.22f,2.35f,2.95f),concrete,true);
-            Transform leaf = BuildSealedPortal(portal,mats,"İDARECİ KAPISI",2.90f,3.12f,true);
-            var pocket = CreateGroup("Administration_Leaf_Travel", portal).transform;
+            Transform leaf = BuildSealedPortal(doorPortal,mats,"İDARECİ KAPISI",2.90f,3.12f,true);
+            var pocket = CreateGroup("Administration_Leaf_Travel", doorPortal).transform;
             pocket.localPosition = new Vector3(-3.02f,0,0);
-            var lockAudio = CreateAudioEmitter(portal,"Administration_Lock",new Vector3(.7f,1.29f,-.18f),.9f,9f,"Interactions");
-            var door = portal.gameObject.AddComponent<SecurityAccessDoor>();
+            var lockAudio = CreateAudioEmitter(doorPortal,"Administration_Lock",new Vector3(.7f,1.29f,-.18f),.9f,9f,"Interactions");
+            var door = doorPortal.gameObject.AddComponent<SecurityAccessDoor>();
             door.Configure(1,false,leaf,pocket,null,lockAudio,FinaleAudio("Finale/Cab_Lock_Bolt"),FinaleAudio("SFX_Door_HeavyHingeOpen"));
             door.ConfigureAdministration();
-            var authorization = BuildAccessDock(mats,portal,"Administration_Authorization",new Vector3(1.88f,1.27f,-.20f),.63f,
+            var authorization = BuildAccessDock(mats,doorPortal,"Administration_Authorization",new Vector3(1.88f,1.27f,-.20f),.63f,
                 "Feştek’i İdareci kapısının yuvasına tak.",door);
             authorization.transform.localRotation = Quaternion.Euler(0,180,0);
-            FindDeep(portal,"Administration_Authorization_Stand").localPosition = new Vector3(1.88f,.01f,-.94f);
+            FindDeep(doorPortal,"Administration_Authorization_Stand").localPosition = new Vector3(1.88f,.01f,-.94f);
             authorization.gameObject.SetActive(false);
 
             var operation = CreateGroup("Administration_Switched_Lighting",portal);

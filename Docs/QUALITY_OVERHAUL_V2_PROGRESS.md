@@ -183,3 +183,29 @@ Static checks only: brace balance on the three files and a clean `git diff --che
 - `MetroExpansion` caches the player `CharacterController` once instead of calling `GetComponent<CharacterController>()` on every carried-cable frame (`Update` carry pose, `CarryAnchor`). Same values, no per-frame managed lookup.
 
 Static brace and whitespace checks only. Not verified: Unity compile and any visual result. No story, Feştek or APK workflow change.
+
+## 2026-12-12 — V2.2 owner requirements: scanner closure, sector retirement, metro door trim (FreeBuff)
+
+Owner-approved reversals and additions. All changes are source-level only.
+
+1. MATEN scanner closure
+- `MatenFirstContact.WalkAndScan` now closes the hatch after the scan with `AnimateScanner(false)`, which plays the existing `hatchSound` on the mechanism source across the 0.96 s close. The green light and dust stop first, and `opened` ends false.
+- `ReadCheckpoint` no longer reopens the housing for a completed scan: it always restores `SetScanner(0f, false)` and `opened = false`. The scan sequence is not replayed. Dialogue and story flags are unchanged.
+- The previous "keep the hatch open" decision and the comment that justified it are removed.
+
+2. Sector retirement
+- `SectorRetirement` (new) closes and permanently locks the sector door, waits until the player has crossed the exit threshold with 1.4 m clearance, deactivates the root, destroys it, and awaits `Resources.UnloadUnusedAssets()`.
+- Memory evidence is per release: `Profiler.GetTotalAllocatedMemoryLong()` before and after, logged in MB. No RAM saving is claimed here; the numbers only exist on a device run.
+- Retirement keys persist in `PlayerPrefs` under `TLB.Sector.<key>`. `Start` re-applies them before gameplay, and `New Game` forgets them.
+- `SecurityAccessDoor` and `DoorInteractable` gained permanent close/lock APIs. Every reopen path checks the lock.
+- Wired sectors: `Administration` (`Administration_Sector_Interior`) and `Classrooms` (existing classroom sector root), both completed by `ClassroomsTifasCleared` and retired only after the player returns to reception. The service room and HATTES workshop are shared, so a stricter earlier trigger would destroy a needed room.
+- Metro departure releases the station roots through `SectorRetirement.ReleaseSet` after the fade; the train, tunnel pool, Tıfas window rig and audio stay. The 149 m pass still only hides them.
+
+3. Metro entrance door
+- Root cause (source): `LeftPortal` adds 2–5 `Station_Door_Formed_Stiffener` bars and a `Station_Door_Lock_Case` that stand up to 8 cm proud of the leaf front. When `MetroExpansion` converts the sealed portal into a swinging hinge door, those bars rotate through the fixed jamb, headframe and adjacent wall.
+- Fix: the bars and lock case are removed from every metro swing leaf, all remaining leaf details are flushed to z = -0.044, and the hinge pivot moves 14 cm into the room so the arc clears the frame. The builder now throws if a moving portal still carries sealed trim. No lighting or darkening was used to hide anything.
+
+Open and unverified
+- APK run 150718413097 on `f62535b` failed; the Unity step produced no `ci-validation-report.txt` and the cause is not readable from the public API. Treat compile and scene generation as unknown for both that commit and this one until a green run exists.
+- Not tested at runtime: scanner close sound sync, restored closed state, door lock, sector release timing, the memory log values, and the metro door appearance. Requires Unity Editor or device.
+- Not yet implemented: retiring the reception, transit corridor and remaining earlier sectors at metro entrance (blocked by shared owners: the station is a child of the transit corridor and many components hold those references), and per-room metro retirement.

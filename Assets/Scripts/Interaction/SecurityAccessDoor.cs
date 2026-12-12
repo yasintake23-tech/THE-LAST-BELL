@@ -22,6 +22,8 @@ namespace TheLastBell.Interaction
         [SerializeField] private float travelSeconds = 1.30f;
         private Vector3 secondClosed;
         private bool authorized;
+        private bool permanentlyLocked;
+        public bool PermanentlyLocked => permanentlyLocked;
         private Vector3 closedPosition;
         private bool leafInitialized;
         private InteractionFocus doorFocus;
@@ -38,7 +40,7 @@ namespace TheLastBell.Interaction
 
         internal void SetOpenForDeveloper(bool open)
         {
-            if (!DeveloperTestSession.Active || narrativeLocked || leaf == null) return;
+            if (!DeveloperTestSession.Active || narrativeLocked || permanentlyLocked || leaf == null) return;
             InitializeLeaf();
             StopAllCoroutines();
             ReleaseDoorFrame();
@@ -84,7 +86,7 @@ namespace TheLastBell.Interaction
 
         public void Authorize(FestekItem item)
         {
-            if (authorized || !Accepts(item)) return;
+            if (authorized || permanentlyLocked || !Accepts(item)) return;
             authorized = true;
             if (followingSector != null) followingSector.SetActive(true);
             StartCoroutine(Open());
@@ -111,7 +113,7 @@ namespace TheLastBell.Interaction
 
         internal void OpenFromStory()
         {
-            if (!storyControlled || authorized || !isActiveAndEnabled) return;
+            if (!storyControlled || authorized || permanentlyLocked || !isActiveAndEnabled) return;
             authorized = true;
             if (followingSector != null) followingSector.SetActive(true);
             StartCoroutine(Open());
@@ -119,7 +121,7 @@ namespace TheLastBell.Interaction
 
         internal void RestoreStoryDoor(bool open)
         {
-            if (!storyControlled) return;
+            if (!storyControlled || permanentlyLocked) return;
             InitializeLeaf();
             StopAllCoroutines();
             authorized = IsOpen = open;
@@ -155,7 +157,43 @@ namespace TheLastBell.Interaction
 
         private void OnEnable()
         {
+            if (permanentlyLocked) return;
             if (authorized && !IsOpen) StartCoroutine(Open());
+        }
+
+        /// <summary>
+        /// Closes the leaf on its authored travel and locks the door for the rest of the run.
+        /// The sector lifecycle uses this when a completed area is retired.
+        /// </summary>
+        public void LockPermanently()
+        {
+            permanentlyLocked = true;
+            narrativeLocked = true;
+            authorized = false;
+        }
+
+        public IEnumerator ClosePermanently()
+        {
+            LockPermanently();
+            if (leaf == null) yield break;
+            InitializeLeaf();
+            StopAllCoroutines();
+            ReleaseDoorFrame();
+            if (motor != null && travel != null) motor.PlayOneShot(travel, .5f);
+            Vector3 start = leaf.localPosition;
+            Vector3 pairedStart = secondLeaf != null ? secondLeaf.localPosition : Vector3.zero;
+            float duration = Mathf.Max(.4f, travelSeconds);
+            for (float t = 0f; t < duration; t += Time.deltaTime)
+            {
+                float blend = Mathf.SmoothStep(0f, 1f, t / duration);
+                leaf.localPosition = Vector3.Lerp(start, closedPosition, blend);
+                if (secondLeaf != null) secondLeaf.localPosition = Vector3.Lerp(pairedStart, secondClosed, blend);
+                yield return null;
+            }
+            leaf.localPosition = closedPosition;
+            if (secondLeaf != null) secondLeaf.localPosition = secondClosed;
+            IsOpen = false;
+            if (indicator != null) indicator.SetPropertyBlock(null);
         }
 
         private void ApplyOpenIndicator()
