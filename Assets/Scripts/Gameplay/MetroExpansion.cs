@@ -50,7 +50,9 @@ namespace TheLastBell.Gameplay
         private MaterialPropertyBlock signalFinish;
         [SerializeField] private FestekDockEndpoint chargingDock, powerDock;
         [SerializeField] private GameObject serviceEntry, boardingAccess;
-        [SerializeField] private GameObject[] roomSectors, guideLamps, distributionLights;
+        [SerializeField] private GameObject[] roomSectors, distributionLights;
+        [SerializeField] private MetroGuideLamp[] guideLamps;
+        private bool changingGuide;
         [SerializeField] private Light[] stationPowerLights;
         [SerializeField] private Text controlScreen, energyScreen, distributionScreen, barrierScreen, routeScreen;
         [SerializeField] private Text[] routeStatuses;
@@ -152,7 +154,7 @@ namespace TheLastBell.Gameplay
             MetroJourney train, MetroMechanism[] roomDoors, MetroMechanism fuseAccess, MetroMechanism chargerAccess,
             MetroMechanism trackBarrier, MetroMechanism manualRelease, Transform lead, Transform connectorSocket, MetroCable leadPhysics, Transform oldFuse, Transform newFuse, Transform replacementSlot, Transform module,
             Transform dataSlot, FestekDockEndpoint charger, FestekDockEndpoint transfer, GameObject service,
-            GameObject boarding, GameObject[] rooms, GameObject[] guides, GameObject[] circuitLights, Light[] functionalLighting,
+            GameObject boarding, GameObject[] rooms, MetroGuideLamp[] guides, GameObject[] circuitLights, Light[] functionalLighting,
             Text control, Text chargerDisplay, Text distribution, Text rail, Text routes, Text[] segments,
             MetroVentMotor vent, Light signal, Renderer signalLens, int signalSlot,
             AudioSource oneShots, AudioClip contactClip, AudioClip powerClip, AudioClip impactClip, AudioClip driveClip)
@@ -242,6 +244,7 @@ namespace TheLastBell.Gameplay
             ready = HattesProgress.Has(Cinematics.ForgottenTransit.StationFinished) || Stage > MetroStage.Arrival;
             if (Stage == MetroStage.Arrival) ready = false;
             Refresh();
+            ApplyGuide(1f); // restore without blending through the previous checkpoint
             cable.ResetLead();
             if (Stage == MetroStage.Boarding) StartCoroutine(journey.OpenDoors());
             else journey.PrepareStationTunnel();
@@ -251,6 +254,7 @@ namespace TheLastBell.Gameplay
 
         private void Update()
         {
+            if (changingGuide) ApplyGuide(Time.deltaTime / .21f);
             Watchdog();
             if (cableHeld && !cableSeating && !actionActive && carryRig != null)
             {
@@ -934,8 +938,21 @@ namespace TheLastBell.Gameplay
         private void SetGuide(int active)
         {
             if (active == guide) return;
-            for (int i = 0; i < guideLamps.Length; i++) guideLamps[i].SetActive(i == active);
             guide = active;
+            changingGuide = true;
+        }
+
+        private void ApplyGuide(float step)
+        {
+            changingGuide = false;
+            for (int i=0; i<guideLamps.Length; i++)
+            {
+                var lamp = guideLamps[i];
+                float target = i == guide ? 1f : 0f;
+                if (step < 1f && lamp.Level == target) continue;
+                lamp.SetLevel(Mathf.MoveTowards(lamp.Level,target,step));
+                changingGuide |= lamp.Level != target;
+            }
         }
 
         private bool OccupiesRoom(int index)

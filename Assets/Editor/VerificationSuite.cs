@@ -2116,6 +2116,22 @@ namespace TheLastBell.Editor
                 failures.Add("Metro expansion is not wired into the generated station sector.");
                 return;
             }
+            var guides = station.GetComponentsInChildren<MetroGuideLamp>(true);
+            if (guides.Length != 6) failures.Add("Expected five portal guides and one boarding fixture.");
+            foreach (var guide in guides)
+            {
+                if (!guide.IsBound) { failures.Add("Missing guide lamp binding: "+guide.name); continue; }
+                var spot = guide.GetComponentInChildren<Light>(true);
+                float previous = guide.Level;
+                foreach (float level in new[] { 0f, .5f, 1f, 0f })
+                {
+                    guide.SetLevel(level);
+                    if (!guide.gameObject.activeSelf || guide.GetComponentsInChildren<Renderer>(true).Length < 2 ||
+                        spot == null || spot.enabled != (level > 0f) || (spot.intensity > 0f) != (level > 0f))
+                        failures.Add("Invalid housing or light at level "+level+": "+guide.name);
+                }
+                guide.SetLevel(previous);
+            }
             var clips = new SerializedObject(narration).FindProperty("lines");
             var ids = new HashSet<string>();
             for (int i = 0; i < clips.arraySize; i++)

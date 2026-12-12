@@ -169,3 +169,5 @@ Follow Docs/QUALITY_OVERHAUL_V2_PROGRESS.md for checkpoints and current acceptan
 - V2.1 Q01/Q03/AU01 after 6025353. Tools/VisualQA/README.md documents optional TLB_QA_STAGE, mix validation and progress.txt. Independent workflow muxes real offline samples. FFmpeg fixture passed, missing mix rejected. Check latest player artifact before accepting any visual or audio result. Developer jumps do not establish normal progression.
 
 - A04 after 0efda37. DoorInteractable, PlayerInteractor, InteractionRuntimeChecks and VerificationSuite changed for direct ordinary leaf motion and occupancy. Do not reintroduce hand ownership. Syntax checked only, verify the blocked sweep and inspect for duplicate geometry in real captures. No changes to Feştek, security gates or lockers. See V2 ledger.
+
+- S11 after e42bd97. Regenerate station with Chapter1EnvironmentBuilder.MetroExpansion.Guide for the typed MetroGuideLamp[] bindings used by MetroExpansion.ApplyGuide. Five portal lamps and a moving boarding lamp use the existing Poly Haven glass slot. VerificationSuite checks six fixtures. Blender hierarchy and fade arithmetic checked, runtime and mount still pending. See V2 ledger.

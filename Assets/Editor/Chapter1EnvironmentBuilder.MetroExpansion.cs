@@ -45,7 +45,7 @@ namespace TheLastBell.Editor
             var speakers = new List<AudioSource>(stationSpeakers);
             var rooms = new Transform[5];
             var doors = new MetroMechanism[5];
-            var lights = new GameObject[6];
+            var lights = new MetroGuideLamp[6];
             var centres = new[] { 12.3f, 23.13f, 33.96f, 44.79f, 51.4f };
             var widths = new[] { 1.67f, 1.83f, 1.99f, 2.15f, 1.6f };
             var heights = new[] { 2.58f, 2.86f, 2.58f, 2.86f, 2.58f };
@@ -357,22 +357,27 @@ namespace TheLastBell.Editor
                 lightBank(room,new Vector3(.72f,height,-length*.72f),6.1f,7.5f,72f,true);
             }
 
-            GameObject Guide(Transform parent,Vector3 at,float yaw,float intensity)
+            MetroGuideLamp Guide(Transform parent, Vector3 at, float yaw, float intensity, bool boardingLamp=false)
             {
-                // Use the existing licensed enclosed security fixture, not an articulated desk lamp.
-                var fixture = dressing.Place("security_light",parent,at,yaw,size:.34f);
-                fixture.name = "Metro_Door_Guide_Fixture";
+                var fixture = dressing.Place("security_light",parent,at,yaw,moving:true,size:boardingLamp ? .23f : .34f);
+                fixture.name = boardingLamp ? "Metro_Boarding_Guide_Light" : "Metro_Door_Guide_Fixture";
+                var (lens,slot) = dressing.FixtureEmitter(fixture,"security_light","TransitMat02");
+                var material = lens.sharedMaterials[slot];
+                material.EnableKeyword("_EMISSION");
+                EditorUtility.SetDirty(material);
                 Bounds hull = MetroBoundsInFrame(fixture,parent);
-                fixture.localPosition += Vector3.right*(at.x+.004f-hull.min.x);
-                hull = MetroBoundsInFrame(fixture,parent);
-                var lamp = CreateFinaleLight(parent,"Metro_Physical_Guide",
-                    new Vector3(hull.max.x+.025f,hull.center.y,hull.center.z),
-                    new Color(.30f,.88f,.54f),intensity,5.1f);
-                // Keep the light and fixture in the same guide activation group.
+                float wallEdge = boardingLamp ? hull.max.x : hull.min.x;
+                fixture.localPosition += Vector3.right * (at.x - wallEdge);
+                Vector3 exit = parent.InverseTransformPoint(lens.bounds.center);
+                exit.y = at.y - .012f;
+                var lamp = CreateFinaleLight(parent,boardingLamp ? "Boarding_Threshold_Guidance" : "Metro_Physical_Guide",
+                    exit,boardingLamp ? new Color(.68f,.94f,.79f) : new Color(.30f,.88f,.54f),
+                    intensity,boardingLamp ? 3.5f : 5.1f);
                 lamp.transform.SetParent(fixture,true);
-                AimPracticalAtFloor(lamp,65f,42f);
-                lamp.shadows = LightShadows.None;
-                return fixture.gameObject;
+                AimPracticalAtFloor(lamp,65f,boardingLamp ? 35f : 42f);
+                var guide = fixture.gameObject.AddComponent<MetroGuideLamp>();
+                guide.Configure(lamp,lens,slot);
+                return guide;
             }
 
             void Bind(Transform target,Transform grip,Transform space,Vector3 stand,MetroAction a,string text,
@@ -634,12 +639,9 @@ namespace TheLastBell.Editor
                 var metalDeck = prop("TR_DrainGrating",step,new Vector3(0,-.054f,0),90,false);
                 metalDeck.transform.localScale = new Vector3(.78f,1f,.78f);
                 MakeHit(step,Vector3.zero,new Vector3(bridgeSpan,.08f,1.48f),false);
-                var boardingGuide=MakeMarker(root,"Metro_Boarding_Guide_Light",new Vector3(9.16f,2.72f,z));
-                var guideSpot=CreateFinaleLight(boardingGuide,"Boarding_Threshold_Guidance",Vector3.zero,
-                    new Color(.68f,.94f,.79f),1.1f,3.5f);
-                AimPracticalAtFloor(guideSpot,65f,35f);
-                guideSpot.shadows=LightShadows.None;
-                lights[5]=boardingGuide.gameObject;
+                // Travel with the fixed header above the sliding pair, never with a leaf.
+                float doorZ = leaves.Average(t=>car.InverseTransformPoint(t.position).z);
+                lights[5] = Guide(car,new Vector3(-1.374f,3.17f,doorZ),-90f,1.1f,true);
                 var pa = speaker(car,new Vector3(1.22f,2.47f,-1.38f),90f,12f);
                 var railway = CreateAudioEmitter(train,"Metro_Bogie_Motion_Audio",Vector3.up*.56f,2.3f,19f,"Environment");
                 railway.dopplerLevel = 0f;
