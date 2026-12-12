@@ -101,6 +101,45 @@ namespace TheLastBell.Cinematics
                 palmB.Value, -.48f, aim, fingers, braceB);
         }
 
+        public float WindowMinGap { get; private set; }
+        public float WindowGap { get; private set; }
+
+        // Window-only constraints. Arm labels refer to the imported rig, not screen sides.
+        public void PerformWindow(Vector3 floor, Transform window, float height, float tilt, float pitch,
+            float yaw, float gape, Vector3 left, Vector3 right, float fingers, float neckKick, int strikingSide)
+        {
+            Quaternion aim=SetBase(floor,window.forward,height,tilt,pitch,yaw,gape,neckKick);
+            bool aRight=Vector3.Dot(upperA.position-upperB.position,window.right)>0f;
+            float a=BraceWindow(upperA,elbowA,handA,fingersA,fingerRestsA,fingerAxesA,
+                aRight ? right : left,aRight ? 1 : -1,aim,fingers,window);
+            float b=BraceWindow(upperB,elbowB,handB,fingersB,fingerRestsB,fingerAxesB,
+                aRight ? left : right,aRight ? -1 : 1,aim,fingers,window);
+            WindowMinGap=Mathf.Min(a,b);
+            WindowGap=strikingSide==0 ? Mathf.Max(a,b) : ((strikingSide>0)==aRight ? a : b);
+        }
+
+        private float BraceWindow(Transform shoulder, Transform elbow, Transform wrist, Transform[] digits,
+            Quaternion[] rest, Vector3[] axes, Vector3 target, int side, Quaternion aim, float curl, Transform window)
+        {
+            Vector3 normal=window.forward;
+            float goal=Mathf.Min(-.022f,Vector3.Dot(target-window.position,normal)+.018f);
+            float depth=0f;
+            for (int pass=0;pass<3;pass++)
+            {
+                ContactArm(shoulder,elbow,wrist,digits,rest,axes,target,side,aim,curl,true);
+                depth=Vector3.Dot(wrist.position-window.position,normal);
+                for (int i=0;i<digits.Length;i++)
+                {
+                    Vector3 tip=digits[i].position;
+                    if (i%3==2) tip+=(tip-digits[i-1].position)*.7f;
+                    depth=Mathf.Max(depth,Vector3.Dot(tip-window.position,normal));
+                }
+                if (Mathf.Abs(goal-depth)<.003f) break;
+                target+=normal*Mathf.Clamp(goal-depth,-.25f,.08f);
+            }
+            return -depth;
+        }
+
         private Quaternion SetBase(Vector3 floor, Vector3 forward, float height, float tilt, float pitch,
             float yaw, float gape, float neckKick = 0f)
         {

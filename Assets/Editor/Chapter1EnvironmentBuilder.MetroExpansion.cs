@@ -766,6 +766,18 @@ namespace TheLastBell.Editor
                     AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Chapter1/Finale/Shaft_Orchestral_Tension.wav"),
                     AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Chapter2/Tifas_Crawl_Palm.wav"));
 
+                var vocal=CreateAudioEmitter(window,"Tifas_Window_Voice",new Vector3(0,.21f,-.41f),1.5f,9f,"Environment");
+                var strike=CreateAudioEmitter(window,"Tifas_Glass_Contact",Vector3.zero,1.4f,7f,"Environment");
+                vocal.dopplerLevel=strike.dopplerLevel=0f;
+                AudioClip Effect(string file)
+                {
+                    var sample=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Chapter2/"+file+".wav");
+                    if (!sample) throw new InvalidOperationException("Missing window effect "+file);
+                    return sample;
+                }
+                journey.ConfigureWindow(vocal,strike,Effect("Tifas_Window_Growl"),Effect("Tifas_Classroom_Roar"),
+                    Effect("Tifas_Kick_Recoil"),Effect("Tifas_Window_Hit_A"),Effect("Tifas_Window_Hit_B"));
+
                 void KeepRightOfTrack(Transform obj,Transform frame,float limit)
                 {
                     Bounds measured=MetroBoundsInFrame(obj,frame);

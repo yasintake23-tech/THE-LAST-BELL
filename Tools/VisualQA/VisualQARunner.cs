@@ -104,14 +104,26 @@ namespace TheLastBell.QA
                     $"allocatedBytes={UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong()} " +
                     $"managedBytes={UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong()} " +
                     $"objective={ChapterObjectiveManager.Instance?.VisibleObjective}");
-                if (isolated && video && (stage<31 || stage>=38))
+                if (isolated && video && stage<31)
                 {
-                    yield return RecordFrames(folder, stage>=38 ? (stage==38 ? 80f : 48f) : 15f);
+                    yield return RecordFrames(folder,15f);
                     continue;
                 }
                 if(destination.Stage>=38)
                 {
-                    if(video) yield return RecordFrames(folder,28f);
+                    if(video)
+                    {
+                        var ride = FindFirstObjectByType<MetroJourney>();
+                        var expansion = FindFirstObjectByType<MetroExpansion>();
+                        yield return RecordFrames(folder,destination.Stage==38 ? 85f : 52f, expansion);
+                        if (ride==null || expansion==null || expansion.Stage!=MetroStage.Complete ||
+                            ride.WindowBlows!=MetroJourney.ExpectedBlows || ride.WindowContactFaults!=0)
+                        {
+                            Record($"FAIL: journey stage={expansion?.Stage} strikes={ride?.WindowBlows} contact faults={ride?.WindowContactFaults}");
+                            failure=true;
+                        }
+                        else Record($"Window: {ride.WindowBlows} strike markers, no digit-plane faults, Complete");
+                    }
                     else yield return Screenshot(Path.Combine(folder,"gameplay.png"));
                     continue;
                 }
@@ -201,7 +213,7 @@ namespace TheLastBell.QA
             try {File.WriteAllBytes(path,tex.EncodeToPNG());}
             finally {Destroy(tex);}
         }
-        private IEnumerator RecordFrames(string folder,float seconds)
+        private IEnumerator RecordFrames(string folder,float seconds,MetroExpansion journey=null)
         {
             Directory.CreateDirectory(folder);
             int frames = Mathf.RoundToInt(seconds*30);
@@ -240,6 +252,12 @@ namespace TheLastBell.QA
                         samples += count;
                     }
                     WriteFrame(Path.Combine(folder,"frame-"+frame.ToString("00000")+".png"));
+                    if (journey!=null && journey.Stage==MetroStage.Complete)
+                    {
+                        frames=frame+1;
+                        seconds=frames/30f;
+                        break;
+                    }
                 }
             }
             finally { if (mixing) AudioRenderer.Stop(); }

@@ -64,3 +64,12 @@ The following Poly Haven texture sets carry [CC0 1.0](https://polyhaven.com/lice
 The middle carriage remains a derivative of [vinish.dev's Subway Trains](https://vinish.dev/free-3d-models/subway-trains), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The four aisle-center poles were removed from the existing source while the side handrails, door hierarchy and LOD slots were retained. See the original [download](https://vinish-models.pages.dev/subway-trains/metro-middle-car.glb).
 
 `Assets/Audio/Chapter2/Maten/Metro/WakeConcern.ogg` and `WakeUp.ogg` come from a single volunteer in Mozilla Common Voice 17 Turkish, sourced from the [_tr/train_ dataset mirror](https://huggingface.co/datasets/fixie-ai/common_voice_17_0) (Parquet shard `0001`, source files `common_voice_tr_30459233.mp3` and `common_voice_tr_30439138.mp3`). Common Voice distributes the dataset under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). See [Mozilla's dataset terms](https://commonvoice.mozilla.org/en/terms). The recordings are human-performed excerpts converted to mono 24 kHz Vorbis with level and high-pass adjustment. The carriage ending applies its low-pass effect at runtime.
+
+## V2.1 S13 — carriage window audio
+
+Both sources are individually marked [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) on Freesound. Commercial distribution, modification and repository redistribution permitted, attribution optional. Used the public high-quality MP3 previews, not the login-only original downloads. Converted excerpts to mono PCM16 44.1 kHz WAV, 45 Hz high-pass, peak scale to 0.76 and 70 ms tail fade. Local prefix `Assets/Audio/Chapter2/`. LFS required.
+
+- [Robotic Creature Vocalizations](https://freesound.org/people/ItsThatRoboGuy/sounds/839335/) by ItsThatRoboGuy, human vocal performance processed in Ableton. [MP3](https://cdn.freesound.org/previews/839/839335_8175042-hq.mp3) 6.760–9.540 s → `Tifas_Window_Growl.wav`.
+- [Knocking Then Pounding on Cabin Window](https://freesound.org/people/lukiacostello/sounds/446253/) by lukiacostello. [MP3](https://cdn.freesound.org/previews/446/446253_932203-hq.mp3) 18.338–18.818 s → `Tifas_Window_Hit_A.wav`, 22.084–22.684 s → `Tifas_Window_Hit_B.wav`.
+
+Existing Tifas_Classroom_Roar, Tifas_Crawl_Palm and Tifas_Kick_Recoil clips retain the credits in Docs/FacilitySources/README.md.

@@ -8,7 +8,7 @@ using UnityEngine.UI;
 namespace TheLastBell.Gameplay
 {
     [DefaultExecutionOrder(-80)]
-    public sealed class MetroJourney : MonoBehaviour
+    public sealed partial class MetroJourney : MonoBehaviour
     {
         [SerializeField] private Transform train, passengerCar, incidentWindow, frontStep;
         [SerializeField] private GameObject boardingGate;
@@ -31,7 +31,6 @@ namespace TheLastBell.Gameplay
         private AudioSource wakeSpeaker;
         [SerializeField] private AudioClip doorTravel, tension, glassStrike;
         private AudioSource tensionSource;
-        private Light revealLight;
         public void ConfigureExtraAudio(AudioClip door,AudioClip music,AudioClip strike)
         { doorTravel=door; tension=music; glassStrike=strike; }
         private AudioLowPassFilter wakeFilter;
@@ -263,20 +262,7 @@ namespace TheLastBell.Gameplay
             Quaternion faceLook = LookAtLocal(leaningEye,facePoint);
             rig?.TriggerStartle(.95f);
             rig?.SetFearLevel(.85f);
-            if (revealLight==null)
-            {
-                var fill=new GameObject("Tifas_Window_Reveal");
-                fill.transform.SetParent(incidentWindow,false);
-                fill.transform.localPosition=new Vector3(0,.20f,-.12f);
-                revealLight=fill.AddComponent<Light>();
-                revealLight.type=LightType.Spot;
-                revealLight.color=new Color(.82f,.88f,1f);
-                revealLight.range=3.2f;
-                revealLight.spotAngle=65f;
-                revealLight.shadows=LightShadows.None;
-            }
-            revealLight.intensity=0f;
-            revealLight.enabled=true;
+            BeginWindow();
             Vector3 retreatStart=passengerCar.InverseTransformPoint(actor.position);
             Vector3 lastEye=leaningEye;
             Quaternion lastLook=down;
@@ -294,12 +280,13 @@ namespace TheLastBell.Gameplay
                 tensionSource.volume=.32f;
                 tensionSource.Play();
             }
-            const float strikeAt = 7.6f;
-            for (float t = 0f; t < strikeAt; t += Time.deltaTime)
+            while (nextBlow < blows.Length)
             {
-                float lift = Mathf.SmoothStep(0f,1f,t/1.45f);
-                PoseTifas(lift,Mathf.SmoothStep(0f,1f,(t-6.8f)/.78f));
+                float impulse=StepWindow();
+                float t=windowTime;
                 float retreat=Mathf.SmoothStep(0f,1f,(t-.70f)/1.65f)*.30f;
+                for (int i=0;i<nextBlow;i++)
+                    retreat+=.044f*blows[i].force*Mathf.SmoothStep(0f,1f,(t-blows[i].time)/.29f);
                 Vector3 before=passengerCar.InverseTransformPoint(actor.position);
                 float desiredX=retreatStart.x-retreat;
                 if (driver!=null && Time.deltaTime>0f)
@@ -310,18 +297,12 @@ namespace TheLastBell.Gameplay
                 faceLook=LookAtLocal(lastEye,aim);
                 lastLook=Quaternion.Slerp(lastLook,Quaternion.Slerp(down,faceLook,Mathf.SmoothStep(0f,1f,t/1.6f)),
                     1f-Mathf.Exp(-6f*Time.deltaTime));
-                SetShotPose(lastEye,lastLook);
-                revealLight.intensity=Mathf.SmoothStep(0f,2.2f,t/2.4f);
-                if (tifas.Face!=null)
-                    revealLight.transform.rotation=Quaternion.LookRotation(tifas.Face.position-revealLight.transform.position,Vector3.up);
+                SetShotPose(lastEye,lastLook*Quaternion.Euler(-1.7f*impulse,0f,impulse*((nextBlow&1)==0 ? 1.35f : -1.35f)));
                 if (!reacted && t>1.65f) { reacted=true; narration?.PlayIncidentReaction(); }
-                if (lift > .38f && flashlight != null && flashlight.IsOn)
+                if (t > .6f && flashlight != null && flashlight.IsOn)
                     flashlight.AimForSequence(tifas.Face,Vector3.zero,Vector3.zero);
                 yield return null;
             }
-            PoseTifas(1f,1f);
-            Sound(glassStrike != null ? glassStrike : impact,.94f);
-            sparks?.Play();
             for (int i = 1; i < interiorLamps.Length; i += 2) interiorLamps[i].enabled = false;
             var floorEye = new Vector3(-.45f,passengerCar.InverseTransformPoint(actor.position).y+.24f,leaningEye.z);
             Quaternion floorLook = LookAtLocal(floorEye,facePoint+Vector3.up*.20f) * Quaternion.Euler(-7f,0f,-18f);
@@ -370,24 +351,11 @@ namespace TheLastBell.Gameplay
 
         private Quaternion LookAtLocal(Vector3 eye, Vector3 target) => Quaternion.LookRotation(target-eye,Vector3.up);
 
-        private void PoseTifas(float lift, float strike)
-        {
-            Vector3 sill = incidentWindow.position;
-            Vector3 basePoint = sill - incidentWindow.forward*.78f - Vector3.up*2.35f;
-            Vector3 palmDrop = Vector3.down*(1f-lift)*.63f;
-            Vector3 strikeHand = handRight.position + incidentWindow.up*.21f - incidentWindow.forward*.008f;
-            Vector3 drawBack = handRight.position - incidentWindow.forward*.33f + incidentWindow.up*.30f;
-            Vector3 hand = strike < .5f
-                ? Vector3.Lerp(handRight.position+palmDrop,drawBack,strike*2f)
-                : Vector3.Lerp(drawBack,strikeHand,(strike-.5f)*2f);
-            tifas.Perform(basePoint,incidentWindow.forward,lift*1.56f,1.5f,-6f,0f,
-                Mathf.Lerp(5f,16f,lift),handLeft.position+palmDrop,hand,lift,true,true);
-        }
-
         private IEnumerator HoldEye(Vector3 eye, Quaternion look, float duration)
         {
             for (float t = 0f; t < duration; t += Time.deltaTime)
             {
+                if (nextBlow==blows.Length) StepWindow();
                 SetShotPose(eye,look);
                 yield return null;
             }
@@ -408,7 +376,7 @@ namespace TheLastBell.Gameplay
                     float backStep = Mathf.Lerp(actorX,-.29f,f)-x;
                     driver.MoveForInteraction(passengerCar.TransformVector(new Vector3(backStep,0f,0f)),Time.deltaTime);
                 }
-                if (holdMascot) PoseTifas(1f,1f);
+                if (holdMascot) StepWindow();
                 yield return null;
             }
             SetShotPose(to,toLook);
@@ -481,10 +449,11 @@ namespace TheLastBell.Gameplay
                 railAudio.volume = .54f*(1f-closure*2f);
                 wakeFilter.cutoffFrequency = Mathf.Lerp(1090f,260f,t/duration);
                 wakeSpeaker.volume = (wakeCaptions != null ? wakeCaptions.DialogueVolume : 1f)*Mathf.Lerp(.82f,.42f,t/duration);
-                PoseTifas(1f,1f);
+                StepWindow();
                 yield return null;
             }
             wakeCaptions?.ShowSpatialSubtitles(null,null);
+            EndWindow();
             railAudio.Stop();
             if (tensionSource != null) tensionSource.Stop();
             flashlight?.ClearSequenceAim();
@@ -580,7 +549,8 @@ namespace TheLastBell.Gameplay
             driver?.SetInteractionHeading(false);
             driver?.SetScriptedGazeOverride(false,0f,0f);
             if (tensionSource != null) tensionSource.Stop();
-            if (revealLight != null) revealLight.enabled=false;
+            EndWindow();
+            nextBlow=0;
             view?.ClearFinaleEyePose();
             view?.SetActorHiddenDuringShot(false);
             if (wakeSpeaker != null) wakeSpeaker.Stop();
