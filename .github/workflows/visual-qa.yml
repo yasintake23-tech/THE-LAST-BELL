@@ -77,18 +77,35 @@ jobs:
           manualExit: true
           allowDirtyBuild: true
           unityLicensingServer: ${{ secrets.UNITY_LICENSING_SERVER }}
+      # Unity's own log is not readable from the public API, so surface the decisive lines as
+      # annotations while they are still in the workspace.
+      - name: Report Unity build diagnostics
+        if: always()
+        run: |
+          set -uo pipefail
+          echo "=== build tree ==="
+          find build -maxdepth 3 -printf '%y %10s %p\n' 2>/dev/null | head -40 || true
+          echo "=== player and marker files ==="
+          find . -path ./Assets -prune -o \( -name '.tlb-qa-build-ok' -o -name '*.x86_64' -o -name 'UnityPlayer.so' \) -print 2>/dev/null | head -10 || true
+          log=$( { find . "$HOME" -maxdepth 5 -name '*.log' -newermt '-3 hours' -printf '%s %p\n' 2>/dev/null || true; } | sort -rn | head -1 | cut -d' ' -f2- )
+          if [[ -z "$log" ]]; then
+            echo "::warning::No recent Unity log found under the workspace or home"
+            exit 0
+          fi
+          echo "Inspecting $log ($(wc -c < "$log") bytes)"
+          grep -n -m 12 'error CS\|Scripts have compiler errors\|Aborting batchmode\|Build completed with a result\|BuildFailed\|Exception' "$log" || true
+          while IFS= read -r line; do echo "::error::${line:0:400}"; done \
+            < <(grep -m 6 'error CS' "$log" || true)
+          while IFS= read -r line; do echo "::error::${line:0:400}"; done \
+            < <(grep -m 3 'Exception' "$log" || true)
       - name: Verify successful Unity player output
         env:
           BUILD_STEP_OUTCOME: ${{ steps.preview_build.outcome }}
         run: |
           set -uo pipefail
-          echo "=== build tree ==="
-          find build -maxdepth 3 -printf '%y %10s %p\n' 2>/dev/null | head -60 || true
-          marker=$(find build -type f -name '.tlb-qa-build-ok' -print -quit || true)
+          marker=$(find . -path ./Assets -prune -o -name '.tlb-qa-build-ok' -print -quit 2>/dev/null || true)
           if [[ -z "$marker" ]]; then
             echo "::error::Unity did not certify a successful QA build (marker missing, build step outcome: $BUILD_STEP_OUTCOME)"
-            while IFS= read -r f; do echo "::error::player file present: $f"; done \
-              < <(find build -type f \( -name '*.x86_64' -o -name 'UnityPlayer.so' \) 2>/dev/null | head -5)
             exit 1
           fi
           directory=$(dirname "$marker")
@@ -124,8 +141,8 @@ jobs:
           TLB_QA_VIDEO: ${{ github.event_name == 'push' || inputs.video }}
         run: |
           set -euo pipefail
-          find build -maxdepth 3 -type f -name '*.x86_64' -print
-          executable=$(find build -type f -name 'VisualQA.x86_64' -print -quit)
+          find build -maxdepth 3 -type f -name '*.x86_64' -print 2>/dev/null || true
+          executable=$(find . -path ./Assets -prune -o -type f -name 'VisualQA.x86_64' -print -quit)
           if [[ -z "$executable" || ! -s "$executable" ]]; then
             echo "::error::Linux QA executable missing"
             exit 1
