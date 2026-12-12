@@ -76,7 +76,11 @@ namespace TheLastBell.Gameplay
         private ProtagonistAnimationController carryRig;
         private bool ownsCarryPose;
         private bool wheelCompleted, cableSeating;
-        public void SetCableSeating(bool active) => cableSeating=active;
+        public void SetCableSeating(bool active)
+        {
+            cableSeating=active;
+            if (active && ownsCarryPose) ReleaseCablePose();
+        }
         private static HandGripProfile CableCarryGrip()
         {
             var grip=HandGripProfile.Handle;
@@ -178,7 +182,7 @@ namespace TheLastBell.Gameplay
             dialogue.StopPlayback();
             speech = null;
             waitingForBoarding = ready = charging = actionActive = false;
-            cableHeld = cableSeating = false;
+            cableTracking = cableHeld = cableSeating = false;
             ReleaseCablePose();
             if (handwheel?.part!=null && carryRig!=null && !wheelCompleted)
             {
@@ -190,7 +194,7 @@ namespace TheLastBell.Gameplay
         public void Restore()
         {
             progress.Restore();
-            cableHeld = cableSeating = actionActive = charging = returnedFromService = false;
+            cableTracking = cableHeld = cableSeating = actionActive = charging = returnedFromService = false;
             ReleaseCablePose();
             RestorePart(fuseItem, progress.HasSpareFuse, Stage >= MetroStage.FuseInstalled, fuseSlot);
             // Retire the legacy route module, including any stored copy from an older checkpoint.
@@ -303,7 +307,13 @@ namespace TheLastBell.Gameplay
 
         private void LateUpdate()
         {
-            if (cableHeld && !actionActive) CarryCable();
+            if (cableTracking)
+            {
+                cableMeasured=carryRig.TryGetCalibratedGrip(PreferredInteractionHand.Left,CableCarryGrip(),out measuredCable);
+                if (cableMeasured && cableHeld)
+                    cableConnector.SetPositionAndRotation(measuredCable.position,measuredCable.rotation);
+            }
+            else if (cableHeld && !actionActive) CarryCable();
         }
 
         private void ReleaseCablePose()
@@ -313,30 +323,64 @@ namespace TheLastBell.Gameplay
             ownsCarryPose = false;
         }
 
-        private IEnumerator LiftCable(PhysicalContact contact)
+        private bool cableTracking;
+        private Pose measuredCable;
+        private bool cableMeasured;
+
+        private IEnumerator HandleCable(PhysicalContact contact, bool seating)
         {
-            Vector3 start = cableConnector.position;
-            Quaternion startRotation = cableConnector.rotation;
-            const float reach = .45f;
-            if (contact == null) carryRig?.TriggerItemPickup(cableConnector);
-            for (float t = 0f; t < reach; t += Time.deltaTime)
+            if (contact==null || !contact.Ready || carryRig==null) yield break;
+            var grip=CableCarryGrip();
+            Vector3 start=seating ? cableSocket.position-cableSocket.forward*.10f : cableRest;
+            Quaternion rotation=seating ? cableSocket.rotation : cableRotation;
+            cableMeasured=false;
+            cableTracking=true;
+            try
             {
-                float lift = Mathf.SmoothStep(0f,1f,t/reach);
-                Pose palm=new Pose(carryHand.position,carryHand.rotation);
-                if (carryRig!=null && carryRig.TryGetCalibratedGrip(PreferredInteractionHand.Left,CableCarryGrip(),out var measured))
-                    palm=measured;
-                cableConnector.SetPositionAndRotation(Vector3.Lerp(start,palm.position,lift),
-                    Quaternion.Slerp(startRotation,palm.rotation,lift));
-                if (contact != null) contact.RefreshGrip();
-                else if (carryRig != null)
+                // Leave the floor plug stationary until the evaluated arm has actually reached it.
+                for (float t=0f;t<.48f;t+=Time.deltaTime)
                 {
-                    var grip=CableCarryGrip();
-                    carryRig.PoseCalibratedGrip(PreferredInteractionHand.Left,cableConnector.position,cableConnector.rotation,grip,.95f);
-                    ownsCarryPose=true;
+                    carryRig.PoseCalibratedGrip(PreferredInteractionHand.Left,start,rotation,grip,1f);
+                    yield return null;
+                    if (contact.Failed) yield break;
+                    if (cableMeasured && Vector3.Distance(measuredCable.position,start)<.045f &&
+                        Quaternion.Angle(measuredCable.rotation,rotation)<23f) break;
                 }
-                yield return null;
+                if (!cableMeasured || Vector3.Distance(measuredCable.position,start)>=.045f ||
+                    Quaternion.Angle(measuredCable.rotation,rotation)>=23f)
+                {
+                    contact.Interrupt("Fiş kavranamadı.");
+                    yield break;
+                }
+                if (!seating)
+                {
+                    cableHeld=true;
+                    Play(pickup,.48f);
+                }
+                Vector3 finish=seating ? cableSocket.position : start+Vector3.up*.25f+actor.forward*-.09f;
+                float duration=seating ? .56f : .45f;
+                for (float t=0f;t<duration+.18f;t+=Time.deltaTime)
+                {
+                    if (contact.Failed) yield break;
+                    float f=Mathf.SmoothStep(0f,1f,t/duration);
+                    carryRig.PoseCalibratedGrip(PreferredInteractionHand.Left,Vector3.Lerp(start,finish,f),rotation,grip,1f);
+                    yield return null;
+                }
+                if (!seating) yield break;
+                if (contact.Failed || !cableMeasured || Vector3.Distance(measuredCable.position,finish)>.025f ||
+                    Quaternion.Angle(measuredCable.rotation,rotation)>14f)
+                {
+                    contact.Interrupt("Fiş yuvaya oturmadı.");
+                    yield break;
+                }
+                cableConnector.SetPositionAndRotation(finish,rotation);
+                cableHeld=false;
+                ReleaseCablePose();
+                Play(buttonClick,.46f);
+                Play(power,.42f);
+                Advance(MetroStage.EnergyRoom,"Cable");
             }
-            CarryCable();
+            finally { cableTracking=false; }
         }
 
         private void CarryCable()
@@ -420,6 +464,8 @@ namespace TheLastBell.Gameplay
         public IEnumerator Execute(MetroAction action, PhysicalContact contact)
         {
             if (actionActive || !Available(action)) yield break;
+            if ((action is MetroAction.RemoveAccessPanel or MetroAction.PickUpCable or MetroAction.ConnectCable or MetroAction.ReleaseBarrierLock) &&
+                (contact==null || !contact.Ready)) yield break;
             actionActive = true;
             try
             {
@@ -427,9 +473,9 @@ namespace TheLastBell.Gameplay
                 // used to trigger the metal knock on every single action.
                 switch (action)
                 {
-                    case MetroAction.PickUpCable: case MetroAction.TakeSpareFuse: case MetroAction.CollectModule:
+                    case MetroAction.TakeSpareFuse: case MetroAction.CollectModule:
                         Play(pickup,.48f); break;
-                    case MetroAction.ConnectCable: case MetroAction.InsertFuse: case MetroAction.InstallModule:
+                    case MetroAction.InsertFuse: case MetroAction.InstallModule:
                         Play(buttonClick,.46f); break;
                     case MetroAction.LightingSwitch: case MetroAction.SecuritySwitch: case MetroAction.LineSwitch:
                     case MetroAction.EnableFirstTerminal: case MetroAction.EnableSecondTerminal:
@@ -464,33 +510,8 @@ namespace TheLastBell.Gameplay
                             Stage < MetroStage.MetroPowered ? "Enerji hazırlığı tamamlanmadı." : "İstasyon hazırlığı devam ediyor.");
                         break;
                     case MetroAction.PickUpCable:
-                        yield return LiftCable(contact);
-                        cableHeld = true;
-                        break;
                     case MetroAction.ConnectCable:
-                        cableHeld = false;
-                        cableSeating=false;
-                        ReleaseCablePose();
-                        Vector3 from=cableConnector.position;
-                        Quaternion fromRotation=cableConnector.rotation;
-                        for (float t=0f;t<.95f;t+=Time.deltaTime)
-                        {
-                            float blend=Mathf.SmoothStep(0f,1f,t/.95f);
-                            cableConnector.SetPositionAndRotation(Vector3.Lerp(from,cableSocket.position,blend),
-                                Quaternion.Slerp(fromRotation,cableSocket.rotation,blend));
-                            if (carryRig!=null)
-                            {
-                                carryRig.PoseCalibratedGrip(PreferredInteractionHand.Left,cableConnector.position,cableConnector.rotation,
-                                    CableCarryGrip(),1f);
-                                ownsCarryPose=true;
-                            }
-                            yield return null;
-                        }
-                        cableConnector.SetPositionAndRotation(cableSocket.position,cableSocket.rotation);
-                        ReleaseCablePose();
-                        cable.ResetLead();
-                        Play(power, .42f);
-                        Advance(MetroStage.EnergyRoom, "Cable");
+                        yield return HandleCable(contact,action==MetroAction.ConnectCable);
                         break;
                     case MetroAction.OpenFusePanel:
                         yield return Animate(fusePanel, 0f, 1f, .78f);

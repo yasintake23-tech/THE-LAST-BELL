@@ -2116,6 +2116,11 @@ namespace TheLastBell.Editor
                 failures.Add("Metro expansion is not wired into the generated station sector.");
                 return;
             }
+            var lead = station.GetComponentInChildren<MetroCable>(true);
+            var tail = lead == null ? null : new SerializedObject(lead).FindProperty("connector").objectReferenceValue as Transform;
+            if (tail == null || tail.name!="XT60_Cable_Exit" || tail.parent==null ||
+                tail.parent.GetComponent<MetroInteraction>()==null || Mathf.Abs(tail.localPosition.z+.036f)>.001f)
+                failures.Add("Metro lead must originate at the back of the physical XT60 plug.");
             var guides = station.GetComponentsInChildren<MetroGuideLamp>(true);
             if (guides.Length != 6) failures.Add("Expected five portal guides and one boarding fixture.");
             foreach (var guide in guides)

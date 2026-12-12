@@ -62,30 +62,24 @@ namespace TheLastBell.Gameplay
             contact = PhysicalContact.TryBegin(interactor.gameObject, GetComponent<InteractionTarget>(), this);
             if (contact == null)
             {
-                var target=GetComponent<InteractionTarget>();
-                if (target != null && target.IsWithinReach(interactor.transform.position) &&
-                    (action is MetroAction.PickUpCable or MetroAction.RemoveAccessPanel))
-                {
-                    metro.TryUseDirect(action,interactor);
-                    return;
-                }
                 interactor.ShowStatusMessage("Etkileşim için hedefe yaklaş ve önünü açık tut.");
                 return;
             }
-            if (action==MetroAction.ConnectCable) metro.SetCableSeating(true);
             if (action is MetroAction.PickUpCable or MetroAction.ConnectCable)
             {
                 closeCamera = interactor.GetComponent<Player.CameraModeController>();
                 closeCamera?.SetCloseContactCamera(true);
             }
-            StartCoroutine(Execute());
+            StartCoroutine(Execute(interactor));
         }
 
-        private IEnumerator Execute()
+        private IEnumerator Execute(PlayerInteractor interactor)
         {
             while (!contact.Ready && !contact.Failed)
             {
                 contact.Step(Time.deltaTime);
+                if (action==MetroAction.ConnectCable && contact.Phase==PhysicalContactPhase.Reach)
+                    metro.SetCableSeating(true);
                 yield return null;
             }
             if (!contact.Failed)
@@ -103,14 +97,14 @@ namespace TheLastBell.Gameplay
             if (action==MetroAction.ConnectCable) metro.SetCableSeating(false);
             contact?.End();
             contact = null;
-            if (failed && (action is MetroAction.PickUpCable or MetroAction.RemoveAccessPanel))
-            {
-                // The player already passed the reach/visibility check; a failed animation
-                // must not permanently block the quest. Recheck the stage in the owner.
-                metro.TryUseDirect(action,FindFirstObjectByType<PlayerInteractor>());
-            }
-            if (failed && action==MetroAction.ReleaseBarrierLock)
-                FindFirstObjectByType<PlayerInteractor>()?.ShowStatusMessage("Çarkın önünde durup yeniden dene.");
+            if (failed)
+                interactor?.ShowStatusMessage(action switch
+                {
+                    MetroAction.ReleaseBarrierLock => "Çarkın önünde durup yeniden dene.",
+                    MetroAction.ConnectCable => "Fiş oturmadı. Yuvaya yaklaş ve yeniden dene.",
+                    MetroAction.PickUpCable => "Fişe biraz daha yaklaş ve yeniden dene.",
+                    _ => "Etkileşim tamamlanamadı. Yeniden dene."
+                });
             closeCamera?.SetCloseContactCamera(false);
             closeCamera = null;
         }

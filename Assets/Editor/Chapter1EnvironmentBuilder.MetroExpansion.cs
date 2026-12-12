@@ -154,15 +154,19 @@ namespace TheLastBell.Editor
             float energyDesk=DeskTop(energyRoom,new Vector3(1.80f,0,-6.75f),1.60f);
             var energy = Monitor(energyRoom,new Vector3(1.80f,energyDesk,-6.75f),13);
             var source = MakeMarker(energyRoom,"Generator_Hardwired_End",new Vector3(-2.1f,.58f,-4.63f));
-            var plug = CAD(energyRoom,"Plug",new Vector3(-1.31f,.045f,-4.96f),Quaternion.Euler(0,75f,0),5.9f,amber);
+            var plug = CAD(energyRoom,"Plug",new Vector3(-1.31f,.018f,-4.96f),Quaternion.Euler(90f,0,0),5.9f,amber);
+            // KiCad XT60 is longitudinal along +Y. CAD rotates it onto local +Z.
+            plug.localRotation=Quaternion.Euler(0f,134f,0f);
+            var tail=MakeMarker(plug,"XT60_Cable_Exit",new Vector3(0,0,-.036f));
             MakeHit(plug,Vector3.zero,new Vector3(.24f,.21f,.22f));
-            Bind(plug,plug,energyRoom,new Vector3(-.97f,0,-4.35f),MetroAction.PickUpCable,"Kabloyu al",CableGrip(AuthoredGrip.Pickup));
+            Bind(plug,plug,energyRoom,new Vector3(-1.08f,0,-4.55f),MetroAction.PickUpCable,"Kabloyu al",CableGrip(AuthoredGrip.Pickup));
             BuildDetail("Charge_Receptacle_Mount",energyRoom,new Vector3(-.35f,.84f,chargeFront+.015f),
                 new Vector3(.22f,.19f,.04f),metroConsoleSteel);
             var receptacle = CAD(energyRoom,"Receptacle",new Vector3(-.35f,.84f,chargeFront+.035f),Quaternion.Euler(90f,0,0),5.9f,steel);
             var socket = MakeMarker(receptacle,"Cabinet_XT60_Seat",new Vector3(0,0,.038f),180f);
             MakeHit(receptacle,Vector3.forward*.10f,new Vector3(.45f,.46f,.40f));
-            Bind(receptacle,receptacle,energyRoom,new Vector3(-.35f,0,chargeFront+.91f),MetroAction.ConnectCable,"Kabloyu bağla",CableGrip(AuthoredGrip.Seat));
+            var alignment = MakeMarker(receptacle,"XT60_PreSeat",new Vector3(0,0,.138f),180f);
+            Bind(receptacle,alignment,energyRoom,new Vector3(-.35f,0,chargeFront+.62f),MetroAction.ConnectCable,"Kabloyu bağla",CableGrip(AuthoredGrip.Seat));
             var charging = BuildAccessDock(mats,energyRoom,"Metro_Feştek_Şarj_Yuvası",new Vector3(.70f,1.07f,-9.53f),.59f,"Feştek’i şarj yuvasına tak");
             charging.RetainDeviceForUpgrade();
             var vent = MakeMarker(energyRoom,"Charging_Device_Ventilation",new Vector3(.85f,2.71f,-9.40f));
@@ -177,7 +181,7 @@ namespace TheLastBell.Editor
             CableStrip(lead);
             var cross = CableStrip(MakeMarker(lead,"Cross_Section",Vector3.zero,90f));
             var leadPhysics = lead.gameObject.AddComponent<MetroCable>();
-            leadPhysics.Configure(source,plug,actor,cross);
+            leadPhysics.Configure(source,tail,actor,cross);
 
             var distributionRoom = rooms[2];
             var breakers = new GameObject[3];
@@ -393,6 +397,11 @@ namespace TheLastBell.Editor
                 {
                     contact.ConfigureGuidedTouch(.72f);
                     contact.ConfigureHandTiming(.78f,.18f,.70f,.84f);
+                    contact.ConfigureApproach(approach,null,posture:RequiredInteractionPosture.Crouching);
+                }
+                if (a==MetroAction.ConnectCable)
+                {
+                    contact.ConfigureGuidedTouch(.22f);
                     contact.ConfigureApproach(approach,null,posture:RequiredInteractionPosture.Crouching);
                 }
                 if (housing != null) contact.ConfigureContactHousing(housing);

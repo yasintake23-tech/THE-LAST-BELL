@@ -179,3 +179,5 @@ Follow Docs/QUALITY_OVERHAUL_V2_PROGRESS.md for checkpoints and current acceptan
 - Q01 after 9c79c23. Bootstrap works in Linux run 48987890618 but stage 31 rejected. DeveloperCheatMenu.LoadDestination now accounts for activation callbacks changing child states. VisualQARunner.Jump reports reason and location. 32 chain simulations and syntax passed, runtime retry pending. Do not skip physics checks. See progress ledger.
 
 - P02 after 653d17d. Chapter1EnvironmentBuilder.Transit and MetroJourney.Audio.cs/MetroJourney.cs filter prior dialogue, release clip data gradually and restore before earlier area activation. Test in normal progression, not HİLE. No geometry unloading or measured memory claim. See V2 ownership analysis and ledger.
+
+- S12 after 9070f55. MetroInteraction and MetroExpansion.HandleCable now require real contact. Builder and VerificationSuite use XT60 tail marker and aligned axes, crouched pre-seat. CAD extents and syntax checked. No runtime acceptance. QA 48989742987 aborted during compilation without CS location in CLI logs. See ledger and check next diagnostic before assuming cause.
