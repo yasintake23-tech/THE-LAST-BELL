@@ -44,7 +44,12 @@ namespace TheLastBell.Editor
                     target=BuildTarget.StandaloneLinux64, targetGroup=BuildTargetGroup.Standalone,
                     options=BuildOptions.Development
                 });
-                code=result.summary.result==BuildResult.Succeeded?0:1;
+                if (result.summary.result==BuildResult.Succeeded && File.Exists(output) &&
+                    Directory.Exists(Path.Combine(Path.GetDirectoryName(output),Path.GetFileNameWithoutExtension(output)+"_Data")))
+                {
+                    File.WriteAllText(Path.Combine(Path.GetDirectoryName(output),".tlb-qa-build-ok"),Path.GetFileName(output));
+                    code=0;
+                }
                 Debug.Log("Visual QA build: "+result.summary.result);
             }
             catch(Exception ex) { Debug.LogException(ex); }

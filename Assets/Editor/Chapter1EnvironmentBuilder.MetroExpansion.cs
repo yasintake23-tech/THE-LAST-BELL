@@ -52,9 +52,8 @@ namespace TheLastBell.Editor
             var actions = new[] { MetroAction.OpenControlRoom, MetroAction.OpenEnergyRoom, MetroAction.OpenDistributionRoom,
                 MetroAction.OpenRouteRoom, MetroAction.OpenService };
             var sectorRoot = MakeMarker(root, "Left_Service_And_Technical_Sectors", Vector3.zero);
-            Material guideLens = null;
             var rubber = CreateSimpleStandardMat("MetroExpansion_CableRubber", new Color(.085f,.078f,.067f), 0f,.23f);
-            var amber = CreateSimpleStandardMat("MetroExpansion_PlugHousing", new Color(.32f,.22f,.09f), 0f,.24f);
+            var amber = CreateSimpleStandardMat("MetroExpansion_PlugHousing", new Color(.20f,.15f,.065f), 0f,.15f);
             var metroConsoleSteel=CreateSimpleStandardMat("MetroExpansion_ConsoleFinish",new Color(.28f,.30f,.29f),.10f,.24f);
             var aged = CreateSimpleStandardMat("MetroExpansion_OxidizedContact", new Color(.20f,.18f,.14f), .65f,.21f);
             var clean = CreateSimpleStandardMat("MetroExpansion_ReplacementContact", new Color(.53f,.58f,.48f), .7f,.41f);
@@ -109,7 +108,7 @@ namespace TheLastBell.Editor
                 handleHit.isTrigger = true;
                 Bind(leaf, handle, portal, new Vector3(.12f,0,-.81f), actions[i], "Kapıyı aç", HandGripProfile.Handle, doorHit?.transform);
                 FacilitySign(portal,new Vector3(0,height+.28f,-.17f),0,MetroRoomSigns[i],.083f,mats["PanelDark"]);
-                lights[i] = Guide(root,new Vector3(-15.29f,height+.71f,z),-90f, i == 4 ? 2.9f : 3.8f);
+                lights[i] = Guide(root,new Vector3(-15.29f,height+.54f,z),90f, i == 4 ? 2.9f : 3.8f);
                 rooms[i] = MakeMarker(sectorRoot,"Metro_Room_" + (i + 1),new Vector3(-15.45f,0,z), 90f);
                 if (i < 4)
                 {
@@ -155,13 +154,13 @@ namespace TheLastBell.Editor
             float energyDesk=DeskTop(energyRoom,new Vector3(1.80f,0,-6.75f),1.60f);
             var energy = Monitor(energyRoom,new Vector3(1.80f,energyDesk,-6.75f),13);
             var source = MakeMarker(energyRoom,"Generator_Hardwired_End",new Vector3(-2.1f,.58f,-4.63f));
-            var plug = CAD(energyRoom,"Plug",new Vector3(-1.31f,.074f,-4.96f),Quaternion.Euler(0,75f,0),5.9f,amber);
+            var plug = CAD(energyRoom,"Plug",new Vector3(-1.31f,.045f,-4.96f),Quaternion.Euler(0,75f,0),5.9f,amber);
             MakeHit(plug,Vector3.zero,new Vector3(.24f,.21f,.22f));
             Bind(plug,plug,energyRoom,new Vector3(-.97f,0,-4.35f),MetroAction.PickUpCable,"Kabloyu al",CableGrip(AuthoredGrip.Pickup));
             BuildDetail("Charge_Receptacle_Mount",energyRoom,new Vector3(-.35f,.84f,chargeFront+.015f),
                 new Vector3(.22f,.19f,.04f),metroConsoleSteel);
-            var receptacle = CAD(energyRoom,"Receptacle",new Vector3(-.35f,.84f,chargeFront+.044f),Quaternion.Euler(90f,0,0),5.9f,steel);
-            var socket = MakeMarker(receptacle,"Cabinet_XT60_Seat",new Vector3(0,0,.058f),180f);
+            var receptacle = CAD(energyRoom,"Receptacle",new Vector3(-.35f,.84f,chargeFront+.035f),Quaternion.Euler(90f,0,0),5.9f,steel);
+            var socket = MakeMarker(receptacle,"Cabinet_XT60_Seat",new Vector3(0,0,.038f),180f);
             MakeHit(receptacle,Vector3.forward*.10f,new Vector3(.45f,.46f,.40f));
             Bind(receptacle,receptacle,energyRoom,new Vector3(-.35f,0,chargeFront+.91f),MetroAction.ConnectCable,"Kabloyu bağla",CableGrip(AuthoredGrip.Seat));
             var charging = BuildAccessDock(mats,energyRoom,"Metro_Feştek_Şarj_Yuvası",new Vector3(.70f,1.07f,-9.53f),.59f,"Feştek’i şarj yuvasına tak");
@@ -305,6 +304,10 @@ namespace TheLastBell.Editor
             {
                 var profile = HandGripProfile.Handle;
                 profile.pose = pose;
+                profile.objectRadius = .024f;
+                profile.palmPad = .012f;
+                profile.gripAheadOfKnuckles = .010f;
+                profile.closure = .76f;
                 profile.elbowOffset = new Vector3(.36f,.65f,.16f);
                 return profile;
             }
@@ -356,28 +359,19 @@ namespace TheLastBell.Editor
 
             GameObject Guide(Transform parent,Vector3 at,float yaw,float intensity)
             {
-                const string fixtureId = "industrial_pipe_lamp";
-                const string lensSlot = "TransitMat01";
-                var fixture = art.Place(fixtureId,parent,at,yaw,size:.41f);
-                Bounds hull = BoundsIn(fixture);
-                fixture.localPosition -= fixture.localRotation * new Vector3(0,0,hull.max.z);
-                var lamp = CreateFinaleLight(fixture,"Metro_Physical_Guide",new Vector3(0,-.026f,hull.min.z*.72f),
-                    new Color(.75f,.96f,.88f),intensity,5.1f);
-                AimPracticalAtFloor(lamp,65f,33f);
+                // Use the existing licensed enclosed security fixture, not an articulated desk lamp.
+                var fixture = dressing.Place("security_light",parent,at,yaw,size:.34f);
+                fixture.name = "Metro_Door_Guide_Fixture";
+                Bounds hull = MetroBoundsInFrame(fixture,parent);
+                fixture.localPosition += Vector3.right*(at.x+.004f-hull.min.x);
+                hull = MetroBoundsInFrame(fixture,parent);
+                var lamp = CreateFinaleLight(parent,"Metro_Physical_Guide",
+                    new Vector3(hull.max.x+.025f,hull.center.y,hull.center.z),
+                    new Color(.30f,.88f,.54f),intensity,5.1f);
+                // Keep the light and fixture in the same guide activation group.
+                lamp.transform.SetParent(fixture,true);
+                AimPracticalAtFloor(lamp,65f,42f);
                 lamp.shadows = LightShadows.None;
-                var (renderer, slot) = art.FixtureEmitter(fixture, fixtureId, lensSlot);
-                var assigned = renderer.sharedMaterials;
-                if (guideLens == null)
-                {
-                    // Keep the imported glass and maps. Tint a separate finish for the Metro guides.
-                    guideLens = LoadOrCreateStandardMat($"{MAT_DIR}/MetroExpansion_ActiveLens.mat");
-                    guideLens.CopyPropertiesFromMaterial(assigned[slot]);
-                    guideLens.SetColor("_EmissionColor", new Color(.03f,.58f,.20f));
-                    guideLens.EnableKeyword("_EMISSION");
-                    EditorUtility.SetDirty(guideLens);
-                }
-                assigned[slot] = guideLens;
-                renderer.sharedMaterials = assigned;
                 return fixture.gameObject;
             }
 
@@ -520,7 +514,7 @@ namespace TheLastBell.Editor
                 BuildDetail("Control_Observation_Soffit",serviceSector,new Vector3(-5.62f,3.72f,endZ),new Vector3(27.20f,.27f,4.98f),ceiling,true);
                 BuildDetail("Control_Observation_Back",serviceSector,new Vector3(-5.62f,1.8f,endZ+2.49f),new Vector3(27.20f,3.6f,.26f),concrete,true);
                 BuildDetail("Control_Observation_West_End",serviceSector,new Vector3(-19.22f,1.8f,endZ),new Vector3(.28f,3.6f,4.98f),concrete,true);
-                BuildDetail("Control_Observation_Front",serviceSector,new Vector3(-3.79f,1.8f,endZ-2.49f),new Vector3(23.13f,3.6f,.26f),concrete,true);
+                BuildDetail("Control_Observation_Front",serviceSector,new Vector3(-3.99f,1.8f,endZ-2.49f),new Vector3(23.53f,3.6f,.26f),concrete,true);
                 BuildDetail("Observation_Concrete_Window_Sill",serviceSector,new Vector3(7.70f,.45f,endZ),new Vector3(.26f,.9f,4.98f),concrete,true);
                 BuildDetail("Observation_Concrete_Window_Header",serviceSector,new Vector3(7.70f,3.08f,endZ),new Vector3(.26f,1.04f,4.98f),concrete,true);
                 // Transparent side through which the track mechanism is observed.
@@ -825,7 +819,7 @@ namespace TheLastBell.Editor
             // Normalize the actual imported mesh in the pivot frame: source unit scales vary.
             float span = name switch
             {
-                "Button" => .065f, "Plug" => .115f, "Receptacle" => .115f,
+                "Button" => .065f, "Plug" => .075f, "Receptacle" => .075f,
                 "Terminal" => .23f, "DataModule" => .10f, "DataPort" => .12f,
                 "Fuse" => .14f, "Schurter" => .23f, _ => 0f
             };

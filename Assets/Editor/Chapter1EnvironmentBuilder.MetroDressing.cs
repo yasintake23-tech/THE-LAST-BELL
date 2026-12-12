@@ -33,10 +33,25 @@ namespace TheLastBell.Editor
         private static void DressMetroDistribution(TransitArt dressing, Transform room)
         {
             float sortingTop = DeskTop(room, new Vector3(2.79f,0,-6.72f), 1.76f);
-            dressing.Place("circuit_board", room, new Vector3(2.57f,sortingTop,-6.78f), -15f, size:.36f);
-            dressing.Place("combination_wrench", room, new Vector3(3.03f,sortingTop,-6.80f), -61f, size:.30f);
-            dressing.Place("tongue_groove_pliers", room, new Vector3(3.32f,sortingTop,-6.70f), 14f, size:.244f);
-            dressing.Place("cross_pein_hammer", room, new Vector3(2.96f,sortingTop,-6.54f), 77f, size:.28f);
+            PlaceFlatTool("combination_wrench",new Vector3(2.64f,sortingTop,-6.82f),-61f,.26f);
+            PlaceFlatTool("tongue_groove_pliers",new Vector3(3.05f,sortingTop,-6.67f),14f,.22f);
+            // Choose the broad resting face, then seat the transformed mesh on the desk.
+            void PlaceFlatTool(string id,Vector3 at,float yaw,float size)
+            {
+                var tool=dressing.Place(id,room,at,yaw,size:size);
+                Quaternion heading=Quaternion.Euler(0,yaw,0);
+                Quaternion best=heading;
+                float smallest=float.PositiveInfinity;
+                foreach (var tilt in new[] {Quaternion.identity,Quaternion.Euler(90,0,0),Quaternion.Euler(0,0,90)})
+                {
+                    tool.localRotation=heading*tilt;
+                    float height=MetroBoundsInFrame(tool,room).size.y;
+                    if(height<smallest){smallest=height;best=tool.localRotation;}
+                }
+                tool.localRotation=best;
+                Bounds fit=MetroBoundsInFrame(tool,room);
+                tool.localPosition+=new Vector3(at.x-fit.center.x,at.y-fit.min.y+.002f,at.z-fit.center.z);
+            }
             dressing.Place("old_military_crate", room, new Vector3(4.13f,0,-4.48f), 90f, solid:true, size:.71f);
         }
 
@@ -51,14 +66,7 @@ namespace TheLastBell.Editor
 
         private static void DressMetroService(TransitArt dressing, Transform sector, float corridorX, float endZ)
         {
-            dressing.Place("multi_cleaner_5_litre", sector, new Vector3(corridorX-1.29f,0,55.03f), 70f, size:.30f);
-            var broom=dressing.Place("plastic_broom",sector,new Vector3(corridorX-1.05f,0,55.45f),-90f,size:1.22f);
-            // Tilt the whole asset and re-seat its lowest measured point on the floor.
-            broom.localRotation=Quaternion.Euler(0f,0f,12f)*Quaternion.Euler(0f,-90f,0f);
-            Bounds broomBounds=MetroBoundsInFrame(broom,sector);
-            // West inner wall is corridorX-1.62; highest end touches the wall,
-            // the measured lowest point sits directly on the slab.
-            broom.localPosition += new Vector3(corridorX-1.60f-broomBounds.min.x,-broomBounds.min.y+.002f,0f);
+            // Keep the narrow service walkway clear of unsupported cleaning props.
             dressing.Place("trashbag", sector, new Vector3(corridorX-1.02f,0,57.26f), 12f, size:.53f);
             dressing.Place("modular_pipes_plastic_01", sector, new Vector3(corridorX-1.40f,2.16f,63.70f), 90f, size:.82f);
             dressing.Place("modular_metal_gutter", sector, new Vector3(corridorX-1.36f,2.32f,87.0f), 0f, size:1f);

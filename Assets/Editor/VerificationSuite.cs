@@ -2210,8 +2210,13 @@ namespace TheLastBell.Editor
                     renderer.sharedMaterials.Any(material => material == null || material.mainTexture == null))
                     failures.Add("Metro dressing material is missing from " + filter.name);
             }
-            if (models.Count != 36)
-                failures.Add($"Metro dressing expects 36 distinct placed source models; found {models.Count}.");
+            // Four intentionally retired decorations: circuit board, upright hammer, cleaner and broom.
+            if (models.Count != 32)
+                failures.Add($"Metro dressing expects 32 distinct placed source models; found {models.Count}.");
+            if (station.GetComponentsInChildren<Transform>(true).Any(node =>
+                node.name=="MetroProp_cross_pein_hammer" || node.name=="MetroProp_circuit_board" ||
+                node.name=="MetroProp_multi_cleaner_5_litre" || node.name=="MetroProp_plastic_broom"))
+                failures.Add("Retired distribution/service decorations must not be placed again.");
             log.AppendLine($"  Metro dressing: {models.Count} distinct imported FBX models placed.");
         }
 

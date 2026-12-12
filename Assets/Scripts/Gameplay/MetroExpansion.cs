@@ -108,9 +108,11 @@ namespace TheLastBell.Gameplay
         {
             var grip=HandGripProfile.Handle;
             grip.pose=AuthoredGrip.Carry;
-            grip.closure=.96f;
-            grip.objectRadius=.022f;
-            grip.palmPad=.006f;
+            // Match the smaller connector and leave clearance for the authored finger pose.
+            grip.closure=.76f;
+            grip.objectRadius=.024f;
+            grip.palmPad=.012f;
+            grip.gripAheadOfKnuckles=.010f;
             grip.elbowOffset=new Vector3(.31f,.95f,.14f);
             return grip;
         }
@@ -256,7 +258,7 @@ namespace TheLastBell.Gameplay
                 float height=actor.GetComponent<CharacterController>() != null ? actor.GetComponent<CharacterController>().height : 1.8f;
                 carryRig.PoseCalibratedGrip(PreferredInteractionHand.Left,
                     actor.TransformPoint(new Vector3(-.23f,Mathf.Clamp(height*.67f,.66f,1.18f),.32f)),
-                    actor.rotation*Quaternion.Euler(12f,-22f,0f),grip,1f);
+                    actor.rotation*Quaternion.Euler(8f,-22f,12f),grip,1f);
                 ownsCarryPose = true;
             }
             else if (!cableHeld && !actionActive && !cableSeating) ReleaseCablePose();
