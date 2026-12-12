@@ -69,6 +69,7 @@ namespace TheLastBell.Gameplay
             AudioClip flickerClip,
             AudioClip humClip)
         {
+            fixtureAlbedo.Clear();
             fixtures = fixtureList ?? new List<FacilityLightFixture>();
             televisionController = tvCtrl;
             relayAudioSource = relaySrc;
@@ -210,27 +211,31 @@ namespace TheLastBell.Gameplay
             OnPowerRestored?.Invoke();
         }
 
-        private static readonly MaterialPropertyBlock FixtureBlock = new MaterialPropertyBlock();
-        private static readonly Dictionary<(Renderer, int), Color> FixtureAlbedo = new Dictionary<(Renderer, int), Color>();
+        private MaterialPropertyBlock fixtureBlock;
+        private readonly Dictionary<(Renderer, int), Color> fixtureAlbedo = new Dictionary<(Renderer, int), Color>();
 
-        private static void SetFixtureEmission(FacilityLightFixture f, Color emission)
+        private void SetFixtureEmission(FacilityLightFixture f, Color emission)
         {
             if (f == null || f.fixtureRenderer == null) return;
-            int subIdx = Mathf.Clamp(f.emissiveMaterialIndex, 0, Mathf.Max(0, f.fixtureRenderer.sharedMaterials.Length - 1));
+            // Called on the main thread by Awake, Configure or gameplay, never by a constructor.
+            var materials = f.fixtureRenderer.sharedMaterials;
+            if (materials.Length == 0) return;
+            fixtureBlock ??= new MaterialPropertyBlock();
+            int subIdx = Mathf.Clamp(f.emissiveMaterialIndex, 0, materials.Length - 1);
             var key = (f.fixtureRenderer, subIdx);
-            if (!FixtureAlbedo.TryGetValue(key, out Color original))
+            if (!fixtureAlbedo.TryGetValue(key, out Color original))
             {
-                var material = f.fixtureRenderer.sharedMaterials.Length > subIdx ? f.fixtureRenderer.sharedMaterials[subIdx] : null;
+                var material = materials[subIdx];
                 original = material != null && material.HasProperty("_Color") ? material.GetColor("_Color") : Color.white;
-                FixtureAlbedo[key] = original;
+                fixtureAlbedo[key] = original;
             }
-            f.fixtureRenderer.GetPropertyBlock(FixtureBlock, subIdx);
-            FixtureBlock.SetColor("_EmissionColor", emission);
+            f.fixtureRenderer.GetPropertyBlock(fixtureBlock, subIdx);
+            fixtureBlock.SetColor("_EmissionColor", emission);
             // A dead fixture must go back to its own albedo. Leaving the powered white behind made
             // unpowered tubes read as pale plastic instead of switched-off glass.
-            FixtureBlock.SetColor("_Color", emission.maxColorComponent > 0.01f
+            fixtureBlock.SetColor("_Color", emission.maxColorComponent > 0.01f
                 ? new Color(0.88f, 0.93f, 0.95f, 1f) : original);
-            f.fixtureRenderer.SetPropertyBlock(FixtureBlock, subIdx);
+            f.fixtureRenderer.SetPropertyBlock(fixtureBlock, subIdx);
         }
     }
 }
