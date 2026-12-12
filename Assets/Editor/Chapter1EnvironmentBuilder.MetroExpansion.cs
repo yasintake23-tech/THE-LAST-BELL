@@ -493,6 +493,13 @@ namespace TheLastBell.Editor
                     if (i % 2 == 1)
                         lightBank(serviceSector,new Vector3(startX+.39f,3.57f,z),1.5f,6.0f,92f,false);
                     if (i % 3 == 1) art.Place("industrial_pastic_container",serviceSector,new Vector3(startX-1.05f,0,z),90f,size:.42f);
+                    if (i % 2 == 0)
+                    {
+                        var conduit=art.Place("modular_electric_cables",serviceSector,
+                            new Vector3(startX+1.35f,2.78f,z),0f,size:1.30f);
+                        Bounds fit=MetroBoundsInFrame(conduit,serviceSector);
+                        conduit.localPosition += Vector3.right*(startX+1.60f-fit.max.x);
+                    }
                     BuildDetail("Service_Arch_Girder",serviceSector,new Vector3(startX,3.43f,z-3.1f),new Vector3(3.67f,.22f,.32f),steel);
                 }
                 var found = AddProp(serviceSector,"security_camera_02",new Vector3(startX-.71f,0,68.2f),32f,.32f,false).transform;
@@ -548,7 +555,7 @@ namespace TheLastBell.Editor
                 var wheelGrip=HandGripProfile.Handle;
                 wheelGrip.pose=AuthoredGrip.Turn;
                 wheelGrip.closure=.94f;
-                Bind(wheel,edge,serviceSector,new Vector3(6.66f,0,endZ-.88f),MetroAction.ReleaseBarrierLock,
+                Bind(wheel,edge,serviceSector,new Vector3(6.82f,0,endZ-.88f),MetroAction.ReleaseBarrierLock,
                     "Hidrolik kilidi çevir",wheelGrip,valve);
                 var barrierLeaf = MakeMarker(root,"Rail_Lift_Mechanical_Leaf",new Vector3(11.68f,-1.1f,endZ+.62f));
                 prop("TR_SecurityScreen",barrierLeaf,Vector3.zero,0,true);
@@ -746,8 +753,11 @@ namespace TheLastBell.Editor
                     // only pooled tunnel lights. Keep real cabin fixtures on the train.
                     foreach (var light in station.GetComponentsInChildren<Light>(true))
                         if (!light.transform.IsChildOf(train)) light.cullingMask &= ~(1 << carriageLayer);
+                    int passengerMask=1<<carriageLayer;
+                    foreach (var renderer in actor.GetComponentsInChildren<Renderer>(true))
+                        passengerMask |= 1<<renderer.gameObject.layer;
                     foreach (var light in train.GetComponentsInChildren<Light>(true))
-                        if (light.name=="Train_Cabin_Lamp") light.cullingMask=1<<carriageLayer;
+                        if (light.name=="Train_Cabin_Lamp") light.cullingMask=passengerMask;
                 }
                 journey.Configure(train,car,window,handLeft,handRight,step,gate.gameObject,motion.ToArray(),
                     car.GetComponentsInChildren<Light>(true).Where(l=>l.name=="Train_Cabin_Lamp").ToArray(),
@@ -763,8 +773,18 @@ namespace TheLastBell.Editor
                 void KeepRightOfTrack(Transform obj,Transform frame,float limit)
                 {
                     Bounds measured=MetroBoundsInFrame(obj,frame);
-                    if (measured.min.x<limit)
-                        obj.position += frame.TransformVector(Vector3.right*(limit-measured.min.x));
+                    // Shrink decorative hardware only when it cannot fit between the swept
+                    // carriage envelope and the inner retaining wall. No train scaling here.
+                    float available=15.58f-limit;
+                    if (available>.05f && measured.size.x>available)
+                    {
+                        obj.localScale *= available/measured.size.x;
+                        measured=MetroBoundsInFrame(obj,frame);
+                    }
+                    float shift=limit-measured.min.x;
+                    if (shift>0f) obj.position += frame.TransformVector(Vector3.right*shift);
+                    else if (measured.max.x>15.58f && available>0f)
+                        obj.position += frame.TransformVector(Vector3.left*(measured.max.x-15.58f));
                 }
 
                 void Guard(float from,float to,Transform target)

@@ -73,7 +73,37 @@ namespace TheLastBell.Gameplay
         private Transform carryHand;
         private ProtagonistAnimationController carryRig;
         private bool ownsCarryPose;
-        private bool wheelCompleted;
+        private bool wheelCompleted, cableSeating;
+        private readonly List<(Renderer renderer,int slot,MaterialPropertyBlock previous)> metroCloth = new();
+        public void SetCableSeating(bool active) => cableSeating=active;
+        private void ApplyMetroClothFinish()
+        {
+            if (actor==null || metroCloth.Count>0) return;
+            foreach (var renderer in actor.GetComponentsInChildren<Renderer>(true))
+            {
+                var materials=renderer.sharedMaterials;
+                for (int slot=0;slot<materials.Length;slot++)
+                {
+                    var material=materials[slot];
+                    if (material==null || !(material.name.StartsWith("M_Protagonist_Top",StringComparison.Ordinal) ||
+                        material.name.StartsWith("M_Protagonist_Bottom",StringComparison.Ordinal))) continue;
+                    var prior=new MaterialPropertyBlock();
+                    renderer.GetPropertyBlock(prior,slot);
+                    metroCloth.Add((renderer,slot,prior));
+                    var finish=new MaterialPropertyBlock();
+                    renderer.GetPropertyBlock(finish,slot);
+                    finish.SetFloat("_Glossiness",.18f);
+                    finish.SetFloat("_GlossMapScale",.40f);
+                    renderer.SetPropertyBlock(finish,slot);
+                }
+            }
+        }
+        private void RestoreMetroClothFinish()
+        {
+            foreach (var entry in metroCloth)
+                if (entry.renderer!=null) entry.renderer.SetPropertyBlock(entry.previous,entry.slot);
+            metroCloth.Clear();
+        }
         private static HandGripProfile CableCarryGrip()
         {
             var grip=HandGripProfile.Handle;
@@ -158,6 +188,7 @@ namespace TheLastBell.Gameplay
                 preExpansionBrightness = Array.ConvertAll(stationPowerLights, l => l.intensity);
                 initialStateCaptured = true;
             }
+            ApplyMetroClothFinish();
             Restore();
         }
 
@@ -173,14 +204,20 @@ namespace TheLastBell.Gameplay
             dialogue.StopPlayback();
             speech = null;
             waitingForBoarding = ready = charging = actionActive = false;
-            cableHeld = false;
+            cableHeld = cableSeating = false;
             ReleaseCablePose();
+            if (handwheel?.part!=null && carryRig!=null && !wheelCompleted)
+            {
+                carryRig.ClearPhysicalContact(PreferredInteractionHand.Left);
+                handwheel.Set(Stage>=MetroStage.BarrierUnlocked?1f:0f);
+            }
+            RestoreMetroClothFinish();
         }
 
         public void Restore()
         {
             progress.Restore();
-            cableHeld = actionActive = charging = returnedFromService = false;
+            cableHeld = cableSeating = actionActive = charging = returnedFromService = false;
             ReleaseCablePose();
             RestorePart(fuseItem, progress.HasSpareFuse, Stage >= MetroStage.FuseInstalled, fuseSlot);
             // Retire the legacy route module, including any stored copy from an older checkpoint.
@@ -213,7 +250,7 @@ namespace TheLastBell.Gameplay
         private void Update()
         {
             Watchdog();
-            if (cableHeld && !actionActive && carryRig != null)
+            if (cableHeld && !cableSeating && !actionActive && carryRig != null)
             {
                 var grip=CableCarryGrip();
                 float height=actor.GetComponent<CharacterController>() != null ? actor.GetComponent<CharacterController>().height : 1.8f;
@@ -222,7 +259,7 @@ namespace TheLastBell.Gameplay
                     actor.rotation*Quaternion.Euler(12f,-22f,0f),grip,1f);
                 ownsCarryPose = true;
             }
-            else if (!cableHeld && !actionActive) ReleaseCablePose();
+            else if (!cableHeld && !actionActive && !cableSeating) ReleaseCablePose();
             if (!ready && !HattesProgress.Has(Cinematics.ForgottenTransit.StationFinished)) return;
             Vector3 spot = station.InverseTransformPoint(actor.position);
             if (!ready)
@@ -457,6 +494,7 @@ namespace TheLastBell.Gameplay
                         break;
                     case MetroAction.ConnectCable:
                         cableHeld = false;
+                        cableSeating=false;
                         ReleaseCablePose();
                         Vector3 from=cableConnector.position;
                         Quaternion fromRotation=cableConnector.rotation;
@@ -652,6 +690,8 @@ namespace TheLastBell.Gameplay
                     carryRig.SetPhysicalContact(PreferredInteractionHand.Left,point,grip,1f);
                     yield return null;
                 }
+                if (!carryRig.TryGetCalibratedGrip(PreferredInteractionHand.Left,grip,out var settled) ||
+                    Vector3.Distance(settled.position,point.position)>.07f) yield break;
                 // Phase 2: three controlled 110-degree turns. The hand follows a material
                 // point on the moving rim. Between turns release, move back and regrip;
                 // this avoids twisting the wrist through a full revolution.
@@ -663,7 +703,8 @@ namespace TheLastBell.Gameplay
                         if (contact.Failed) yield break;
                         float f=Mathf.SmoothStep(0,1,t/.88f);
                         handwheel.Set((turn+f)/3f);
-                        carryRig.SetPhysicalContact(PreferredInteractionHand.Left,point,grip,1f);
+                        carryRig.PoseCalibratedGrip(PreferredInteractionHand.Left,point.position,
+                            Quaternion.LookRotation(point.right,-point.forward),grip,1f);
                         yield return null;
                     }
                     handwheel.Set((turn+1)/3f);

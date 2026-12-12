@@ -32,7 +32,7 @@ namespace TheLastBell.Gameplay
         public bool UsesDirect => action is MetroAction.OpenControlRoom or MetroAction.OpenEnergyRoom or MetroAction.OpenDistributionRoom
                 or MetroAction.OpenRouteRoom or MetroAction.OpenService or MetroAction.UseControl or MetroAction.OperateBarrier
                 or MetroAction.SelectService or MetroAction.SelectStorage or MetroAction.SelectMainCenter
-                or MetroAction.InspectCamera or MetroAction.ConnectCable or MetroAction.LightingSwitch
+                or MetroAction.InspectCamera or MetroAction.LightingSwitch
                 or MetroAction.SecuritySwitch or MetroAction.LineSwitch or MetroAction.EnableFirstTerminal
                 or MetroAction.EnableSecondTerminal or MetroAction.TakeSpareFuse or MetroAction.CollectModule
                 or MetroAction.InsertFuse or MetroAction.InstallModule or MetroAction.WithdrawFuse
@@ -72,6 +72,7 @@ namespace TheLastBell.Gameplay
                 interactor.ShowStatusMessage("Etkileşim için hedefe yaklaş ve önünü açık tut.");
                 return;
             }
+            if (action==MetroAction.ConnectCable) metro.SetCableSeating(true);
             if (action is MetroAction.PickUpCable or MetroAction.ConnectCable)
             {
                 closeCamera = interactor.GetComponent<Player.CameraModeController>();
@@ -99,6 +100,7 @@ namespace TheLastBell.Gameplay
                 }
             }
             bool failed = contact != null && contact.Failed;
+            if (action==MetroAction.ConnectCable) metro.SetCableSeating(false);
             contact?.End();
             contact = null;
             if (failed && (action is MetroAction.PickUpCable or MetroAction.RemoveAccessPanel))
@@ -116,6 +118,7 @@ namespace TheLastBell.Gameplay
         private void OnDisable()
         {
             StopAllCoroutines();
+            if (action==MetroAction.ConnectCable && metro!=null) metro.SetCableSeating(false);
             contact?.End();
             contact = null;
             closeCamera?.SetCloseContactCamera(false);
