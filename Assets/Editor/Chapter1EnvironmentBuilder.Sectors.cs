@@ -40,7 +40,7 @@ namespace TheLastBell.Editor
                     completeFlag = ClassroomRoute.CardUsed,
                     threshold = adminThreshold,
                     exitDirection = -administrationPortal.forward,
-                    clearance = 1.4f,
+                    clearance = .25f,
                     securityDoor = adminDoor
                 },
                 new SectorRetirement.Sector
@@ -50,7 +50,7 @@ namespace TheLastBell.Editor
                     completeFlag = ClassroomRoute.Finished,
                     threshold = classroomThreshold,
                     exitDirection = -classroomDoor.transform.forward,
-                    clearance = 1.4f,
+                    clearance = .25f,
                     swingDoor = classroomDoor
                 }
             });

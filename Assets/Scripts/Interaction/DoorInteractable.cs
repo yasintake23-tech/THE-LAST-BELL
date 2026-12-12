@@ -400,6 +400,7 @@ namespace TheLastBell.Interaction
                 BeginSwing(actor);
                 while (isAnimating) yield return null;
             }
+            PlayDoorSound(handleLatchClip, .58f);
             ClosePermanently();
         }
 

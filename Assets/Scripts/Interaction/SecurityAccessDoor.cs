@@ -208,6 +208,7 @@ namespace TheLastBell.Interaction
             if (secondLeaf != null) secondLeaf.localPosition = secondClosed;
             IsOpen = false;
             if (indicator != null) indicator.SetPropertyBlock(null);
+            if (motor != null && unlock != null) motor.PlayOneShot(unlock, .58f);
         }
 
         private void ApplyOpenIndicator()

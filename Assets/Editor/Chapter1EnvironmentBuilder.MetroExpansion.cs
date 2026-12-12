@@ -762,7 +762,8 @@ namespace TheLastBell.Editor
                     SetMoving(tile);
                 }
                 tunnel.Configure(station,pool);
-                var retire = station.Cast<Transform>().Where(t=>t!=root && t!=train).Select(t=>t.gameObject).Concat(
+                var retire = station.Cast<Transform>().Where(t =>
+                    t != root && t != train && t.name != "Metro_Rail_Approach_Shell").Select(t => t.gameObject).Concat(
                     new[] { sectorRoot.gameObject, serviceEntrance }).ToArray();
                 SetMoving(train);
                 int carriageLayer = LayerMask.NameToLayer("MetroCarriage");

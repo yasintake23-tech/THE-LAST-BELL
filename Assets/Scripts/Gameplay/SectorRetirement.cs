@@ -19,7 +19,8 @@ namespace TheLastBell.Gameplay
             public string completeFlag;
             public Transform threshold;
             public Vector3 exitDirection = Vector3.back;
-            public float clearance = 1.6f;
+            public float clearance = .25f;
+            [NonSerialized] public string diagnostic;
             public SecurityAccessDoor securityDoor;
             public DoorInteractable swingDoor;
         }
@@ -34,6 +35,8 @@ namespace TheLastBell.Gameplay
         [SerializeField] private Transform actor;
         private CharacterController capsule;
         private PlayerInteractor interactor;
+        private PlayerInventory inventory;
+        private bool testSessionLogged;
         private float nextCheck;
         private bool releasing;
 
@@ -60,7 +63,9 @@ namespace TheLastBell.Gameplay
             {
                 capsule = actor.GetComponent<CharacterController>();
                 interactor = actor.GetComponent<PlayerInteractor>();
+                inventory = actor.GetComponent<PlayerInventory>();
             }
+            Debug.Log($"[SectorRetirement] active={isActiveAndEnabled}, actor={actor != null}, sectors={sectors?.Length ?? 0}");
         }
 
         private void OnDestroy()
@@ -73,17 +78,51 @@ namespace TheLastBell.Gameplay
 
         private void Update()
         {
-            if (TestWorld || sectors == null || actor == null || Time.timeScale <= 0f || Time.time < nextCheck) return;
-            nextCheck = Time.time + .4f;
+            if (sectors == null || actor == null || Time.timeScale <= 0f || Time.time < nextCheck) return;
+            nextCheck = Time.time + .25f;
+            if (TestWorld)
+            {
+                if (!testSessionLogged) Debug.Log("[SectorRetirement] Destruction suspended in isolated developer session.");
+                testSessionLogged = true;
+                return;
+            }
+            testSessionLogged = false;
             foreach (var sector in sectors)
             {
                 if (sector == null || sector.root == null || IsRetired(sector.key) || closing.Contains(sector.key)) continue;
-                if (!HattesProgress.Has(sector.completeFlag) || !Crossed(sector) || !CanRelease(sector.root)) continue;
-                if (sector.key == "Administration" &&
-                    (!HattesProgress.Has(ClassroomRoute.Torch) || !HattesProgress.Has(HattesProgress.Software))) continue;
+                if (!HattesProgress.Has(sector.completeFlag))
+                {
+                    Report(sector, $"waiting for {sector.completeFlag}");
+                    continue;
+                }
+                if (sector.key == "Administration" && (!HattesProgress.Has(ClassroomRoute.Torch) ||
+                    inventory == null || inventory.IsTransferring || !inventory.HasAvailableHattesDevice))
+                {
+                    Report(sector, "waiting for recovered flashlight and available Feştek");
+                    continue;
+                }
+                if (!Crossed(sector))
+                {
+                    Report(sector, "waiting for the player capsule to clear the reception side");
+                    continue;
+                }
+                string blocked = ReleaseBlock(sector.root);
+                if (blocked != null)
+                {
+                    Report(sector, blocked);
+                    continue;
+                }
+                Report(sector, "eligible; closing and locking");
                 closing.Add(sector.key);
                 StartCoroutine(Retire(sector, Stored(sector.key)));
             }
+        }
+
+        private static void Report(Sector sector, string reason)
+        {
+            if (sector.diagnostic == reason) return;
+            sector.diagnostic = reason;
+            Debug.Log($"[SectorRetirement] {sector.key}: {reason}");
         }
 
         private bool Crossed(Sector sector)
@@ -102,39 +141,41 @@ namespace TheLastBell.Gameplay
             if (root == null || actor == null) return true;
             if (actor.IsChildOf(root.transform)) return true;
             Bounds player = capsule != null && capsule.enabled ? capsule.bounds : new Bounds(actor.position + Vector3.up*.9f, new Vector3(.8f,1.8f,.8f));
-            bool found = false;
-            Bounds envelope = default;
-            foreach (var collider in root.GetComponentsInChildren<Collider>(true))
+            foreach (var collider in root.GetComponentsInChildren<Collider>())
             {
-                if (collider == null || !collider.enabled || collider.isTrigger || !collider.gameObject.activeInHierarchy) continue;
-                if (!found) { envelope = collider.bounds; found = true; }
-                else envelope.Encapsulate(collider.bounds);
+                if (!collider.enabled || collider.isTrigger || !collider.bounds.Intersects(player)) continue;
+                // Use the individual solid collider only after the exit-plane test.
+                // A combined box over two wings can cover otherwise safe reception floor.
+                return true;
             }
-            if (found && envelope.Intersects(player)) return true;
-            Vector3 feet = new Vector3(player.center.x,player.min.y+.15f,player.center.z);
-            foreach (var hit in Physics.RaycastAll(feet,Vector3.down,.8f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
-                if (hit.collider != null && hit.collider.transform.IsChildOf(root.transform)) return true;
+            Vector3 feet = new Vector3(player.center.x, player.min.y + .15f, player.center.z);
+            if (Physics.Raycast(feet, Vector3.down, out var ground, .5f, Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore) && ground.collider.transform.IsChildOf(root.transform)) return true;
             return false;
         }
 
-        private bool CanRelease(GameObject root)
+        private string ReleaseBlock(GameObject root)
         {
-            if (root == null || actor == null || root == gameObject || transform.IsChildOf(root.transform) || Occupies(root)) return false;
-            return root.GetComponentInChildren<FirstPersonController>(true) == null &&
-                root.GetComponentInChildren<PlayerInventory>(true) == null &&
-                root.GetComponentInChildren<FestekItem>(true) == null &&
-                root.GetComponentInChildren<FlashlightPhysicalItem>(true) == null &&
-                root.GetComponentInChildren<ChapterDialogue>(true) == null &&
-                root.GetComponentInChildren<ChapterObjectiveManager>(true) == null &&
-                root.GetComponentInChildren<MetroJourney>(true) == null &&
-                root.GetComponentInChildren<MetroExpansion>(true) == null;
+            if (root == null || actor == null || transform.IsChildOf(root.transform)) return "invalid or lifecycle owner";
+            if (Occupies(root)) return "capsule or supporting floor belongs to this sector";
+            if (root.GetComponentInChildren<FirstPersonController>(true) != null ||
+                root.GetComponentInChildren<PlayerInventory>(true) != null ||
+                root.GetComponentInChildren<FestekItem>(true) != null ||
+                root.GetComponentInChildren<FlashlightPhysicalItem>(true) != null ||
+                root.GetComponentInChildren<ChapterDialogue>(true) != null ||
+                root.GetComponentInChildren<ChapterObjectiveManager>(true) != null ||
+                root.GetComponentInChildren<MetroJourney>(true) != null ||
+                root.GetComponentInChildren<MetroTunnel>(true) != null ||
+                root.GetComponentInChildren<MetroExpansion>(true) != null)
+                return "contains a shared gameplay owner or carried item";
+            return null;
         }
 
         private IEnumerator Retire(Sector sector, bool restore)
         {
             try
             {
-                if (TestWorld || sector.root == null || !Crossed(sector) || !CanRelease(sector.root)) yield break;
+                if (TestWorld || sector.root == null || !Crossed(sector) || ReleaseBlock(sector.root) != null) yield break;
                 if (sector.securityDoor != null)
                 {
                     if (restore) sector.securityDoor.RestorePermanentClosure();
@@ -146,17 +187,17 @@ namespace TheLastBell.Gameplay
                     else yield return sector.swingDoor.CloseForRetirement(interactor);
                 }
                 while (!TestWorld && sector.root != null && (!Crossed(sector) || Occupies(sector.root))) yield return null;
-                if (TestWorld || sector.root == null || !CanRelease(sector.root)) yield break;
+                if (TestWorld || sector.root == null || ReleaseBlock(sector.root) != null) yield break;
                 if (sector.securityDoor != null && sector.securityDoor.IsOpen) yield break;
                 if (sector.swingDoor != null && sector.swingDoor.IsOpen) yield break;
-                MarkRetiredWorld();
+                Report(sector, "locked; waiting for asset release");
+                yield return ReleaseAll(new[] { sector.root });
+                if (sector.root != null) yield break;
+                sector.root = null;
                 retired.Add(sector.key);
                 PlayerPrefs.SetInt(Prefix + sector.key, 1);
                 PlayerPrefs.Save();
-                yield return ReleaseAll(new[] { sector.root });
-                // Do not erase the managed reference if the safety gate deferred destruction.
-                if (sector.root == null) sector.root = null;
-                else retired.Remove(sector.key);
+                Report(sector, "retired");
             }
             finally { closing.Remove(sector.key); }
         }
@@ -165,7 +206,11 @@ namespace TheLastBell.Gameplay
         {
             if (TestWorld || roots == null || roots.Length == 0) return null;
             if (instance == null) instance = FindFirstObjectByType<SectorRetirement>(FindObjectsInactive.Include);
-            if (instance == null || !instance.isActiveAndEnabled) return null;
+            if (instance == null || !instance.isActiveAndEnabled)
+            {
+                Debug.LogWarning("[SectorRetirement] Cannot release requested roots: lifecycle not active.");
+                return null;
+            }
             return instance.StartCoroutine(instance.ReleaseAll(roots));
         }
 
@@ -180,15 +225,29 @@ namespace TheLastBell.Gameplay
                 var names = new List<string>();
                 foreach (var root in roots)
                 {
-                    if (!CanRelease(root)) continue;
-                    pending.Add(root);
-                    names.Add(root.name);
+                    string block = ReleaseBlock(root);
+                    if (block != null)
+                    {
+                        if (root != null) Debug.Log($"[SectorRetirement] release blocked for {root.name}: {block}");
+                        continue;
+                    }
+                    if (!pending.Contains(root)) pending.Add(root);
+                }
+                // If both a parent and child were authored in the list, release
+                // the owner once. The parent already passed the safety checks.
+                for (int i = pending.Count - 1; i >= 0; i--)
+                {
+                    var root = pending[i];
+                    if (pending.Exists(other => other != root && root.transform.IsChildOf(other.transform)))
+                        pending.RemoveAt(i);
+                    else names.Add(root.name);
                 }
                 if (pending.Count == 0) yield break;
                 long before = Profiler.GetTotalAllocatedMemoryLong();
                 MarkRetiredWorld();
                 foreach (var root in pending) if (root != null) { root.SetActive(false); Destroy(root); }
                 yield return null;
+                Debug.Log($"[SectorRetirement] Destroyed {pending.Count} roots; awaiting unused assets.");
                 var unload = Resources.UnloadUnusedAssets();
                 while (!unload.isDone) yield return null;
                 long after = Profiler.GetTotalAllocatedMemoryLong();

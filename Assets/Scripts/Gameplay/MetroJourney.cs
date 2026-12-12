@@ -68,6 +68,7 @@ namespace TheLastBell.Gameplay
 
         [SerializeField] private ForgottenTransit previousTransit;
         [SerializeField] private GameObject[] previousArea;
+        [SerializeField] private GameObject[] schoolOwners;
         private bool[] previousActive;
         private bool arrivalRetired;
 
@@ -75,18 +76,25 @@ namespace TheLastBell.Gameplay
         {
             if (arrivalRetired || DeveloperTestSession.Active || DeveloperTestSession.LabMode) return;
             arrivalRetired = true;
-            SectorRetirement.MarkRetiredWorld();
-            // Keep the station ancestor chain and shared scripted owners.
-            // Only plain presentation roots can be destroyed without a full
-            // serialized-reference/additive-scene migration.
-            var releasable = new System.Collections.Generic.List<GameObject>();
-            if (previousArea != null)
-                foreach (var obj in previousArea)
-                    if (obj != null && obj.GetComponentsInChildren<MonoBehaviour>(true).Length == 0)
-                        releasable.Add(obj);
-            RetirePreviousArea();
-            SectorRetirement.ReleaseSet(releasable.ToArray());
+            var reception = previousTransit != null ? previousTransit.gameObject : null;
+            if (reception != null)
+            {
+                // These directors share the hall transform with the active station
+                // hierarchy. Their side effects must stop before their props are removed.
+                var contact = reception.GetComponent<MatenFirstContact>();
+                if (contact != null) Destroy(contact);
+                var route = reception.GetComponent<ClassroomRoute>();
+                if (route != null) Destroy(route);
+                var lighting = reception.GetComponentInParent<MatenLighting>();
+                if (lighting != null) Destroy(lighting);
+            }
+            var obsolete = new System.Collections.Generic.List<GameObject>();
+            if (previousArea != null) obsolete.AddRange(previousArea);
+            if (schoolOwners != null) obsolete.AddRange(schoolOwners);
+            SectorRetirement.ReleaseSet(obsolete.ToArray());
         }
+
+        public void ConfigureSchoolOwners(GameObject[] owners) => schoolOwners = owners;
 
         public void ConfigurePreviousArea(ForgottenTransit transit, GameObject[] area)
         { previousTransit = transit; previousArea = area; }
@@ -198,9 +206,6 @@ namespace TheLastBell.Gameplay
             yield return exchange;
             yield return Fade();
             ended();
-            // The station is dark and behind the camera now. Release its roots so the meshes,
-            // materials and station-only clips can leave memory while the train and tunnel stay.
-            SectorRetirement.ReleaseSet(retireAfterDeparture);
         }
 
         private void Update()
@@ -223,10 +228,17 @@ namespace TheLastBell.Gameplay
             if (!retired && position >= 149f)
             {
                 retired = true;
-                // Only hide the station here; destruction waits for the fade to black so no
-                // live dialogue speaker or guide light disappears mid-cinematic.
-                foreach (GameObject obj in retireAfterDeparture)
-                    if (obj != null) obj.SetActive(false);
+                if (DeveloperTestSession.Active || DeveloperTestSession.LabMode)
+                {
+                    foreach (GameObject obj in retireAfterDeparture)
+                        if (obj != null) obj.SetActive(false);
+                }
+                else
+                {
+                    // Once the last carriage is deep in the tunnel, Journey/Scrape
+                    // dialogue uses the on-board source. No station owner is needed.
+                    SectorRetirement.ReleaseSet(retireAfterDeparture);
+                }
             }
         }
 

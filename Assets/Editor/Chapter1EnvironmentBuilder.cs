@@ -752,11 +752,13 @@ namespace TheLastBell.Editor
             BuildSpatialAudioZones(audioGroup.transform);
             DressSchoolAtmosphere(intGroup.transform, puzzleGroup.transform, extGroup.transform);
             WireRoomAtmosphere(prodRoot.transform);
-            sysGroup.GetComponent<ChapterFinale>().ConfigurePreviousArea(new[]
+            var schoolOwners = new[]
             {
                 extGroup, intGroup, puzzleGroup, audioGroup, GameObject.Find("--- ENVIRONMENT ---"),
                 GameObject.Find("School_Courtyard"), GameObject.Find("RefProbe_Courtyard"), GameObject.Find("RefProbe_Interior")
-            });
+            };
+            sysGroup.GetComponent<ChapterFinale>().ConfigurePreviousArea(schoolOwners);
+            sysGroup.GetComponentInChildren<MetroJourney>(true).ConfigureSchoolOwners(schoolOwners);
             var torchBody = GameObject.Find("Flashlight_Mesh")?.GetComponent<Renderer>();
             if (torchBody != null)
             {

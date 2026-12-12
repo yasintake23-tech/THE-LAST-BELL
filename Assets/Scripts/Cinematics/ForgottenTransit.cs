@@ -121,22 +121,31 @@ namespace TheLastBell.Cinematics
 
         private bool metroSealed;
         private bool stationSealed, sealingStation;
+        private string stationRetirementStatus;
 
-        private bool SafelyInsideStation(float depth)
+        private bool SafelyInsideStation()
         {
             if (station == null || actor == null) return false;
-            Vector3 p = station.InverseTransformPoint(actor.position);
-            return Mathf.Abs(p.x) < 15f && Mathf.Abs(p.y) < 3f && p.z >= depth;
+            return station.InverseTransformPoint(actor.position).z >= 1.05f;
+        }
+
+        private void ReportStationRetirement(string state)
+        {
+            if (stationRetirementStatus == state) return;
+            stationRetirementStatus = state;
+            Debug.Log($"[SectorRetirement] Transit: {state}");
         }
 
         private IEnumerator CloseStationBehind()
         {
             sealingStation = true;
-            yield return stationDoor.ClosePermanently(() => SafelyInsideStation(3f));
-            if (!SafelyInsideStation(3f)) { sealingStation = false; yield break; }
+            ReportStationRetirement("station threshold clear; closing and locking");
+            yield return stationDoor.ClosePermanently(SafelyInsideStation);
+            if (stationDoor.IsOpen) { sealingStation = false; yield break; }
             receptionDoor.RestorePermanentClosure();
             stationSealed = true;
             sealingStation = false;
+            ReportStationRetirement("locked; releasing corridor and reception owners");
             station.GetComponentInChildren<MetroJourney>(true)?.RetireAtStation();
         }
         public IEnumerator SealForMetro()
@@ -152,9 +161,14 @@ namespace TheLastBell.Cinematics
         {
             if (metroSealed || Paused || actor == null) return;
             // Also seal the route when resuming a Metro checkpoint.
-            if (!stationSealed && !sealingStation && enteredStation && stationAuthorized &&
-                !DeveloperTestSession.Active && !DeveloperTestSession.LabMode && SafelyInsideStation(5f))
-                StartCoroutine(CloseStationBehind());
+            if (!stationSealed && !sealingStation && enteredStation && stationAuthorized)
+            {
+                if (DeveloperTestSession.Active || DeveloperTestSession.LabMode)
+                    ReportStationRetirement("isolated developer session; retaining route");
+                else if (SafelyInsideStation()) StartCoroutine(CloseStationBehind());
+                else ReportStationRetirement("waiting for clearance on the platform side");
+            }
+            if (stationSealed && finished) return;
             if (finished && HattesProgress.Has(MetroProgress.Key(MetroStage.ControlRoom))) return;
             UpdateLighting();
             if (Time.time < nextSpatial) return;
@@ -210,13 +224,16 @@ namespace TheLastBell.Cinematics
                     Task("Geçide gir.");
                 }
             }
-            else if (inStation && stationAuthorized && platformPos.z >= 5f)
+            else if (inStation && stationAuthorized)
             {
                 if (!enteredStation)
                 {
                     enteredStation = true;
                     HattesProgress.Commit(StationEntered);
                 }
+                // Seal behind the player at the threshold. The arrival dialogue still
+                // starts at the original observation point farther onto the platform.
+                if (platformPos.z < 5f && arrivalDelay == 0f) return;
                 if (arrivalDelay == 0f) arrivalDelay = Time.time + 1.6f;
                 SwapLamp(-2);
                 if (finished) Task("İstasyonu keşfet.");

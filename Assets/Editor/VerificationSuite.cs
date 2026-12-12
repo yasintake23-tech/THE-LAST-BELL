@@ -2048,6 +2048,7 @@ namespace TheLastBell.Editor
             if (stationDoor != null) VerifyTransitDoorPockets(stationDoor, failures);
             VerifyImportedMetroArt(route, station, failures);
             VerifyMetroExpansion(station, log, failures);
+            VerifyRetirementOwners(transit, station, stationDoor, failures);
             VerifyMetroDressing(station, log, failures);
             var props = route.GetComponentsInChildren<Transform>(true)
                 .Select(t => t.name).Where(n => n.StartsWith("TR_", StringComparison.Ordinal) && !n.EndsWith("Low", StringComparison.Ordinal))
@@ -2067,6 +2068,39 @@ namespace TheLastBell.Editor
             if (lines.GetArrayElementAtIndex(lines.arraySize - 1).FindPropertyRelative("text").stringValue != "pekâlâ metroyu nasıl çalışacağız?")
                 failures.Add("Transit does not end on the specified last line.");
             log.AppendLine($"  Forgotten Transit: {props} placed original types, {milestones.Length} guidance fixtures and {ids.Count} voiced lines.");
+        }
+
+        private static void VerifyRetirementOwners(ForgottenTransit transit, Transform station,
+            SecurityAccessDoor stationDoor, List<string> failures)
+        {
+            var lifecycle = transit.GetComponentInChildren<SectorRetirement>(true);
+            var journey = station.GetComponentInChildren<MetroJourney>(true);
+            if (lifecycle == null || !lifecycle.enabled || journey == null)
+            {
+                failures.Add("Missing Metro sector lifecycle or moving train.");
+                return;
+            }
+            using var configuration = new SerializedObject(journey);
+            var arrival = Roots("previousArea");
+            var departure = Roots("retireAfterDeparture");
+            var approach = station.Find("Metro_Rail_Approach_Shell");
+            if (stationDoor == null || arrival.Length == 0 ||
+                arrival.Any(root => lifecycle.transform.IsChildOf(root) || station.IsChildOf(root) ||
+                    stationDoor.transform.IsChildOf(root)) || !arrival.Any(root => root.name == "Transit_Fixed_Entrance_Vestibule") ||
+                !arrival.Any(root => root.name == "ChapterII_Service_Corridor") ||
+                !Roots("schoolOwners").Any(root => root.name == "Interior_Course_Props"))
+                failures.Add("Station arrival needs explicit earlier owners with the portal, lifecycle and station kept alive.");
+            if (approach == null || departure.Any(root => approach.IsChildOf(root) || journey.transform.IsChildOf(root)) ||
+                !departure.Any(root => root.name == "Left_Service_And_Technical_Sectors"))
+                failures.Add("Metro departure release must preserve the rail approach, tunnel and moving train.");
+
+            Transform[] Roots(string property)
+            {
+                var list = configuration.FindProperty(property);
+                return Enumerable.Range(0, list.arraySize)
+                    .Select(i => list.GetArrayElementAtIndex(i).objectReferenceValue as GameObject)
+                    .OfType<GameObject>().Select(root => root.transform).ToArray();
+            }
         }
 
         private static void VerifyReceptionTransitVestibule(SecurityAccessDoor door, Transform route, List<string> failures)

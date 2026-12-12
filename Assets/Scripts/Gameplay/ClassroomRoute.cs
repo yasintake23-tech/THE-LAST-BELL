@@ -86,7 +86,7 @@ namespace TheLastBell.Gameplay
             if (Time.timeScale <= 0f) return;
             if (actor == null) actor = FindFirstObjectByType<FirstPersonController>();
             if (actor == null || administration == null || !FacilityLift.ReceptionEnteredThisSession) return;
-            if (SectorRetirement.IsRetired("Classrooms")) return;
+            if (HattesProgress.Has(Finished) || SectorRetirement.IsRetired("Classrooms")) return;
             if (actorInventory == null) actorInventory = actor.GetComponent<PlayerInventory>();
             if (!syncedCard && actorInventory != null)
             {

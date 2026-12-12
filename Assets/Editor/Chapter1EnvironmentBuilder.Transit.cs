@@ -211,7 +211,10 @@ namespace TheLastBell.Editor
             transit.Configure(route,station,actor,receptionDoor,stationDoor,welcome,lamps,relayClip,subtitles,objectives,
                 playerVoice,routeSpeakers.ToArray(),stationSpeakers,script.lines);
             var previousArea = new List<GameObject>();
-            for (Transform keep = station; keep != hall && keep.parent != null; keep = keep.parent)
+            // Leave the generated transform spine and the closed station portal in place.
+            // Siblings below ChapterFinale own obsolete physical geometry.
+            for (Transform keep = station; keep.parent != null &&
+                keep.parent.name != "Chapter1_Gameplay_Systems"; keep = keep.parent)
                 foreach (Transform sibling in keep.parent)
                     if (sibling != keep && sibling != portal && !actor.IsChildOf(sibling) &&
                         sibling.GetComponentInChildren<ChapterDialogue>(true) == null &&
@@ -337,6 +340,7 @@ namespace TheLastBell.Editor
                     .GetComponent<Renderer>().enabled = false;
                 FacilitySign(station,new Vector3(-5.93f,2.36f,58.51f),0,"YETKİSİZ GİRİLMEZ",.125f,dark);
 
+                var railApproach = MakeMarker(station, "Metro_Rail_Approach_Shell", Vector3.zero);
                 var ballast = art.Surface("gravel_floor_02", "Ballast", new(1.7f,2.5f), new Color(.46f,.47f,.44f));
                 for (int i = 0; i < 13; i++)
                     BuildDetail("Track_Ballast_Bed", station, new Vector3(track,-1.155f,3f+i*6f),
@@ -345,9 +349,9 @@ namespace TheLastBell.Editor
                 {
                     var at = new Vector3(track,-1.035f,3f+i*6f);
                     if (i < 13) WithLod("TR_RailBay", "TR_RailBayLow", station, at);
-                    else Prop("TR_RailBayLow", station, at);
+                    else Prop("TR_RailBayLow", railApproach, at);
                 }
-                Prop("TR_RailBayLow",station,new Vector3(track,-1.035f,121.21f)).transform.localScale =
+                Prop("TR_RailBayLow",railApproach,new Vector3(track,-1.035f,121.21f)).transform.localScale =
                     new Vector3(1f,1f,.402f);
                 Prop("TR_EndBuffer",station,new Vector3(track,-1.03f,1.36f),180f);
                 BuildImportedTrain(art, station, track);
@@ -358,8 +362,8 @@ namespace TheLastBell.Editor
                 for (int i = 0; i < 3; i++)
                 {
                     float z = 85.4f + i * 14.8f;
-                    BuildDetail("Station_Track_Tunnel_Roof",station,new Vector3(track,5.84f,z),new Vector3(8.35f,.36f,14.84f),roof,true);
-                    BuildDetail("Station_Track_Tunnel_Floor",station,new Vector3(track,-1.38f,z),new Vector3(8.35f,.44f,14.84f),shell,true);
+                    BuildDetail("Station_Track_Tunnel_Roof",railApproach,new Vector3(track,5.84f,z),new Vector3(8.35f,.36f,14.84f),roof,true);
+                    BuildDetail("Station_Track_Tunnel_Floor",railApproach,new Vector3(track,-1.38f,z),new Vector3(8.35f,.44f,14.84f),shell,true);
                     foreach (int side in new[] {-1,1})
                     {
                         float wallX = track + side * 4.02f;
@@ -367,18 +371,18 @@ namespace TheLastBell.Editor
                         {
                             var sections = new[] { new Vector2(z-7.42f,96.49f),new Vector2(101.51f,z+7.42f) };
                             foreach (var r in sections)
-                                BuildDetail("Station_Track_Observation_Jamb",station,new Vector3(wallX,2.25f,(r.x+r.y)*.5f),
+                                BuildDetail("Station_Track_Observation_Jamb",railApproach,new Vector3(wallX,2.25f,(r.x+r.y)*.5f),
                                     new Vector3(.21f,6.9f,r.y-r.x),stationWall,true);
-                            BuildDetail("Station_Track_Observation_Lintel",station,new Vector3(wallX,4.64f,99f),
+                            BuildDetail("Station_Track_Observation_Lintel",railApproach,new Vector3(wallX,4.64f,99f),
                                 new Vector3(.21f,2.12f,5.02f),stationWall,true);
-                            BuildDetail("Station_Track_Observation_Plinth",station,new Vector3(wallX,-.14f,99f),
+                            BuildDetail("Station_Track_Observation_Plinth",railApproach,new Vector3(wallX,-.14f,99f),
                                 new Vector3(.21f,2.12f,5.02f),stationWall,true);
                         }
                         else
-                            BuildDetail("Station_Track_Tunnel_Wall",station,new Vector3(wallX,2.25f,z),
+                            BuildDetail("Station_Track_Tunnel_Wall",railApproach,new Vector3(wallX,2.25f,z),
                                 new Vector3(.21f,6.9f,14.84f),stationWall,true);
                     }
-                    BuildDetail("Station_Tunnel_Ridge",station,new Vector3(track,5.34f,z-7.3f),new Vector3(8.12f,.98f,.61f),girderPaint);
+                    BuildDetail("Station_Tunnel_Ridge",railApproach,new Vector3(track,5.34f,z-7.3f),new Vector3(8.12f,.98f,.61f),girderPaint);
                 }
 
                 CeilingBank(station,new Vector3(9.6f,5.66f,81.5f),2.2f*1.3f,10f,56f,false);

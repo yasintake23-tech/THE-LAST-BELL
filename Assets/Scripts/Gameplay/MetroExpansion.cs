@@ -169,9 +169,9 @@ namespace TheLastBell.Gameplay
 
         private void OnDisable()
         {
-            if (!IsConfigured) return;
-            chargingDock.OnAuthorized -= BeginCharge;
-            powerDock.OnAuthorized -= TransferPower;
+            if (!initialStateCaptured) return;
+            if (chargingDock != null) chargingDock.OnAuthorized -= BeginCharge;
+            if (powerDock != null) powerDock.OnAuthorized -= TransferPower;
             introFocus?.End();
             introFocus = null;
             StopAllCoroutines();
@@ -1117,6 +1117,13 @@ namespace TheLastBell.Gameplay
 
         private void Refresh()
         {
+            // From departure on, the moving train and dialogue own presentation.
+            // No station reference may be dereferenced after the trailing car clears.
+            if (Stage >= MetroStage.Journey)
+            {
+                changingGuide = false;
+                return;
+            }
             for (int i = 0; i < doors.Length; i++)
             {
                 bool open = DoorOpened(i);
