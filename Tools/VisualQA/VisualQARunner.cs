@@ -196,9 +196,20 @@ namespace TheLastBell.QA
             if(!DeveloperCheatMenu.IsOpen){Record("FAIL: menu refused stage "+d.Stage);done(false);yield break;}
             try {teleport.Invoke(menu,new object[]{d,true,false,false});}
             catch(Exception ex){Record("FAIL: teleport "+ex);done(false);yield break;}
-            for(int n=0;n<300 && DeveloperCheatMenu.IsOpen;n++) yield return null;
+            var loading=typeof(DeveloperCheatMenu).GetField("teleporting",Private);
+            for(int n=0;n<300 && DeveloperCheatMenu.IsOpen;n++)
+            {
+                if (loading?.GetValue(menu) is false) break;
+                yield return null;
+            }
             bool ok=!DeveloperCheatMenu.IsOpen && Vector3.Distance(player.transform.position,d.transform.position)<2f;
-            if(!ok) Record("FAIL: safe teleport "+d.Stage);
+            if (!ok)
+            {
+                var message=typeof(DeveloperCheatMenu).GetField("status",Private)?.GetValue(menu) as UnityEngine.UI.Text;
+                Record($"FAIL: safe teleport {d.Stage} menu={DeveloperCheatMenu.IsOpen} sector={d.Sector.name} " +
+                    $"active={d.Sector.activeInHierarchy} player={player.transform.position} target={d.transform.position} " +
+                    $"movement={player.AllowMovement} reason={message?.text}");
+            }
             done(ok);
             if (ok) yield return new WaitForSeconds(.5f);
         }

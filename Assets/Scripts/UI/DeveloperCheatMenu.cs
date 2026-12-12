@@ -262,15 +262,25 @@ namespace TheLastBell.UI
             Quaternion previousRotation = player.transform.rotation;
             var previousFlags = DeveloperTestSession.Snapshot();
             var previousDestination = ClosestPlayableDestination(previousPosition);
-            // These sectors already exist in the gameplay scene. Activate only the missing ancestor chain.
-            var disabled = new List<GameObject>();
+            // OnEnable on the station runs MetroExpansion.Restore, which can deactivate
+            // rooms that had activeSelf=true before their ancestor was brought online.
+            // Snapshot first, then evaluate each link AFTER enabling its parent.
+            var chain = new List<(GameObject sector, bool active)>();
             for (var node = destination.Sector.transform; node != null; node = node.parent)
-                if (!node.gameObject.activeSelf) disabled.Add(node.gameObject);
-            for (int i = disabled.Count - 1; i >= 0; i--) disabled[i].SetActive(true);
+                chain.Add((node.gameObject,node.gameObject.activeSelf));
+            void RestoreChain()
+            {
+                foreach (var link in chain)
+                    if (!link.active && link.sector.activeSelf) link.sector.SetActive(false);
+                for (int i=chain.Count-1;i>=0;i--)
+                    if (chain[i].active && !chain[i].sector.activeSelf) chain[i].sector.SetActive(true);
+            }
+            for (int i=chain.Count-1;i>=0;i--)
+                if (!chain[i].sector.activeSelf) chain[i].sector.SetActive(true);
             Physics.SyncTransforms();
             if (!destination.TryGetSafePosition(capsule, out _))
             {
-                foreach (var sector in disabled) sector.SetActive(false);
+                RestoreChain();
                 StopLoading(loading, $"{destination.Label}: Sektör açıldı, güvenli zemin veya karakter boşluğu bulunamadı.");
                 yield break;
             }
@@ -306,7 +316,7 @@ namespace TheLastBell.UI
                 }
                 finally
                 {
-                    foreach (var sector in disabled) sector.SetActive(false);
+                    RestoreChain();
                     DeveloperTestSession.Restore(previousFlags);
                     FindFirstObjectByType<MatenLighting>(FindObjectsInactive.Include)?.Refresh();
                     StopLoading(loading, $"{destination.Label}: Hazırlanan konum güvenli değil. Işınlanma iptal edildi.");
