@@ -81,7 +81,7 @@ namespace TheLastBell.Editor
                     {
                         if (field.propertyType != SerializedPropertyType.ObjectReference || field.propertyPath == "m_Script") continue;
                         var target = field.objectReferenceValue;
-                        if (target || field.objectReferenceInstanceIDValue != 0)
+                        if (target || !field.objectReferenceEntityIdValue.Equals(default(EntityId)))
                             Row(path,type+"."+field.propertyPath,target ? Reference(target) : "BROKEN");
                     }
                 }

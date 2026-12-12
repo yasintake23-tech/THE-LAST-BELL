@@ -181,3 +181,5 @@ Follow Docs/QUALITY_OVERHAUL_V2_PROGRESS.md for checkpoints and current acceptan
 - P02 after 653d17d. Chapter1EnvironmentBuilder.Transit and MetroJourney.Audio.cs/MetroJourney.cs filter prior dialogue, release clip data gradually and restore before earlier area activation. Test in normal progression, not HİLE. No geometry unloading or measured memory claim. See V2 ownership analysis and ledger.
 
 - S12 after 9070f55. MetroInteraction and MetroExpansion.HandleCable now require real contact. Builder and VerificationSuite use XT60 tail marker and aligned axes, crouched pre-seat. CAD extents and syntax checked. No runtime acceptance. QA 48989742987 aborted during compilation without CS location in CLI logs. See ledger and check next diagnostic before assuming cause.
+
+- Q01 after 985dd1c. VisualQABuild.cs uses Unity 6000.6 EntityId for unresolved references following QA 48990221498 CS0619. Verify bindings.tsv and first failed capture in successor. APK pipeline unchanged.
