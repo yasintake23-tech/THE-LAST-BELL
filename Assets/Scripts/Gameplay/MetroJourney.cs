@@ -82,6 +82,7 @@ namespace TheLastBell.Gameplay
 
         public void RestorePreviousArea()
         {
+            RestorePriorSpeech();
             if (previousActive != null && previousArea != null)
                 for (int n=0;n<previousArea.Length;n++)
                     if (previousArea[n] != null) previousArea[n].SetActive(previousActive[n]);
@@ -142,6 +143,7 @@ namespace TheLastBell.Gameplay
             if (engine != null) railAudio.Play();
             running = true;
             departed();
+            if (ContainsPassenger(actor.position)) ReleasePriorSpeech();
             if (preview)
             {
                 while (elapsed < 3f) yield return null;

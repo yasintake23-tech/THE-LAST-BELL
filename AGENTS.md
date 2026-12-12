@@ -177,3 +177,5 @@ Follow Docs/QUALITY_OVERHAUL_V2_PROGRESS.md for checkpoints and current acceptan
 - V01/V02 after c023fc1. Art targets and cloth data in Docs/QUALITY_OVERHAUL_V2.md. Top and Bottom shared materials and packed map import now own the prior Metro finish across zones. MetroExpansion no longer overwrites property blocks. Material GUIDs verified, no visual acceptance yet. Check ledger before resuming.
 
 - Q01 after 9c79c23. Bootstrap works in Linux run 48987890618 but stage 31 rejected. DeveloperCheatMenu.LoadDestination now accounts for activation callbacks changing child states. VisualQARunner.Jump reports reason and location. 32 chain simulations and syntax passed, runtime retry pending. Do not skip physics checks. See progress ledger.
+
+- P02 after 653d17d. Chapter1EnvironmentBuilder.Transit and MetroJourney.Audio.cs/MetroJourney.cs filter prior dialogue, release clip data gradually and restore before earlier area activation. Test in normal progression, not HİLE. No geometry unloading or measured memory claim. See V2 ownership analysis and ledger.

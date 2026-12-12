@@ -205,7 +205,32 @@ namespace TheLastBell.Editor
                         sibling.GetComponentInChildren<ChapterDialogue>(true) == null &&
                         sibling.GetComponentInChildren<ChapterObjectiveManager>(true) == null)
                         previousArea.Add(sibling.gameObject);
-            station.GetComponentInChildren<MetroJourney>(true).ConfigurePreviousArea(transit,previousArea.ToArray());
+            var journey = station.GetComponentInChildren<MetroJourney>(true);
+            journey.ConfigurePreviousArea(transit,previousArea.ToArray());
+            // Filter by exact bound dialogue clips, not folder contents. Protect any shared
+            // clip used for the journey, the scrape exchange or the incident reaction.
+            var retire = new HashSet<AudioClip>(script.lines.Select(line=>line.clip));
+            var retained = new HashSet<AudioClip>();
+            CollectSpeech(hall.GetComponentInChildren<MatenFirstContact>(true),false);
+            CollectSpeech(station.GetComponentInChildren<MetroDialogue>(true),true);
+            retire.ExceptWith(retained);
+            journey.ConfigurePriorSpeech(retire.Where(clip=>clip!=null).OrderBy(clip=>clip.name,StringComparer.Ordinal).ToArray());
+
+            void CollectSpeech(MonoBehaviour owner,bool metro)
+            {
+                if (owner==null) return;
+                using var data=new SerializedObject(owner);
+                var bank=data.FindProperty("lines");
+                for (int i=0;i<bank.arraySize;i++)
+                {
+                    var entry=bank.GetArrayElementAtIndex(i);
+                    var clip=entry.FindPropertyRelative("clip").objectReferenceValue as AudioClip;
+                    var cue=entry.FindPropertyRelative("cue").stringValue;
+                    if (metro && (cue is "Journey" or "Scrape" || entry.FindPropertyRelative("id").stringValue=="Metro_48"))
+                        retained.Add(clip);
+                    else retire.Add(clip);
+                }
+            }
             station.gameObject.SetActive(false);
             route.gameObject.SetActive(false);
 
