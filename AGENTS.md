@@ -314,3 +314,8 @@ Partial V2.1 only. Last source SHA 7507894c06334bc7884b8b70d42d8aa171c1a314 conf
 - MetroArt computes the downward practical emission point in fixture coordinates from imported renderer/submesh bounds. Transit pendants and twin tubes and Metro guide lamps use the measured optical surfaces. Stable model visibility and output are retained.
 - Transit builder partitions exact dialogue references by arrival, departure and retained moving-cab use. MetroJourney unloads completed first-contact/corridor data at arrival and keeps station, cabin and incident lines for their content lifetime. ReleaseSpeechGradually logs actual requests, completed releases and object sizes. No memory savings claimed.
 - Changed MetroArt/MetroExpansion/Transit builders and MetroJourney.Audio/MetroJourney. Roslyn syntax/scope and diff checks passed. Pending actual captures, memory logs and device coverage.
+
+### 2026-12-12 — V2.3 new-game progression and portal evidence
+- New Game clears the story keys that could retire completed corridors in a fresh run. This spans HATTES/classroom progress, MATEN activation and scan lines, transit guidance/authorization, Metro and the two documents. Settings including the FPS toggle are retained. Continue uses the saved keys.
+- VisualQARunner stage 25 exports named closed, mid-travel and fully open PNGs in addition to the complete shot. All three samples and stable structure are required.
+- Isolated .NET checks passed all 13 assertions, including the extracted New Game reset methods, scan/corridor keys and FPS preference. Actual scene reload, device and captured visuals remain to verify.

@@ -19,14 +19,24 @@ namespace TheLastBell.Gameplay
         public static void StartNewGame()
         {
             resumeRequested = false;
+            DeveloperTestSession.EndLab();
             SectorRetirement.ForgetAll();
-            // The existing opening flow owns the pre-metro progression keys.
+            // New Game starts a fresh story while leaving player settings intact.
+            // Otherwise previously cleared sectors could retire during a new run.
+            foreach (string flag in new[] { HattesProgress.Tutorial, HattesProgress.Started, HattesProgress.Administration,
+                HattesProgress.Software, "FreightSealed", ClassroomRoute.Revealed, ClassroomRoute.Torch,
+                ClassroomRoute.Card, ClassroomRoute.CardUsed, ClassroomRoute.Finished })
+                HattesProgress.Clear(flag);
+            MatenActivation.ClearSavedProgress();
+            MatenFirstContact.ClearSavedProgress();
+            ForgottenTransit.ClearSavedProgress();
+            CollectedDocument.ClearCollected(CollectedDocument.ReceptionId);
+            CollectedDocument.ClearCollected(CollectedDocument.MetroMaintenanceId);
             for (var stage = MetroStage.ControlRoom; stage <= MetroStage.Complete; stage++)
                 HattesProgress.Clear(MetroProgress.Key(stage));
             for (int i = 0; i < 5; i++) HattesProgress.Clear("MetroV1.Door" + i);
             HattesProgress.Clear(MetroProgress.EarlyFuse);
-            HattesProgress.Clear(ForgottenTransit.StationFinished);
-            HattesProgress.Clear(ForgottenTransit.StationClosed);
+            PlayerPrefs.Save();
         }
 
         public static bool TryResume(FirstPersonController player)

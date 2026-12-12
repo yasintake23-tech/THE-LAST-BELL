@@ -104,6 +104,13 @@ namespace TheLastBell.Cinematics
                 SetScanner(0f, false);
         }
 
+        internal static void ClearSavedProgress()
+        {
+            HattesProgress.Clear(Scanned);
+            HattesProgress.Clear(Complete);
+            foreach (string line in LineFlags) HattesProgress.Clear(line);
+        }
+
         internal static void PrepareProgressForDeveloper(int stage)
         {
             int startingLine = stage >= 25 ? TotalLines : stage switch { 22 or 23 => ScanAfterLine, 24 => ClosingLine, _ => 0 };

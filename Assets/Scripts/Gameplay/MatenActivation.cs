@@ -56,6 +56,13 @@ namespace TheLastBell.Gameplay
                 HattesProgress.SetForTest(Key(phase), complete);
         }
 
+        internal static void ClearSavedProgress()
+        {
+            HattesProgress.Clear(Reception);
+            HattesProgress.Clear(Lighting);
+            for (var phase = Phase.Loading; phase <= Phase.Complete; phase++) HattesProgress.Clear(Key(phase));
+        }
+
         private static string Key(Phase phase) => "Maten" + phase;
     }
 }

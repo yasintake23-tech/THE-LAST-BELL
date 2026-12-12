@@ -78,6 +78,14 @@ namespace TheLastBell.Cinematics
         private void OnEnable() => RestoreState();
         private void OnApplicationPause(bool paused) => backgrounded = paused;
 
+        internal static void ClearSavedProgress()
+        {
+            foreach (string flag in new[] { StationFinished, ReceptionAuthorized, StationAuthorized,
+                CorridorEntered, StationEntered, StationClosed }) HattesProgress.Clear(flag);
+            foreach (string line in lineKeys) HattesProgress.Clear(line);
+            foreach (string lamp in lampKeys) HattesProgress.Clear(lamp);
+        }
+
         internal static void PrepareProgressForDeveloper(int stage)
         {
             int ready = stage switch { 27 => 11, 28 or 29 => CorridorLines, >= 30 => TotalLines, _ => 0 };

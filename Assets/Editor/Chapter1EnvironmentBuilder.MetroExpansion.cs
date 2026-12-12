@@ -937,7 +937,7 @@ namespace TheLastBell.Editor
                 doc = ScriptableObject.CreateInstance<CollectedDocument>();
                 AssetDatabase.CreateAsset(doc,path);
             }
-            doc.id = "report_002_metro_maintenance";
+            doc.id = CollectedDocument.MetroMaintenanceId;
             doc.title = "BAKIM RAPORU — HATTES SYSTEMS";
             doc.body = "Ana merkeze ulaşım hattında meydana gelen enerji dalgalanmaları nedeniyle metro sistemi geçici olarak devre dışı bırakılmıştır.\n\n" +
                 "Enerji dağıtımı yeniden başlatılmadan önce arızalı sigortaların değiştirilmesi zorunludur.\n\n" +

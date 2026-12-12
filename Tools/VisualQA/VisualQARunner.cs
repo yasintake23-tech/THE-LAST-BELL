@@ -344,6 +344,7 @@ namespace TheLastBell.QA
             var centers = fixedMeshes.Select(renderer => renderer.bounds.center).ToArray();
             var leafStart = leaf.position;
             bool stable = fixedMeshes.Length >= 10;
+            bool before = false, during = false, after = false;
             Vector3 direction = entry.transform.position - player.transform.position;
             float yaw = Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg;
             player.SetScriptedGazeOverride(true, yaw, 0f);
@@ -351,6 +352,22 @@ namespace TheLastBell.QA
             {
                 yield return RecordFrames(folder, 6f, inspect: () =>
                 {
+                    float travel = Vector3.Distance(leaf.position, leafStart);
+                    if (!before && travel < .001f)
+                    {
+                        WriteFrame(Path.Combine(folder, "door-closed.png"));
+                        before = true;
+                    }
+                    if (!during && travel > 1.12f && travel < 1.98f)
+                    {
+                        WriteFrame(Path.Combine(folder, "door-mid-travel.png"));
+                        during = true;
+                    }
+                    if (!after && entry.IsOpen)
+                    {
+                        WriteFrame(Path.Combine(folder, "door-open.png"));
+                        after = true;
+                    }
                     for (int i = 0; i < fixedMeshes.Length; i++)
                     {
                         var renderer = fixedMeshes[i];
@@ -362,9 +379,9 @@ namespace TheLastBell.QA
                 });
             }
             finally { player.SetScriptedGazeOverride(false, 0f, 0f); }
-            if (!stable || !entry.IsOpen || (leaf.position - leafStart).sqrMagnitude < 1f)
+            if (!stable || !before || !during || !after || (leaf.position - leafStart).sqrMagnitude < 1f)
             {
-                Record($"FAIL: reception opening stable={stable} open={entry.IsOpen} leaf travel={Vector3.Distance(leaf.position, leafStart):F2}");
+                Record($"FAIL: reception opening stable={stable} before={before} during={during} after={after} leaf travel={Vector3.Distance(leaf.position, leafStart):F2}");
                 failure = true;
             }
             else Record("Reception opening: fixed doorway stayed active and unchanged on every captured frame");
