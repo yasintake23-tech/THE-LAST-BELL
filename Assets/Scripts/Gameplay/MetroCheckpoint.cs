@@ -26,6 +26,7 @@ namespace TheLastBell.Gameplay
             for (int i = 0; i < 5; i++) HattesProgress.Clear("MetroV1.Door" + i);
             HattesProgress.Clear(MetroProgress.EarlyFuse);
             HattesProgress.Clear(ForgottenTransit.StationFinished);
+            HattesProgress.Clear(ForgottenTransit.StationClosed);
         }
 
         public static bool TryResume(FirstPersonController player)

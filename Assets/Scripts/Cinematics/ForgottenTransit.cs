@@ -18,6 +18,7 @@ namespace TheLastBell.Cinematics
         private const string StationAuthorized = "TransitStationAuthorized";
         private const string CorridorEntered = "TransitCorridorEntered";
         private const string StationEntered = "TransitStationEntered";
+        internal const string StationClosed = "TransitStationClosed";
         private static readonly string[] lineKeys = Keys("TransitLine", TotalLines);
         private static readonly string[] lampKeys = Keys("TransitLamp", GuidanceCount);
         private static readonly int Tint = Shader.PropertyToID("_EmissionColor");
@@ -139,9 +140,18 @@ namespace TheLastBell.Cinematics
         private IEnumerator CloseStationBehind()
         {
             sealingStation = true;
-            ReportStationRetirement("station threshold clear; closing and locking");
-            yield return stationDoor.ClosePermanently(SafelyInsideStation);
-            if (stationDoor.IsOpen) { sealingStation = false; yield break; }
+            if (HattesProgress.Has(StationClosed))
+            {
+                ReportStationRetirement("restoring a saved station lock");
+                stationDoor.RestorePermanentClosure();
+            }
+            else
+            {
+                ReportStationRetirement("station threshold clear; closing and locking");
+                yield return stationDoor.ClosePermanently(SafelyInsideStation);
+                if (stationDoor.IsOpen) { sealingStation = false; yield break; }
+                HattesProgress.Commit(StationClosed);
+            }
             receptionDoor.RestorePermanentClosure();
             stationSealed = true;
             sealingStation = false;

@@ -127,9 +127,14 @@ namespace TheLastBell.Gameplay
         private void PoseWindow(float t)
         {
             float lift=Mathf.SmoothStep(0f,1f,t/1.45f);
-            float catchRail=Mathf.SmoothStep(0f,1f,t/.82f);
-            Vector3 drop=Vector3.down*(1f-catchRail)*.63f;
-            Vector3 left=handLeft.position+drop, right=handRight.position+drop;
+            float leftCatch = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.12f, .85f, t));
+            float rightCatch = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.36f, 1.17f, t));
+            // Pull up on the near hand first, then catch the other edge. The arms
+            // reach from below the window on separate arcs as the cabinet rises.
+            Vector3 left = handLeft.position - Vector3.up * ((1f - leftCatch) * .74f)
+                - incidentWindow.forward * (Mathf.Sin(leftCatch * Mathf.PI) * .15f);
+            Vector3 right = handRight.position - Vector3.up * ((1f - rightCatch) * .83f)
+                - incidentWindow.forward * (Mathf.Sin(rightCatch * Mathf.PI) * .21f);
             float tension=0f, drive=0f, recoil=0f, twist=0f;
             int side=0;
             foreach (var b in blows)
@@ -150,19 +155,27 @@ namespace TheLastBell.Gameplay
                 float inward=.12f*thrust*(1f-reset);
                 if (side<=0) left+=arc+incidentWindow.right*inward;
                 if (side>=0) right+=arc-incidentWindow.right*inward;
+                // Load the opposite shoulder and keep one digit chain on the sill
+                // during a single-handed strike. Recovery carries diagonal momentum.
+                float braceShift = .039f * tension - .018f * recoil;
+                if (side < 0) right -= incidentWindow.up * braceShift;
+                else if (side > 0) left -= incidentWindow.up * braceShift;
                 break;
             }
             float roarOpen=Mathf.Max(Pulse(t,6.1f),Pulse(t,11.28f));
             float breath=Mathf.Sin(t*4.4f);
+            float initialLoad = (leftCatch - rightCatch) * (1f - lift);
+            float shoulderRoll = -9f * initialLoad + 5.5f * twist + breath * 1.1f * lift;
             Vector3 originPoint=incidentWindow.position-incidentWindow.forward*(.78f+.105f*tension+.063f*recoil-.04f*drive)
-                -Vector3.up*2.35f+incidentWindow.right*(.042f*Mathf.Sin(t*2.63f)+.06f*twist);
+                -Vector3.up*2.35f+incidentWindow.right*(.042f*Mathf.Sin(t*2.63f)+.06f*twist-.13f*initialLoad);
             Vector3 gaze=incidentWindow.InverseTransformPoint(passengerCar.TransformPoint(shotEye));
             float tracking=Mathf.Clamp(Mathf.Atan2(gaze.x,Mathf.Max(.4f,gaze.z+.78f))*Mathf.Rad2Deg,-13f,13f);
             float pitch=Mathf.Clamp(-gaze.y*13f,-9f,18f);
             tifas.PerformWindow(originPoint,incidentWindow,lift*1.56f+.027f*breath-.053f*tension,
                 1.5f+3.3f*drive-3f*recoil,pitch+breath*2f-6f*roarOpen,
                 tracking+3.6f*Mathf.Sin(t*3.1f)-twist*9f,8f+lift*(5f+breath*3f+roarOpen*17f+drive*5f),
-                left,right,catchRail*(.85f-.52f*tension-.38f*drive),.31f*drive-.22f*recoil,side);
+                left,right,Mathf.Max(leftCatch,rightCatch)*(.85f-.52f*tension-.38f*drive),
+                .31f*drive-.22f*recoil,side,shoulderRoll);
             if (windowPractical==null) return;
             float blend=Mathf.SmoothStep(0f,1f,t/1.2f);
             windowPractical.intensity=fixtureOutput*(1f+blend*(1.8f-.74f*drive));

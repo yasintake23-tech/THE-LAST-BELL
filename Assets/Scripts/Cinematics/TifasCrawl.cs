@@ -114,9 +114,9 @@ namespace TheLastBell.Cinematics
 
         // Window-only constraints. Arm labels refer to the imported rig, not screen sides.
         public void PerformWindow(Vector3 floor, Transform window, float height, float tilt, float pitch,
-            float yaw, float gape, Vector3 left, Vector3 right, float fingers, float neckKick, int strikingSide)
+            float yaw, float gape, Vector3 left, Vector3 right, float fingers, float neckKick, int strikingSide, float roll)
         {
-            Quaternion aim=SetBase(floor,window.forward,height,tilt,pitch,yaw,gape,neckKick);
+            Quaternion aim=SetBase(floor,window.forward,height,tilt,pitch,yaw,gape,neckKick,roll);
             bool aRight=Vector3.Dot(upperA.position-upperB.position,window.right)>0f;
             float a=BraceWindow(upperA,elbowA,handA,fingersA,fingerRestsA,fingerAxesA,
                 aRight ? right : left,aRight ? 1 : -1,aim,fingers,window);
@@ -149,12 +149,12 @@ namespace TheLastBell.Cinematics
         }
 
         private Quaternion SetBase(Vector3 floor, Vector3 forward, float height, float tilt, float pitch,
-            float yaw, float gape, float neckKick = 0f)
+            float yaw, float gape, float neckKick = 0f, float roll = 0f)
         {
             Vector3 heading = Vector3.ProjectOnPlane(forward, Vector3.up).normalized;
             if (heading.sqrMagnitude < .5f) heading = Vector3.forward;
             Quaternion aim = Quaternion.LookRotation(heading, Vector3.up);
-            transform.SetPositionAndRotation(floor, aim * Quaternion.Euler(tilt, 0, 0));
+            transform.SetPositionAndRotation(floor, aim * Quaternion.Euler(tilt, 0, roll));
             for (int i = 0; i < joints.Length; i++) joints[i].localRotation = rests[i];
 
             float bottom = float.PositiveInfinity;

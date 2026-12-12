@@ -78,6 +78,7 @@ namespace TheLastBell.Gameplay
         private CharacterController playerCapsule;
         private bool wheelCompleted;
         private InteractionFocus cableSeatFocus;
+        private CameraModeController cableSeatCamera;
 
         private static HandGripProfile CableCarryGrip()
         {
@@ -409,19 +410,35 @@ namespace TheLastBell.Gameplay
         {
             actionActive = true;
             cableSeatFocus = InteractionFocus.Begin(actor.gameObject, null, this, steerGaze: false);
-            if (cableSeatFocus != null) cableSeatFocus.Follow(cableSocket);
+            if (cableSeatFocus != null)
+            {
+                cableSeatFocus.Follow(cableSocket);
+                var camera = actor.GetComponent<CameraModeController>();
+                if (camera != null && !camera.IsThirdPerson)
+                {
+                    cableSeatCamera = camera;
+                    camera.SetCloseContactCamera(true);
+                }
+            }
+            float bend = cableSeatFocus != null && (playerCapsule == null || playerCapsule.height > 1.45f) ? .34f : 0f;
             try
             {
                 // Animate the connector itself on its authored axis. IK follows it and may
                 // clamp the arm's reach without changing the physical seating result.
-                yield return MoveCableInHand(approach.position, cableSocket.rotation, .42f);
-                yield return MoveCableInHand(cableSocket.position, cableSocket.rotation, .17f);
+                yield return MoveCableInHand(approach.position, cableSocket.rotation, .42f, 0f, bend);
+                yield return MoveCableInHand(cableSocket.position, cableSocket.rotation, .17f, bend, bend);
                 if (Stage != MetroStage.EnergyRoom || !cableHeld) yield break;
                 cableConnector.SetPositionAndRotation(cableSocket.position, cableSocket.rotation);
                 cableHeld = false;
+                ReleaseCablePose();
                 Play(buttonClick, .46f);
                 Play(power, .42f);
                 Advance(MetroStage.EnergyRoom, "Cable");
+                for (float t = 0f; bend > 0f && t < .21f; t += Time.deltaTime)
+                {
+                    carryRig?.SetLowReach(bend * (1f - Mathf.SmoothStep(0f, 1f, t / .21f)));
+                    yield return null;
+                }
             }
             finally
             {
@@ -431,7 +448,8 @@ namespace TheLastBell.Gameplay
             }
         }
 
-        private IEnumerator MoveCableInHand(Vector3 destination, Quaternion rotation, float duration)
+        private IEnumerator MoveCableInHand(Vector3 destination, Quaternion rotation, float duration,
+            float bendStart = 0f, float bendEnd = 0f)
         {
             var grip = CableCarryGrip();
             Vector3 start = cableConnector.position;
@@ -444,6 +462,8 @@ namespace TheLastBell.Gameplay
                 cableConnector.SetPositionAndRotation(point, orientation);
                 if (carryRig != null)
                 {
+                    if (bendStart > 0f || bendEnd > 0f)
+                        carryRig.SetLowReach(Mathf.Lerp(bendStart, bendEnd, blend));
                     carryRig.PoseCalibratedGrip(PreferredInteractionHand.Left, point, orientation, grip, 1f);
                     ownsCarryPose = true;
                 }
@@ -454,7 +474,13 @@ namespace TheLastBell.Gameplay
 
         private void EndCableSeatFocus()
         {
-            if (cableSeatFocus != null && cableSeatFocus.IsOwnedBy(this)) cableSeatFocus.End();
+            cableSeatCamera?.SetCloseContactCamera(false);
+            cableSeatCamera = null;
+            if (cableSeatFocus != null)
+            {
+                carryRig?.SetLowReach(0f);
+                if (cableSeatFocus.IsOwnedBy(this)) cableSeatFocus.End();
+            }
             cableSeatFocus = null;
         }
 
