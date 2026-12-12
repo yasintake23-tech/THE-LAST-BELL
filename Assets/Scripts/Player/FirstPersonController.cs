@@ -137,6 +137,7 @@ namespace TheLastBell.Player
 
         private float stepDistance;
         private float timeSinceFootstep = 1f;
+        private float animationStepAge = 10f;
         private AudioClip previousFootstep;
 
         private float currentAnimSpeed = 0f;
@@ -729,6 +730,7 @@ namespace TheLastBell.Player
         {
             if (animController != null) animController.OnFootstepEvent -= OnAnimationFootstep;
             stepDistance = 0f;
+            animationStepAge = 10f;
         }
 
         private float FootstepStride => isCrouching ? 0.47f : (isSprinting ? 1.27f : 0.82f);
@@ -740,12 +742,14 @@ namespace TheLastBell.Player
 
             stepDistance = 0f;
             timeSinceFootstep = 0f;
+            animationStepAge = 0f;
             PlayFootstepSound();
         }
 
         private void HandleFootsteps(float dt)
         {
             timeSinceFootstep += dt;
+            animationStepAge += dt;
             float horizontalSpeed = new Vector2(controller.velocity.x, controller.velocity.z).magnitude;
             if (!controller.isGrounded || horizontalSpeed < 0.18f)
             {
@@ -756,7 +760,16 @@ namespace TheLastBell.Player
             // A step corresponds to horizontal motion on the floor, including analog speeds.
             float stride = FootstepStride;
             stepDistance += horizontalSpeed * dt;
-            if (stepDistance >= stride && timeSinceFootstep >= 0.17f)
+            if (timeSinceFootstep < 0.17f) return;
+            // The rig's footstep events are the timing source when they arrive. The distance
+            // rule is only a fallback, otherwise a sound can fire between real footfalls and
+            // the steps audibly slide against the animation.
+            if (animController != null)
+            {
+                float expectedStride = stride / Mathf.Max(0.6f, horizontalSpeed);
+                if (animationStepAge < Mathf.Max(0.45f, expectedStride * 1.45f)) return;
+            }
+            if (stepDistance >= stride)
             {
                 stepDistance %= stride;
                 timeSinceFootstep = 0f;

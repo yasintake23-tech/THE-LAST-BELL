@@ -92,6 +92,11 @@ Elevator shake was checked without change: `ChapterFinale` calls `ElevatorMotion
 
 Checks: brace/parenthesis balance clean on both files, `git diff --check` clean. No local Unity, so no compile, frame or audio evidence.
 
+### V2.2 footsteps and boarding restore — IMPLEMENTED UNVERIFIED
+`FirstPersonController` now treats the rig footstep event as the timing source. The distance rule stays as a fallback that only fires after `max(.45 s, 1.45 x expected stride)` without an event, so a sound can no longer land between real footfalls. `animationStepAge` resets on footstep and on disable.
+`MetroJourney` keeps its door-open state across `OnDisable`; `ResetJourney` clears it. `MetroExpansion.Restore` opens the boarding doors only when they are not already open, which stops a repeated door-travel sound and motion on checkpoint restore or sector reactivation.
+Checks: brace balance and `git diff --check` clean. No compile or runtime evidence.
+
 ### Exact changed paths from 1bb0aa2 through 7507894
 ```
 .github/workflows/visual-qa.yml

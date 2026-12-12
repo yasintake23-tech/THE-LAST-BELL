@@ -219,7 +219,12 @@ namespace TheLastBell.Gameplay
             Refresh();
             ApplyGuide(1f); // restore without blending through the previous checkpoint
             cable.ResetLead();
-            if (Stage == MetroStage.Boarding) StartCoroutine(journey.OpenDoors());
+            // Only run the opening when the doors are not already open. A checkpoint restore or a
+            // sector reactivation used to replay the door travel sound and motion from closed leaves.
+            if (Stage == MetroStage.Boarding)
+            {
+                if (!journey.BoardingReady) StartCoroutine(journey.OpenDoors());
+            }
             else journey.PrepareStationTunnel();
         }
 

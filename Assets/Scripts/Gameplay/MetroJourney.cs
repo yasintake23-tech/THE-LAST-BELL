@@ -547,6 +547,8 @@ namespace TheLastBell.Gameplay
             if (retired) foreach (GameObject obj in retireAfterDeparture) obj.SetActive(true);
             RestorePreviousArea();
             retired = false;
+            doorsOpen = false;
+            doorsMoving = false;
             foreach (var leaf in leaves) leaf.Set(0f);
             foreach (var lamp in interiorLamps) lamp.enabled = false;
             boardingGate.SetActive(true);
@@ -557,9 +559,9 @@ namespace TheLastBell.Gameplay
         private void OnDisable()
         {
             running = ownCamera = wakePaused = false;
-            // A stopped coroutine cannot clear these, so release the boarding gate here.
+            // A stopped coroutine cannot clear this, so release the boarding gate here. The open
+            // state is kept: a restore must not replay a door animation that already finished.
             doorsMoving = false;
-            doorsOpen = false;
             wakeCaptions?.ShowSpatialSubtitles(null,null);
             // Drop any forced fall/get-up pose so the actor can never come back prone.
             rig?.ResetAnimationState();

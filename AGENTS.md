@@ -204,3 +204,8 @@ Partial V2.1 only. Last source SHA 7507894c06334bc7884b8b70d42d8aa171c1a314 conf
 - `MetroJourney.Window` now changes only the finale lamp intensity. The mounted housing no longer rotates, so a fixture cannot swing away from its bracket during the attack.
 - Elevator shake reviewed and left alone: the first descent uses the stronger `ElevatorMotion.Offset(..., true)` profile and the singing lift the calmer `false` profile.
 - Not verified: no Unity compile, no captured frames, no listening. Static checks only.
+
+### 2026-12-12 — V2.2 footstep sync and boarding restore (FreeBuff)
+- `FirstPersonController` had two footstep producers on one shared timer: the rig's animation event and a pure distance rule. When the distance rule fired between real footfalls, steps audibly slid against the walk cycle, and a dropped event left the two out of step. Animation events are now the timing source and the distance rule only acts as a fallback after 1.45 expected strides without an event.
+- `MetroExpansion.Restore` replayed the whole boarding door opening, including its travel sound, on every restore or sector reactivation. It now opens only when the doors are not already open. `MetroJourney.OnDisable` keeps the open state instead of clearing it and only releases the moving flag.
+- Not verified: no Unity compile, no captured frames, no listening. Static checks only.
