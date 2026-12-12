@@ -100,6 +100,7 @@ namespace TheLastBell.Gameplay
             if (previousArea != null) obsolete.AddRange(previousArea);
             if (schoolOwners != null) obsolete.AddRange(schoolOwners);
             SectorRetirement.ReleaseSet(obsolete.ToArray());
+            ReleaseArrivalSpeech();
         }
 
         public void ConfigureSchoolOwners(GameObject[] owners) => schoolOwners = owners;

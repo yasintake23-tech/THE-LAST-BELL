@@ -231,12 +231,18 @@ namespace TheLastBell.Editor
             journey.ConfigurePreviousArea(transit,previousArea.ToArray());
             // Filter by exact bound dialogue clips, not folder contents. Protect any shared
             // clip used for the journey, the scrape exchange or the incident reaction.
-            var retire = new HashSet<AudioClip>(script.lines.Select(line=>line.clip));
+            var arrivalSpeech = new HashSet<AudioClip>(script.lines.Take(ForgottenTransit.CorridorLines).Select(line => line.clip));
+            var departureSpeech = new HashSet<AudioClip>(script.lines.Skip(ForgottenTransit.CorridorLines).Select(line => line.clip));
             var retained = new HashSet<AudioClip>();
             CollectSpeech(hall.GetComponentInChildren<MatenFirstContact>(true),false);
             CollectSpeech(station.GetComponentInChildren<MetroDialogue>(true),true);
-            retire.ExceptWith(retained);
-            journey.ConfigurePriorSpeech(retire.Where(clip=>clip!=null).OrderBy(clip=>clip.name,StringComparer.Ordinal).ToArray());
+            arrivalSpeech.ExceptWith(departureSpeech);
+            arrivalSpeech.ExceptWith(retained);
+            departureSpeech.ExceptWith(retained);
+            journey.ConfigurePriorSpeech(OrderedClips(arrivalSpeech), OrderedClips(departureSpeech));
+
+            AudioClip[] OrderedClips(HashSet<AudioClip> bank) =>
+                bank.Where(clip => clip != null).OrderBy(clip => clip.name, StringComparer.Ordinal).ToArray();
 
             void CollectSpeech(MonoBehaviour owner,bool metro)
             {
@@ -250,7 +256,8 @@ namespace TheLastBell.Editor
                     var cue=entry.FindPropertyRelative("cue").stringValue;
                     if (metro && (cue is "Journey" or "Scrape" || entry.FindPropertyRelative("id").stringValue=="Metro_48"))
                         retained.Add(clip);
-                    else retire.Add(clip);
+                    else if (metro) departureSpeech.Add(clip);
+                    else arrivalSpeech.Add(clip);
                 }
             }
             station.gameObject.SetActive(false);
@@ -500,14 +507,15 @@ namespace TheLastBell.Editor
             {
                 float drop = parent == route ? .59f : .68f;
                 var body = art.Place("hanging_industrial_lamp",parent,at-Vector3.up*drop,size:drop);
+                var (renderer, lensIndex) = art.FixtureEmitter(body, "hanging_industrial_lamp", "TransitMat00");
+                Vector3 opticalExit = PracticalOpticalExit(renderer, lensIndex, body, .026f);
                 var source = CreateFinaleLight(body,"Transit_Physical_Guidance_Spot",
-                    Vector3.down*.037f,new Color(.96f,.98f,1f),0,range);
+                    opticalExit,new Color(.96f,.98f,1f),0,range);
                 AimPracticalAtFloor(source,angle,angle*.54f);
                 source.shadows = LightShadows.Soft;
                 source.shadowResolution = LightShadowResolution.Low;
                 source.enabled = false;
                 var relay = CreateAudioEmitter(body,"Transit_Optical_Ballast",Vector3.down*.12f,1.5f,9f,"Environment");
-                var (renderer, lensIndex) = art.FixtureEmitter(body, "hanging_industrial_lamp", "TransitMat00");
                 var particles = dust ? AddScannerDust(source.transform) : null;
                 if (particles != null)
                 {
@@ -555,7 +563,9 @@ namespace TheLastBell.Editor
                 }
                 BuildDetail("Folded_Steel_Luminaire_Tray",fixture,new Vector3(0,-.039f,0),
                     new Vector3(1.67f,.078f,.49f),steel);
-                var lamp = CreateFinaleLight(fixture,"Transit_Tube_Practical",new Vector3(0,-.22f,0),
+                Vector3 leftTube = PracticalOpticalExit(pair[0], -1, fixture, .038f);
+                Vector3 rightTube = PracticalOpticalExit(pair[1], -1, fixture, .038f);
+                var lamp = CreateFinaleLight(fixture,"Transit_Tube_Practical", (leftTube + rightTube) * .5f,
                     new Color(.90f,.92f,.95f),gain,range);
                 AimPracticalAtFloor(lamp,opening,opening*.5f);
                 if (shadows)

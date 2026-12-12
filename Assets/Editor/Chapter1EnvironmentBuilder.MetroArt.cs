@@ -184,6 +184,32 @@ namespace TheLastBell.Editor
             }
         }
 
+        private static Vector3 PracticalOpticalExit(Renderer lens, int materialSlot, Transform frame, float gap)
+        {
+            Bounds aperture = lens.localBounds;
+            if (lens.TryGetComponent<MeshFilter>(out var filter) && filter.sharedMesh != null &&
+                materialSlot >= 0 && materialSlot < filter.sharedMesh.subMeshCount)
+            {
+                Bounds slot = filter.sharedMesh.GetSubMesh(materialSlot).bounds;
+                if (slot.size.sqrMagnitude > .000001f) aperture = slot;
+            }
+            AabbInFrame(aperture, frame.worldToLocalMatrix * lens.localToWorldMatrix, out Vector3 center, out Vector3 extent);
+            // The light starts beneath the imported optical surface, clear of the
+            // housing. A combined renderer can also contain its rear mount and cable.
+            center.y -= extent.y + gap;
+            return center;
+        }
+
+        private static void AabbInFrame(Bounds bounds, Matrix4x4 matrix, out Vector3 center, out Vector3 extent)
+        {
+            center = matrix.MultiplyPoint3x4(bounds.center);
+            Vector3 x = matrix.MultiplyVector(Vector3.right * bounds.extents.x);
+            Vector3 y = matrix.MultiplyVector(Vector3.up * bounds.extents.y);
+            Vector3 z = matrix.MultiplyVector(Vector3.forward * bounds.extents.z);
+            extent = new Vector3(Mathf.Abs(x.x) + Mathf.Abs(y.x) + Mathf.Abs(z.x),
+                Mathf.Abs(x.y) + Mathf.Abs(y.y) + Mathf.Abs(z.y), Mathf.Abs(x.z) + Mathf.Abs(y.z) + Mathf.Abs(z.z));
+        }
+
         private static void AddTransitBox(Transform parent, Vector3 center, Vector3 size)
         {
             var collider = parent.gameObject.AddComponent<BoxCollider>();

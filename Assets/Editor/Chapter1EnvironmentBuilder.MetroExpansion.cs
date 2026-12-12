@@ -394,8 +394,7 @@ namespace TheLastBell.Editor
                 Bounds hull = MetroBoundsInFrame(fixture,parent);
                 float wallEdge = boardingLamp ? hull.max.x : hull.min.x;
                 fixture.localPosition += Vector3.right * (at.x - wallEdge);
-                Vector3 exit = parent.InverseTransformPoint(lens.bounds.center);
-                exit.y = at.y - .012f;
+                Vector3 exit = PracticalOpticalExit(lens, slot, parent, .021f);
                 var lamp = CreateFinaleLight(parent,boardingLamp ? "Boarding_Threshold_Guidance" : "Metro_Physical_Guide",
                     exit,boardingLamp ? new Color(.68f,.94f,.79f) : new Color(.30f,.88f,.54f),
                     intensity,boardingLamp ? 3.5f : 5.1f);
