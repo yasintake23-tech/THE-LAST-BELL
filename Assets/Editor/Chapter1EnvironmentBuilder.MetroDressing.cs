@@ -51,11 +51,11 @@ namespace TheLastBell.Editor
 
         private static void DressMetroService(TransitArt dressing, Transform sector, float corridorX, float endZ)
         {
-            dressing.Place("multi_cleaner_5_litre", sector, new Vector3(corridorX-1.36f,0,54.70f), 70f, size:.30f);
-            dressing.Place("plastic_broom", sector, new Vector3(corridorX-1.37f,0,55.45f), -90f, size:1.20f);
-            dressing.Place("trashbag", sector, new Vector3(corridorX-1.26f,0,57.26f), 12f, size:.53f);
-            dressing.Place("modular_pipes_plastic_01", sector, new Vector3(corridorX-1.62f,2.16f,63.70f), 90f, size:.82f);
-            dressing.Place("modular_metal_gutter", sector, new Vector3(corridorX-1.59f,2.32f,87.0f), 0f, size:1f);
+            dressing.Place("multi_cleaner_5_litre", sector, new Vector3(corridorX-1.03f,0,54.70f), 70f, size:.30f);
+            dressing.Place("plastic_broom", sector, new Vector3(corridorX-1.05f,0,55.45f), -90f, size:1.20f);
+            dressing.Place("trashbag", sector, new Vector3(corridorX-1.02f,0,57.26f), 12f, size:.53f);
+            dressing.Place("modular_pipes_plastic_01", sector, new Vector3(corridorX-1.40f,2.16f,63.70f), 90f, size:.82f);
+            dressing.Place("modular_metal_gutter", sector, new Vector3(corridorX-1.36f,2.32f,87.0f), 0f, size:1f);
             var housing = dressing.Place("security_light", sector, new Vector3(corridorX-1.48f,2.63f,67.22f), 90f, size:.40f);
             var safetyLight = CreateFinaleLight(housing, "Service_Security_Practical", new Vector3(0,.19f,.08f),
                 new Color(.92f,.81f,.62f), .95f, 3.8f);

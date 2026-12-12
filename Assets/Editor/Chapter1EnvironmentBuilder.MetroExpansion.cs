@@ -158,7 +158,7 @@ namespace TheLastBell.Editor
             Bind(plug,plug,energyRoom,new Vector3(-.97f,0,-4.35f),MetroAction.PickUpCable,"Kabloyu al",CableGrip(AuthoredGrip.Pickup));
             var receptacle = CAD(energyRoom,"Receptacle",new Vector3(-.35f,.84f,chargeFront+.13f),Quaternion.Euler(90f,0,0),5.9f,steel);
             var socket = MakeMarker(receptacle,"Cabinet_XT60_Seat",new Vector3(0,0,.058f),180f);
-            MakeHit(receptacle,Vector3.zero,new Vector3(.25f,.29f,.28f));
+            MakeHit(receptacle,Vector3.forward*.10f,new Vector3(.45f,.46f,.40f));
             Bind(receptacle,receptacle,energyRoom,new Vector3(-.35f,0,chargeFront+.91f),MetroAction.ConnectCable,"Kabloyu bağla",CableGrip(AuthoredGrip.Seat));
             var charging = BuildAccessDock(mats,energyRoom,"Metro_Feştek_Şarj_Yuvası",new Vector3(.70f,1.07f,-9.53f),.59f,"Feştek’i şarj yuvasına tak");
             charging.RetainDeviceForUpgrade();
@@ -231,6 +231,7 @@ namespace TheLastBell.Editor
                 Button(button,routeRoom,new Vector3(x,0,-5.62f),(MetroAction)((int)MetroAction.SelectService+i),names[i]);
                 routeOptions[i] = ScreenText(routeRoom,new Vector3(x,routingDesk+.12f,-6.27f),.55f,.145f,11);
                 routeOptions[i].text = names[i];
+                routeOptions[i].enabled = false;
             }
             float firstFront = WallCabinetFront(routeRoom,-2.48f,-9.655f,"metro_control_enclosure",.58f,1.36f);
             float secondFront = WallCabinetFront(routeRoom,2.56f,-9.655f,"metro_control_enclosure",.58f,1.36f);
@@ -267,6 +268,12 @@ namespace TheLastBell.Editor
                 boarding,rooms.Select(t=>t.gameObject).ToArray(),lights,breakers,stationFixtures,control,energy,distribution,
                 serviceScreen,route,routeOptions,ventilation,railSignal,mastLens,signalSlot,effects,AtmosphereAudio("Facility_Metal_Access.wav"),
                 MetroSfx("Facility_Electrical"),FinaleAudio("Finale/Cab_Motor_Fault"),MetroSfx("Freight_Motor"));
+            metro.ConfigureActionAudio(
+                AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Chapter1/SFX_Door_HeavyHingeOpen.wav"),
+                AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Chapter1/SFX_Door_HandleLatch.wav"),
+                AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Chapter1/SFX_Festek_Pickup.wav"),
+                AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Chapter1/SFX_Festek_ButtonClick.wav"),
+                AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Chapter2/Lift_Rail_Load.wav"));
 
             float WallCabinetFront(Transform room,float x,float wall,string id,float bottom,float size)
             {
@@ -280,9 +287,11 @@ namespace TheLastBell.Editor
             {
                 var strip = target.gameObject.AddComponent<LineRenderer>();
                 strip.sharedMaterial = rubber;
-                strip.alignment = LineAlignment.TransformZ;
-                strip.widthMultiplier = .025f;
-                strip.numCornerVertices = 2;
+                strip.alignment = LineAlignment.View;
+                strip.useWorldSpace = true;
+                strip.widthMultiplier = .043f;
+                strip.numCornerVertices = 6;
+                strip.numCapVertices = 5;
                 strip.shadowCastingMode = ShadowCastingMode.Off;
                 strip.receiveShadows = false;
                 return strip;
@@ -377,7 +386,7 @@ namespace TheLastBell.Editor
                 contact.ConfigureApproach(approach,null);
                 contact.ConfigurePhysicalContact(2.21f,.85f,profile);
                 float relativeHeight = grip.position.y - space.TransformPoint(stand).y;
-                if (relativeHeight < .50f || a is MetroAction.PickUpCable or MetroAction.ConnectCable)
+                if (relativeHeight < .50f && a != MetroAction.InspectCamera)
                 {
                     contact.ConfigureGuidedTouch(.72f);
                     contact.ConfigureHandTiming(.78f,.18f,.70f,.84f);
@@ -389,7 +398,7 @@ namespace TheLastBell.Editor
 
             void Button(Transform target,Transform space,Vector3 stand,MetroAction a,string text)
             {
-                MakeHit(target,Vector3.zero,new Vector3(.30f,.20f,.22f));
+                MakeHit(target,Vector3.forward*.06f,new Vector3(.44f,.38f,.36f));
                 Bind(target,target,space,stand,a,text,HandGripProfile.Button);
             }
 
@@ -407,6 +416,8 @@ namespace TheLastBell.Editor
                     }
                     renderer.sharedMaterials = materials;
                 }
+                Bounds consoleBounds = BoundsIn(body.transform);
+                MakeHit(body.transform,consoleBounds.center,consoleBounds.size,false);
                 if (live)
                 {
                     var glow = CreateFinaleLight(body.transform,"CRT_Surface_Spill",new Vector3(0,.38f,.25f),
@@ -426,10 +437,10 @@ namespace TheLastBell.Editor
             {
                 Transform canvas = readout.transform.parent;
                 Transform housing = canvas.parent;
-                var screen = MakeMarker(housing,"Metro_HATTES_Screen",canvas.localPosition);
+                var screen = MakeMarker(housing,"Metro_HATTES_Screen",canvas.localPosition+Vector3.forward*.04f);
                 screen.localRotation = canvas.localRotation;
-                var target = MakeMarker(housing,"Metro_HATTES_Interaction",canvas.localPosition);
-                MakeHit(target,Vector3.zero,new Vector3(.59f,.37f,.15f));
+                var target = MakeMarker(housing,"Metro_HATTES_Interaction",screen.localPosition);
+                MakeHit(target,Vector3.forward*.045f,new Vector3(.65f,.40f,.24f));
                 var reach = target.gameObject.AddComponent<InteractionTarget>();
                 reach.Configure(screen,PreferredInteractionHand.Either,"",1.0f,0f,1f);
                 reach.ConfigurePhysicalContact(2.15f,.83f,HandGripProfile.Device);
@@ -463,14 +474,16 @@ namespace TheLastBell.Editor
                     BuildDetail("Service_RC_Soffit",serviceSector,new Vector3(startX,3.69f,z),new Vector3(3.70f,.27f,6.61f),ceiling,true);
                     BuildDetail("Service_Long_West_Wall",serviceSector,new Vector3(startX-1.76f,1.80f,z),new Vector3(.28f,3.6f,6.61f),concrete,true);
                     if (i == 0) BuildDetail("Service_Threshold_Return",serviceSector,new Vector3(startX,1.8f,49.65f),new Vector3(3.7f,3.6f,.23f),concrete,true);
-                    if (i >= 4)
+                    if (i >= 1)
                         BuildDetail("Service_Long_East_Wall",serviceSector,new Vector3(startX+1.76f,1.8f,z),new Vector3(.28f,3.6f,6.61f),concrete,true);
+                    else
+                        BuildDetail("Service_Entry_East_Return",serviceSector,new Vector3(startX+1.76f,1.8f,55.1f),new Vector3(.28f,3.6f,2.4f),concrete,true);
                     if (i % 2 == 0)
                     {
                         lightBank(serviceSector,new Vector3(startX+.39f,3.57f,z),3.15f,6.6f,67f,false);
                         art.Place("modular_airduct_rectangular_01",serviceSector,new Vector3(startX-.95f,3.18f,z),90f,size:2.4f);
                     }
-                    if (i % 3 == 1) art.Place("industrial_pastic_container",serviceSector,new Vector3(startX-1.48f,0,z),90f,size:.56f);
+                    if (i % 3 == 1) art.Place("industrial_pastic_container",serviceSector,new Vector3(startX-1.05f,0,z),90f,size:.42f);
                     BuildDetail("Service_Arch_Girder",serviceSector,new Vector3(startX,3.43f,z-3.1f),new Vector3(3.67f,.22f,.32f),steel);
                 }
                 var found = AddProp(serviceSector,"security_camera_02",new Vector3(startX-.71f,0,68.2f),32f,.32f,false).transform;
@@ -478,8 +491,8 @@ namespace TheLastBell.Editor
                 MakeHit(found,Vector3.zero,new Vector3(.32f,.23f,.34f));
                 Bind(found,found,serviceSector,new Vector3(startX,0,67.62f),MetroAction.InspectCamera,
                     "Hasarlı güvenlik kamerasını incele",HandGripProfile.Handle);
-                AddProp(serviceSector,"industrial_storage_cart",new Vector3(startX-1.13f,0,74.8f),0,1.24f,true);
-                art.Place("old_military_compressor",serviceSector,new Vector3(startX-1.22f,0,59.4f),90f,solid:true,size:.91f);
+                AddProp(serviceSector,"industrial_storage_cart",new Vector3(startX-.91f,0,74.8f),0,.88f,true);
+                art.Place("old_military_compressor",serviceSector,new Vector3(startX-1.04f,0,59.4f),90f,solid:true,size:.76f);
                 BuildDetail("Service_Observation_Threshold_Slab",serviceSector,new Vector3(startX,-.17f,96.20f),
                     new Vector3(3.47f,.34f,.67f),floor,true);
                 BuildDetail("Control_Observation_Slab",serviceSector,new Vector3(-5.62f,-.17f,endZ),new Vector3(27.20f,.34f,4.98f),floor,true);
@@ -500,12 +513,12 @@ namespace TheLastBell.Editor
                 Button(key,serviceSector,new Vector3(6.9f,0,endZ+.46f),MetroAction.OperateBarrier,"BARİYERİ KALDIR");
                 InstallMetroComputer(panel,serviceSector,new Vector3(6.9f,0,endZ+.35f),MetroAction.OperateBarrier);
                 var valve = MakeMarker(serviceSector,"Service_Manual_Hydraulic_Lock",new Vector3(7.52f,.86f,endZ-.88f),90f);
-                ValveMesh(valve,"ValveBody",Vector3.zero,.32f,false);
+                ValveMesh(valve,"ValveBody",Vector3.zero,.26f,false);
                 var wheel = MakeMarker(valve,"Hydraulic_Lock_Handwheel",new Vector3(0,0,-.142f));
-                ValveMesh(wheel,"ValveWheel",Vector3.zero,.18f,true);
+                ValveMesh(wheel,"ValveWheel",Vector3.zero,.16f,true);
                 MakeHit(wheel,Vector3.zero,new Vector3(.24f,.24f,.16f));
-                var edge = MakeMarker(wheel,"Lock_Wheel_Grip",new Vector3(.078f,.035f,0));
-                Bind(wheel,edge,serviceSector,new Vector3(6.52f,0,endZ-.87f),MetroAction.ReleaseBarrierLock,
+                var edge = MakeMarker(wheel,"Lock_Wheel_Grip",new Vector3(.065f,.025f,0));
+                Bind(wheel,edge,serviceSector,new Vector3(6.76f,0,endZ-.87f),MetroAction.ReleaseBarrierLock,
                     "Manuel kilidi çevir",HandGripProfile.Lever);
                 var barrierLeaf = MakeMarker(root,"Rail_Lift_Mechanical_Leaf",new Vector3(11.68f,-1.1f,endZ+.62f));
                 prop("TR_SecurityScreen",barrierLeaf,Vector3.zero,0,true);
@@ -544,16 +557,20 @@ namespace TheLastBell.Editor
                     motion.Add(new MetroMechanism { part=leaf,shift=leaf.parent.InverseTransformVector(limit.position-leaf.position) });
                 }
                 foreach (Transform rail in station.Cast<Transform>().Where(t=>t.name=="TR_PlatformGuard").ToArray())
-                    if (Mathf.Abs(rail.localPosition.z-z) < 2.35f) DestroyImmediateIfPresent(rail.gameObject);
+                    if (Mathf.Abs(rail.localPosition.z-z) < 3.1f) DestroyImmediateIfPresent(rail.gameObject);
                 DestroyImmediateIfPresent(station.Find("Station_Platform_Rail_Collider").gameObject);
-                Guard(0f,z-1f,station);
-                Guard(z+1f,60f,station);
+                Guard(0f,z-1.15f,station);
+                Guard(z+1.15f,60f,station);
                 var gate = MakeMarker(root,"Metro_Boarding_Locked_Gate",Vector3.zero);
-                Guard(z-1f,z+1f,gate);
-                var step = MakeMarker(boardingRoute,"Retractable_Boarding_Threshold",new Vector3(10.22f,.092f,z));
+                Guard(z-1.15f,z+1.15f,gate);
+                float deckX = station.InverseTransformPoint(car.TransformPoint(new Vector3(-1.30f,1.10f,0))).x;
+                float deckY = station.InverseTransformPoint(car.TransformPoint(new Vector3(0,1.10f,0))).y;
+                float bridgeStart=9.94f, bridgeEnd=deckX+.20f;
+                float bridgeSpan=Mathf.Max(.38f,bridgeEnd-bridgeStart);
+                var step = MakeMarker(boardingRoute,"Retractable_Boarding_Threshold",new Vector3((bridgeStart+bridgeEnd)*.5f,deckY-.04f,z));
                 var metalDeck = prop("TR_DrainGrating",step,new Vector3(0,-.054f,0),90,false);
-                metalDeck.transform.localScale = new Vector3(.56f,1f,.78f);
-                MakeHit(step,new Vector3(.045f,-.093f,0),new Vector3(.47f,.10f,1.91f),false);
+                metalDeck.transform.localScale = new Vector3(.78f,1f,.78f);
+                MakeHit(step,Vector3.zero,new Vector3(bridgeSpan,.08f,1.48f),false);
                 lights[5] = Guide(car,new Vector3(-1.34f,2.58f,z-car.localPosition.z-train.localPosition.z),-90f,3.6f);
                 var pa = speaker(car,new Vector3(1.22f,2.47f,-1.38f),90f,12f);
                 var railway = CreateAudioEmitter(train,"Metro_Bogie_Motion_Audio",Vector3.up*.56f,2.3f,19f,"Environment");
@@ -563,6 +580,15 @@ namespace TheLastBell.Editor
                 {
                     var vestibule = MakeMarker(car,"Closed_Passenger_Vestibule",new Vector3(0,2.06f,side*8.39f));
                     MakeHit(vestibule,Vector3.zero,new Vector3(2.55f,1.89f,.105f),false);
+                }
+                // Dedicated moving practicals: independent of imported fixture LOD and station retirement.
+                for (int lampIndex=0;lampIndex<4;lampIndex++)
+                {
+                    var lamp = CreateFinaleLight(car,"Train_Cabin_Lamp",new Vector3(0,2.85f,-6f+lampIndex*4f),
+                        new Color(.93f,.87f,.76f),1.8f,4.2f);
+                    AimPracticalAtFloor(lamp,105f,76f);
+                    lamp.shadows=LightShadows.None;
+                    lamp.enabled=false;
                 }
                 var window = MakeMarker(car,"Tifas_Window_End",new Vector3(1.374f,2.29f,3.8f),-90f);
                 var handLeft = MakeMarker(window,"Tifas_Window_Grip_L",new Vector3(-.44f,-.18f,-.04f));
@@ -619,10 +645,11 @@ namespace TheLastBell.Editor
                         BuildDetail("Track_Tunnel_Concrete_Lining",tile,new Vector3(11.68f+side*4.02f,2.25f,9f),
                             new Vector3(.22f,6.91f,18.02f),concrete);
                     for (int j=0;j<3;j++) prop("TR_RailBayLow",tile,new Vector3(11.68f,-1.035f,3f+6f*j),0,false);
-                    prop("TR_CableTrayHanger",tile,new Vector3(13.41f,5.51f,9f),90f,false);
-                    art.Place("modular_electric_cables",tile,new Vector3(15.22f,3.95f,4.5f),90f,moving:true,size:3.6f);
-                    art.Place("modular_electric_cables",tile,new Vector3(15.22f,3.95f,13.5f),90f,moving:true,size:3.6f);
-                    art.Place("modular_airduct_rectangular_01",tile,new Vector3(8.03f,4.80f,9f),90f,moving:true,size:3.2f);
+                    var tray=prop("TR_CableTrayHanger",tile,new Vector3(14.65f,5.51f,9f),90f,false);
+                    tray.transform.localScale *= .45f;
+                    art.Place("modular_electric_cables",tile,new Vector3(15.25f,3.95f,4.5f),0f,moving:true,size:1.65f);
+                    art.Place("modular_electric_cables",tile,new Vector3(15.25f,3.95f,13.5f),0f,moving:true,size:1.65f);
+                    art.Place("modular_airduct_rectangular_01",tile,new Vector3(7.94f,4.96f,9f),0f,moving:true,size:1.35f);
                     if (i % 3 == 0)
                     {
                         var emergency = art.Place("industrial_pipe_lamp",tile,new Vector3(15.35f,2.38f,9f),-90f,moving:true,size:.42f);
@@ -630,19 +657,31 @@ namespace TheLastBell.Editor
                             new Color(.82f,.71f,.46f),.85f,5.3f);
                         glow.shadows = LightShadows.None;
                     }
-                    if (i % 2 == 0) lightBank(tile,new Vector3(10.73f,5.62f,8f),2.15f,10f,60f,false);
+                    if (i % 2 == 0) lightBank(tile,new Vector3(8.40f,5.62f,8f),2.0f,5.5f,48f,false);
                     SetMoving(tile);
                 }
                 tunnel.Configure(station,pool);
                 var retire = station.Cast<Transform>().Where(t=>t!=root && t!=train).Select(t=>t.gameObject).Concat(
                     new[] { sectorRoot.gameObject, serviceEntrance }).ToArray();
                 SetMoving(train);
+                int carriageLayer = LayerMask.NameToLayer("MetroCarriage");
+                if (carriageLayer >= 0)
+                {
+                    foreach (var renderer in train.GetComponentsInChildren<Renderer>(true))
+                        if (renderer is MeshRenderer || renderer is SkinnedMeshRenderer) renderer.gameObject.layer=carriageLayer;
+                    foreach (var light in tunnelRoot.GetComponentsInChildren<Light>(true))
+                        light.cullingMask &= ~(1 << carriageLayer);
+                }
                 journey.Configure(train,car,window,handLeft,handRight,step,gate.gameObject,motion.ToArray(),
                     car.GetComponentsInChildren<Light>(true).Where(l=>l.name=="Train_Cabin_Lamp").ToArray(),
                     retire,tunnel,mascot,sparks,pa,railway,RailSfx("Rail_Carriage_Rumble_CC0"),RailSfx("Rail_Metal_Scrape_CC0"),
                     FinaleAudio("Finale/Cab_Motor_Fault"),FinaleAudio("Finale/Collapse_Impact"),
                     AssetDatabase.LoadAssetAtPath<AudioClip>(MetroExpansionAudio+"WakeConcern.ogg"),
                     AssetDatabase.LoadAssetAtPath<AudioClip>(MetroExpansionAudio+"WakeUp.ogg"));
+                journey.ConfigureExtraAudio(
+                    AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Chapter1/Finale/Cab_Door_Shut.wav"),
+                    AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Chapter1/Finale/Shaft_Orchestral_Tension.wav"),
+                    AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Chapter2/Tifas_Crawl_Palm.wav"));
 
                 void Guard(float from,float to,Transform target)
                 {

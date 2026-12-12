@@ -31,10 +31,15 @@ namespace TheLastBell.Gameplay
 
         public bool UsesDirect => action is MetroAction.OpenControlRoom or MetroAction.OpenEnergyRoom or MetroAction.OpenDistributionRoom
                 or MetroAction.OpenRouteRoom or MetroAction.OpenService or MetroAction.UseControl or MetroAction.OperateBarrier
-                or MetroAction.SelectService or MetroAction.SelectStorage or MetroAction.SelectMainCenter;
+                or MetroAction.SelectService or MetroAction.SelectStorage or MetroAction.SelectMainCenter
+                or MetroAction.InspectCamera or MetroAction.ConnectCable or MetroAction.LightingSwitch
+                or MetroAction.SecuritySwitch or MetroAction.LineSwitch or MetroAction.EnableFirstTerminal
+                or MetroAction.EnableSecondTerminal or MetroAction.TakeSpareFuse or MetroAction.CollectModule
+                or MetroAction.InsertFuse or MetroAction.InstallModule or MetroAction.WithdrawFuse
+                or MetroAction.OpenFusePanel;
 
         public string GetInteractionPrompt() => prompt;
-        public bool CanInteract() => metro != null && metro.isActiveAndEnabled && contact == null && !metro.Busy;
+        public bool CanInteract() => metro != null && metro.isActiveAndEnabled && contact == null && !metro.Busy && metro.Available(action);
 
         public void Interact(PlayerInteractor interactor)
         {
@@ -55,7 +60,11 @@ namespace TheLastBell.Gameplay
                 return;
             }
             contact = PhysicalContact.TryBegin(interactor.gameObject, GetComponent<InteractionTarget>(), this);
-            if (contact == null) return;
+            if (contact == null)
+            {
+                interactor.ShowStatusMessage("Etkileşim için hedefe yaklaş ve önünü açık tut.");
+                return;
+            }
             if (action is MetroAction.PickUpCable or MetroAction.ConnectCable)
             {
                 closeCamera = interactor.GetComponent<Player.CameraModeController>();
@@ -82,8 +91,15 @@ namespace TheLastBell.Gameplay
                     yield return null;
                 }
             }
+            bool failed = contact != null && contact.Failed;
             contact?.End();
             contact = null;
+            if (failed && action is MetroAction.PickUpCable or MetroAction.ReleaseBarrierLock or MetroAction.RemoveAccessPanel)
+            {
+                // The player already passed the reach/visibility check; a failed animation
+                // must not permanently block the quest. Recheck the stage in the owner.
+                metro.TryUseDirect(action,FindFirstObjectByType<PlayerInteractor>());
+            }
             closeCamera?.SetCloseContactCamera(false);
             closeCamera = null;
         }

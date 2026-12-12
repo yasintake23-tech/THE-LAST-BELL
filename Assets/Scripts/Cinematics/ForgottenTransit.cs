@@ -132,6 +132,7 @@ namespace TheLastBell.Cinematics
         private void Update()
         {
             if (metroSealed || Paused || actor == null) return;
+            if (finished && HattesProgress.Has(MetroProgress.Key(MetroStage.ControlRoom))) return;
             UpdateLighting();
             if (Time.time < nextSpatial) return;
             nextSpatial = Time.time + .12f;

@@ -29,6 +29,10 @@ namespace TheLastBell.Gameplay
         private ProtagonistAnimationController rig;
         private GameObject blackout;
         private AudioSource wakeSpeaker;
+        [SerializeField] private AudioClip doorTravel, tension, glassStrike;
+        private AudioSource tensionSource;
+        public void ConfigureExtraAudio(AudioClip door,AudioClip music,AudioClip strike)
+        { doorTravel=door; tension=music; glassStrike=strike; }
         private AudioLowPassFilter wakeFilter;
         private Vector3 origin, stepExtended;
         private bool stepBound;
@@ -133,6 +137,8 @@ namespace TheLastBell.Gameplay
             tunnel.ResetPool();
             railAudio.clip = engine;
             railAudio.loop = true;
+            railAudio.pitch = .91f;
+            railAudio.spatialBlend = .32f;
             if (engine != null) railAudio.Play();
             running = true;
             departed();
@@ -201,7 +207,7 @@ namespace TheLastBell.Gameplay
 
         private IEnumerator MoveDoors(float from, float to)
         {
-            Sound(railFriction, .35f);
+            Sound(doorTravel, .66f);
             for (float t = 0f; t < 1.48f; t += Time.deltaTime)
             {
                 float step = Mathf.Lerp(from, to, Mathf.SmoothStep(0f, 1f, t / 1.48f));
@@ -241,7 +247,9 @@ namespace TheLastBell.Gameplay
             Vector3 aisleEye = passengerCar.InverseTransformPoint(actor.position)+eyeOffset;
             yield return WalkShot(actor,windowStand,eyeOffset,bogie,LookAtLocal(aisleEye,bogie),2.1f);
 
-            Vector3 standingEye = passengerCar.InverseTransformPoint(actor.position) + eyeOffset;
+            driver?.SetScriptedGazeOverride(false,0f,0f);
+            Vector3 standingEye = passengerCar.InverseTransformPoint(Camera.main != null ? Camera.main.transform.position :
+                actor.position+Vector3.up*eyeOffset.y);
             Vector3 leaningEye = new(Mathf.Min(.94f, standingEye.x+.19f),standingEye.y-.18f,standingEye.z);
             Quaternion down = LookAtLocal(leaningEye,bogie);
             yield return EyeMove(standingEye,leaningEye,LookAtLocal(standingEye,bogie),down,.48f);
@@ -251,18 +259,33 @@ namespace TheLastBell.Gameplay
             tifas.gameObject.SetActive(true);
             Vector3 facePoint = new(localWindow.x+.38f,leaningEye.y-.12f,localWindow.z);
             Quaternion faceLook = LookAtLocal(leaningEye,facePoint);
-            const float strikeAt = 1.18f;
+            rig?.TriggerStartle(.95f);
+            rig?.SetFearLevel(.85f);
+            if (tension != null)
+            {
+                if (tensionSource == null)
+                {
+                    tensionSource=gameObject.AddComponent<AudioSource>();
+                    tensionSource.playOnAwake=false;
+                    tensionSource.spatialBlend=0f;
+                    tensionSource.outputAudioMixerGroup=railAudio.outputAudioMixerGroup;
+                }
+                tensionSource.clip=tension;
+                tensionSource.volume=.32f;
+                tensionSource.Play();
+            }
+            const float strikeAt = 7.6f;
             for (float t = 0f; t < strikeAt; t += Time.deltaTime)
             {
-                float lift = Mathf.SmoothStep(0f,1f,t/.65f);
-                PoseTifas(lift,Mathf.SmoothStep(0f,1f,(t-.67f)/.46f));
+                float lift = Mathf.SmoothStep(0f,1f,t/1.45f);
+                PoseTifas(lift,Mathf.SmoothStep(0f,1f,(t-6.8f)/.78f));
                 SetShotPose(leaningEye,Quaternion.Slerp(down,faceLook,Mathf.SmoothStep(0f,1f,t/.68f)));
                 if (lift > .38f && flashlight != null && flashlight.IsOn)
                     flashlight.AimForSequence(tifas.Face,Vector3.zero,Vector3.zero);
                 yield return null;
             }
             PoseTifas(1f,1f);
-            Sound(impact,.94f);
+            Sound(glassStrike != null ? glassStrike : impact,.94f);
             sparks?.Play();
             for (int i = 1; i < interiorLamps.Length; i += 2) interiorLamps[i].enabled = false;
             var floorEye = new Vector3(-.45f,passengerCar.InverseTransformPoint(actor.position).y+.24f,leaningEye.z);
@@ -281,6 +304,8 @@ namespace TheLastBell.Gameplay
 
         private IEnumerator WalkShot(Transform actor, Vector3 target, Vector3 eyeOffset, Vector3 gaze, Quaternion initialLook, float limit)
         {
+            ownCamera=false;
+            view?.ClearFinaleEyePose();
             for (float t = 0f; t < limit; t += Time.deltaTime)
             {
                 Vector3 from = passengerCar.InverseTransformPoint(actor.position);
@@ -293,9 +318,17 @@ namespace TheLastBell.Gameplay
                     driver?.SetInteractionHeading(true,Mathf.Atan2(worldStep.x,worldStep.z)*Mathf.Rad2Deg);
                     driver?.MoveForInteraction(worldStep,Time.deltaTime);
                 }
-                Vector3 eye = passengerCar.InverseTransformPoint(actor.position)+eyeOffset;
-                Quaternion look = Quaternion.Slerp(initialLook,LookAtLocal(eye,gaze),Mathf.SmoothStep(0f,1f,t/.78f));
-                SetShotPose(eye,look);
+                // During walking use the real player's moving camera and body heading, not an
+                // independently translated world-space eye override.
+                Vector3 gazeWorld=passengerCar.TransformPoint(gaze);
+                Vector3 eyeWorld=actor.position+Vector3.up*eyeOffset.y;
+                Vector3 lookWorld=gazeWorld-eyeWorld;
+                if (lookWorld.sqrMagnitude>.01f)
+                {
+                    float yaw=Mathf.Atan2(lookWorld.x,lookWorld.z)*Mathf.Rad2Deg;
+                    float pitch=-Mathf.Atan2(lookWorld.y,new Vector2(lookWorld.x,lookWorld.z).magnitude)*Mathf.Rad2Deg;
+                    driver?.SetScriptedGazeOverride(true,yaw,pitch,Mathf.SmoothStep(0f,1f,t/.85f));
+                }
                 yield return null;
             }
         }
@@ -349,7 +382,8 @@ namespace TheLastBell.Gameplay
         private IEnumerator Fade()
         {
             blackout = new GameObject("Metro_End_Blackout",typeof(Canvas),typeof(CanvasScaler),typeof(CanvasGroup));
-            blackout.transform.SetParent(transform,false);
+            // A root overlay canvas must not inherit the station's transformed hierarchy.
+            blackout.transform.SetParent(null,false);
             var canvas = blackout.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 2900;
@@ -362,7 +396,10 @@ namespace TheLastBell.Gameplay
             var screen = new GameObject("Fade",typeof(RectTransform),typeof(Image));
             screen.transform.SetParent(blackout.transform,false);
             var rect = (RectTransform)screen.transform;
+            rect.anchorMin = Vector2.zero;
             rect.anchorMax = Vector2.one;
+            rect.pivot = new Vector2(.5f,.5f);
+            rect.localScale=Vector3.one;
             rect.offsetMax = rect.offsetMin = Vector2.zero;
             var image = screen.GetComponent<Image>();
             image.color = Color.clear;
@@ -414,6 +451,7 @@ namespace TheLastBell.Gameplay
             }
             wakeCaptions?.ShowSpatialSubtitles(null,null);
             railAudio.Stop();
+            if (tensionSource != null) tensionSource.Stop();
             flashlight?.ClearSequenceAim();
             running = false;
             image.color = Color.black;
@@ -423,7 +461,9 @@ namespace TheLastBell.Gameplay
             var title = new GameObject("Question",typeof(RectTransform),typeof(Text));
             title.transform.SetParent(screen.transform,false);
             var titleRect = (RectTransform)title.transform;
+            titleRect.anchorMin = Vector2.zero;
             titleRect.anchorMax = Vector2.one;
+            titleRect.pivot=new Vector2(.5f,.5f);
             titleRect.offsetMin = titleRect.offsetMax = Vector2.zero;
             var label = title.GetComponent<Text>();
             label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
@@ -503,6 +543,8 @@ namespace TheLastBell.Gameplay
             focus?.End();
             focus = null;
             driver?.SetInteractionHeading(false);
+            driver?.SetScriptedGazeOverride(false,0f,0f);
+            if (tensionSource != null) tensionSource.Stop();
             view?.ClearFinaleEyePose();
             view?.SetActorHiddenDuringShot(false);
             if (wakeSpeaker != null) wakeSpeaker.Stop();

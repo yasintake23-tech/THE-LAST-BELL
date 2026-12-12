@@ -266,6 +266,7 @@ namespace TheLastBell.Editor
         {
             const float railHead = -.897f;
             var train = MakeMarker(station, MetroTrainName, new Vector3(track,railHead,35f));
+            train.localScale = new Vector3(1.07f,1.08f,1f);
             MakeMarker(train, "RailMovementMount", Vector3.zero);
             for (int index = -1; index <= 1; index++)
             {

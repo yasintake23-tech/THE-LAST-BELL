@@ -8,7 +8,7 @@ namespace TheLastBell.Gameplay
         [SerializeField] private Transform supply, connector, player;
         [SerializeField] private float length = 5.8f;
         private const int Sections = 22;
-        private const float Radius = .014f;
+        private const float Radius = .019f;
         private readonly Vector3[] points = new Vector3[Sections + 1];
         private readonly Vector3[] old = new Vector3[Sections + 1];
         private readonly Vector3[] collisionStart = new Vector3[Sections + 1];
@@ -37,7 +37,12 @@ namespace TheLastBell.Gameplay
         {
             if (supply == null || connector == null) return;
             for (int i = 0; i <= Sections; i++)
-                old[i] = points[i] = Vector3.Lerp(supply.position, connector.position, i / (float)Sections);
+            {
+                float t=i/(float)Sections;
+                Vector3 p=Vector3.Lerp(supply.position,connector.position,t);
+                p.y=Mathf.Max(supply.position.y-.50f,p.y-Mathf.Sin(t*Mathf.PI)*.35f);
+                old[i]=points[i]=p;
+            }
         }
 
         private void FixedUpdate()
@@ -52,8 +57,8 @@ namespace TheLastBell.Gameplay
                 old[i] = current;
             }
 
-            float spacing = Mathf.Max(length, Vector3.Distance(supply.position, connector.position)) / Sections;
-            for (int iteration = 0; iteration < 5; iteration++)
+            float spacing = Mathf.Max(length, Vector3.Distance(supply.position, connector.position)+.55f) / Sections;
+            for (int iteration = 0; iteration < 9; iteration++)
             {
                 points[0] = supply.position;
                 points[Sections] = connector.position;
@@ -67,7 +72,13 @@ namespace TheLastBell.Gameplay
                     if (i < Sections - 1) points[i + 1] -= correction * (i == 0 ? 1f : .5f);
                 }
             }
-            for (int i = 1; i < Sections; i++) points[i] = Sweep(collisionStart[i],points[i]);
+            for (int i = 1; i < Sections; i++)
+            {
+                points[i] = Sweep(collisionStart[i],points[i]);
+                if (Physics.Raycast(points[i]+Vector3.up*.22f,Vector3.down,out var floor,.45f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore) &&
+                    !floor.collider.transform.IsChildOf(player) && floor.normal.y > .6f)
+                    points[i].y=Mathf.Max(points[i].y,floor.point.y+Radius);
+            }
         }
 
         private Vector3 Sweep(Vector3 start, Vector3 goal)
@@ -92,7 +103,9 @@ namespace TheLastBell.Gameplay
             points[0] = supply.position;
             points[Sections] = connector.position;
             lead.SetPositions(points);
-            crossSection.SetPositions(points);
+            // The primary view-facing strip has rounded joins; the overlapping second strip
+            // previously created a razor-thin crossed silhouette at oblique angles.
+            crossSection.enabled = false;
         }
     }
 }
