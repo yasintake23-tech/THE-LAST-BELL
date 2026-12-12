@@ -96,18 +96,28 @@ namespace TheLastBell.Editor
                 yield return VerifyBagNavigation();
             }
             PlaceFixture(player, new Vector3(0f, 0.04f, -1.6f), Vector3.forward);
-            yield return TapWhenOffered(input, entrance);
-            yield return Until(() => animation.OwnsUpperBodyContact, 6f, "Entrance wrist contact ownership");
-            yield return Until(() => entrance.IsOpen && player.AllowMovement, 9f, "Entrance opening");
-            Require(!animation.OwnsUpperBodyContact, "The entrance retained its wrist pose after releasing input.");
+            IEnumerator CheckFreeSwing(DoorInteractable door)
+            {
+                var held = inventory.EquippedItem;
+                var cameraOwner = Camera.main.transform.parent;
+                yield return TapWhenOffered(input, door);
+                yield return Until(() =>
+                {
+                    Require(player.AllowMovement && input.enabled && !animation.OwnsUpperBodyContact &&
+                        inventory.EquippedItem == held && !inventory.IsTransferring &&
+                        Camera.main.transform.parent == cameraOwner,
+                        door.name + " took control or changed equipment during an ordinary swing.");
+                    return door.IsOpen;
+                }, 9f, door.name + " opening");
+            }
+            yield return CheckFreeSwing(entrance);
 
             PlaceFixture(player, new Vector3(0f, 0.04f, 2.2f), Vector3.forward);
             yield return null;
             PlaceFixture(player, new Vector3(0f, 0.04f, 4.4f), Vector3.forward);
             yield return null;
             PlaceFixture(player, classroom.transform.TransformPoint(new Vector3(0f, 0.035f, -1.28f)), classroom.transform.forward);
-            yield return TapWhenOffered(input, classroom);
-            yield return Until(() => classroom.IsOpen && player.AllowMovement, 9f, "Classroom opening");
+            yield return CheckFreeSwing(classroom);
 
             PoseNear(player, lever.LeverInteractionTarget, 0f);
             yield return TapWhenOffered(input, lever);

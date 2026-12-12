@@ -1,4 +1,3 @@
-using System.Collections;
 using UnityEngine;
 using TheLastBell.Player;
 
@@ -48,7 +47,6 @@ namespace TheLastBell.Interaction
         private Vector3 oppositeStart;
         [SerializeField] private bool classroomDoor;
         [SerializeField] private bool schoolEntrance;
-        private float ContactDelay => schoolEntrance ? .24f : classroomRouteGate ? .32f : .42f;
         private static readonly AnimationCurve EntranceSwing = new(
             new Keyframe(0f, 0f, 0f, 0f), new Keyframe(.24f, .12f, .93f, .93f),
             new Keyframe(.66f, .83f, 1.1f, 1.1f), new Keyframe(1f, 1f, 0f, 0f));
@@ -59,17 +57,14 @@ namespace TheLastBell.Interaction
             new Keyframe(0f, 0f, 0f, 0f), new Keyframe(.31f, .16f, 1.13f, 1.13f),
             new Keyframe(.76f, .90f, .8f, .8f), new Keyframe(1f, 1f, 0f, 0f));
         private bool isAnimating;
-        private bool stowingItem;
-        private PhysicalContact contact;
         private bool targetOpen;
-        private bool latchPlayed;
         private bool lockedAttempt;
-        private bool swingStarted;
         private bool poseInitialized;
         private float elapsed;
-        private Transform interactionActor;
-        private Vector3 sweepRetreatStart;
-        private bool retreatFromLeaf;
+        private PlayerInteractor interactionActor;
+        private CharacterController occupant;
+        private BoxCollider leftBox, rightBox;
+        private bool blocked;
 
         public InteractionTarget DoorInteractionTarget => interactionTarget;
         public bool IsOpen => isOpen;
@@ -104,10 +99,7 @@ namespace TheLastBell.Interaction
         private void OnDisable()
         {
             if (!isAnimating) return;
-            StopAllCoroutines();
-            if (stowingItem && interactionActor != null)
-                interactionActor.GetComponent<PlayerInventory>()?.CancelFocusedStorage();
-            FinishDoor(contact == null || swingStarted ? targetOpen : isOpen);
+            FinishDoor(blocked ? isOpen : targetOpen);
         }
 
         private void EnsureDoorHandleTarget()
@@ -188,145 +180,102 @@ namespace TheLastBell.Interaction
                 }
             }
 
-            PlayerInventory stow = null;
-            if (Application.isPlaying && interactor != null)
-            {
-                if (interactionTarget == null) EnsureDoorHandleTarget();
-                var animation = interactor.GetComponentInChildren<ProtagonistAnimationController>(true);
-                var inventory = interactor.GetComponent<PlayerInventory>();
-                if (animation != null && animation.IsHoldingFestek && inventory != null && inventory.EquippedItem != null)
-                    stow = inventory;
-                contact = PhysicalContact.TryBegin(interactor.gameObject, interactionTarget, this, allowOccupiedHand: stow != null, doorFrame: transform);
-                if (contact == null)
-                {
-                    interactor.ShowStatusMessage(PhysicalContact.ObstructionMessage);
-                    return;
-                }
-            }
-
-            InitializePose();
-            targetOpen = !lockedAttempt && !isOpen;
-            interactionActor = interactor != null ? interactor.transform : null;
-            retreatFromLeaf = false;
-            elapsed = 0f;
-            latchPlayed = false;
-            swingStarted = false;
-            isAnimating = true;
-            if (stow != null)
-            {
-                stowingItem = true;
-                StartCoroutine(FreeLeftHand(stow));
-            }
+            BeginSwing(interactor);
         }
 
-        private IEnumerator FreeLeftHand(PlayerInventory inventory)
+        private void BeginSwing(PlayerInteractor actor)
         {
-            yield return inventory.StoreEquippedForInteraction();
-            stowingItem = false;
-            if (inventory.EquippedItem != null)
-            {
-                interactionActor?.GetComponent<PlayerInteractor>()?.ShowStatusMessage("Kapı kolu için sol el boşaltılamadı.");
-                FinishDoor(isOpen);
-            }
+            InitializePose();
+            interactionActor = actor;
+            occupant = actor != null ? actor.GetComponent<CharacterController>() : null;
+            leftBox = doorLeafLeft != null ? doorLeafLeft.GetComponent<BoxCollider>() : null;
+            rightBox = doorLeafRight != null ? doorLeafRight.GetComponent<BoxCollider>() : null;
+            targetOpen = !lockedAttempt && !isOpen;
+            elapsed = 0f;
+            blocked = false;
+            isAnimating = true;
+            PlayDoorSound(handleLatchClip, .85f);
+            if (!lockedAttempt) PlayDoorSound(targetOpen ? openHingeClip : closeHingeClip, .90f);
         }
 
-        // Physical contact gates the swing in play mode. The editor also exercises the door mechanism directly.
         public void StepDoor(float deltaTime)
         {
-            if (!isAnimating || stowingItem) return;
-            if (contact != null)
-            {
-                contact.Step(deltaTime);
-                if (!contact.Ready)
-                {
-                    if (contact.Failed)
-                    {
-                        interactionActor?.GetComponent<PlayerInteractor>()?.ShowStatusMessage(PhysicalContact.ObstructionMessage);
-                        FinishDoor(isOpen);
-                    }
-                    return;
-                }
-            }
-            elapsed += Mathf.Max(0f, deltaTime);
-            if (!latchPlayed && elapsed >= ContactDelay * 0.6f)
-            {
-                latchPlayed = true;
-                PlayDoorSound(handleLatchClip, 0.85f);
-            }
-
+            if (!isAnimating || deltaTime <= 0f) return;
             if (lockedAttempt)
             {
+                elapsed += deltaTime;
                 float jiggle = Mathf.Sin(Mathf.Clamp01(elapsed / 0.57f) * Mathf.PI) *
                     (0.72f + Mathf.Sin(elapsed * 34f) * 0.28f);
                 if (classroomDoor) SetLatch(12f * jiggle);
-                contact?.FadeContact(1f - Mathf.InverseLerp(0.33f, 0.65f, elapsed));
-                contact?.RefreshGrip();
                 if (elapsed >= 0.65f)
                 {
-                    interactionActor?.GetComponent<PlayerInteractor>()?.ShowStatusMessage(lockedNotice);
+                    interactionActor?.ShowStatusMessage(lockedNotice);
                     FinishDoor(false);
                 }
                 return;
             }
 
-            if (elapsed < ContactDelay)
+            // Sample the sweep before committing each pose. Never pull the player
+            // out of the way or advance the door clock through an occupied arc.
+            float duration = Mathf.Max(.01f, transitionDuration);
+            float end = Mathf.Min(duration, elapsed + deltaTime);
+            while (elapsed < end)
             {
-                if (classroomDoor && latchGrip != null)
+                float next = Mathf.Min(end, elapsed + duration / 90f);
+                float progress = next / duration;
+                AnimationCurve curve = schoolEntrance ? EntranceSwing : classroomRouteGate ? PortalSwing : ClassroomSwing;
+                float swing = schoolEntrance || classroomDoor ? curve.Evaluate(progress) : Mathf.SmoothStep(0f, 1f, progress);
+                float left = targetOpen ? swing : 1f - swing;
+                float right = left;
+                if (schoolEntrance)
                 {
-                    float depress = Mathf.Sin(Mathf.Clamp01(elapsed / ContactDelay) * Mathf.PI * 0.5f);
-                    SetLatch(20f * depress);
-                    contact?.RefreshGrip();
+                    float following = EntranceSwing.Evaluate(Mathf.InverseLerp(.10f, 1f, progress));
+                    if (!targetOpen) following = 1f - following;
+                    if (doorLeafRight != null && latchGrip != null && latchGrip.IsChildOf(doorLeafRight))
+                        left = following;
+                    else right = following;
                 }
-                return;
-            }
-            if (!targetOpen && interactionActor != null && !swingStarted)
-            {
-                Vector3 actor = transform.InverseTransformPoint(interactionActor.position);
-                if (Mathf.Abs(actor.x) < 0.79f && actor.z > -0.45f && actor.z < 0.84f)
+                if (occupant != null && occupant.enabled &&
+                    (Occupied(leftBox, Quaternion.Slerp(closedRotL,openRotL,left)) ||
+                     Occupied(rightBox, Quaternion.Slerp(closedRotR,openRotR,right)) ||
+                     (!targetOpen && blockerCollider != null && InThreshold())))
                 {
-                    interactionActor.GetComponent<PlayerInteractor>()?.ShowStatusMessage("Kapının geçişi açık kalmalı.");
-                    FinishDoor(true);
+                    if (!blocked) interactionActor.ShowStatusMessage("Kapının geçişi açık kalmalı.");
+                    blocked = true;
                     return;
                 }
+                blocked = false;
+                ApplyLeafPair(left,right);
+                elapsed = next;
+                if (classroomDoor)
+                    SetLatch(20f * Mathf.SmoothStep(0f,1f,progress/.12f) * (1f - Mathf.InverseLerp(.16f,.49f,progress)));
             }
-            if (!swingStarted)
-            {
-                swingStarted = true;
-                if (targetOpen && contact != null && interactionActor != null)
-                {
-                    sweepRetreatStart = interactionActor.position;
-                    retreatFromLeaf = (classroomDoor || schoolEntrance) &&
-                        transform.InverseTransformPoint(sweepRetreatStart).z > .14f;
-                }
-                PlayDoorSound(targetOpen ? openHingeClip : closeHingeClip, 0.90f);
-            }
+            if (elapsed >= duration) FinishDoor(targetOpen);
+        }
 
-            float progress = Mathf.Clamp01((elapsed - ContactDelay) / Mathf.Max(0.01f, transitionDuration));
-            if (retreatFromLeaf && progress <= .58f)
-            {
-                float retreat = Mathf.SmoothStep(0, .32f, Mathf.InverseLerp(0f, .48f, progress));
-                contact?.Focus.MoveTowards(sweepRetreatStart + transform.forward * retreat, .9f, deltaTime);
-            }
+        private bool Occupied(BoxCollider leaf, Quaternion localRotation)
+        {
+            if (leaf == null || !leaf.enabled || leaf.isTrigger) return false;
+            Transform pivot = leaf.transform;
+            Quaternion rotation = pivot.parent != null ? pivot.parent.rotation * localRotation : localRotation;
+            if (!Physics.ComputePenetration(leaf, pivot.position, rotation, occupant,
+                occupant.transform.position, occupant.transform.rotation, out _, out float depth)) return false;
+            // A controller pressed against the closed door can already overlap by
+            // its skin width. Allow the panel to travel away, never deeper into it.
+            return !Physics.ComputePenetration(leaf, pivot.position, pivot.rotation, occupant,
+                occupant.transform.position, occupant.transform.rotation, out _, out float previous) || depth > previous;
+        }
 
-            AnimationCurve curve = schoolEntrance ? EntranceSwing : classroomRouteGate ? PortalSwing : ClassroomSwing;
-            float swing = schoolEntrance || classroomDoor ? curve.Evaluate(progress) : Mathf.SmoothStep(0f, 1f, progress);
-            float opening = targetOpen ? swing : 1f - swing;
-            if (schoolEntrance)
-            {
-                float following = EntranceSwing.Evaluate(Mathf.InverseLerp(.10f, 1f, progress));
-                if (!targetOpen) following = 1f - following;
-                bool gripOnRight = doorLeafRight != null && latchGrip != null && latchGrip.IsChildOf(doorLeafRight);
-                ApplyLeafPair(gripOnRight ? following : opening, gripOnRight ? opening : following);
-            }
-            else ApplyPose(opening);
-
-            float release = schoolEntrance ? Mathf.InverseLerp(.54f, .85f, progress) : classroomDoor
-                ? Mathf.InverseLerp(targetOpen ? .38f : .71f, targetOpen ? .70f : .96f, progress)
-                : Mathf.InverseLerp(.72f, .97f, progress);
-            if (classroomDoor) SetLatch(20f * (1f - Mathf.InverseLerp(.16f, .49f, progress)));
-            contact?.FadeContact(1f - release);
-            contact?.RefreshGrip();
-            if (progress >= 1f) FinishDoor(targetOpen);
+        private bool InThreshold()
+        {
+            // The seam blocker is disabled while open. Test its authored box
+            // before re-enabling it, including when closing from the reverse side.
+            if (blockerCollider is not BoxCollider seam) return false;
+            Vector3 point = seam.transform.InverseTransformPoint(occupant.transform.TransformPoint(occupant.center)) - seam.center;
+            Vector3 scale = seam.transform.lossyScale;
+            return (Mathf.Abs(point.x) - seam.size.x * .5f) * Mathf.Abs(scale.x) < occupant.radius &&
+                   (Mathf.Abs(point.z) - seam.size.z * .5f) * Mathf.Abs(scale.z) < occupant.radius &&
+                   (Mathf.Abs(point.y) - seam.size.y * .5f) * Mathf.Abs(scale.y) < occupant.height * .5f;
         }
 
         private void SetLatch(float degrees)
@@ -360,12 +309,11 @@ namespace TheLastBell.Interaction
 
         private void FinishDoor(bool open)
         {
-            contact?.End();
-            contact = null;
             if (classroomDoor) SetLatch(0f);
             ApplyPose(open ? 1f : 0f);
             isAnimating = false;
-            stowingItem = false;
+            occupant = null;
+            blocked = false;
             interactionActor = null;
             if (isOpen == open) return;
             isOpen = open;
@@ -387,20 +335,13 @@ namespace TheLastBell.Interaction
         internal void RequestClassroomChaseOpening()
         {
             if (!classroomDoor || classroomRouteGate || isAnimating || isLocked || isOpen) return;
-            InitializePose();
-            targetOpen = true;
-            retreatFromLeaf = false;
-            elapsed = 0f;
-            latchPlayed = swingStarted = lockedAttempt = false;
-            isAnimating = true;
+            lockedAttempt = false;
+            BeginSwing(null);
         }
 
         internal void ResetClassroomPose()
         {
             if (!classroomDoor) return;
-            StopAllCoroutines();
-            if (stowingItem && interactionActor != null)
-                interactionActor.GetComponent<PlayerInventory>()?.CancelFocusedStorage();
             SetOpenImmediate(false);
         }
 

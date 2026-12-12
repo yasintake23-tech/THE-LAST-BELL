@@ -90,9 +90,9 @@ namespace TheLastBell.Interaction
         {
             if (!(target is Component behaviour) || behaviour == null || !target.CanInteract()) return false;
             var profile = behaviour.GetComponent<InteractionTarget>();
-            // Non-hand Metro actions do not require a valid IK approach. Ray/nearby occlusion
+            // Normal doors and Metro actions do not require a valid IK approach. Ray/nearby occlusion
             // tests still apply; only the unnecessary hand-path planning is bypassed.
-            if (target is MetroInteraction)
+            if (target is MetroInteraction or DoorInteractable)
                 return profile == null || profile.IsWithinReach(transform.position);
             return profile == null || InteractionApproach.CanAcquire(gameObject, profile, report);
         }
@@ -168,7 +168,7 @@ namespace TheLastBell.Interaction
 
             lastInteractTime = Time.time;
             // DoorInteractable owns the handle animation and starts its own physical motion.
-            if (!(component.GetComponent<InteractionTarget>() != null || selected is TelevisionScreening or ClassroomLocker or LockedVestibuleDoor))
+            if (!(component.GetComponent<InteractionTarget>() != null || selected is DoorInteractable or TelevisionScreening or ClassroomLocker or LockedVestibuleDoor))
             {
                 if (tps != null)
                 {

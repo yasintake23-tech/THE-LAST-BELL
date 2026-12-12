@@ -2885,7 +2885,10 @@ namespace TheLastBell.Editor
             entrance.OnDoorStateChanged += open => { if (open) openedEvents++; };
             ExecuteEvents.Execute(button.gameObject, pointer, ExecuteEvents.pointerClickHandler);
             ExecuteEvents.Execute(button.gameObject, pointer, ExecuteEvents.pointerClickHandler);
-            entrance.StepDoor(0.70f);
+            entrance.StepDoor(0.12f);
+            if (Mathf.Max(Quaternion.Angle(closedL,left.localRotation), Quaternion.Angle(closedR,right.localRotation)) < .1f)
+                failures.Add("The entrance still delays hinge movement after the mobile tap.");
+            entrance.StepDoor(0.58f);
             float leftTravel = Quaternion.Angle(closedL, left.localRotation);
             float rightTravel = Quaternion.Angle(closedR, right.localRotation);
             if (leftTravel < 1f || rightTravel < 1f || Mathf.Abs(leftTravel - rightTravel) < 2f)
