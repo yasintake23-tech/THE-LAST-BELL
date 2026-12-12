@@ -73,7 +73,6 @@ namespace TheLastBell.Gameplay
         private PlayerInventory inventory;
         private Quaternion cableRotation;
         private string controlNotice = "", routeNotice = "";
-        private Transform carryHand;
         private ProtagonistAnimationController carryRig;
         private bool ownsCarryPose;
         private bool wheelCompleted, cableSeating;
@@ -159,8 +158,6 @@ namespace TheLastBell.Gameplay
                 var rig = actor.GetComponentInChildren<ProtagonistAnimationController>(true);
                 carryRig = rig;
                 rig?.InitializeIfNeeded();
-                var animator = rig != null ? rig.AnimatorComponent : null;
-                if (animator != null && animator.isHuman) carryHand = rig.LeftHandFestekSocket;
                 (cableRest, cableRotation) = (cableConnector.position, cableConnector.rotation);
                 fuseItem = spareFuse.GetComponent<MetroQuestItem>();
                 moduleItem = routeModule.GetComponent<MetroQuestItem>();
@@ -326,7 +323,7 @@ namespace TheLastBell.Gameplay
 
         private void LateUpdate()
         {
-            if (cableTracking)
+            if (cableTracking && carryRig!=null)
             {
                 cableMeasured=carryRig.TryGetCalibratedGrip(PreferredInteractionHand.Left,CableCarryGrip(),out measuredCable);
                 if (cableMeasured && cableHeld)
@@ -346,54 +343,79 @@ namespace TheLastBell.Gameplay
         private Pose measuredCable;
         private bool cableMeasured;
 
+        private static bool Near(Pose pose, Vector3 position, Quaternion rotation, float distance, float angle) =>
+            Vector3.Distance(pose.position, position) < distance && Quaternion.Angle(pose.rotation, rotation) < angle;
+
+        private Vector3 CarryAnchor()
+        {
+            var controller = actor != null ? actor.GetComponent<CharacterController>() : null;
+            float height = controller != null ? controller.height : 1.8f;
+            return actor.TransformPoint(new Vector3(-.23f, Mathf.Clamp(height * .67f, .66f, 1.18f), .32f));
+        }
+
+        private Quaternion CarryRotation() => actor.rotation * Quaternion.Euler(8f, -22f, 12f);
+
+        // Gameplay authority: the cable is a mandatory item. The authored hand pose is
+        // presentation only, so an imperfect IK solve can never cancel the collection.
         private IEnumerator HandleCable(PhysicalContact contact, bool seating)
         {
-            if (contact==null || !contact.Ready || carryRig==null) yield break;
             var grip=CableCarryGrip();
-            Vector3 start=seating ? cableSocket.position-cableSocket.forward*.10f : cableRest;
-            Quaternion rotation=seating ? cableSocket.rotation : cableRotation;
+            Vector3 seatPoint=cableSocket.position;
+            Quaternion seatRotation=cableSocket.rotation;
+            Vector3 approach=seating ? seatPoint-cableSocket.forward*.10f : cableConnector.position;
+            Quaternion approachRotation=seating ? seatRotation : cableConnector.rotation;
             cableMeasured=false;
-            cableTracking=true;
+            cableTracking=carryRig!=null;
             try
             {
-                // Leave the floor plug stationary until the evaluated arm has actually reached it.
-                for (float t=0f;t<.48f;t+=Time.deltaTime)
-                {
-                    carryRig.PoseCalibratedGrip(PreferredInteractionHand.Left,start,rotation,grip,1f);
-                    yield return null;
-                    if (contact.Failed) yield break;
-                    if (cableMeasured && Vector3.Distance(measuredCable.position,start)<.045f &&
-                        Quaternion.Angle(measuredCable.rotation,rotation)<23f) break;
-                }
-                if (!cableMeasured || Vector3.Distance(measuredCable.position,start)>=.045f ||
-                    Quaternion.Angle(measuredCable.rotation,rotation)>=23f)
-                {
-                    contact.Interrupt("Fiş kavranamadı.");
-                    yield break;
-                }
                 if (!seating)
                 {
-                    cableHeld=true;
+                    // Short pickup beat. The plug rests on the floor, which is often outside the
+                    // reachable hand envelope, so this beat never gates the item.
                     Play(pickup,.48f);
-                }
-                Vector3 finish=seating ? cableSocket.position : start+Vector3.up*.25f+actor.forward*-.09f;
-                float duration=seating ? .56f : .45f;
-                for (float t=0f;t<duration+.18f;t+=Time.deltaTime)
-                {
-                    if (contact.Failed) yield break;
-                    float f=Mathf.SmoothStep(0f,1f,t/duration);
-                    carryRig.PoseCalibratedGrip(PreferredInteractionHand.Left,Vector3.Lerp(start,finish,f),rotation,grip,1f);
-                    yield return null;
-                }
-                if (!seating) yield break;
-                if (contact.Failed || !cableMeasured || Vector3.Distance(measuredCable.position,finish)>.025f ||
-                    Quaternion.Angle(measuredCable.rotation,rotation)>14f)
-                {
-                    contact.Interrupt("Fiş yuvaya oturmadı.");
+                    for (float t=0f;t<.30f;t+=Time.deltaTime)
+                    {
+                        if (carryRig!=null) carryRig.PoseCalibratedGrip(PreferredInteractionHand.Left,approach,approachRotation,grip,1f);
+                        yield return null;
+                        if (contact!=null && contact.Failed) break;
+                        if (cableMeasured && Near(measuredCable,approach,approachRotation,.07f,30f)) break;
+                    }
+                    // Take the cable before lifting it, so an interrupted coroutine can never
+                    // leave the mandatory item uncollected.
+                    cableHeld=true;
+                    Vector3 from=cableMeasured ? measuredCable.position : approach;
+                    Quaternion fromRotation=cableMeasured ? measuredCable.rotation : approachRotation;
+                    Vector3 to=CarryAnchor();
+                    Quaternion toRotation=CarryRotation();
+                    for (float t=0f;t<.40f;t+=Time.deltaTime)
+                    {
+                        float f=Mathf.SmoothStep(0f,1f,t/.40f);
+                        Vector3 p=Vector3.Lerp(from,to,f);
+                        Quaternion q=Quaternion.Slerp(fromRotation,toRotation,f);
+                        cableConnector.SetPositionAndRotation(p,q);
+                        if (carryRig!=null) carryRig.PoseCalibratedGrip(PreferredInteractionHand.Left,p,q,grip,1f);
+                        yield return null;
+                    }
+                    cableConnector.SetPositionAndRotation(to,toRotation);
+                    Refresh();
                     yield break;
                 }
-                cableConnector.SetPositionAndRotation(finish,rotation);
+                // Seating keeps the connector orientation fixed to the socket, so the plug is
+                // still inserted correctly when the arm solution is imperfect.
+                Vector3 seatFrom=cableConnector.position;
+                Quaternion seatFromRotation=cableConnector.rotation;
+                for (float t=0f;t<.56f;t+=Time.deltaTime)
+                {
+                    float f=Mathf.SmoothStep(0f,1f,t/.56f);
+                    Vector3 p=Vector3.Lerp(seatFrom,approach,f);
+                    Quaternion q=Quaternion.Slerp(seatFromRotation,approachRotation,f);
+                    cableConnector.SetPositionAndRotation(p,q);
+                    if (carryRig!=null) carryRig.PoseCalibratedGrip(PreferredInteractionHand.Left,p,q,grip,1f);
+                    yield return null;
+                }
+                cableConnector.SetPositionAndRotation(seatPoint,seatRotation);
                 cableHeld=false;
+                cableTracking=false;
                 ReleaseCablePose();
                 Play(buttonClick,.46f);
                 Play(power,.42f);
@@ -404,11 +426,84 @@ namespace TheLastBell.Gameplay
 
         private void CarryCable()
         {
-            if (carryRig==null || !carryRig.TryGetCalibratedGrip(PreferredInteractionHand.Left,CableCarryGrip(),out var palm))
+            if (cableConnector==null || actor==null) return;
+            if (carryRig!=null && carryRig.TryGetCalibratedGrip(PreferredInteractionHand.Left,CableCarryGrip(),out var palm))
+            {
+                // The plug geometry is centered in its pivot by CAD(). Its grip frame is
+                // +Z along the connector axis. Align the center to the actual palm every frame.
+                cableConnector.SetPositionAndRotation(palm.position,palm.rotation);
                 return;
-            // The plug geometry is centered in its pivot by CAD(). Its grip frame is
-            // +Z along the connector axis. Align the center to the actual palm every frame.
-            cableConnector.SetPositionAndRotation(palm.position,palm.rotation);
+            }
+            // Safe attachment: without a solved hand the connector follows the carry anchor,
+            // so the cable can never be left behind in mid-air.
+            cableConnector.SetPositionAndRotation(CarryAnchor(),CarryRotation());
+        }
+
+        // Last-resort path for a legitimate, unobstructed pickup when the physical contact
+        // sequence cannot run at all. It keeps the stage, reach and line-of-sight checks.
+        public bool TryFallbackPickup(PlayerInteractor interactor)
+        {
+            if (actionActive || actor==null || cableConnector==null || !Available(MetroAction.PickUpCable)) return false;
+            if ((cableConnector.position-actor.position).sqrMagnitude > 6.76f) return false;
+            if (!CableInSight())
+            {
+                interactor?.ShowStatusMessage("Kablo görüş alanında değil; biraz yaklaş.");
+                return false;
+            }
+            StartCoroutine(FallbackPickup(interactor));
+            return true;
+        }
+
+        private IEnumerator FallbackPickup(PlayerInteractor interactor)
+        {
+            actionActive=true;
+            var grip=CableCarryGrip();
+            try
+            {
+                Play(pickup,.48f);
+                Vector3 from=cableConnector.position;
+                Quaternion fromRotation=cableConnector.rotation;
+                for (float t=0f;t<.34f;t+=Time.deltaTime)
+                {
+                    if (carryRig!=null) carryRig.PoseCalibratedGrip(PreferredInteractionHand.Left,from,fromRotation,grip,1f);
+                    yield return null;
+                }
+                cableHeld=true;
+                Vector3 to=CarryAnchor();
+                Quaternion toRotation=CarryRotation();
+                for (float t=0f;t<.40f;t+=Time.deltaTime)
+                {
+                    float f=Mathf.SmoothStep(0f,1f,t/.40f);
+                    Vector3 p=Vector3.Lerp(from,to,f);
+                    Quaternion q=Quaternion.Slerp(fromRotation,toRotation,f);
+                    cableConnector.SetPositionAndRotation(p,q);
+                    if (carryRig!=null) carryRig.PoseCalibratedGrip(PreferredInteractionHand.Left,p,q,grip,1f);
+                    yield return null;
+                }
+                cableConnector.SetPositionAndRotation(to,toRotation);
+                interactor?.ShowStatusMessage("Kablo alındı. Şarj yuvasına tak.");
+                Refresh();
+            }
+            finally { actionActive=false; }
+        }
+
+        // A pickup must not read through a wall. Hits next to the plug are the floor or skirting.
+        private bool CableInSight()
+        {
+            Vector3 eye=actor.position+Vector3.up*1.05f;
+            Vector3 target=cableConnector.position+Vector3.up*.04f;
+            Vector3 delta=target-eye;
+            float distance=delta.magnitude;
+            if (distance<.001f) return true;
+            var blocked=Physics.RaycastAll(eye,delta/distance,distance+.12f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+            foreach (var hit in blocked)
+            {
+                Transform surface=hit.collider.transform;
+                if (surface.IsChildOf(actor) || surface.IsChildOf(cableConnector) || cableConnector.IsChildOf(surface)) continue;
+                if (Vector3.Distance(hit.point,cableConnector.position)<.22f) continue;
+                return false;
+            }
+            return true;
         }
 
         private IEnumerator WakeStation()
@@ -434,7 +529,7 @@ namespace TheLastBell.Gameplay
             MetroAction.OpenControlRoom => Stage >= MetroStage.ControlRoom && Stage < MetroStage.Boarding && !DoorOpened(0),
             MetroAction.UseControl => Stage == MetroStage.ControlRoom || Stage == MetroStage.MetroPowered && powerDock.Item == null,
             MetroAction.OpenEnergyRoom => Stage >= MetroStage.EnergyRoom && Stage < MetroStage.Boarding && !DoorOpened(1),
-            MetroAction.PickUpCable => Stage == MetroStage.EnergyRoom && !cableHeld && carryHand != null,
+            MetroAction.PickUpCable => Stage == MetroStage.EnergyRoom && !cableHeld && cableConnector != null,
             MetroAction.ConnectCable => Stage == MetroStage.EnergyRoom && cableHeld,
             MetroAction.OpenDistributionRoom => Stage >= MetroStage.DistributionRoom && Stage < MetroStage.Boarding && !DoorOpened(2),
             MetroAction.OpenFusePanel => Stage == MetroStage.DistributionRoom,
@@ -705,8 +800,11 @@ namespace TheLastBell.Gameplay
                     carryRig.SetPhysicalContact(PreferredInteractionHand.Left,point,grip,1f);
                     yield return null;
                 }
-                if (!carryRig.TryGetCalibratedGrip(PreferredInteractionHand.Left,grip,out var settled) ||
-                    Vector3.Distance(settled.position,point.position)>.07f) yield break;
+                // The approach already validated reach. A missed calibration only changes the
+                // hand presentation and must never block the mandatory barrier lock.
+                bool settledOnRim=carryRig.TryGetCalibratedGrip(PreferredInteractionHand.Left,grip,out var settled) &&
+                    Vector3.Distance(settled.position,point.position)<=.07f;
+                if (!settledOnRim) carryRig.SetPhysicalContact(PreferredInteractionHand.Left,point,grip,1f);
                 // Phase 2: three controlled 110-degree turns. The hand follows a material
                 // point on the moving rim. Between turns release, move back and regrip;
                 // this avoids twisting the wrist through a full revolution.

@@ -62,6 +62,9 @@ namespace TheLastBell.Gameplay
             contact = PhysicalContact.TryBegin(interactor.gameObject, GetComponent<InteractionTarget>(), this);
             if (contact == null)
             {
+                // The cable is mandatory: a contact sequence that cannot start must not
+                // remove the pickup. The fallback still checks reach, stage and line of sight.
+                if (action == MetroAction.PickUpCable && metro.TryFallbackPickup(interactor)) return;
                 interactor.ShowStatusMessage("Etkileşim için hedefe yaklaş ve önünü açık tut.");
                 return;
             }
@@ -97,6 +100,9 @@ namespace TheLastBell.Gameplay
             if (action==MetroAction.ConnectCable) metro.SetCableSeating(false);
             contact?.End();
             contact = null;
+            // A failed contact sequence still collects the cable when the player is close and
+            // has a clear view of it. The animation never decides whether this item is taken.
+            if (failed && action == MetroAction.PickUpCable && metro.TryFallbackPickup(interactor)) failed = false;
             if (failed)
                 interactor?.ShowStatusMessage(action switch
                 {

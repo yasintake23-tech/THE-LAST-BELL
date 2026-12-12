@@ -150,3 +150,21 @@ Tools/VisualQA/README.md
 Tools/VisualQA/VisualQABuild.cs
 Tools/VisualQA/VisualQARunner.cs
 ```
+
+## 2026-12-12 — V2.2 P0 cable pickup regression repair (FreeBuff)
+
+Owner report: the energy-room cable pickup played the reach animation and then cancelled, so the mandatory cable could not be collected and Metro progression stopped.
+
+Cause (source-proven, not runtime-observed): `MetroExpansion.HandleCable` demanded that the solved calibrated palm land within 0.045 m and 23° of the floor plug within 0.48 s, then called `contact.Interrupt("Fiş kavranamadı.")`. The plug rests at y = 0.018 m, so the reach is often outside the crouched arm envelope. The same method also returned silently when `carryRig` was null, and `Available(PickUpCable)` required `carryHand` (the animator's left Festek socket). Three separate animation/rig conditions could therefore block a mandatory item.
+
+Changes:
+- `MetroExpansion.HandleCable` pickup branch: 0.30 s presentation beat, then the cable is taken unconditionally (`cableHeld = true`) and lifted 0.40 s into the carry anchor. No IK tolerance and no `Interrupt`. Seating branch: blends the plug from its carried pose into the socket position and orientation, then advances the existing `EnergyRoom "Cable"` milestone. Socket geometry and connector orientation are unchanged.
+- `MetroExpansion.CarryCable`: falls back to the carry anchor and carry rotation when the rig or calibration is missing, so the plug is never left in mid-air.
+- `MetroExpansion.Available(PickUpCable)`: no longer requires the animator socket; only the physical connector and the `EnergyRoom` stage.
+- New `MetroExpansion.TryFallbackPickup` / `FallbackPickup` / `CableInSight` / `CarryAnchor` / `CarryRotation` / `Near`: a last-resort collection used when the contact sequence cannot start or fails. It keeps the stage check, 2.6 m reach limit and a line-of-sight raycast that ignores the actor, the plug and floor hits within 0.22 m of the plug.
+- `MetroInteraction`: both the `TryBegin` failure path and the failed-contact path now try the fallback for `PickUpCable` before showing an error, so no animation result can cancel this item.
+- `MetroExpansion.AnimateHandwheel`: a missed 7 cm rim calibration now keeps the authored contact pose and continues the three turns instead of aborting the mandatory barrier lock.
+
+Static checks: brace/paren/bracket balance on both files, `git diff --check` clean. Not verified: C# compilation, runtime pickup, crouch/standing approaches, repeated attempts, checkpoint restore, carrying and socket insertion. The approved Feştek insertion/rotation animation and the APK workflow are untouched.
+
+Remaining for Codex/device: play the energy room from the story entry and from a restored save; test pickup while standing, crouched and from both sides of the plug; press twice; carry out and back in; seat the plug; then confirm charger stage progression.

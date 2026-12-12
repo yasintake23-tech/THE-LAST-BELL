@@ -221,3 +221,10 @@ Partial V2.1 only. Last source SHA 7507894c06334bc7884b8b70d42d8aa171c1a314 conf
 - `FacilityPowerManager.SetFixtureEmission` now restores the fixture's original albedo when the emission goes dark and reuses one property block, so a switched-off tube no longer keeps the powered white tint.
 - The V2 ledger now lists the tasks that need Unity Editor or a device explicitly, so the next Codex session does not have to rediscover them.
 - Not verified: no compile or visual evidence.
+
+### 2026-12-12 — V2.2 P0 cable pickup regression (FreeBuff)
+- Owner APK test: the energy-room cable pickup animation cancelled before collection, which blocked Metro progression.
+- `MetroExpansion.HandleCable` no longer interrupts on an IK tolerance. Pickup takes the cable after a 0.30 s beat and lifts it to the carry anchor; seating blends the plug into the existing socket transform. `CarryCable` falls back to the carry anchor when the rig cannot solve. `Available(PickUpCable)` dropped the animator-socket requirement.
+- Added `TryFallbackPickup`/`FallbackPickup`/`CableInSight` and wired them into `MetroInteraction` for both contact start and contact failure. The fallback keeps the stage, 2.6 m reach and a line-of-sight raycast, so walls still block it.
+- The hydraulic wheel no longer aborts when the rim calibration misses; the mandatory barrier lock continues with the authored pose.
+- Static balance and whitespace checks only. No compile, runtime or device evidence. Feştek animation, story and APK workflow unchanged.
