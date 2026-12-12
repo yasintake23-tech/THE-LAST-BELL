@@ -222,9 +222,12 @@ namespace TheLastBell.Cinematics
             Vector3 pole = aim * new Vector3(Mathf.Sign(side) * .36f, .83f, .21f);
             point = KeepHandInReachVolume(upper.position, point, jamb.HasValue);
             SolveArm(upper, elbow, wrist, point, pole, aim, jamb.HasValue);
+            // Digits close on the floor at the plant and open again through the swing, so the
+            // palm does not read as a rigid paddle dragging across the tiles.
+            float swingOpen = fraction > .59f ? Mathf.InverseLerp(.59f, .78f, fraction) : 0f;
             for (int i = 0; i < fingers.Length; i++)
             {
-                float flex = jamb.HasValue ? (i % 3 == 0 ? 44f : 32f) : 16f;
+                float flex = jamb.HasValue ? (i % 3 == 0 ? 44f : 32f) : Mathf.Lerp(18f, 4f, swingOpen);
                 fingers[i].localRotation = fingerRest[i] * Quaternion.AngleAxis(flex, fingerAxes[i]);
             }
         }

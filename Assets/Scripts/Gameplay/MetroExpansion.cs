@@ -75,6 +75,7 @@ namespace TheLastBell.Gameplay
         private string controlNotice = "", routeNotice = "";
         private ProtagonistAnimationController carryRig;
         private bool ownsCarryPose;
+        private CharacterController playerCapsule;
         private bool wheelCompleted, cableSeating;
         public void SetCableSeating(bool active)
         {
@@ -162,6 +163,7 @@ namespace TheLastBell.Gameplay
                 fuseItem = spareFuse.GetComponent<MetroQuestItem>();
                 moduleItem = routeModule.GetComponent<MetroQuestItem>();
                 inventory = actor.GetComponent<PlayerInventory>();
+                playerCapsule = actor.GetComponent<CharacterController>();
                 preExpansionBrightness = Array.ConvertAll(stationPowerLights, l => l.intensity);
                 initialStateCaptured = true;
             }
@@ -236,7 +238,7 @@ namespace TheLastBell.Gameplay
             if (cableHeld && !cableSeating && !actionActive && carryRig != null)
             {
                 var grip=CableCarryGrip();
-                float height=actor.GetComponent<CharacterController>() != null ? actor.GetComponent<CharacterController>().height : 1.8f;
+                float height=playerCapsule != null ? playerCapsule.height : 1.8f;
                 carryRig.PoseCalibratedGrip(PreferredInteractionHand.Left,
                     actor.TransformPoint(new Vector3(-.23f,Mathf.Clamp(height*.67f,.66f,1.18f),.32f)),
                     actor.rotation*Quaternion.Euler(8f,-22f,12f),grip,1f);
@@ -348,8 +350,7 @@ namespace TheLastBell.Gameplay
 
         private Vector3 CarryAnchor()
         {
-            var controller = actor != null ? actor.GetComponent<CharacterController>() : null;
-            float height = controller != null ? controller.height : 1.8f;
+            float height = playerCapsule != null ? playerCapsule.height : 1.8f;
             return actor.TransformPoint(new Vector3(-.23f, Mathf.Clamp(height * .67f, .66f, 1.18f), .32f));
         }
 

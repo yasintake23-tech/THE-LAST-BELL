@@ -234,3 +234,8 @@ Partial V2.1 only. Last source SHA 7507894c06334bc7884b8b70d42d8aa171c1a314 conf
 - `TifasCrawl.Pose` gained planted-hand weight shift, a level-seeking head counter-rotation, a jaw secondary motion and a millimetre-scale palm plant absorb.
 - `MatenFirstContact` keeps the scanner hatch open after a completed scan, matching the restored-save appearance.
 - Static balance checks only; no compile, frame or device evidence.
+
+### 2026-12-12 — V2.2 crawl finger contact and carry cost (FreeBuff)
+- The crawling cabinet's fingers close on the plant and open in the swing; the plant sound now matches closed digits.
+- `MetroExpansion` caches the player capsule for the per-frame cable carry pose instead of a repeated `GetComponent`.
+- Static checks only; no compile or visual evidence.

@@ -176,3 +176,10 @@ Remaining for Codex/device: play the energy room from the story entry and from a
 - `MatenFirstContact.WalkAndScan`: the scanner hatch used to close after a completed scan while a restored save showed it open. The hatch now stays open with the beam dark in both cases.
 
 Static checks only: brace balance on the three files and a clean `git diff --check`. Not verified: Unity compile, crawl appearance, button reach and the scanner state on a device. No story, Feştek or APK workflow change.
+
+## 2026-12-12 — V2.2 crawl finger contact and carry cost (FreeBuff)
+
+- `TifasCrawl.PlaceArm`: the crawl digits now close to 18° on the floor at the plant and open to 4° through the swing, instead of a constant 16°. The palm no longer reads as a rigid paddle, and the plant sound now lands on closed fingers.
+- `MetroExpansion` caches the player `CharacterController` once instead of calling `GetComponent<CharacterController>()` on every carried-cable frame (`Update` carry pose, `CarryAnchor`). Same values, no per-frame managed lookup.
+
+Static brace and whitespace checks only. Not verified: Unity compile and any visual result. No story, Feştek or APK workflow change.
