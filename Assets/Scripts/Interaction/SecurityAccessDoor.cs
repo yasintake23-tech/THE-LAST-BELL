@@ -15,6 +15,8 @@ namespace TheLastBell.Interaction
         [SerializeField] private AudioSource motor;
         [SerializeField] private AudioClip unlock;
         [SerializeField] private AudioClip travel;
+        [SerializeField] private AudioClip retirementLatch;
+        public void ConfigureRetirementLatch(AudioClip clip) => retirementLatch = clip;
         [SerializeField] private GameObject followingSector;
         public void ConfigureFollowingSector(GameObject sector) => followingSector = sector;
         [SerializeField] private bool storyControlled;
@@ -208,7 +210,8 @@ namespace TheLastBell.Interaction
             if (secondLeaf != null) secondLeaf.localPosition = secondClosed;
             IsOpen = false;
             if (indicator != null) indicator.SetPropertyBlock(null);
-            if (motor != null && unlock != null) motor.PlayOneShot(unlock, .58f);
+            AudioClip bolt = retirementLatch != null ? retirementLatch : unlock;
+            if (motor != null && bolt != null) motor.PlayOneShot(bolt, .58f);
         }
 
         private void ApplyOpenIndicator()

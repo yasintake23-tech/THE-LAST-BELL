@@ -71,6 +71,13 @@ namespace TheLastBell.Cinematics
         private Text chapter;
         private PlayableGraph graph;
         private AnimationClipPlayable pose;
+        private struct FallBone
+        {
+            public Transform bone;
+            public Vector3 startPosition;
+            public Quaternion startRotation;
+        }
+        private FallBone[] fallEntry;
         private Transform aim;
         private float Delta => backgrounded ? 0f : Time.deltaTime;
         public TelevisionScreening Screening => screening;
@@ -387,6 +394,9 @@ namespace TheLastBell.Cinematics
                 yield return null;
             }
             MobileControlManager.Instance?.SetFlashlightAvailable(false);
+            // Snapshot the evaluated, gas-strained pose before handing the animator
+            // to the fall clip. Its first key is authored from a different stance.
+            CaptureFallEntry();
             animation?.SetCinematicOverride(true);
             StartPose(fallClip);
             Quaternion fallFrom = Camera.main != null ? Camera.main.transform.rotation : player.transform.rotation;
@@ -396,6 +406,7 @@ namespace TheLastBell.Cinematics
             {
                 float f = t / fallDuration;
                 SamplePose(f);
+                BlendFallEntry(Mathf.SmoothStep(0f, 1f, t / .29f));
                 FollowAnimatedEyes(fallFrom, Mathf.SmoothStep(0f, 1f, f));
                 SetEyes(1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.16f, 0.94f, f)));
                 if (!landed && f >= 0.71f)
@@ -405,6 +416,7 @@ namespace TheLastBell.Cinematics
                 }
                 yield return null;
             }
+            fallEntry = null;
             SetEyes(0f);
             gas.Stop(true, ParticleSystemStopBehavior.StopEmitting);
             cabinPractical.intensity = 0.07f * cabinLightingGain;
@@ -538,10 +550,39 @@ namespace TheLastBell.Cinematics
 
         private void FollowAnimatedEyes(Quaternion initial, float blend)
         {
-            Vector3 forward = procedural != null && procedural.EyeAnchor != null
-                ? procedural.EyeAnchor.forward : player.transform.forward;
-            Quaternion animated = Quaternion.LookRotation(forward, player.transform.up);
+            Transform head = procedural != null ? procedural.EyeAnchor : null;
+            // The head can face directly into the floor at impact. A world-up
+            // LookRotation has no stable roll there; use the rig's eye frame.
+            Quaternion animated = head != null ? head.rotation : player.transform.rotation;
             SetEyeCamera(Quaternion.Slerp(initial, animated, blend), 0f);
+        }
+
+        private void CaptureFallEntry()
+        {
+            Animator rig = animation != null ? animation.AnimatorComponent : null;
+            if (rig == null || !rig.isHuman) return;
+            fallEntry = new FallBone[(int)HumanBodyBones.LastBone];
+            for (int i = 0; i < fallEntry.Length; i++)
+            {
+                Transform bone = rig.GetBoneTransform((HumanBodyBones)i);
+                if (bone == null) continue;
+                fallEntry[i] = new FallBone {
+                    bone = bone,
+                    startPosition = bone.localPosition,
+                    startRotation = bone.localRotation
+                };
+            }
+        }
+
+        private void BlendFallEntry(float blend)
+        {
+            if (fallEntry == null || blend >= 1f) return;
+            foreach (var entry in fallEntry)
+            {
+                if (entry.bone == null) continue;
+                entry.bone.localPosition = Vector3.Lerp(entry.startPosition, entry.bone.localPosition, blend);
+                entry.bone.localRotation = Quaternion.Slerp(entry.startRotation, entry.bone.localRotation, blend);
+            }
         }
 
         private void StartPose(AnimationClip clip)
@@ -622,7 +663,8 @@ namespace TheLastBell.Cinematics
             animation?.SetCinematicOverride(false);
             animation?.SetLowReach(0f);
             animation?.SetFearLevel(priorFear);
-            cameraMode?.ClearFinaleEyePose();
+            fallEntry = null;
+            cameraMode?.ClearFinaleEyePose(blendBack: true);
             if (trapFocus != null && trapFocus.IsOwnedBy(this)) trapFocus.End();
             if (eyelids != null) Destroy(eyelids);
             if (overlay != null) Destroy(overlay);

@@ -30,6 +30,14 @@ namespace TheLastBell.Gameplay
         private GameObject blackout;
         private AudioSource wakeSpeaker;
         [SerializeField] private AudioClip doorTravel, tension, glassStrike;
+        [SerializeField] private AudioSource carriageDoorAudio;
+        [SerializeField] private AudioClip carriageDoorClose;
+
+        public void ConfigureCarriageDoorAudio(AudioSource source, AudioClip close)
+        {
+            carriageDoorAudio = source;
+            carriageDoorClose = close;
+        }
         private AudioSource tensionSource;
         public void ConfigureExtraAudio(AudioClip door,AudioClip music,AudioClip strike)
         { doorTravel=door; tension=music; glassStrike=strike; }
@@ -260,7 +268,12 @@ namespace TheLastBell.Gameplay
 
         private IEnumerator MoveDoors(float from, float to)
         {
-            Sound(doorTravel, .66f);
+            AudioClip motion = to < from && carriageDoorClose != null ? carriageDoorClose : doorTravel;
+            if (motion != null)
+            {
+                AudioSource source = carriageDoorAudio != null ? carriageDoorAudio : railAudio;
+                source.PlayOneShot(motion, .62f);
+            }
             for (float t = 0f; t < 1.48f; t += Time.deltaTime)
             {
                 float step = Mathf.Lerp(from, to, Mathf.SmoothStep(0f, 1f, t / 1.48f));

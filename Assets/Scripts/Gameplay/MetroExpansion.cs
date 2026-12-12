@@ -100,6 +100,13 @@ namespace TheLastBell.Gameplay
             return grip;
         }
         [SerializeField] private AudioClip doorOpen, latch, pickup, buttonClick, wheelSound;
+        [SerializeField] private AudioSource transferPanelAudio;
+        [SerializeField] private AudioClip transferPanelRelease;
+        public void ConfigureTransferPanelAudio(AudioSource source, AudioClip release)
+        {
+            transferPanelAudio = source;
+            transferPanelRelease = release;
+        }
         public void ConfigureActionAudio(AudioClip door, AudioClip lockClip, AudioClip pickupClip, AudioClip button, AudioClip wheel)
         { doorOpen=door; latch=lockClip; pickup=pickupClip; buttonClick=button; wheelSound=wheel; }
         private bool initialStateCaptured;
@@ -622,7 +629,7 @@ namespace TheLastBell.Gameplay
                     case MetroAction.LightingSwitch: case MetroAction.SecuritySwitch: case MetroAction.LineSwitch:
                     case MetroAction.EnableFirstTerminal: case MetroAction.EnableSecondTerminal:
                         Play(buttonClick,.55f); break;
-                    case MetroAction.OpenFusePanel: case MetroAction.WithdrawFuse: case MetroAction.RemoveAccessPanel:
+                    case MetroAction.OpenFusePanel: case MetroAction.WithdrawFuse:
                         Play(latch,.42f); break;
                 }
                 switch (action)
@@ -758,6 +765,9 @@ namespace TheLastBell.Gameplay
 
         private IEnumerator RemovePanel(PhysicalContact contact)
         {
+            if (transferPanelAudio != null && transferPanelRelease != null)
+                transferPanelAudio.PlayOneShot(transferPanelRelease, .64f);
+            else Play(latch, .42f);
             var animator = actor.GetComponentInChildren<ProtagonistAnimationController>();
             var torch = FindFirstObjectByType<FlashlightPhysicalItem>();
             bool returnTorch = torch != null && torch.CurrentState == FlashlightPhysicalState.HeldInHandBone;

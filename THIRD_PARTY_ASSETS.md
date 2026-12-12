@@ -87,3 +87,9 @@ All five packages below are [Poly Haven CC0](https://polyhaven.com/license). Com
 | [Industrial Microscope](https://polyhaven.com/a/industrial_microscope) | Lukas Walzer | HATTES inspection bench | 512×512 |
 
 Surface maps are under `Assets/Environment/External/Metro/Surfaces/<source ID>/`. The microscope is under `Assets/Environment/External/MetroDressing/industrial_microscope/`. It was imported from the verified glTF package and exported as FBX 7.4 with its original UVs and a single material. Blender reported 16,598 source triangles and 7,857 exported triangles with 8,621 vertices across both meshes. The cable mesh is preserved. Reimported bounds measured 0.215 × 0.498 × 0.462 m in Blender. The builder fits the instrument on the measured tabletop and the prop uses the existing LOD and shared material path.
+
+V2.3 adds three natural mechanical recordings released into the public domain by their PDSounds authors. Permission is documented on each individual Commons file page, including commercial modification and redistribution. No attribution is required. [AUDIO_PROVENANCE.json](AUDIO_PROVENANCE.json) contains original download paths, SHA-1 values, trim points and processing.
+
+- stephan, **Rusty metal door clasp**, for the administration and station bolts at the end of closure. [Source](https://commons.wikimedia.org/wiki/File:Rusty_metal_door_clasp.ogg)
+- stephan, **Metal cabinet door jarring**, for the transfer panel release. [Source](https://commons.wikimedia.org/wiki/File:Metal_cabinet_door_jarring.ogg)
+- ezwa, **Train doors closing**, for the sliding leaves on the passenger carriage. [Source](https://commons.wikimedia.org/wiki/File:Train_doors_closing.ogg)

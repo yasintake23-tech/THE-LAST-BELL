@@ -32,6 +32,7 @@ namespace TheLastBell.Editor
             var door = doorPortal.gameObject.AddComponent<SecurityAccessDoor>();
             door.Configure(1,false,leaf,pocket,null,lockAudio,FinaleAudio("Finale/Cab_Lock_Bolt"),FinaleAudio("SFX_Door_HeavyHingeOpen"));
             door.ConfigureAdministration();
+            door.ConfigureRetirementLatch(RailSfx("Station_Lock_Seat"));
             var authorization = BuildAccessDock(mats,doorPortal,"Administration_Authorization",new Vector3(1.88f,1.27f,-.20f),.63f,
                 "Feştek’i İdareci kapısının yuvasına tak.",door);
             authorization.transform.localRotation = Quaternion.Euler(0,180,0);

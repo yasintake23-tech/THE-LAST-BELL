@@ -28,3 +28,11 @@ Metro environmental dressing: 36 Poly Haven models and associated textures
 under CC0 1.0. Model sources, authors and placement are recorded in the
 repository's Docs/METRO_DRESSING_ASSETS.md and MetroDressing/Catalog.json.
 https://polyhaven.com/license
+
+Mechanical foley from PDSounds, with the authors' public domain dedication
+recorded on each Wikimedia Commons file page. Mono excerpts adapted for use.
+stephan — Rusty metal door clasp and Metal cabinet door jarring.
+https://commons.wikimedia.org/wiki/File:Rusty_metal_door_clasp.ogg
+https://commons.wikimedia.org/wiki/File:Metal_cabinet_door_jarring.ogg
+ezwa — Train doors closing.
+https://commons.wikimedia.org/wiki/File:Train_doors_closing.ogg

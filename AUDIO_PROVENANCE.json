@@ -546,5 +546,41 @@
     "attribution": "None required",
     "modifications": "Mono 32 kHz, DC/low rumble filter, peak matched. Source offset 10.000s, excerpt 16.000s, 0.85s overlap loop edit.",
     "destination": "Assets/Audio/Chapter1/SFX_TV_StaticLoop.wav"
+  },
+  {
+    "asset": "Station_Lock_Seat.ogg",
+    "source": "https://commons.wikimedia.org/wiki/File:Rusty_metal_door_clasp.ogg",
+    "original_file": "https://upload.wikimedia.org/wikipedia/commons/0/04/Rusty_metal_door_clasp.ogg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "sha1": "97f23aec878c7058afaa7658219cbaadad068fef",
+    "creator": "stephan",
+    "license": "Public domain dedication by original PDSounds author",
+    "license_url": "https://commons.wikimedia.org/wiki/File:Rusty_metal_door_clasp.ogg#Licensing",
+    "attribution": "No attribution required. Author credited.",
+    "modifications": "Mono 32 kHz Vorbis. Source offset 2.24s, excerpt 0.55s, highpass=f=72,volume=18.3dB,afade=t=out:st=0.46:d=0.09.",
+    "destination": "Assets/Audio/Chapter2/Metro/Station_Lock_Seat.ogg"
+  },
+  {
+    "asset": "Transfer_Panel_Release.ogg",
+    "source": "https://commons.wikimedia.org/wiki/File:Metal_cabinet_door_jarring.ogg",
+    "original_file": "https://upload.wikimedia.org/wikipedia/commons/2/23/Metal_cabinet_door_jarring.ogg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "sha1": "6c87e257e7b2dab94605ab69d0dcc8df2449f144",
+    "creator": "stephan",
+    "license": "Public domain dedication by original PDSounds author",
+    "license_url": "https://commons.wikimedia.org/wiki/File:Metal_cabinet_door_jarring.ogg#Licensing",
+    "attribution": "No attribution required. Author credited.",
+    "modifications": "Mono 32 kHz Vorbis. Source offset 5.84s, excerpt 1.2s, highpass=f=68,acompressor=threshold=0.18:ratio=3:attack=3:release=75,volume=19dB,afade=t=out:st=1.06:d=0.14.",
+    "destination": "Assets/Audio/Chapter2/Metro/Transfer_Panel_Release.ogg"
+  },
+  {
+    "asset": "Carriage_Leaf_Closing.ogg",
+    "source": "https://commons.wikimedia.org/wiki/File:Train_doors_closing.ogg",
+    "original_file": "https://upload.wikimedia.org/wikipedia/commons/7/76/Train_doors_closing.ogg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "sha1": "32de5f1ef1f9825c0967d2aa3c145b1843913d75",
+    "creator": "ezwa",
+    "license": "Public domain dedication by original PDSounds author",
+    "license_url": "https://commons.wikimedia.org/wiki/File:Train_doors_closing.ogg#Licensing",
+    "attribution": "No attribution required. Author credited.",
+    "modifications": "Mono 32 kHz Vorbis. Source offset 4s, excerpt 3.14s, highpass=f=65,atempo=2.10,volume=4.8dB,alimiter=limit=0.62:attack=4:release=35:level=false,afade=t=out:st=1.37:d=0.12,volume=-4dB.",
+    "destination": "Assets/Audio/Chapter2/Metro/Carriage_Leaf_Closing.ogg"
   }
 ]

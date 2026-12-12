@@ -158,6 +158,9 @@ namespace TheLastBell.Editor
             Bind(transferHinge,coverHandle,controlRoom,new Vector3(-.45f,0,-8.72f),MetroAction.RemoveAccessPanel,
                 "Güç panosunu çıkar",HandGripProfile.Handle);
             SetMoving(transferHinge);
+            var transferSound = CreateAudioEmitter(transferHinge, "Metro_Panel_Release_Audio",
+                new Vector3(0,.08f,.08f), .85f, 7f, "Interactions");
+            metro.ConfigureTransferPanelAudio(transferSound, RailSfx("Transfer_Panel_Release"));
             var transferMotion = new MetroMechanism { part = transferHinge, shift = new Vector3(.81f,-.54f,.25f), turn = new Vector3(19f,62f,0) };
             var transfer = BuildAccessDock(mats,controlRoom,"Metro_Charged_Festek_Transfer",new Vector3(-.45f,1.07f,-9.53f),.53f,"Şarj edilmiş Feştek’i tak");
             transfer.RetainDeviceForUpgrade();
@@ -790,6 +793,10 @@ namespace TheLastBell.Editor
                     FinaleAudio("Finale/Cab_Motor_Fault"),FinaleAudio("Finale/Collapse_Impact"),
                     AssetDatabase.LoadAssetAtPath<AudioClip>(MetroExpansionAudio+"WakeConcern.ogg"),
                     AssetDatabase.LoadAssetAtPath<AudioClip>(MetroExpansionAudio+"WakeUp.ogg"));
+                var leavesAudio = CreateAudioEmitter(car, "Metro_Leaf_Motion_Audio",
+                    car.InverseTransformPoint(leaves[0].position) + Vector3.up * 1.3f, 1.2f, 12f, "Interactions");
+                leavesAudio.dopplerLevel = 0f;
+                journey.ConfigureCarriageDoorAudio(leavesAudio, RailSfx("Carriage_Leaf_Closing"));
                 journey.ConfigureExtraAudio(
                     AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Chapter1/Finale/Cab_Door_Shut.wav"),
                     AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Chapter1/Finale/Shaft_Orchestral_Tension.wav"),
