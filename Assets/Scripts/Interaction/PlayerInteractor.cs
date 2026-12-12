@@ -92,7 +92,7 @@ namespace TheLastBell.Interaction
             var profile = behaviour.GetComponent<InteractionTarget>();
             // Non-hand Metro actions do not require a valid IK approach. Ray/nearby occlusion
             // tests still apply; only the unnecessary hand-path planning is bypassed.
-            if (target is MetroInteraction metro && metro.UsesDirect)
+            if (target is MetroInteraction)
                 return profile == null || profile.IsWithinReach(transform.position);
             return profile == null || InteractionApproach.CanAcquire(gameObject, profile, report);
         }

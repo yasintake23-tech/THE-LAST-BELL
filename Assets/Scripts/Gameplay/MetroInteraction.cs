@@ -62,6 +62,13 @@ namespace TheLastBell.Gameplay
             contact = PhysicalContact.TryBegin(interactor.gameObject, GetComponent<InteractionTarget>(), this);
             if (contact == null)
             {
+                var target=GetComponent<InteractionTarget>();
+                if (target != null && target.IsWithinReach(interactor.transform.position) &&
+                    (action is MetroAction.PickUpCable or MetroAction.ReleaseBarrierLock or MetroAction.RemoveAccessPanel))
+                {
+                    metro.TryUseDirect(action,interactor);
+                    return;
+                }
                 interactor.ShowStatusMessage("Etkileşim için hedefe yaklaş ve önünü açık tut.");
                 return;
             }
@@ -94,7 +101,7 @@ namespace TheLastBell.Gameplay
             bool failed = contact != null && contact.Failed;
             contact?.End();
             contact = null;
-            if (failed && action is MetroAction.PickUpCable or MetroAction.ReleaseBarrierLock or MetroAction.RemoveAccessPanel)
+            if (failed && (action is MetroAction.PickUpCable or MetroAction.ReleaseBarrierLock or MetroAction.RemoveAccessPanel))
             {
                 // The player already passed the reach/visibility check; a failed animation
                 // must not permanently block the quest. Recheck the stage in the owner.

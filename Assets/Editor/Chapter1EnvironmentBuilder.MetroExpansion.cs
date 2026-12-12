@@ -346,8 +346,8 @@ namespace TheLastBell.Editor
                         new Vector3(run,height,.28f),concrete,true);
                     art.Place("modular_electric_cables",room,new Vector3(side*(width*.5f-.23f),height-.34f,-length*.64f),90f,size:2.98f);
                 }
-                lightBank(room,new Vector3(-.67f,height,-length*.37f),5.8f,7.4f,66f,false);
-                lightBank(room,new Vector3(.72f,height,-length*.72f),4.8f,6.8f,63f,true);
+                lightBank(room,new Vector3(-.67f,height,-length*.37f),7.4f,8.1f,76f,false);
+                lightBank(room,new Vector3(.72f,height,-length*.72f),6.1f,7.5f,72f,true);
             }
 
             GameObject Guide(Transform parent,Vector3 at,float yaw,float intensity)
@@ -477,10 +477,13 @@ namespace TheLastBell.Editor
                     if (i >= 1)
                         BuildDetail("Service_Long_East_Wall",serviceSector,new Vector3(startX+1.76f,1.8f,z),new Vector3(.28f,3.6f,6.61f),concrete,true);
                     else
-                        BuildDetail("Service_Entry_East_Return",serviceSector,new Vector3(startX+1.76f,1.8f,55.1f),new Vector3(.28f,3.6f,2.4f),concrete,true);
+                    {
+                        BuildDetail("Service_Entry_East_Return",serviceSector,new Vector3(startX+1.76f,1.8f,54.25f),new Vector3(.28f,3.6f,4.12f),concrete,true);
+                        BuildDetail("Service_Entry_East_Short",serviceSector,new Vector3(startX+1.76f,1.8f,50.15f),new Vector3(.28f,3.6f,.90f),concrete,true);
+                    }
                     if (i % 2 == 0)
                     {
-                        lightBank(serviceSector,new Vector3(startX+.39f,3.57f,z),3.15f,6.6f,67f,false);
+                        lightBank(serviceSector,new Vector3(startX+.39f,3.57f,z),4.8f,8.2f,78f,false);
                         art.Place("modular_airduct_rectangular_01",serviceSector,new Vector3(startX-.95f,3.18f,z),90f,size:2.4f);
                     }
                     if (i % 3 == 1) art.Place("industrial_pastic_container",serviceSector,new Vector3(startX-1.05f,0,z),90f,size:.42f);
@@ -498,12 +501,13 @@ namespace TheLastBell.Editor
                 BuildDetail("Control_Observation_Slab",serviceSector,new Vector3(-5.62f,-.17f,endZ),new Vector3(27.20f,.34f,4.98f),floor,true);
                 BuildDetail("Control_Observation_Soffit",serviceSector,new Vector3(-5.62f,3.72f,endZ),new Vector3(27.20f,.27f,4.98f),ceiling,true);
                 BuildDetail("Control_Observation_Back",serviceSector,new Vector3(-5.62f,1.8f,endZ+2.49f),new Vector3(27.20f,3.6f,.26f),concrete,true);
+                BuildDetail("Control_Observation_West_End",serviceSector,new Vector3(-19.22f,1.8f,endZ),new Vector3(.28f,3.6f,4.98f),concrete,true);
                 BuildDetail("Control_Observation_Front",serviceSector,new Vector3(-3.79f,1.8f,endZ-2.49f),new Vector3(23.13f,3.6f,.26f),concrete,true);
                 BuildDetail("Observation_Concrete_Window_Sill",serviceSector,new Vector3(7.70f,.45f,endZ),new Vector3(.26f,.9f,4.98f),concrete,true);
                 BuildDetail("Observation_Concrete_Window_Header",serviceSector,new Vector3(7.70f,3.08f,endZ),new Vector3(.26f,1.04f,4.98f),concrete,true);
                 // Transparent side through which the track mechanism is observed.
                 BuildDetail("Rail_Observation_Glass",serviceSector,new Vector3(7.70f,1.73f,endZ),new Vector3(.055f,1.68f,5.02f),glass,true);
-                for (int i=0;i<4;i++) lightBank(serviceSector,new Vector3(-16f+i*7.2f,3.57f,endZ),4.35f,7.15f,73f,false);
+                for (int i=0;i<4;i++) lightBank(serviceSector,new Vector3(-16f+i*7.2f,3.57f,endZ),6.2f,8.2f,78f,false);
                 speakers.Add(speaker(serviceSector,new Vector3(4.6f,2.7f,endZ+2.34f),0f,15f));
                 DressMetroService(dressing, serviceSector, startX, endZ);
                 float barrierDesk = DeskTop(serviceSector,new Vector3(6.91f,0,endZ+1.39f),1.84f);
@@ -546,8 +550,13 @@ namespace TheLastBell.Editor
             {
                 var train = station.Find(MetroTrainName);
                 var car = train.Find("Carriage_02");
-                var leaves = FindDeep(car,"DoorAssemblies").Cast<Transform>().Where(t=>t.name.StartsWith("Door_") &&
-                    car.InverseTransformPoint(t.position).x < 0).OrderBy(t=>Mathf.Abs(car.InverseTransformPoint(t.position).z)).Take(2).ToArray();
+                var assembly = FindDeep(car,"DoorAssemblies");
+                var firstLeaf = assembly.Cast<Transform>().Where(t=>t.name.StartsWith("Door_") &&
+                    car.InverseTransformPoint(t.position).x < 0).OrderBy(t=>Mathf.Abs(car.InverseTransformPoint(t.position).z)).First();
+                string partnerName=firstLeaf.name.Substring(0,firstLeaf.name.Length-1)+(firstLeaf.name.EndsWith("a",StringComparison.Ordinal)?"b":"a");
+                var pairedLeaf=assembly.Find(partnerName);
+                if (pairedLeaf==null) throw new InvalidOperationException("Metro boarding door partner missing.");
+                var leaves = new[] { firstLeaf,pairedLeaf };
                 if (leaves.Length != 2) throw new InvalidOperationException("Metro boarding leaf pair not found.");
                 float z = leaves.Average(t=>station.InverseTransformPoint(t.position).z);
                 var motion = new List<MetroMechanism>();

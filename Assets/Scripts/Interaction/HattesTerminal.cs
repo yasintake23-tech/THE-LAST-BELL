@@ -139,7 +139,7 @@ namespace TheLastBell.Interaction
 
         public string GetInteractionPrompt() => IsMetroTerminal ? "Bilgisayarı kullan" : IsUpgrade && !dock.IsConnected ? "Güncelleme bilgisayarını incele" : IsUpgrade ? "Güncelleme bilgisayarını kullan" : "Merkezi kontrolü kullan";
         public bool CanInteract() => !opening && !returning && controls == null &&
-            (IsMetroTerminal ? !metroOwner.Busy : IsUpgrade || HattesProgress.Has(HattesProgress.Tutorial));
+            (IsMetroTerminal ? !metroOwner.Busy && metroOwner.Available(metroAction) : IsUpgrade || HattesProgress.Has(HattesProgress.Tutorial));
 
         public void Interact(PlayerInteractor interactor)
         {

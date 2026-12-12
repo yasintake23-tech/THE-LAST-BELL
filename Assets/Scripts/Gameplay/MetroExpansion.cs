@@ -282,14 +282,22 @@ namespace TheLastBell.Gameplay
         {
             Vector3 start = cableConnector.position;
             Quaternion startRotation = cableConnector.rotation;
-            const float reach = .24f;
+            const float reach = .45f;
+            if (contact == null) carryRig?.TriggerItemPickup(cableConnector);
             for (float t = 0f; t < reach; t += Time.deltaTime)
             {
                 float lift = Mathf.SmoothStep(0f,1f,t/reach);
                 cableConnector.SetPositionAndRotation(
                     Vector3.Lerp(start,carryHand.TransformPoint(new Vector3(.018f,-.031f,.052f)),lift),
                     Quaternion.Slerp(startRotation,carryHand.rotation,lift));
-                contact?.RefreshGrip();
+                if (contact != null) contact.RefreshGrip();
+                else if (carryRig != null)
+                {
+                    var grip=HandGripProfile.Handle;
+                    grip.pose=AuthoredGrip.Pickup;
+                    carryRig.SetPhysicalContact(PreferredInteractionHand.Left,cableConnector,grip,.9f);
+                    ownsCarryPose=true;
+                }
                 yield return null;
             }
             Carry(cableConnector,carryHand);
@@ -381,7 +389,7 @@ namespace TheLastBell.Gameplay
                     case MetroAction.PickUpCable: case MetroAction.TakeSpareFuse: case MetroAction.CollectModule:
                         Play(pickup,.48f); break;
                     case MetroAction.ConnectCable: case MetroAction.InsertFuse: case MetroAction.InstallModule:
-                        Play(latch,.46f); break;
+                        Play(buttonClick,.46f); break;
                     case MetroAction.LightingSwitch: case MetroAction.SecuritySwitch: case MetroAction.LineSwitch:
                     case MetroAction.EnableFirstTerminal: case MetroAction.EnableSecondTerminal:
                         Play(buttonClick,.55f); break;
@@ -421,7 +429,15 @@ namespace TheLastBell.Gameplay
                     case MetroAction.ConnectCable:
                         cableHeld = false;
                         ReleaseCablePose();
+                        if (contact == null && carryRig != null)
+                        {
+                            var grip=HandGripProfile.Handle;
+                            grip.pose=AuthoredGrip.Seat;
+                            carryRig.SetPhysicalContact(PreferredInteractionHand.Left,cableSocket,grip,.9f);
+                            ownsCarryPose=true;
+                        }
                         yield return SetItem(cableConnector, cableSocket, .68f, contact);
+                        ReleaseCablePose();
                         cable.ResetLead();
                         Play(power, .42f);
                         Advance(MetroStage.EnergyRoom, "Cable");

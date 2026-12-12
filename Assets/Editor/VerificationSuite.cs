@@ -2129,6 +2129,18 @@ namespace TheLastBell.Editor
             if (ids.Count != 51) failures.Add("Expected 51 metro voice assets.");
             if (station.GetComponentsInChildren<HattesTerminal>(true).Count(terminal => terminal.IsMetroTerminal) != 3)
                 failures.Add("Metro needs three HATTES computer sessions.");
+            var nodes=station.GetComponentsInChildren<Transform>(true);
+            foreach (string required in new[] { "Service_Entry_East_Return", "Service_Entry_East_Short", "Control_Observation_West_End",
+                "Retractable_Boarding_Threshold", "Metro_Boarding_Locked_Gate" })
+                if (!nodes.Any(node => node.name == required))
+                    failures.Add("Metro repair geometry missing: "+required);
+            var metroTrain=station.Find("Station_Transit_Train");
+            if (metroTrain != null)
+            {
+                var middle=metroTrain.Find("Carriage_02");
+                if (middle==null || middle.GetComponentsInChildren<Light>(true).Count(light => light.name=="Train_Cabin_Lamp")<4)
+                    failures.Add("Metro moving passenger cabin lights missing.");
+            }
             var interactionCount = metro.transform.parent.GetComponentsInChildren<MetroInteraction>(true).Length;
             if (interactionCount != System.Enum.GetValues(typeof(MetroAction)).Length)
                 failures.Add("Metro interactions are missing from the authored rooms.");

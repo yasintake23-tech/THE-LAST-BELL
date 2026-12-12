@@ -551,7 +551,7 @@ namespace TheLastBell.Gameplay
             view?.SetFreightVibration(0f);
             flashlight?.ClearSequenceAim();
             if (railAudio != null) railAudio.Stop();
-            if (blackout != null) Destroy(blackout);
+            if (blackout != null) { Destroy(blackout); blackout=null; }
         }
     }
 }
