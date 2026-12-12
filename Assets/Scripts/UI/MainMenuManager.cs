@@ -70,6 +70,7 @@ namespace TheLastBell.UI
             SetupButtonListeners();
             InstallTestButton();
             LoadSettings();
+            InstallFPSCounterToggle();
             CheckSaveData();
             CloseAllPanels();
         }
@@ -93,6 +94,24 @@ namespace TheLastBell.UI
             if (qualityDropdown != null) qualityDropdown.onValueChanged.AddListener(SetQuality);
             if (fpsDropdown != null) fpsDropdown.onValueChanged.AddListener(SetFPS);
             if (hapticsToggle != null) hapticsToggle.onValueChanged.AddListener(SetHaptics);
+        }
+
+        private void InstallFPSCounterToggle()
+        {
+            if (hapticsToggle == null || hapticsToggle.transform.parent == null) return;
+            Transform row = hapticsToggle.transform.parent;
+            var copy = Instantiate(row.gameObject, row.parent);
+            copy.name = "Row_ShowFPS";
+            copy.transform.SetSiblingIndex(row.GetSiblingIndex() + 1);
+            var toggle = copy.GetComponentInChildren<Toggle>(true);
+            if (toggle == null) { Destroy(copy); return; }
+            toggle.onValueChanged = new Toggle.ToggleEvent();
+            var label = copy.GetComponentInChildren<TMP_Text>(true);
+            if (label != null) label.text = "FPS Sayacı";
+            toggle.SetIsOnWithoutNotify(PlayerHUD.ShowFPS);
+            toggle.onValueChanged.AddListener(PlayerHUD.SetShowFPS);
+            if (row.parent.GetComponent<VerticalLayoutGroup>() is VerticalLayoutGroup layout)
+                layout.spacing = Mathf.Min(layout.spacing, 14f);
         }
 
         private void InstallTestButton()

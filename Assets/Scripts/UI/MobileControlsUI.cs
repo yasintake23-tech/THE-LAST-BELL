@@ -773,12 +773,12 @@ namespace TheLastBell.UI
             RectTransform cardRt = card.GetComponent<RectTransform>();
             cardRt.anchorMin = new Vector2(0.5f, 0.5f);
             cardRt.anchorMax = new Vector2(0.5f, 0.5f);
-            cardRt.sizeDelta = new Vector2(552f, 550f);
+            cardRt.sizeDelta = new Vector2(552f, 640f);
             FacilityUI.Surface(card, FacilityUI.Frame);
             FacilityUI.Rule(card.transform, new Vector2(0,.99f), Vector2.one, FacilityUI.Accent);
 
             // Başlık
-            CreateOverlayText(card.transform, "Title", "DURAKLATILDI", 38, new Vector2(0f, 211f), new Vector2(476f, 55f), FacilityUI.Ink);
+            CreateOverlayText(card.transform, "Title", "DURAKLATILDI", 38, new Vector2(0f, 256f), new Vector2(476f, 55f), FacilityUI.Ink);
 
             // Hassasiyet Etiketi
             float currentSens = touchLookZone != null ? touchLookZone.LookSensitivity : PlayerPrefs.GetFloat(TouchLookZone.PREF_LOOK_SENSITIVITY, 0.18f);
@@ -820,20 +820,27 @@ namespace TheLastBell.UI
                 volume.onValueChanged.AddListener(value => dialogue.DialogueVolume = value);
             }
 
+            var fpsToggle = CreateOverlayButton(card.transform, "ShowFPS", "FPS SAYACI", new Vector2(0f, -68f),
+                new Vector2(280f, 38f), FacilityUI.Control);
+            var fpsToggleLabel = fpsToggle.GetComponentInChildren<TextMeshProUGUI>();
+            void RefreshFPS() => fpsToggleLabel.text = PlayerHUD.ShowFPS ? "FPS SAYACI AÇIK" : "FPS SAYACI KAPALI";
+            RefreshFPS();
+            fpsToggle.onClick.AddListener(() => { PlayerHUD.SetShowFPS(!PlayerHUD.ShowFPS); RefreshFPS(); });
+
             // Devam Et Butonu
-            Button resumeBtn = CreateOverlayButton(card.transform, "ResumeBtn", "DEVAM ET", new Vector2(0f, -88f), new Vector2(365f, 56f), FacilityUI.Control);
+            Button resumeBtn = CreateOverlayButton(card.transform, "ResumeBtn", "DEVAM ET", new Vector2(0f, -127f), new Vector2(365f, 56f), FacilityUI.Control);
             resumeBtn.onClick.AddListener(ResumeGame);
 
             // Ana Menü Butonu
-            Button menuBtn = CreateOverlayButton(card.transform, "MenuBtn", "ANA MENÜ", new Vector2(0f, -148f), new Vector2(365f, 50f), new Color(.23f, .15f, .139f));
+            Button menuBtn = CreateOverlayButton(card.transform, "MenuBtn", "ANA MENÜ", new Vector2(0f, -187f), new Vector2(365f, 50f), new Color(.23f, .15f, .139f));
             menuBtn.onClick.AddListener(ReturnToMainMenu);
-            var bagButton = CreateOverlayButton(card.transform, "Bag", "ÇANTA", new Vector2(0f, -211f),
+            var bagButton = CreateOverlayButton(card.transform, "Bag", "ÇANTA", new Vector2(0f, -250f),
                 new Vector2(365f, 58f), FacilityUI.Selected);
             tutorialBagButton = bagButton;
             tutorialPauseControls = card.GetComponentsInChildren<Selectable>(true);
             tutorialPauseOriginal = new bool[tutorialPauseControls.Length];
             reportBagHint = CreateOverlayText(card.transform, "Çanta yardımı", "Çanta bölümünü aç.", 15,
-                new Vector2(0,-255), new Vector2(360,27), new Color(.98f,.84f,.62f));
+                new Vector2(0,-294), new Vector2(360,27), new Color(.98f,.84f,.62f));
             reportBagHint.raycastTarget = false;
             reportBagHint.gameObject.SetActive(ReportTutorial.Pending);
             bagButton.onClick.AddListener(() => OpenBag(true));

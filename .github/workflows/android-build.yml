@@ -218,6 +218,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           unityVersion: auto
+          cliVersion: v0.1.79
           targetPlatform: Android
           containerRegistryImageVersion: '4'
           buildMethod: TheLastBell.Editor.AndroidBuildHelper.ValidateProjectBatch
@@ -256,6 +257,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           unityVersion: auto
+          cliVersion: v0.1.79
           targetPlatform: Android
           containerRegistryImageVersion: '4'
           androidExportType: androidPackage
@@ -288,6 +290,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           unityVersion: auto
+          cliVersion: v0.1.79
           targetPlatform: Android
           containerRegistryImageVersion: '4'
           androidExportType: androidPackage

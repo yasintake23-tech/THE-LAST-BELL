@@ -49,6 +49,70 @@ namespace TheLastBell.UI
         [SerializeField] private TextMeshProUGUI noteContentText;
         [SerializeField] private Button noteCloseButton;
 
+        public const string FpsPreference = "TLB_ShowFPS";
+        public static bool ShowFPS => PlayerPrefs.GetInt(FpsPreference, 0) == 1;
+        public static void SetShowFPS(bool enabled)
+        {
+            PlayerPrefs.SetInt(FpsPreference, enabled ? 1 : 0);
+            PlayerPrefs.Save();
+        }
+
+        private TextMeshProUGUI fpsLabel;
+        private float fpsElapsed;
+        private int fpsFrames;
+
+        private void UpdateFPS()
+        {
+            bool show = ShowFPS && !TheLastBell.Player.DeveloperCaptureCamera.Active;
+            if (!show)
+            {
+                if (fpsLabel != null && fpsLabel.gameObject.activeSelf) fpsLabel.gameObject.SetActive(false);
+                fpsElapsed = 0f;
+                fpsFrames = 0;
+                return;
+            }
+            if (fpsLabel == null)
+            {
+                var canvas = GetComponentInParent<Canvas>();
+                if (canvas == null) return;
+                var go = new GameObject("Live_FPS_Counter", typeof(RectTransform));
+                go.transform.SetParent(transform, false);
+                var rect = (RectTransform)go.transform;
+                rect.anchorMin = rect.anchorMax = new Vector2(1f, 1f);
+                rect.pivot = new Vector2(1f, 1f);
+                rect.anchoredPosition = new Vector2(-24f, -18f);
+                rect.sizeDelta = new Vector2(160f, 42f);
+                fpsLabel = go.AddComponent<TextMeshProUGUI>();
+                if (statusText != null) fpsLabel.font = statusText.font;
+                fpsLabel.fontSize = 28f;
+                fpsLabel.alignment = TextAlignmentOptions.TopRight;
+                fpsLabel.color = Color.white;
+                fpsLabel.raycastTarget = false;
+                fpsLabel.text = "-- FPS";
+                go.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, .9f);
+            }
+            if (!fpsLabel.gameObject.activeSelf)
+            {
+                fpsLabel.gameObject.SetActive(true);
+                fpsLabel.text = "-- FPS";
+            }
+            if (Time.timeScale <= 0f) { fpsElapsed = 0f; fpsFrames = 0; return; }
+            float dt = Time.unscaledDeltaTime;
+            if (dt <= 0f) return;
+            fpsElapsed += dt;
+            fpsFrames++;
+            if (fpsElapsed < .5f) return;
+            fpsLabel.SetText("{0:0} FPS", fpsFrames / fpsElapsed);
+            fpsElapsed = 0f;
+            fpsFrames = 0;
+        }
+
+        private void OnApplicationPause(bool paused)
+        {
+            fpsElapsed = 0f;
+            fpsFrames = 0;
+        }
+
         private Coroutine statusFadeCoroutine;
         private bool isReadingNote = false;
 
@@ -126,6 +190,7 @@ namespace TheLastBell.UI
 
         private void Update()
         {
+            UpdateFPS();
             // Not okurken 'E', ESC veya bolukla kapatma
             if (isReadingNote && !TheLastBell.Player.DeveloperCaptureCamera.Active)
             {
