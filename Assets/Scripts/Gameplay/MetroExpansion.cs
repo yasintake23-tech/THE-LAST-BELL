@@ -65,6 +65,7 @@ namespace TheLastBell.Gameplay
         private bool ready, actionActive, charging, cableHeld, cameraInspected;
         private float actionWatch, introWatch;
         private bool returnedFromService, waitingForBoarding, switchError, hintedEnergy;
+        private float boardingStuck;
         private int nextSwitch, guide = -1;
         private float[] preExpansionBrightness;
         private Vector3 cableRest;
@@ -182,6 +183,7 @@ namespace TheLastBell.Gameplay
             dialogue.StopPlayback();
             speech = null;
             waitingForBoarding = ready = charging = actionActive = false;
+            boardingStuck = 0f;
             cableTracking = cableHeld = cableSeating = false;
             ReleaseCablePose();
             if (handwheel?.part!=null && carryRig!=null && !wheelCompleted)
@@ -286,6 +288,17 @@ namespace TheLastBell.Gameplay
             if (Stage == MetroStage.Boarding && !waitingForBoarding && journey.BoardingReady &&
                 journey.ContainsPassenger(actor.position) && speech == null)
                 StartCoroutine(Depart());
+            // A stopped door coroutine must not strand the player at a closed train for good.
+            if (Stage == MetroStage.Boarding && !journey.DoorsMoving && !journey.BoardingReady)
+            {
+                boardingStuck += Time.deltaTime;
+                if (boardingStuck > 5f)
+                {
+                    boardingStuck = 0f;
+                    StartCoroutine(journey.OpenDoors());
+                }
+            }
+            else boardingStuck = 0f;
         }
 
         // A cancelled coroutine must never leave interaction disabled for good.

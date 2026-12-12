@@ -97,6 +97,10 @@ namespace TheLastBell.Cinematics
             waitingForScan = cursor == ScanAfterLine && !HattesProgress.Has(Scanned);
             blocked = false;
             nextCheck = 0f;
+            // A save after the scan must not leave the housing closed and the beam dark: the
+            // progress flag says the scanner was already revealed.
+            opened = HattesProgress.Has(Scanned) || cursor > ScanAfterLine;
+            if (opened && hatchLeft != null && hatchRight != null && optics != null) SetScanner(1f, true);
         }
 
         internal static void PrepareProgressForDeveloper(int stage)

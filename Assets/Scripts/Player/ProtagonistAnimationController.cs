@@ -1090,6 +1090,17 @@ namespace TheLastBell.Player
             fearLevel = 0f;
             if (animator != null)
             {
+                // Rebind alone leaves the one-shot triggers latched, so a rig released from a
+                // fall could replay the fall on the next evaluation. Clear them first.
+                animator.ResetTrigger(HashFall);
+                animator.ResetTrigger(HashGetUp);
+                animator.ResetTrigger(HashStumble);
+                animator.ResetTrigger(HashStartle);
+                animator.ResetTrigger(HashImpactFlinch);
+                animator.ResetTrigger(HashDoorOpen);
+                animator.ResetTrigger(HashPickUp);
+                animator.ResetTrigger(HashInteract);
+                animator.SetBool(HashCinematicActive, false);
                 animator.Rebind();
                 animator.Update(0f);
             }

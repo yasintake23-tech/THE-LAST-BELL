@@ -209,3 +209,10 @@ Partial V2.1 only. Last source SHA 7507894c06334bc7884b8b70d42d8aa171c1a314 conf
 - `FirstPersonController` had two footstep producers on one shared timer: the rig's animation event and a pure distance rule. When the distance rule fired between real footfalls, steps audibly slid against the walk cycle, and a dropped event left the two out of step. Animation events are now the timing source and the distance rule only acts as a fallback after 1.45 expected strides without an event.
 - `MetroExpansion.Restore` replayed the whole boarding door opening, including its travel sound, on every restore or sector reactivation. It now opens only when the doors are not already open. `MetroJourney.OnDisable` keeps the open state instead of clearing it and only releases the moving flag.
 - Not verified: no Unity compile, no captured frames, no listening. Static checks only.
+
+### 2026-12-12 — V2.2 restore and reset defects (FreeBuff)
+- `MatenFirstContact.ReadCheckpoint` restored only the dialogue cursor, so a save after the scan reloaded with the housing shut and the beam dark. It now restores the open scanner state without replaying the animation.
+- `ProtagonistAnimationController.ResetAnimationState` rebound the rig but left the one-shot triggers latched, so a released rig could replay a fall. It now clears the fall, get-up, stumble, startle, flinch, door, pickup and interact triggers and the cinematic flag before rebinding.
+- `MetroExpansion` gained a boarding watchdog: if the door coroutine is interrupted and the doors are neither open nor moving for 5 s at the boarding stage, it starts the opening again. No stage advance is forced.
+- Visual QA diagnostics now also publish the tail of the Unity log as annotations on failure, because the build log itself is not reachable from the public API.
+- Not verified: no compile, frame or device evidence.

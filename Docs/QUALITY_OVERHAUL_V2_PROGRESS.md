@@ -97,6 +97,10 @@ Checks: brace/parenthesis balance clean on both files, `git diff --check` clean.
 `MetroJourney` keeps its door-open state across `OnDisable`; `ResetJourney` clears it. `MetroExpansion.Restore` opens the boarding doors only when they are not already open, which stops a repeated door-travel sound and motion on checkpoint restore or sector reactivation.
 Checks: brace balance and `git diff --check` clean. No compile or runtime evidence.
 
+### V2.2 restore, reset and boarding watchdog — IMPLEMENTED UNVERIFIED
+`MatenFirstContact` restores the opened scanner from `MatenFirstScan` instead of only the cursor, so a save after the scan no longer reloads with a closed housing and dark beam. `ProtagonistAnimationController.ResetAnimationState` clears the one-shot triggers and the cinematic flag before `Rebind`, so a released rig cannot replay a fall or stumble. `MetroExpansion` retries the boarding door opening after 5 s of a closed, idle door at the boarding stage without forcing any stage advance. The QA diagnostics step publishes the log tail as annotations, since the raw log stays unreachable.
+Checks: YAML parse, `bash -n` on every run block, brace balance, `git diff --check`. No compile or runtime evidence.
+
 ### Exact changed paths from 1bb0aa2 through 7507894
 ```
 .github/workflows/visual-qa.yml

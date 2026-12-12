@@ -98,6 +98,9 @@ jobs:
             < <(grep -m 6 'error CS' "$log" || true)
           while IFS= read -r line; do echo "::error::${line:0:400}"; done \
             < <(grep -m 3 'Exception' "$log" || true)
+          # No build log is readable from the public API, so surface the tail itself.
+          while IFS= read -r line; do echo "::error::tail: ${line:0:380}"; done \
+            < <(tail -n 8 "$log" | grep -v '^[[:space:]]*$' || true)
       - name: Verify successful Unity player output
         env:
           BUILD_STEP_OUTCOME: ${{ steps.preview_build.outcome }}
