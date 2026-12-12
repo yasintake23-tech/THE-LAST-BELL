@@ -51,12 +51,14 @@ namespace TheLastBell.Editor
 
         private static void DressMetroService(TransitArt dressing, Transform sector, float corridorX, float endZ)
         {
-            dressing.Place("multi_cleaner_5_litre", sector, new Vector3(corridorX-1.03f,0,54.70f), 70f, size:.30f);
+            dressing.Place("multi_cleaner_5_litre", sector, new Vector3(corridorX-1.29f,0,55.03f), 70f, size:.30f);
             var broom=dressing.Place("plastic_broom",sector,new Vector3(corridorX-1.05f,0,55.45f),-90f,size:1.22f);
             // Tilt the whole asset and re-seat its lowest measured point on the floor.
-            broom.localRotation=Quaternion.Euler(0f,-90f,0f)*Quaternion.Euler(0f,0f,-9f);
+            broom.localRotation=Quaternion.Euler(0f,0f,12f)*Quaternion.Euler(0f,-90f,0f);
             Bounds broomBounds=MetroBoundsInFrame(broom,sector);
-            broom.localPosition += Vector3.up*(-broomBounds.min.y+.008f);
+            // West inner wall is corridorX-1.62; highest end touches the wall,
+            // the measured lowest point sits directly on the slab.
+            broom.localPosition += new Vector3(corridorX-1.60f-broomBounds.min.x,-broomBounds.min.y+.002f,0f);
             dressing.Place("trashbag", sector, new Vector3(corridorX-1.02f,0,57.26f), 12f, size:.53f);
             dressing.Place("modular_pipes_plastic_01", sector, new Vector3(corridorX-1.40f,2.16f,63.70f), 90f, size:.82f);
             dressing.Place("modular_metal_gutter", sector, new Vector3(corridorX-1.36f,2.32f,87.0f), 0f, size:1f);

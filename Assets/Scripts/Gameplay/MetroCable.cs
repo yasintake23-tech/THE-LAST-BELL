@@ -2,12 +2,14 @@ using UnityEngine;
 
 namespace TheLastBell.Gameplay
 {
+    [DefaultExecutionOrder(110)]
     [RequireComponent(typeof(LineRenderer))]
     public sealed class MetroCable : MonoBehaviour
     {
         [SerializeField] private Transform supply, connector, player;
         [SerializeField] private float length = 5.8f;
-        private const int Sections = 22;
+        private const int Sections = 28;
+        private readonly Vector3[] smooth = new Vector3[57];
         private const float Radius = .019f;
         private readonly Vector3[] points = new Vector3[Sections + 1];
         private readonly Vector3[] old = new Vector3[Sections + 1];
@@ -103,7 +105,18 @@ namespace TheLastBell.Gameplay
         {
             points[0] = supply.position;
             points[Sections] = connector.position;
-            lead.SetPositions(points);
+            // Interpolate the physical nodes without altering contact endpoints.
+            smooth[0]=points[0];
+            for (int i=0;i<Sections;i++)
+            {
+                Vector3 p0=points[Mathf.Max(0,i-1)],p1=points[i],p2=points[i+1],p3=points[Mathf.Min(Sections,i+2)];
+                Vector3 midpoint=.5f*((2f*p1)+(-p0+p2)*.5f+(2f*p0-5f*p1+4f*p2-p3)*.25f+(-p0+3f*p1-3f*p2+p3)*.125f);
+                // Bound the interpolation so it cannot overshoot a floor or wall corner.
+                smooth[i*2+1]=Vector3.Max(Vector3.Min(midpoint,Vector3.Max(p1,p2)),Vector3.Min(p1,p2));
+                smooth[i*2+2]=p2;
+            }
+            lead.positionCount=smooth.Length;
+            lead.SetPositions(smooth);
             // The primary view-facing strip has rounded joins; the overlapping second strip
             // previously created a razor-thin crossed silhouette at oblique angles.
             crossSection.enabled = false;

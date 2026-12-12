@@ -64,7 +64,7 @@ namespace TheLastBell.Gameplay
             {
                 var target=GetComponent<InteractionTarget>();
                 if (target != null && target.IsWithinReach(interactor.transform.position) &&
-                    (action is MetroAction.PickUpCable or MetroAction.ReleaseBarrierLock or MetroAction.RemoveAccessPanel))
+                    (action is MetroAction.PickUpCable or MetroAction.RemoveAccessPanel))
                 {
                     metro.TryUseDirect(action,interactor);
                     return;
@@ -101,12 +101,14 @@ namespace TheLastBell.Gameplay
             bool failed = contact != null && contact.Failed;
             contact?.End();
             contact = null;
-            if (failed && (action is MetroAction.PickUpCable or MetroAction.ReleaseBarrierLock or MetroAction.RemoveAccessPanel))
+            if (failed && (action is MetroAction.PickUpCable or MetroAction.RemoveAccessPanel))
             {
                 // The player already passed the reach/visibility check; a failed animation
                 // must not permanently block the quest. Recheck the stage in the owner.
                 metro.TryUseDirect(action,FindFirstObjectByType<PlayerInteractor>());
             }
+            if (failed && action==MetroAction.ReleaseBarrierLock)
+                FindFirstObjectByType<PlayerInteractor>()?.ShowStatusMessage("Çarkın önünde durup yeniden dene.");
             closeCamera?.SetCloseContactCamera(false);
             closeCamera = null;
         }

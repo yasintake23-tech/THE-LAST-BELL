@@ -32,6 +32,7 @@ namespace TheLastBell.Gameplay
         }
     }
 
+    [DefaultExecutionOrder(100)]
     public sealed class MetroExpansion : MonoBehaviour
     {
         [SerializeField] private Transform actor, station;
@@ -72,6 +73,25 @@ namespace TheLastBell.Gameplay
         private Transform carryHand;
         private ProtagonistAnimationController carryRig;
         private bool ownsCarryPose;
+        private bool wheelCompleted;
+        private static HandGripProfile CableCarryGrip()
+        {
+            var grip=HandGripProfile.Handle;
+            grip.pose=AuthoredGrip.Carry;
+            grip.closure=.96f;
+            grip.objectRadius=.022f;
+            grip.palmPad=.006f;
+            grip.elbowOffset=new Vector3(.31f,.95f,.14f);
+            return grip;
+        }
+        private static HandGripProfile WheelGrip()
+        {
+            var grip=HandGripProfile.Handle;
+            grip.pose=AuthoredGrip.Turn;
+            grip.closure=.94f;
+            grip.objectRadius=.012f;
+            return grip;
+        }
         [SerializeField] private AudioClip doorOpen, latch, pickup, buttonClick, wheelSound;
         public void ConfigureActionAudio(AudioClip door, AudioClip lockClip, AudioClip pickupClip, AudioClip button, AudioClip wheel)
         { doorOpen=door; latch=lockClip; pickup=pickupClip; buttonClick=button; wheelSound=wheel; }
@@ -195,11 +215,11 @@ namespace TheLastBell.Gameplay
             Watchdog();
             if (cableHeld && !actionActive && carryRig != null)
             {
-                var grip = HandGripProfile.Handle;
-                grip.pose = AuthoredGrip.Carry;
+                var grip=CableCarryGrip();
                 float height=actor.GetComponent<CharacterController>() != null ? actor.GetComponent<CharacterController>().height : 1.8f;
-                carryRig.PoseLeftHandForDevice(actor.TransformPoint(new Vector3(-.23f,Mathf.Clamp(height*.68f,.66f,1.18f),.36f)),
-                    actor.rotation * Quaternion.Euler(0f,-18f,0f),1f,grip);
+                carryRig.PoseCalibratedGrip(PreferredInteractionHand.Left,
+                    actor.TransformPoint(new Vector3(-.23f,Mathf.Clamp(height*.67f,.66f,1.18f),.32f)),
+                    actor.rotation*Quaternion.Euler(12f,-22f,0f),grip,1f);
                 ownsCarryPose = true;
             }
             else if (!cableHeld && !actionActive) ReleaseCablePose();
@@ -271,7 +291,7 @@ namespace TheLastBell.Gameplay
 
         private void LateUpdate()
         {
-            if (carryHand != null && cableHeld && !actionActive) Carry(cableConnector, carryHand);
+            if (cableHeld && !actionActive) CarryCable();
         }
 
         private void ReleaseCablePose()
@@ -290,25 +310,30 @@ namespace TheLastBell.Gameplay
             for (float t = 0f; t < reach; t += Time.deltaTime)
             {
                 float lift = Mathf.SmoothStep(0f,1f,t/reach);
-                cableConnector.SetPositionAndRotation(
-                    Vector3.Lerp(start,carryHand.position,lift),
-                    Quaternion.Slerp(startRotation,carryHand.rotation,lift));
+                Pose palm=new Pose(carryHand.position,carryHand.rotation);
+                if (carryRig!=null && carryRig.TryGetCalibratedGrip(PreferredInteractionHand.Left,CableCarryGrip(),out var measured))
+                    palm=measured;
+                cableConnector.SetPositionAndRotation(Vector3.Lerp(start,palm.position,lift),
+                    Quaternion.Slerp(startRotation,palm.rotation,lift));
                 if (contact != null) contact.RefreshGrip();
                 else if (carryRig != null)
                 {
-                    var grip=HandGripProfile.Handle;
-                    grip.pose=AuthoredGrip.Pickup;
-                    carryRig.SetPhysicalContact(PreferredInteractionHand.Left,cableConnector,grip,.9f);
+                    var grip=CableCarryGrip();
+                    carryRig.PoseCalibratedGrip(PreferredInteractionHand.Left,cableConnector.position,cableConnector.rotation,grip,.95f);
                     ownsCarryPose=true;
                 }
                 yield return null;
             }
-            Carry(cableConnector,carryHand);
+            CarryCable();
         }
 
-        private static void Carry(Transform item, Transform hand)
+        private void CarryCable()
         {
-            item.SetPositionAndRotation(hand.position, hand.rotation);
+            if (carryRig==null || !carryRig.TryGetCalibratedGrip(PreferredInteractionHand.Left,CableCarryGrip(),out var palm))
+                return;
+            // The plug geometry is centered in its pivot by CAD(). Its grip frame is
+            // +Z along the connector axis. Align the center to the actual palm every frame.
+            cableConnector.SetPositionAndRotation(palm.position,palm.rotation);
         }
 
         private IEnumerator WakeStation()
@@ -433,14 +458,22 @@ namespace TheLastBell.Gameplay
                     case MetroAction.ConnectCable:
                         cableHeld = false;
                         ReleaseCablePose();
-                        if (contact == null && carryRig != null)
+                        Vector3 from=cableConnector.position;
+                        Quaternion fromRotation=cableConnector.rotation;
+                        for (float t=0f;t<.95f;t+=Time.deltaTime)
                         {
-                            var grip=HandGripProfile.Handle;
-                            grip.pose=AuthoredGrip.Seat;
-                            carryRig.SetPhysicalContact(PreferredInteractionHand.Left,cableSocket,grip,.9f);
-                            ownsCarryPose=true;
+                            float blend=Mathf.SmoothStep(0f,1f,t/.95f);
+                            cableConnector.SetPositionAndRotation(Vector3.Lerp(from,cableSocket.position,blend),
+                                Quaternion.Slerp(fromRotation,cableSocket.rotation,blend));
+                            if (carryRig!=null)
+                            {
+                                carryRig.PoseCalibratedGrip(PreferredInteractionHand.Left,cableConnector.position,cableConnector.rotation,
+                                    CableCarryGrip(),1f);
+                                ownsCarryPose=true;
+                            }
+                            yield return null;
                         }
-                        yield return SetItem(cableConnector, cableSocket, .68f, contact);
+                        cableConnector.SetPositionAndRotation(cableSocket.position,cableSocket.rotation);
                         ReleaseCablePose();
                         cable.ResetLead();
                         Play(power, .42f);
@@ -481,7 +514,8 @@ namespace TheLastBell.Gameplay
                         break;
                     case MetroAction.ReleaseBarrierLock:
                         yield return AnimateHandwheel(contact);
-                        Advance(MetroStage.BarrierDiagnosed);
+                        if (wheelCompleted) Advance(MetroStage.BarrierDiagnosed);
+                        else actor.GetComponent<PlayerInteractor>()?.ShowStatusMessage("Çark kavranamadı. Önünde durup yeniden dene.");
                         break;
                     case MetroAction.SelectService: routeNotice = "SERVİS İSTASYONU • BULUNDUĞUNUZ KONUM"; break;
                     case MetroAction.SelectStorage: routeNotice = "GÜZERGÂH KAPALI."; Reject(); break;
@@ -600,16 +634,75 @@ namespace TheLastBell.Gameplay
 
         private IEnumerator AnimateHandwheel(PhysicalContact contact)
         {
-            Play(wheelSound, .55f);
-            for (float elapsed = 0f; elapsed < 2.3f; elapsed += Time.deltaTime)
+            wheelCompleted=false;
+            if (contact==null || contact.Failed || carryRig==null || handwheel.part==null) yield break;
+            Transform point=handwheel.part.Find("Lock_Wheel_Grip");
+            if (point==null) yield break;
+            Vector3 initial=point.localPosition;
+            Quaternion initialRotation=point.localRotation;
+            var grip=WheelGrip();
+            handwheel.Set(0f);
+            try
             {
-                handwheel.Set(Mathf.SmoothStep(0f, 1f, elapsed / 2.3f));
-                if (contact != null) contact.RefreshGrip();
-                else if (carryRig != null) carryRig.SetPhysicalContact(PreferredInteractionHand.Left,handwheel.part,HandGripProfile.Lever,.85f);
-                yield return null;
+                // Phase 1: the existing PhysicalContact approach has already aligned the
+                // body. Settle the closed fingers on the upper rim before moving the valve.
+                for (float t=0;t<.38f;t+=Time.deltaTime)
+                {
+                    if (contact.Failed) yield break;
+                    carryRig.SetPhysicalContact(PreferredInteractionHand.Left,point,grip,1f);
+                    yield return null;
+                }
+                // Phase 2: three controlled 110-degree turns. The hand follows a material
+                // point on the moving rim. Between turns release, move back and regrip;
+                // this avoids twisting the wrist through a full revolution.
+                for (int turn=0;turn<3;turn++)
+                {
+                    Play(wheelSound,.44f);
+                    for (float t=0;t<.88f;t+=Time.deltaTime)
+                    {
+                        if (contact.Failed) yield break;
+                        float f=Mathf.SmoothStep(0,1,t/.88f);
+                        handwheel.Set((turn+f)/3f);
+                        carryRig.SetPhysicalContact(PreferredInteractionHand.Left,point,grip,1f);
+                        yield return null;
+                    }
+                    handwheel.Set((turn+1)/3f);
+                    if (turn==2) break;
+                    Vector3 released=point.localPosition;
+                    Quaternion releasedRotation=point.localRotation;
+                    Vector3 reset=Quaternion.Euler(0,0,-110f*(turn+1))*initial;
+                    Quaternion resetRotation=Quaternion.Euler(0,0,-110f*(turn+1))*initialRotation;
+                    for (float t=0;t<.40f;t+=Time.deltaTime)
+                    {
+                        if (contact.Failed) yield break;
+                        float f=Mathf.SmoothStep(0,1,t/.40f);
+                        // Arc across the front of the wheel with open fingers.
+                        point.localPosition=Vector3.Lerp(released,reset,f)+Vector3.back*(Mathf.Sin(f*Mathf.PI)*.075f);
+                        point.localRotation=Quaternion.Slerp(releasedRotation,resetRotation,f);
+                        var open=grip;
+                        open.closure=Mathf.Lerp(.94f,.10f,Mathf.Sin(f*Mathf.PI));
+                        carryRig.SetPhysicalContact(PreferredInteractionHand.Left,point,open,1f);
+                        yield return null;
+                    }
+                    point.localPosition=reset; point.localRotation=resetRotation;
+                }
+                // Phase 3: let go gradually; only now is the lock logically released.
+                for (float t=0;t<.36f;t+=Time.deltaTime)
+                {
+                    if (contact.Failed) yield break;
+                    float f=Mathf.SmoothStep(0,1,t/.36f);
+                    var open=grip; open.closure=Mathf.Lerp(.94f,0f,f);
+                    carryRig.SetPhysicalContact(PreferredInteractionHand.Left,point,open,1f-f);
+                    yield return null;
+                }
+                wheelCompleted=true;
             }
-            handwheel.Set(1f);
-            if (contact == null) carryRig?.ClearPhysicalContact(PreferredInteractionHand.Left);
+            finally
+            {
+                carryRig.ClearPhysicalContact(PreferredInteractionHand.Left);
+                point.localPosition=initial; point.localRotation=initialRotation;
+                handwheel.Set(wheelCompleted?1f:0f);
+            }
         }
 
         private IEnumerator OperateRailBarrier()

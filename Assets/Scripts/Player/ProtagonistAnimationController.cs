@@ -538,6 +538,26 @@ namespace TheLastBell.Player
             else leftContact = request;
         }
 
+        // Returns the actual solved palm contact, not a desired IK target or a stale
+        // attachment from a different object profile. Call after this rig's LateUpdate.
+        public bool TryGetCalibratedGrip(PreferredInteractionHand side, HandGripProfile profile, out Pose pose)
+        {
+            var hand=side==PreferredInteractionHand.Right ? rightCalibration : leftCalibration;
+            if (hand==null || hand.wrist==null) { pose=default; return false; }
+            pose=new Pose(hand.wrist.position+hand.wrist.rotation*CylinderOffset(hand,profile),
+                hand.wrist.rotation*hand.cylinderFrame);
+            return true;
+        }
+
+        public void PoseCalibratedGrip(PreferredInteractionHand side, Vector3 center, Quaternion frame,
+            HandGripProfile profile,float weight)
+        {
+            var hand=side==PreferredInteractionHand.Right ? rightCalibration : leftCalibration;
+            if (hand==null || hand.wrist==null) return;
+            Quaternion wrist=frame*Quaternion.Inverse(hand.cylinderFrame);
+            SetPhysicalWrist(side,center-wrist*CylinderOffset(hand,profile),wrist,profile,weight);
+        }
+
         public void SetLowReach(float weight) => lowReach = Mathf.Clamp01(weight);
 
         public void PoseLeftHandForDevice(Vector3 gripCentre, Quaternion deviceRotation, float weight, HandGripProfile? profile = null)

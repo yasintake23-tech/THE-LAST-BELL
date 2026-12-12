@@ -334,7 +334,7 @@ namespace TheLastBell.Editor
                 {
                     bool cabin = anchor.name.StartsWith("CabinFixture", StringComparison.Ordinal);
                     var light = CreateFinaleLight(anchor, cabin ? "Train_Cabin_Lamp" : "Train_Marker_Lamp",
-                        Vector3.zero, new Color(.93f,.87f,.72f), cabin ? 1.05f : 2f, cabin ? 4.25f : 10f);
+                        Vector3.zero, new Color(.93f,.90f,.82f), cabin ? .48f : 1.15f, cabin ? 3.8f : 8f);
                     if (cabin) AimPracticalAtFloor(light,105f,72f);
                     else
                     {

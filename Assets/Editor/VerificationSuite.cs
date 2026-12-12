@@ -2154,6 +2154,26 @@ namespace TheLastBell.Editor
             }
             if (nodes.Count(node=>node.name=="ValveWheel_Measured_Mount")!=1)
                 failures.Add("Measured hydraulic wheel is missing.");
+            var wheel=nodes.FirstOrDefault(node=>node.name=="Hydraulic_Lock_Handwheel");
+            if (wheel==null || wheel.Find("Lock_Wheel_Grip")==null)
+                failures.Add("Hydraulic rim grip is missing.");
+            else
+            {
+                var rim=wheel.Find("Lock_Wheel_Grip");
+                if (Mathf.Abs(rim.localPosition.magnitude-.101f)>.002f)
+                    failures.Add("Hydraulic grip is not on the rim.");
+            }
+            var pane=nodes.FirstOrDefault(node=>node.name=="Rail_Observation_Glass");
+            if (pane==null || pane.GetComponent<Collider>()==null || pane.GetComponent<MeshRenderer>()==null ||
+                pane.GetComponent<MeshRenderer>().sharedMaterial.color.a>.09f ||
+                pane.GetComponent<MeshRenderer>().shadowCastingMode!=UnityEngine.Rendering.ShadowCastingMode.Off)
+                failures.Add("Observation glass must be clear, non-shadow-casting and physically solid.");
+            if (metroTrain!=null && metroTrain.GetComponentsInChildren<Transform>(true)
+                .Any(node=>node.name=="MetroProp_industrial_pipe_lamp"))
+                failures.Add("Unexpected industrial desk/guide lamp in passenger carriage.");
+            var threshold=nodes.FirstOrDefault(node=>node.name=="Service_Threshold_Floor");
+            if (threshold==null || Mathf.Abs(threshold.localScale.x-.265f)>.005f)
+                failures.Add("Service entry threshold must span only the floor gap.");
             try
             {
                 DeveloperTestSession.Begin();
