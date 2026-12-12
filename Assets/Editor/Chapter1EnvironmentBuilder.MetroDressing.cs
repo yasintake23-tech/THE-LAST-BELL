@@ -24,7 +24,7 @@ namespace TheLastBell.Editor
             dressing.Place("metal_jerrycan", room, new Vector3(-3.46f,0,-5.65f), -15f, size:.455f);
             dressing.Place("plastic_jerrycan", room, new Vector3(-3.49f,0,-6.28f), 26f, size:.34f);
             dressing.Place("plastic_container", room, new Vector3(3.31f,0,-5.45f), 90f, solid:true, size:.80f);
-            dressing.Place("old_gas_mask", room, new Vector3(-3.20f,0,-7.93f), 90f, size:1.125f);
+            dressing.Place("old_gas_mask", room, new Vector3(-3.20f,0,-7.93f), 90f, size:.28f);
             dressing.Place("rubber_boots", room, new Vector3(-3.54f,0,-7.55f), 42f, size:.373f);
             var supply = dressing.Place("modular_pipes", room, new Vector3(-3.73f,2.71f,-9.58f), size:2f);
             supply.localRotation = Quaternion.Euler(90f, 0f, 0f);
@@ -52,7 +52,11 @@ namespace TheLastBell.Editor
         private static void DressMetroService(TransitArt dressing, Transform sector, float corridorX, float endZ)
         {
             dressing.Place("multi_cleaner_5_litre", sector, new Vector3(corridorX-1.03f,0,54.70f), 70f, size:.30f);
-            dressing.Place("plastic_broom", sector, new Vector3(corridorX-1.05f,0,55.45f), -90f, size:1.20f);
+            var broom=dressing.Place("plastic_broom",sector,new Vector3(corridorX-1.05f,0,55.45f),-90f,size:1.22f);
+            // Tilt the whole asset and re-seat its lowest measured point on the floor.
+            broom.localRotation=Quaternion.Euler(0f,-90f,0f)*Quaternion.Euler(0f,0f,-9f);
+            Bounds broomBounds=MetroBoundsInFrame(broom,sector);
+            broom.localPosition += Vector3.up*(-broomBounds.min.y+.008f);
             dressing.Place("trashbag", sector, new Vector3(corridorX-1.02f,0,57.26f), 12f, size:.53f);
             dressing.Place("modular_pipes_plastic_01", sector, new Vector3(corridorX-1.40f,2.16f,63.70f), 90f, size:.82f);
             dressing.Place("modular_metal_gutter", sector, new Vector3(corridorX-1.36f,2.32f,87.0f), 0f, size:1f);
@@ -72,6 +76,18 @@ namespace TheLastBell.Editor
             dressing.Place("oil_tin", sector, new Vector3(-3.51f,benchTop,endZ+1.86f), 6f, size:.205f);
             dressing.Place("spray_paint_bottles", sector, new Vector3(-3.30f,benchTop,endZ+1.81f), -13f, size:.229f);
             dressing.Place("crowbar_01", sector, new Vector3(-6.67f,0,endZ+2.11f), 97f, size:.555f);
+        }
+
+        private static Bounds MetroBoundsInFrame(Transform obj,Transform frame)
+        {
+            Bounds local=BoundsIn(obj);
+            Matrix4x4 matrix=frame.worldToLocalMatrix*obj.localToWorldMatrix;
+            Vector3 center=matrix.MultiplyPoint3x4(local.center);
+            Vector3 x=matrix.MultiplyVector(Vector3.right*local.extents.x);
+            Vector3 y=matrix.MultiplyVector(Vector3.up*local.extents.y);
+            Vector3 z=matrix.MultiplyVector(Vector3.forward*local.extents.z);
+            return new Bounds(center,2f*new Vector3(Mathf.Abs(x.x)+Mathf.Abs(y.x)+Mathf.Abs(z.x),
+                Mathf.Abs(x.y)+Mathf.Abs(y.y)+Mathf.Abs(z.y),Mathf.Abs(x.z)+Mathf.Abs(y.z)+Mathf.Abs(z.z)));
         }
 
         private static void BuildMetroRestrictedFence(TransitArt dressing, Transform station)

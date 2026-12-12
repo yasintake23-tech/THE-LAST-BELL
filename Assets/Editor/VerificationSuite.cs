@@ -2142,8 +2142,18 @@ namespace TheLastBell.Editor
                     failures.Add("Metro moving passenger cabin lights missing.");
             }
             var interactionCount = metro.transform.parent.GetComponentsInChildren<MetroInteraction>(true).Length;
-            if (interactionCount != System.Enum.GetValues(typeof(MetroAction)).Length)
-                failures.Add("Metro interactions are missing from the authored rooms.");
+            // Three computer commands plus the six retired route-only physical targets
+            // are now exclusively driven by the HATTES sessions.
+            if (interactionCount != System.Enum.GetValues(typeof(MetroAction)).Length-9)
+                failures.Add("Unexpected Metro physical interaction count: "+interactionCount);
+            foreach (var part in nodes.Where(node=>node.name=="ValveBody_Measured_Mount" || node.name=="ValveWheel_Measured_Mount"))
+            {
+                Bounds measured=Chapter1EnvironmentBuilder.BoundsIn(part);
+                float span=Mathf.Max(measured.size.x,Mathf.Max(measured.size.y,measured.size.z));
+                if (span<.20f || span>.32f) failures.Add("Hydraulic valve is out of human scale: "+span);
+            }
+            if (nodes.Count(node=>node.name=="ValveWheel_Measured_Mount")!=1)
+                failures.Add("Measured hydraulic wheel is missing.");
             try
             {
                 DeveloperTestSession.Begin();

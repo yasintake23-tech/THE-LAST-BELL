@@ -130,7 +130,7 @@ namespace TheLastBell.Gameplay
                 carryRig = rig;
                 rig?.InitializeIfNeeded();
                 var animator = rig != null ? rig.AnimatorComponent : null;
-                if (animator != null && animator.isHuman) carryHand = animator.GetBoneTransform(HumanBodyBones.LeftHand);
+                if (animator != null && animator.isHuman) carryHand = rig.LeftHandFestekSocket;
                 (cableRest, cableRotation) = (cableConnector.position, cableConnector.rotation);
                 fuseItem = spareFuse.GetComponent<MetroQuestItem>();
                 moduleItem = routeModule.GetComponent<MetroQuestItem>();
@@ -163,7 +163,9 @@ namespace TheLastBell.Gameplay
             cableHeld = actionActive = charging = returnedFromService = false;
             ReleaseCablePose();
             RestorePart(fuseItem, progress.HasSpareFuse, Stage >= MetroStage.FuseInstalled, fuseSlot);
-            RestorePart(moduleItem, Stage >= MetroStage.ModuleCollected, Stage >= MetroStage.ModuleInstalled, moduleSlot);
+            // Retire the legacy route module, including any stored copy from an older checkpoint.
+            RestorePart(moduleItem, false, false, moduleSlot);
+            moduleItem.gameObject.SetActive(false);
             nextSwitch = 0;
             switchError = cameraInspected = false;
             hintedEnergy = false;
@@ -195,8 +197,9 @@ namespace TheLastBell.Gameplay
             {
                 var grip = HandGripProfile.Handle;
                 grip.pose = AuthoredGrip.Carry;
-                carryRig.SetPhysicalWrist(PreferredInteractionHand.Left,actor.TransformPoint(new Vector3(-.27f,1.17f,.39f)),
-                    actor.rotation * Quaternion.Euler(12f,-12f,82f),grip,1f);
+                float height=actor.GetComponent<CharacterController>() != null ? actor.GetComponent<CharacterController>().height : 1.8f;
+                carryRig.PoseLeftHandForDevice(actor.TransformPoint(new Vector3(-.23f,Mathf.Clamp(height*.68f,.66f,1.18f),.36f)),
+                    actor.rotation * Quaternion.Euler(0f,-18f,0f),1f,grip);
                 ownsCarryPose = true;
             }
             else if (!cableHeld && !actionActive) ReleaseCablePose();
@@ -288,7 +291,7 @@ namespace TheLastBell.Gameplay
             {
                 float lift = Mathf.SmoothStep(0f,1f,t/reach);
                 cableConnector.SetPositionAndRotation(
-                    Vector3.Lerp(start,carryHand.TransformPoint(new Vector3(.018f,-.031f,.052f)),lift),
+                    Vector3.Lerp(start,carryHand.position,lift),
                     Quaternion.Slerp(startRotation,carryHand.rotation,lift));
                 if (contact != null) contact.RefreshGrip();
                 else if (carryRig != null)
@@ -305,7 +308,7 @@ namespace TheLastBell.Gameplay
 
         private static void Carry(Transform item, Transform hand)
         {
-            item.SetPositionAndRotation(hand.TransformPoint(new Vector3(.018f, -.031f, .052f)), hand.rotation);
+            item.SetPositionAndRotation(hand.position, hand.rotation);
         }
 
         private IEnumerator WakeStation()
@@ -347,7 +350,8 @@ namespace TheLastBell.Gameplay
             MetroAction.ReleaseBarrierLock => Stage == MetroStage.BarrierDiagnosed,
             MetroAction.OpenRouteRoom => Stage < MetroStage.Boarding && !DoorOpened(3) &&
                 (Stage > MetroStage.BarrierRaised || Stage == MetroStage.BarrierRaised && returnedFromService),
-            MetroAction.SelectService or MetroAction.SelectStorage or MetroAction.SelectMainCenter => Stage == MetroStage.RouteRoom,
+            MetroAction.SelectService or MetroAction.SelectStorage => Stage == MetroStage.RouteRoom,
+            MetroAction.SelectMainCenter => Stage is >= MetroStage.RouteRoom and <= MetroStage.ModuleInstalled,
             MetroAction.EnableFirstTerminal => Stage == MetroStage.MainCenterSelected,
             MetroAction.CollectModule => Stage == MetroStage.FirstTerminalOnline && !HasPart(moduleItem),
             MetroAction.InstallModule => Stage == MetroStage.ModuleCollected && HasPart(moduleItem),
@@ -481,7 +485,7 @@ namespace TheLastBell.Gameplay
                         break;
                     case MetroAction.SelectService: routeNotice = "SERVİS İSTASYONU • BULUNDUĞUNUZ KONUM"; break;
                     case MetroAction.SelectStorage: routeNotice = "GÜZERGÂH KAPALI."; Reject(); break;
-                    case MetroAction.SelectMainCenter: Advance(MetroStage.RouteRoom); break;
+                    case MetroAction.SelectMainCenter: yield return ApproveRouteFromComputer(); break;
                     case MetroAction.EnableFirstTerminal: Advance(MetroStage.MainCenterSelected); break;
                     case MetroAction.CollectModule:
                         if (StorePart(moduleItem)) Advance(MetroStage.FirstTerminalOnline);
@@ -496,6 +500,29 @@ namespace TheLastBell.Gameplay
                 Refresh();
             }
             finally { actionActive = false; }
+        }
+
+        // Keep the historical checkpoint keys stable: the physical module puzzle is now
+        // a software handshake with two network nodes, authorized from the HATTES PC.
+        private IEnumerator ApproveRouteFromComputer()
+        {
+            if (Stage == MetroStage.RouteRoom) Advance(MetroStage.RouteRoom);
+            while (Stage >= MetroStage.MainCenterSelected && Stage <= MetroStage.ModuleInstalled)
+            {
+                routeNotice = Stage switch
+                {
+                    MetroStage.MainCenterSelected => "1/4 • Ray güvenlik bağlantısı denetleniyor...",
+                    MetroStage.FirstTerminalOnline => "2/4 • Ana Merkez ile bağlantı kuruluyor...",
+                    MetroStage.ModuleCollected => "3/4 • Güzergâh verisi doğrulanıyor...",
+                    _ => "4/4 • Sefer izni hazırlanıyor..."
+                };
+                Refresh();
+                Play(buttonClick,.24f);
+                yield return new WaitForSeconds(1.25f);
+                var current=Stage;
+                Advance(current,current==MetroStage.ModuleInstalled ? "Ready" : null);
+            }
+            SecurityTerminalAudio.Play(effects, SecurityTerminalAudio.Cue.Complete);
         }
 
         private IEnumerator OpenDoor(int index)
@@ -806,6 +833,8 @@ namespace TheLastBell.Gameplay
             fusePanel.Set(Stage >= MetroStage.FusePanelOpen ? 1f : 0f);
             powerPanel.Set(Stage >= MetroStage.PowerPanelRemoved ? 1f : 0f);
             barrier.Set(Stage >= MetroStage.BarrierRaised ? 1f : Stage >= MetroStage.BarrierDiagnosed ? .14f : 0f);
+            // A raised gate must not remain in the moving train envelope.
+            barrier.part.gameObject.SetActive(Stage < MetroStage.InsideCarriage);
             handwheel.Set(Stage >= MetroStage.BarrierUnlocked ? 1f : 0f);
             for (int i = 0; i < stationPowerLights.Length; i++)
                 stationPowerLights[i].intensity = preExpansionBrightness[i] * (Stage >= MetroStage.MetroPowered ? 1.35f : 1f);
@@ -843,7 +872,7 @@ namespace TheLastBell.Gameplay
                 Stage >= MetroStage.BarrierUnlocked ? "MEKANİK KİLİT AÇIK" :
                 Stage >= MetroStage.BarrierDiagnosed ? "MEKANİK KİLİT AKTİF" : "BAKIM BARİYERİ KAPALI";
             routeScreen.text = Stage >= MetroStage.RouteApproved ? "GÜZERGÂH ONAYLANDI.\nMETRO KALKIŞA HAZIR." :
-                Stage >= MetroStage.MainCenterSelected ? "GÜZERGÂH ONAYI İÇİN İKİ BAĞLANTI NOKTASINI ETKİNLEŞTİRİN." :
+                Stage >= MetroStage.MainCenterSelected ? (string.IsNullOrEmpty(routeNotice) ? "ANA MERKEZ • Bağlantıyı onayla." : routeNotice) :
                 string.IsNullOrEmpty(routeNotice) ? "ANA MERKEZ\nBAĞLANTI ONAYI BEKLENİYOR." : routeNotice;
             routeStatuses[0].color = Stage >= MetroStage.MainCenterSelected ? Color.green : Color.white;
             routeStatuses[1].color = Stage >= MetroStage.FirstTerminalOnline ? Color.green : Color.white;
@@ -885,10 +914,7 @@ namespace TheLastBell.Gameplay
                 MetroStage.BarrierUnlocked => "Bakım konsoluna dön ve bariyeri kaldır.",
                 MetroStage.BarrierRaised => returnedFromService ? "Güzergâh kontrol merkezine gir." : "Metro istasyonuna geri dön.",
                 MetroStage.RouteRoom => "Bilgisayardan Ana Merkez güzergâhını seç.",
-                MetroStage.MainCenterSelected => "İlk bağlantı terminalini etkinleştir.",
-                MetroStage.FirstTerminalOnline => "İkinci terminalin veri modülünü al.",
-                MetroStage.ModuleCollected => "Veri modülünü ikinci terminale tak.",
-                MetroStage.ModuleInstalled => "Veri modülü takıldı. İkinci bağlantı terminalini etkinleştir.",
+                >= MetroStage.MainCenterSelected and <= MetroStage.ModuleInstalled => "Güzergâh bilgisayarında Ana Merkez bağlantısını onayla.",
                 MetroStage.RouteApproved or MetroStage.Boarding => "Metroya bin.",
                 _ => ""
             });

@@ -53,11 +53,12 @@ namespace TheLastBell.Gameplay
             {
                 Vector3 current = points[i];
                 collisionStart[i] = current;
-                points[i] = current + (current-old[i])*.88f+gravity;
+                points[i] = current + Vector3.ClampMagnitude((current-old[i])*.72f,.12f)+gravity;
                 old[i] = current;
             }
 
-            float spacing = Mathf.Max(length, Vector3.Distance(supply.position, connector.position)+.55f) / Sections;
+            float separation=Vector3.Distance(supply.position,connector.position);
+            float spacing=Mathf.Max(separation+.25f,Mathf.Min(length,separation+.65f))/Sections;
             for (int iteration = 0; iteration < 9; iteration++)
             {
                 points[0] = supply.position;
@@ -66,7 +67,7 @@ namespace TheLastBell.Gameplay
                 {
                     Vector3 span = points[i + 1] - points[i];
                     float distance = span.magnitude;
-                    if (distance <= .0001f) continue;
+                    if (distance <= spacing || distance <= .0001f) continue;
                     Vector3 correction = span * ((distance - spacing) / distance);
                     if (i > 0) points[i] += correction * (i == Sections - 1 ? 1f : .5f);
                     if (i < Sections - 1) points[i + 1] -= correction * (i == 0 ? 1f : .5f);

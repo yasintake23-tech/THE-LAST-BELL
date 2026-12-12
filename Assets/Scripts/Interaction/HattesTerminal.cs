@@ -28,7 +28,7 @@ namespace TheLastBell.Interaction
         [SerializeField] private MetroExpansion metroOwner;
         [SerializeField] private MetroAction metroAction;
         [SerializeField] private Text metroReadout;
-        private int metroSelection = 2;
+        private int metroSelection = 0;
         public bool IsMetroTerminal => metroOwner != null;
         public void ConfigureMetro(MetroExpansion owner, MetroAction action, Text readout)
         { metroOwner = owner; metroAction = action; metroReadout = readout; }
@@ -205,7 +205,7 @@ namespace TheLastBell.Interaction
             cameraOwner.SetFinaleEyePose(framedPosition, framed);
             if (panel == null) CreateDisplay();
             terminalCanvas.worldCamera = cam;
-            terminalRaycaster.enabled = true;
+            terminalRaycaster.enabled = !IsMetroTerminal;
             controls = SecurityTerminalControls.Create(Navigate, Confirm, Close, NavigateFromPad);
             RefreshDisplay();
             opening = false;
@@ -268,17 +268,26 @@ namespace TheLastBell.Interaction
                 metroAction == MetroAction.OperateBarrier ? "HATTES SYSTEMS / RAY BAKIMI" : "HATTES SYSTEMS / METRO KONTROL";
             if (route)
             {
-                string[] names = { "SERVİS İSTASYONU", "DEPOLAMA MERKEZİ", "ANA MERKEZ" };
+                if (metroOwner.Stage > MetroStage.RouteRoom) metroSelection=2;
+                string[] names = { "SERVİS İSTASYONU • BURADASIN", "DEPOLAMA • KAPALI", "ANA MERKEZ • SEFERİ ONAYLA" };
                 for (int index = 0; index < names.Length; index++)
                 {
-                    int option = index;
                     float top = .96f - index*.31f;
-                    var skin = Button(arena,names[index],new(.06f,top-.25f),new(.94f,top),() => { metroSelection=option; ConfirmMetro(); ShowMetro(); });
-                    if (index == metroSelection) skin.color = new Color(.19f,.38f,.27f);
+                    var row=Rect(arena,new(.06f,top-.25f),new(.94f,top),names[index]);
+                    var skin=row.gameObject.AddComponent<Image>();
+                    skin.raycastTarget=false;
+                    skin.color=index==metroSelection ? new Color(.19f,.38f,.27f) : new Color(.085f,.16f,.13f,.95f);
+                    Label(row,names[index],Vector2.zero,Vector2.one,25);
                 }
             }
-            else Button(arena,metroAction == MetroAction.UseControl ? "METROYU AKTİFLEŞTİR" : "BARİYERİ KALDIR",
-                new(.08f,.32f),new(.92f,.66f),ConfirmMetro);
+            else
+            {
+                var row=Rect(arena,new(.08f,.25f),new(.92f,.78f),"Metro command");
+                var skin=row.gameObject.AddComponent<Image>();
+                skin.raycastTarget=false;
+                skin.color=new Color(.19f,.38f,.27f);
+                Label(row,metroAction == MetroAction.UseControl ? "METROYU AKTİFLEŞTİR • BAS" : "BARİYERİ KALDIR • BAS",Vector2.zero,Vector2.one,26);
+            }
             UpdateMetroReadout();
         }
 
@@ -292,7 +301,8 @@ namespace TheLastBell.Interaction
 
         private void ConfirmMetro()
         {
-            if (player == null) return;
+            if (player == null || metroOwner.Busy) return;
+            if (metroAction==MetroAction.SelectMainCenter && metroOwner.Stage>MetroStage.RouteRoom) metroSelection=2;
             var action = metroAction == MetroAction.SelectMainCenter
                 ? (MetroAction)((int)MetroAction.SelectService + metroSelection) : metroAction;
             metroOwner.TryUseDirect(action,player.GetComponent<PlayerInteractor>());
@@ -332,7 +342,7 @@ namespace TheLastBell.Interaction
 
         private void Navigate(int direction)
         {
-            if (IsMetroTerminal) { metroSelection = Mathf.Clamp(metroSelection + direction,0,2); ShowMetro(); return; }
+            if (IsMetroTerminal) { if (metroAction==MetroAction.SelectMainCenter && metroOwner.Stage==MetroStage.RouteRoom) { metroSelection=Mathf.Clamp(metroSelection+direction,0,2); ShowMetro(); } return; }
             if (IsMaten) { NavigateMaten(direction); return; }
             if (panel == null || rounds == null || rounds.Complete || token == null) return;
             if (feedback > 0f) return;
