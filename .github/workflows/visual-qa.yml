@@ -2,6 +2,10 @@ name: TLB Visual QA (independent)
 on:
   workflow_dispatch:
     inputs:
+      stage:
+        description: Optional individual story anchor (0–39). Empty runs the Metro suite.
+        type: string
+        required: false
       video:
         description: Capture 30 FPS gameplay frames and encode MP4
         type: boolean
@@ -139,7 +143,7 @@ jobs:
       - name: Run actual Unity scene under virtual display
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
-          TLB_QA_STAGE: ${{ github.event_name == 'workflow_dispatch' && vars.TLB_QA_STAGE || '' }}
+          TLB_QA_STAGE: ${{ github.event_name == 'workflow_dispatch' && (inputs.stage || vars.TLB_QA_STAGE) || '' }}
           TLB_QA_OUTPUT: ${{ github.workspace }}/qa-output
           TLB_QA_VIDEO: ${{ github.event_name == 'push' || inputs.video }}
         run: |

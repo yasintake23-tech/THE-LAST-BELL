@@ -142,6 +142,7 @@ namespace TheLastBell.Player
 
         private float currentAnimSpeed = 0f;
         private float currentAnimStrafe = 0f;
+        private Vector3 measuredPlayerVelocity;
 
         // Mobil Girdiler (MobileControlsUI tarafından set edilir)
         public Vector2 MobileMoveInput { get; set; }
@@ -209,7 +210,6 @@ namespace TheLastBell.Player
             controller.Move(planarStep + Vector3.down * (1.5f * deltaTime));
             guidedVelocity = Vector3.ProjectOnPlane(transform.position - before, Vector3.up) / deltaTime;
             guidedMoveFrame = Time.frameCount;
-            HandleFootsteps(deltaTime);
         }
 
         private void Awake()
@@ -344,15 +344,14 @@ namespace TheLastBell.Player
             }
             if (!AllowMovement)
             {
-                if ((interactionHeadingOwned || scriptedGazeActive) && controller.enabled)
+                if (controller.enabled && animController?.IsFullBodyOverrideActive != true)
                 {
-                    UpdateCrouchHeight(dt);
-                    Vector3 local = Time.frameCount - guidedMoveFrame <= 1
-                        ? transform.InverseTransformDirection(guidedVelocity) : Vector3.zero;
-                    float speed = Mathf.Clamp(local.z / 1.3f, -1f, 1f);
-                    float strafe = Mathf.Clamp(local.x / 1.3f, -1f, 1f);
-                    animController?.UpdateLocomotionParameters(speed, strafe, Mathf.Clamp01(local.magnitude / 1.3f),
-                        0.72f, isCrouching, controller.isGrounded, false);
+                    bool guided = interactionHeadingOwned || scriptedGazeActive;
+                    if (guided) UpdateCrouchHeight(dt);
+                    measuredPlayerVelocity = guided && Time.frameCount - guidedMoveFrame <= 1
+                        ? guidedVelocity : Vector3.zero;
+                    HandleFootsteps(dt, measuredPlayerVelocity.magnitude);
+                    UpdateAnimator(dt);
                 }
                 return;
             }
@@ -360,7 +359,7 @@ namespace TheLastBell.Player
             HandleStamina(dt);
             HandleMovement(dt);
             HandleHeadBobAndFOV(dt);
-            HandleFootsteps(dt);
+            HandleFootsteps(dt, measuredPlayerVelocity.magnitude);
             UpdateAnimator(dt);
         }
 
@@ -685,9 +684,14 @@ namespace TheLastBell.Player
             }
             moveVelocity.y = verticalVelocity;
 
+            measuredPlayerVelocity = Vector3.zero;
             if (controller.enabled)
             {
+                Vector3 before = transform.position;
                 controller.Move(moveVelocity * dt);
+                // Measure this move only. The train has already applied its frame
+                // displacement, so a standing passenger cannot trigger a walk cycle.
+                measuredPlayerVelocity = Vector3.ProjectOnPlane(transform.position - before, Vector3.up) / dt;
             }
         }
 
@@ -737,7 +741,8 @@ namespace TheLastBell.Player
 
         private void OnAnimationFootstep()
         {
-            if (!AllowMovement || controller == null || !controller.isGrounded || timeSinceFootstep < 0.17f ||
+            bool guided = (interactionHeadingOwned || scriptedGazeActive) && Time.frameCount - guidedMoveFrame <= 1;
+            if ((!AllowMovement && !guided) || controller == null || !controller.isGrounded || timeSinceFootstep < 0.17f ||
                 stepDistance < FootstepStride * 0.69f) return;
 
             stepDistance = 0f;
@@ -746,11 +751,10 @@ namespace TheLastBell.Player
             PlayFootstepSound();
         }
 
-        private void HandleFootsteps(float dt)
+        private void HandleFootsteps(float dt, float horizontalSpeed)
         {
             timeSinceFootstep += dt;
             animationStepAge += dt;
-            float horizontalSpeed = new Vector2(controller.velocity.x, controller.velocity.z).magnitude;
             if (!controller.isGrounded || horizontalSpeed < 0.18f)
             {
                 stepDistance = 0f;
@@ -838,41 +842,29 @@ namespace TheLastBell.Player
         {
             if (characterAnimator == null) return;
 
-            GetCombinedMoveInput(out float horizontal, out float vertical);
-            float inputMag = Mathf.Clamp01(Mathf.Sqrt(horizontal * horizontal + vertical * vertical));
-
-            // Karakterin gerçek yatay hızını hesapla (CharacterController veya moveVelocity üzerinden)
-            float actualHorizSpeed = Mathf.Max(
-                new Vector2(controller.velocity.x, controller.velocity.z).magnitude,
-                new Vector2(moveVelocity.x, moveVelocity.z).magnitude);
-
-            float targetSpeed = 0f;
-            float targetStrafe = 0f;
-
-            if (inputMag > 0.05f || actualHorizSpeed > 0.1f)
-            {
-                float speedScale = isSprinting ? 2.0f : 1.0f;
-                targetSpeed = vertical * speedScale;
-                targetStrafe = horizontal;
-            }
-
-            currentAnimSpeed = Mathf.MoveTowards(currentAnimSpeed, targetSpeed, dt * 8f);
-            currentAnimStrafe = Mathf.MoveTowards(currentAnimStrafe, targetStrafe, dt * 8f);
-
-            // Animasyon oynatma hızını gerçek yürüme hızına oranla (kaymayı engeller)
-            float playbackMult = 1.0f;
-            if (actualHorizSpeed > 0.1f && walkSpeed > 0.01f)
-            {
-                float refSpeed = isCrouching ? crouchSpeed : (isSprinting ? sprintSpeed : walkSpeed);
-                playbackMult = Mathf.Clamp(actualHorizSpeed / Mathf.Max(0.5f, refSpeed), 0.7f, 1.35f);
-            }
+            Vector3 localVelocity = transform.InverseTransformDirection(measuredPlayerVelocity);
+            float gaitSpeed = Mathf.Max(.5f, isCrouching ? crouchSpeed : walkSpeed);
+            float sprintRatio = isCrouching ? 1f : Mathf.Max(1f, sprintSpeed / gaitSpeed);
+            float speed = localVelocity.z / gaitSpeed;
+            // Match the blend tree's run point at 2, even when a difficulty setting
+            // changes the ratio of sprint speed to walk speed.
+            float targetSpeed = speed <= 1f ? Mathf.Max(-1f, speed) :
+                1f + Mathf.InverseLerp(1f, Mathf.Max(1.01f, sprintRatio), speed);
+            float targetStrafe = Mathf.Clamp(localVelocity.x / gaitSpeed, -1f, 1f);
+            float decay = 1f - Mathf.Exp(-dt * (measuredPlayerVelocity.sqrMagnitude < .01f ? 18f : 12f));
+            currentAnimSpeed = Mathf.Lerp(currentAnimSpeed, targetSpeed, decay);
+            currentAnimStrafe = Mathf.Lerp(currentAnimStrafe, targetStrafe, decay);
+            float movingAmount = Mathf.Clamp01(measuredPlayerVelocity.magnitude / gaitSpeed);
+            // The blend tree already scales the standing stride by mixing idle and
+            // moving samples. Crouch walking has one clip, so scale its cycle itself.
+            float playbackMult = isCrouching ? Mathf.Lerp(.56f, 1.16f, movingAmount) : 1f;
 
             if (animController != null)
             {
                 animController.UpdateLocomotionParameters(
                     currentAnimSpeed,
                     currentAnimStrafe,
-                    inputMag,
+                    movingAmount,
                     playbackMult,
                     isCrouching,
                     controller.isGrounded,

@@ -104,6 +104,11 @@ namespace TheLastBell.QA
                     $"allocatedBytes={UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong()} " +
                     $"managedBytes={UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong()} " +
                     $"objective={ChapterObjectiveManager.Instance?.VisibleObjective}");
+                if (destination.Stage == 22 && video)
+                {
+                    yield return RecordScanner(folder);
+                    continue;
+                }
                 if (destination.Stage == 25 && video)
                 {
                     yield return RecordReceptionOpening(folder);
@@ -284,6 +289,41 @@ namespace TheLastBell.QA
 
             bool IsSeated() => metro.Stage == MetroStage.CableConnected && socket != null && plug != null &&
                 (socket.position - plug.position).sqrMagnitude < .000001f && Quaternion.Angle(plug.rotation, socket.rotation) < .2f;
+        }
+
+        private IEnumerator RecordScanner(string folder)
+        {
+            var scanner = FindFirstObjectByType<Cinematics.MatenFirstContact>();
+            if (scanner == null)
+            {
+                Record("FAIL: scanner missing");
+                failure = true;
+                yield break;
+            }
+            var hatch = typeof(Cinematics.MatenFirstContact).GetField("hatchLeft", Private)?.GetValue(scanner) as Transform;
+            var second = typeof(Cinematics.MatenFirstContact).GetField("hatchRight", Private)?.GetValue(scanner) as Transform;
+            var beam = typeof(Cinematics.MatenFirstContact).GetField("greenLight", Private)?.GetValue(scanner) as Light;
+            if (hatch == null || second == null || beam == null)
+            {
+                Record("FAIL: scanner missing");
+                failure = true;
+                yield break;
+            }
+            bool opened = false;
+            yield return RecordFrames(folder, 16f, inspect: () =>
+            {
+                opened |= beam.enabled && Quaternion.Angle(hatch.localRotation, Quaternion.identity) > 75f &&
+                    Quaternion.Angle(second.localRotation, Quaternion.identity) > 75f;
+            });
+            bool closed = Closed();
+            bool scanned = HattesProgress.Has("MatenFirstScan");
+            scanner.ResetForDeveloper();
+            bool restored = Closed();
+            Record($"Scanner: opened={opened} scanned={scanned} closed={closed} restored={restored}");
+            if (!opened || !scanned || !closed || !restored) failure = true;
+
+            bool Closed() => !beam.enabled && Quaternion.Angle(hatch.localRotation, Quaternion.identity) < 1f &&
+                Quaternion.Angle(second.localRotation, Quaternion.identity) < 1f;
         }
 
         private IEnumerator RecordReceptionOpening(string folder)

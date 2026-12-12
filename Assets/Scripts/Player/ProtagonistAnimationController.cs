@@ -713,6 +713,9 @@ namespace TheLastBell.Player
             hand != null && hand.upperArm != null && hand.forearm != null && hand.wrist != null;
 
         private readonly RaycastHit[] armClearanceHits = new RaycastHit[12];
+        private readonly RaycastHit[] footGroundHits = new RaycastHit[8];
+        private readonly float[] soleCorrection = new float[2];
+        private readonly Vector3[] soleNormals = { Vector3.up, Vector3.up };
 
         private void SolveContactArm(HandCalibration hand, WristContact contact, bool right)
         {
@@ -1315,32 +1318,46 @@ namespace TheLastBell.Player
             if (footBlocked) footPos = new Vector3(toeSweep.x, footPos.y, toeSweep.z);
             Vector3 rayOrigin = footPos + Vector3.up * footRayHeight;
 
-            if (Physics.Raycast(rayOrigin, Vector3.down, out RaycastHit hit, footRayHeight + footRayDistance, groundLayers, QueryTriggerInteraction.Ignore))
+            int count = Physics.RaycastNonAlloc(rayOrigin, Vector3.down, footGroundHits,
+                footRayHeight + footRayDistance, groundLayers, QueryTriggerInteraction.Ignore);
+            int index = footGoal == AvatarIKGoal.LeftFoot ? 0 : 1;
+            float nearest = float.PositiveInfinity;
+            RaycastHit ground = default;
+            for (int i = 0; i < count; i++)
             {
-                if (hit.collider != null && !hit.collider.transform.IsChildOf(transform.root))
-                {
-                    float targetY = hit.point.y + footSoleOffset;
-                    // Yalnızca ayak zemine yakınsa (adım atarken havadaki ayağı aşağı çekme)
-                    if (footPos.y <= targetY + 0.08f)
-                    {
-                        // Settle a planted idle shoe without pulling down a swinging locomotion foot.
-                        float soleY = Mathf.Max(footPos.y, targetY);
-                        if (!animator.GetBool(HashIsMoving) && footPos.y > targetY)
-                            soleY = Mathf.Max(targetY, footPos.y - 0.025f);
-                        animator.SetIKPositionWeight(footGoal, 0.85f);
-                        animator.SetIKPosition(footGoal, new Vector3(footPos.x, soleY, footPos.z));
+                var hit = footGroundHits[i];
+                if (hit.collider == null || hit.transform.IsChildOf(actor) || hit.normal.y < .6f ||
+                    hit.distance >= nearest) continue;
+                ground = hit;
+                nearest = hit.distance;
+            }
 
-                        Quaternion footRot = Quaternion.FromToRotation(Vector3.up, hit.normal) * animator.GetIKRotation(footGoal);
-                        animator.SetIKRotationWeight(footGoal, 0.6f);
-                        animator.SetIKRotation(footGoal, footRot);
-                        return;
-                    }
+            float weight = 0f;
+            float correction = 0f;
+            Vector3 normal = Vector3.up;
+            if (ground.collider != null)
+            {
+                float error = ground.point.y + footSoleOffset - footPos.y;
+                // Reject high ledges above the shin and gaps below a lifted swing foot.
+                if (error > -.12f && error < .24f)
+                {
+                    weight = Mathf.SmoothStep(0f, .88f, Mathf.InverseLerp(-.12f, -.025f, error));
+                    correction = Mathf.Max(error, animator.GetBool(HashIsMoving) ? 0f : -.025f);
+                    normal = ground.normal;
                 }
             }
 
-            animator.SetIKPositionWeight(footGoal, footBlocked ? .9f : 0f);
-            if (footBlocked) animator.SetIKPosition(footGoal, footPos);
-            animator.SetIKRotationWeight(footGoal, 0f);
+            float blend = 1f - Mathf.Exp(-Time.deltaTime * 25f);
+            soleCorrection[index] = Mathf.Lerp(soleCorrection[index], correction, blend);
+            soleNormals[index] = Vector3.Slerp(soleNormals[index], normal, blend);
+            animator.SetIKPositionWeight(footGoal, footBlocked ? .9f : weight);
+            animator.SetIKRotationWeight(footGoal, weight * .7f);
+            if (weight > .001f || footBlocked)
+            {
+                animator.SetIKPosition(footGoal, footPos + Vector3.up * soleCorrection[index]);
+                var tilt = Quaternion.FromToRotation(Vector3.up, soleNormals[index]);
+                animator.SetIKRotation(footGoal, tilt * animator.GetIKRotation(footGoal));
+            }
         }
 
         #region Unity Animation Event Callbacks

@@ -36,6 +36,7 @@ namespace TheLastBell.Interaction
         private int lastPhrase = -1;
         private float elapsed;
         private float progress;
+        private float jawOpening;
         private bool running, started, paused;
         // Each phrase has a midpoint gesture independent of its lip-sync metadata.
         // Values are torso yaw, left elbow, right elbow, left shoulder yaw, right shoulder yaw.
@@ -205,16 +206,20 @@ namespace TheLastBell.Interaction
             Phrase cue = gesture >= 0 ? phrases[gesture] : default;
             float phase = gesture >= 0 ? time - cue.subtitle.start : 0f;
             float fraction = gesture >= 0 ? Mathf.InverseLerp(cue.subtitle.start, cue.subtitle.end, time) : 0f;
-            float strike = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.06f, .44f, fraction));
-            float settle = Mathf.Lerp(strike, .62f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.67f, .99f, fraction)));
-            // After a line ends the gesture eases out over the gap. Holding the final pose until the
-            // next cue read as a frozen mannequin; the body now relaxes on its own.
+            float windup = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, .22f, fraction));
+            float gesturePeak = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.20f, .56f, fraction));
+            float settle = Mathf.Lerp(windup * .37f, 1f, gesturePeak);
+            // The previous phrase can finish its recoil in silence, then relax
+            // all the way back to the neutral pose before the next emphasis.
             if (gesture >= 0 && time > cue.subtitle.end)
                 settle *= 1f - Mathf.SmoothStep(0f, 1f, (time - cue.subtitle.end) / 1.15f);
             Vector3 body = gesture >= 0 ? BodyAndElbows[gesture] * settle : Vector3.zero;
             Vector2 shoulders = gesture >= 0 ? ShoulderTurns[gesture] * settle : Vector2.zero;
             float envelope = index >= 0 && vocal.Length > 0
                 ? vocal[Mathf.Clamp(Mathf.FloorToInt(time * 40f), 0, vocal.Length - 1)] / 255f : 0f;
+            float jawTarget = (envelope * 23f + Mathf.Max(0f, Mathf.Sin(time * 48f)) * malfunction * 4f) * active;
+            jawOpening = immediate ? jawTarget : Mathf.MoveTowards(jawOpening, jawTarget,
+                dt * (jawTarget > jawOpening ? 230f : 118f));
             float emphasis = index >= 0 ? Mathf.Sin(phase * 10f) * cue.emphasis : 0f;
             if (index == 0)
             {
@@ -246,27 +251,31 @@ namespace TheLastBell.Interaction
                 lift.localRotation = Quaternion.Slerp(lift.localRotation, torsoNeutral * rock, blend);
             }
             Joint(0, new Vector3((1f - active) * 9f + breath * .5f, 0, 0), blend);
-            Joint(1, (cue.head + aim + new Vector3(emphasis + breath * 1.2f + idle * .5f,
+            Joint(1, (cue.head * settle + aim + new Vector3(emphasis + breath * 1.2f + idle * .5f,
                 jitter * 4f + sway * 1.1f, jitter * 2f)) * active +
                 new Vector3((1f - active) * 14f, 0, 0), blend);
-            Joint(2, new Vector3((envelope * 18f + Mathf.Max(0f, jitter) * 5f) * active, 0, 0), blend);
+            Joint(2, new Vector3(jawOpening, 0, 0), immediate ? 1f : 1f - Mathf.Exp(-dt * 22f));
             Joint(3, new Vector3(emphasis * .24f + jitter, 0, -2f * active), blend);
             Joint(4, new Vector3(-emphasis * .19f - jitter, 0, 2f * active), blend);
             float arms = active * (1f - malfunction * (.61f + .19f * Mathf.Abs(Mathf.Sin(time * 4.7f))));
-            float leftSweep = Mathf.Clamp(cue.armA * (.86f + settle * .68f), -49f, 28f);
-            float rightSweep = Mathf.Clamp(cue.armB * (.86f + settle * .68f), -49f, 28f);
+            float leftSweep = Mathf.Clamp(cue.armA * settle, -49f, 28f) + breath * 1.4f;
+            float rightSweep = Mathf.Clamp(cue.armB * settle, -49f, 28f) - breath * 1.1f;
             Joint(5, new Vector3((leftSweep + emphasis) * arms * .78f, (shoulders.x + sway) * arms, -leftSweep * arms - 33f * (1f - arms)), blend);
             Joint(6, new Vector3((rightSweep - emphasis) * arms * .78f, (shoulders.y + sway) * arms, rightSweep * arms + 33f * (1f - arms)), blend);
             Joint(7, new Vector3((12f + body.y * arms), 0, -shoulders.x * .32f * arms), blend);
             Joint(8, new Vector3((12f + body.z * arms), 0, -shoulders.y * .32f * arms), blend);
-            Joint(9, new Vector3(emphasis * .55f, 0, -8f * active), blend);
-            Joint(10, new Vector3(-emphasis * .55f, 0, 8f * active), blend);
+            Joint(9, new Vector3(emphasis * .55f + rightSweep * .18f, sway * 1.7f, -8f * active), blend);
+            Joint(10, new Vector3(-emphasis * .55f + leftSweep * .18f, -sway * 1.4f, 8f * active), blend);
             for (int i = 0; i < 15; i++)
             {
-                float flex = (cue.curl * active + (1f - active) * 11f) * (i % 3 == 0 ? .6f : 1f);
-                if (index == 7 && i >= 3 && i < 6) flex *= .16f;
-                Rotate(fingersA[i], joints.Length + i, new Vector3(flex, 0, 0), blend);
-                Rotate(fingersB[i], joints.Length + 15 + i, new Vector3(-flex, 0, 0), blend);
+                int finger = i / 3;
+                float knuckle = i % 3 == 0 ? .63f : 1f;
+                float flex = Mathf.Lerp(8f, cue.curl, settle) * active + (1f - active) * 11f;
+                float leftFlex = (flex + breath * (1.8f + finger * .65f)) * knuckle;
+                float rightFlex = (flex - sway * (1.3f + finger * .58f)) * knuckle;
+                if (index == 7 && finger == 1) leftFlex *= .16f;
+                Rotate(fingersA[i], joints.Length + i, new Vector3(leftFlex, 0, 0), blend);
+                Rotate(fingersB[i], joints.Length + 15 + i, new Vector3(-rightFlex, 0, 0), blend);
             }
         }
 
