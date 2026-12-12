@@ -210,18 +210,27 @@ namespace TheLastBell.Gameplay
             OnPowerRestored?.Invoke();
         }
 
+        private static readonly MaterialPropertyBlock FixtureBlock = new MaterialPropertyBlock();
+        private static readonly Dictionary<(Renderer, int), Color> FixtureAlbedo = new Dictionary<(Renderer, int), Color>();
+
         private static void SetFixtureEmission(FacilityLightFixture f, Color emission)
         {
             if (f == null || f.fixtureRenderer == null) return;
-            var mpb = new MaterialPropertyBlock();
             int subIdx = Mathf.Clamp(f.emissiveMaterialIndex, 0, Mathf.Max(0, f.fixtureRenderer.sharedMaterials.Length - 1));
-            f.fixtureRenderer.GetPropertyBlock(mpb, subIdx);
-            mpb.SetColor("_EmissionColor", emission);
-            if (emission.maxColorComponent > 0.01f)
+            var key = (f.fixtureRenderer, subIdx);
+            if (!FixtureAlbedo.TryGetValue(key, out Color original))
             {
-                mpb.SetColor("_Color", new Color(0.88f, 0.93f, 0.95f, 1f));
+                var material = f.fixtureRenderer.sharedMaterials.Length > subIdx ? f.fixtureRenderer.sharedMaterials[subIdx] : null;
+                original = material != null && material.HasProperty("_Color") ? material.GetColor("_Color") : Color.white;
+                FixtureAlbedo[key] = original;
             }
-            f.fixtureRenderer.SetPropertyBlock(mpb, subIdx);
+            f.fixtureRenderer.GetPropertyBlock(FixtureBlock, subIdx);
+            FixtureBlock.SetColor("_EmissionColor", emission);
+            // A dead fixture must go back to its own albedo. Leaving the powered white behind made
+            // unpowered tubes read as pale plastic instead of switched-off glass.
+            FixtureBlock.SetColor("_Color", emission.maxColorComponent > 0.01f
+                ? new Color(0.88f, 0.93f, 0.95f, 1f) : original);
+            f.fixtureRenderer.SetPropertyBlock(FixtureBlock, subIdx);
         }
     }
 }

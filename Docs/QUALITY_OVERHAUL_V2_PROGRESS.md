@@ -101,6 +101,17 @@ Checks: brace balance and `git diff --check` clean. No compile or runtime eviden
 `MatenFirstContact` restores the opened scanner from `MatenFirstScan` instead of only the cursor, so a save after the scan no longer reloads with a closed housing and dark beam. `ProtagonistAnimationController.ResetAnimationState` clears the one-shot triggers and the cinematic flag before `Rebind`, so a released rig cannot replay a fall or stumble. `MetroExpansion` retries the boarding door opening after 5 s of a closed, idle door at the boarding stage without forcing any stage advance. The QA diagnostics step publishes the log tail as annotations, since the raw log stays unreachable.
 Checks: YAML parse, `bash -n` on every run block, brace balance, `git diff --check`. No compile or runtime evidence.
 
+### V2.2 switched-off fixture albedo — IMPLEMENTED UNVERIFIED
+`FacilityPowerManager.SetFixtureEmission` wrote the powered white `_Color` and never restored the fixture's own albedo when the tube went dark, so a switched-off fixture could read as pale plastic. The original albedo is captured once per renderer and submesh and restored whenever emission is dark. The per-call `MaterialPropertyBlock` allocation is now shared.
+
+## Requires Unity Editor or a device (Codex only)
+These tasks cannot be done or judged from the FreeBuff workspace: no Unity, no GPU, no audio output, and GitHub artifacts return 401 unauthenticated.
+- Acquire and import new CC0/commercial-use environment models, PBR texture sets and sound recordings, with licence records and real import checks.
+- Any measured placement or clearance judgement for new dressing, and every "no floating/crossing prop" acceptance.
+- Visual acceptance of lighting, emissive balance, material gloss and the seven-strike finale; audio mix, loudness and cue sync by ear.
+- Device frame time, memory and thermal measurement on the Galaxy A56.
+- Fixing the Visual QA build: the job now reports the Unity log tail as annotations, but the build still fails before producing a player and the cause is only visible in the editor log.
+
 ### Exact changed paths from 1bb0aa2 through 7507894
 ```
 .github/workflows/visual-qa.yml

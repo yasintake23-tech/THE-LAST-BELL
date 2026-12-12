@@ -216,3 +216,8 @@ Partial V2.1 only. Last source SHA 7507894c06334bc7884b8b70d42d8aa171c1a314 conf
 - `MetroExpansion` gained a boarding watchdog: if the door coroutine is interrupted and the doors are neither open nor moving for 5 s at the boarding stage, it starts the opening again. No stage advance is forced.
 - Visual QA diagnostics now also publish the tail of the Unity log as annotations on failure, because the build log itself is not reachable from the public API.
 - Not verified: no compile, frame or device evidence.
+
+### 2026-12-12 — V2.2 switched-off fixture albedo (FreeBuff)
+- `FacilityPowerManager.SetFixtureEmission` now restores the fixture's original albedo when the emission goes dark and reuses one property block, so a switched-off tube no longer keeps the powered white tint.
+- The V2 ledger now lists the tasks that need Unity Editor or a device explicitly, so the next Codex session does not have to rediscover them.
+- Not verified: no compile or visual evidence.
