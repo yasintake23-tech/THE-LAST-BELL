@@ -82,17 +82,30 @@ namespace TheLastBell.Editor
 
         public static void ValidateProjectBatch()
         {
-            Debug.Log("[AndroidBuildHelper] Batchmode proje doğrulaması başlatılıyor...");
-            MobileSetupHelper.ApplyMobileFixes();
-            ProtagonistAnimationSetup.SetupAll();
-            Chapter1EnvironmentBuilder.SetupChapter1();
-            ConfigureAndroidSettings();
-            bool ok = ValidateProject(checkScenesDeep: true, out string report);
-            bool testsOk = VerificationSuite.RunAll(out string testReport);
-            string fullReport = report + "\n" + testReport;
-            WriteReportFile("Logs/ci-validation-report.txt", fullReport);
-            bool allOk = ok && testsOk;
-            Debug.Log($"[AndroidBuildHelper] Batchmode proje doğrulama sonucu: valid={ok}, tests={testsOk}");
+            bool allOk = false;
+            try
+            {
+                Debug.Log("[AndroidBuildHelper] Batchmode proje doğrulaması başlatılıyor...");
+                MobileSetupHelper.ApplyMobileFixes();
+                ProtagonistAnimationSetup.SetupAll();
+                Chapter1EnvironmentBuilder.SetupChapter1();
+                ConfigureAndroidSettings();
+                bool ok = ValidateProject(checkScenesDeep: true, out string report);
+                bool testsOk = VerificationSuite.RunAll(out string testReport);
+                WriteReportFile("Logs/ci-validation-report.txt", report + "\n" + testReport);
+                allOk = ok && testsOk;
+                Debug.Log($"[AndroidBuildHelper] Batchmode proje doğrulama sonucu: valid={ok}, tests={testsOk}");
+            }
+            catch (Exception exception)
+            {
+                // A setup or verification exception used to abort without a report, so CI could
+                // only say "report missing". The report now carries the real cause and the gate
+                // still fails: nothing is swallowed and the exit code stays 1.
+                Debug.LogException(exception);
+                WriteReportFile("Logs/ci-validation-report.txt",
+                    "Validation FAILED: unhandled exception during batch validation.\n" + exception);
+                allOk = false;
+            }
             EditorApplication.Exit(allOk ? 0 : 1);
         }
 
