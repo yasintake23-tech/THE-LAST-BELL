@@ -1,0 +1,173 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Collections;
+using System.Collections.Generic;
+using System.Reflection;
+using UnityEngine;
+using TheLastBell.Gameplay;
+using TheLastBell.Player;
+using TheLastBell.UI;
+using TheLastBell.Interaction;
+
+namespace TheLastBell.QA
+{
+    // Only compiled in a disposable Visual QA checkout. Never shipped in APK.
+    public sealed class VisualQARunner : MonoBehaviour
+    {
+        private string output;
+        private readonly List<string> report=new();
+        private FirstPersonController player;
+        private DeveloperCheatMenu menu;
+        private Camera camera;
+        private bool failure;
+        private int errors;
+        private bool video;
+        private const BindingFlags Private=BindingFlags.Instance|BindingFlags.NonPublic;
+        private IEnumerator Start()
+        {
+            output=Environment.GetEnvironmentVariable("TLB_QA_OUTPUT") ?? Path.Combine(Application.persistentDataPath,"VisualQA");
+            Directory.CreateDirectory(output);
+            video=Environment.GetEnvironmentVariable("TLB_QA_VIDEO")!="false";
+            Application.logMessageReceived+=OnLog;
+            Application.runInBackground=true;
+            QualitySettings.vSyncCount=0;
+            Application.targetFrameRate=30;
+            Time.captureFramerate=30;
+            Screen.SetResolution(1920,1080,false);
+            if (SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Null)
+            {
+                Record("FAIL: Null graphics device"); Finish(1); yield break;
+            }
+            Record("Graphics: "+SystemInfo.graphicsDeviceName+"; "+SystemInfo.graphicsDeviceType);
+            yield return new WaitForSecondsRealtime(2f);
+            for (int n=0;n<300;n++)
+            {
+                player=FindFirstObjectByType<FirstPersonController>();
+                menu=FindFirstObjectByType<DeveloperCheatMenu>();
+                camera=Camera.main;
+                if (player!=null && menu!=null && camera!=null) break;
+                yield return null;
+            }
+            if (player==null || menu==null || camera==null)
+            { Record("FAIL: Gameplay / developer menu / camera unavailable"); Finish(1); yield break; }
+            var stages=FindObjectsByType<DeveloperDestination>(FindObjectsInactive.Include,FindObjectsSortMode.None)
+                .Where(d=>d.Stage>=31&&d.Stage<=39).OrderBy(d=>d.Stage).ToArray();
+            Record("Discovered Metro anchors: "+stages.Length);
+            if(stages.Length!=9) failure=true;
+            foreach(var destination in stages)
+            {
+                if(destination.Stage==39 && !video) continue;
+                // The moving train retires station sectors; keep it last.
+                if(destination.Stage==38 && video) continue;
+                bool moved=false;
+                yield return Jump(destination,b=>moved=b);
+                if(!moved){failure=true; continue;}
+                string folder=Path.Combine(output,"stage-"+destination.Stage.ToString("00"));
+                Directory.CreateDirectory(folder);
+                Record("STAGE "+destination.Stage+" "+destination.Label+" player="+player.transform.position);
+                if(destination.Stage>=38)
+                {
+                    if(video) yield return RecordFrames(folder,28f);
+                    else yield return Screenshot(Path.Combine(folder,"gameplay.png"));
+                    continue;
+                }
+                yield return Screenshot(Path.Combine(folder,"gameplay.png"));
+                // Use the existing studio camera, not an invented replacement scene.
+                var studio=gameObject.AddComponent<DeveloperCaptureCamera>();
+                if(!studio.Begin(camera,player.transform))
+                { Record("FAIL: studio unavailable"); failure=true; Destroy(studio); continue; }
+                Vector3 eye=camera.transform.position;
+                float yaw=player.transform.eulerAngles.y;
+                for(int angle=0;angle<8;angle++)
+                {
+                    studio.Frame(new DeveloperCaptureCamera.Shot(eye,Quaternion.Euler(0,yaw+45*angle,0),70f));
+                    yield return Screenshot(Path.Combine(folder,"view-"+angle.ToString("00")+".png"));
+                }
+                var names=destination.Stage switch {
+                    32=>new[]{"Generator_Power_Lead","Charge_Connection_Box"},
+                    35=>new[]{"Service_Threshold_Floor","Service_Observation_Threshold_Roof"},
+                    36=>new[]{"Hydraulic_Lock_Handwheel","Rail_Observation_Glass"},
+                    _=>new[]{"Metro_HATTES_Screen"}
+                };
+                foreach(string name in names)
+                {
+                    var target=destination.Sector.GetComponentsInChildren<Transform>(true).FirstOrDefault(t=>t.name==name);
+                    if(target==null) continue;
+                    Vector3 aim=target.position;
+                    Vector3 delta=eye-aim;
+                    if(delta.sqrMagnitude<.01f) delta=-target.forward;
+                    Vector3 pos=aim+delta.normalized*Mathf.Min(delta.magnitude,2.2f);
+                    // Do not place a close-up camera through a wall.
+                    if(Physics.Linecast(eye,pos,out var hit,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+                        pos=eye;
+                    studio.Frame(new DeveloperCaptureCamera.Shot(pos,Quaternion.LookRotation(aim-pos,Vector3.up),62f));
+                    yield return Screenshot(Path.Combine(folder,name+".png"));
+                }
+                studio.End(); Destroy(studio);
+                yield return null;
+                if(destination.Stage==36 || destination.Stage==32)
+                {
+                    var wanted=destination.Stage==36?"ReleaseBarrierLock":"PickUpCable";
+                    var target=destination.Sector.GetComponentsInChildren<MetroInteraction>(true)
+                        .FirstOrDefault(x=>Convert.ToString(typeof(MetroInteraction).GetField("action",Private)?.GetValue(x))==wanted);
+                    if(target==null || !target.CanInteract()) {Record("NOT TESTED: "+wanted+" unavailable");failure=true;continue;}
+                    // Invoke normal interaction entry point (not a stage-advance shortcut).
+                    var interactor=player.GetComponent<PlayerInteractor>();
+                    if(interactor==null) { failure=true; continue; }
+                    target.Interact(interactor);
+                    if(video) yield return RecordFrames(Path.Combine(folder,wanted),8f);
+                    else yield return new WaitForSeconds(8f);
+                    var metro=FindFirstObjectByType<MetroExpansion>();
+                    Record("ACTION "+wanted+" post-stage="+(metro!=null?metro.Stage.ToString():"missing"));
+                    if(wanted=="ReleaseBarrierLock" && (metro==null||metro.Stage!=MetroStage.BarrierUnlocked)) failure=true;
+                    yield return Screenshot(Path.Combine(folder,"after-"+wanted+".png"));
+                }
+            }
+            Finish(failure||errors>0?1:0);
+        }
+        private IEnumerator Jump(DeveloperDestination d,Action<bool> done)
+        {
+            var open=typeof(DeveloperCheatMenu).GetMethod("Open",Private);
+            var teleport=typeof(DeveloperCheatMenu).GetMethod("Teleport",Private);
+            if(open==null||teleport==null){Record("FAIL: developer menu API changed");done(false);yield break;}
+            try {open.Invoke(menu,null);}
+            catch(Exception ex){Record("FAIL: menu "+ex);done(false);yield break;}
+            if(!DeveloperCheatMenu.IsOpen){Record("FAIL: menu refused stage "+d.Stage);done(false);yield break;}
+            try {teleport.Invoke(menu,new object[]{d,true,false,false});}
+            catch(Exception ex){Record("FAIL: teleport "+ex);done(false);yield break;}
+            for(int n=0;n<300 && DeveloperCheatMenu.IsOpen;n++) yield return null;
+            bool ok=!DeveloperCheatMenu.IsOpen && Vector3.Distance(player.transform.position,d.transform.position)<2f;
+            if(!ok) Record("FAIL: safe teleport "+d.Stage);
+            done(ok);
+            yield return new WaitForSeconds(.5f);
+        }
+        private IEnumerator Screenshot(string path)
+        {
+            yield return new WaitForEndOfFrame();
+            var tex=ScreenCapture.CaptureScreenshotAsTexture();
+            try {File.WriteAllBytes(path,tex.EncodeToPNG());}
+            finally {Destroy(tex);}
+        }
+        private IEnumerator RecordFrames(string folder,float seconds)
+        {
+            Directory.CreateDirectory(folder);
+            for(int frame=0;frame<Mathf.RoundToInt(seconds*30);frame++)
+                yield return Screenshot(Path.Combine(folder,"frame-"+frame.ToString("00000")+".png"));
+        }
+        private void OnLog(string message,string stack,LogType type)
+        {
+            if(type==LogType.Exception || type==LogType.Error || type==LogType.Assert)
+            {errors++; Record(type+": "+message+" "+stack);}
+        }
+        private void Record(string s){ report.Add(s); Debug.Log("VisualQA: "+s); }
+        private void Finish(int code)
+        {
+            Application.logMessageReceived-=OnLog;
+            report.Add("Runtime errors: "+errors);
+            report.Add("Result: "+code+" (desktop software-rendered preview, not Android acceptance)");
+            File.WriteAllLines(Path.Combine(output,"report.txt"),report);
+            Application.Quit(code);
+        }
+    }
+}

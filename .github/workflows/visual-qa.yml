@@ -1,0 +1,88 @@
+name: TLB Visual QA (independent)
+on:
+  workflow_dispatch:
+    inputs:
+      video:
+        description: Capture 30 FPS gameplay frames and encode MP4
+        type: boolean
+        default: true
+  push:
+    branches:
+      - codex/chapter1-android-polish
+    paths:
+      - '.github/workflows/visual-qa.yml'
+      - 'Tools/VisualQA/**'
+permissions:
+  contents: read
+concurrency:
+  group: visual-qa-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  visual-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - name: Prepare independent QA sources
+        run: |
+          mkdir -p Assets/Editor Assets/VisualQA qa-output
+          cp Tools/VisualQA/VisualQABuild.cs Assets/Editor/
+          cp Tools/VisualQA/VisualQARunner.cs Assets/VisualQA/
+      - name: Build temporary Linux preview (not APK)
+        uses: game-ci/unity-builder@v6
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: StandaloneLinux64
+          unityVersion: auto
+          containerRegistryImageVersion: '4'
+          buildMethod: TheLastBell.Editor.VisualQABuild.BuildLinux
+          manualExit: true
+          allowDirtyBuild: true
+          unityLicensingServer: ${{ secrets.UNITY_LICENSING_SERVER }}
+      - name: Install software graphics and video tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth libgl1-mesa-dri libglx-mesa0 ffmpeg libgtk-3-0t64
+      - name: Run actual Unity scene under virtual display
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          TLB_QA_OUTPUT: ${{ github.workspace }}/qa-output
+          TLB_QA_VIDEO: ${{ github.event_name == 'push' || inputs.video }}
+        run: |
+          chmod +x build/VisualQA/VisualQA.x86_64
+          timeout 30m xvfb-run -a -s "-screen 0 1920x1080x24" build/VisualQA/VisualQA.x86_64 -force-glcore -screen-width 1920 -screen-height 1080 -screen-fullscreen 0 -logFile "$TLB_QA_OUTPUT/player.log"
+      - name: Encode captured frames
+        if: always()
+        run: |
+          if ! command -v ffmpeg >/dev/null; then exit 0; fi
+          while IFS= read -r -d '' f; do
+            dir=$(dirname "$f")
+            if ffmpeg -hide_banner -loglevel error -y -framerate 30 -i "$dir/frame-%05d.png" -c:v libx264 -pix_fmt yuv420p -crf 21 "$dir/preview.mp4"; then
+              find "$dir" -maxdepth 1 -name 'frame-*.png' ! -name 'frame-00000.png' -delete
+            fi
+          done < <(find qa-output -name frame-00000.png -print0)
+      - name: Publish test report
+        if: always()
+        run: |
+          if [ -f qa-output/report.txt ]; then
+            cat qa-output/report.txt >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No runtime report produced; inspect build/player logs." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+      - name: Upload actual visual evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TLB-Visual-QA-${{ github.sha }}
+          path: |
+            qa-output/
+            Logs/
+          retention-days: 14
+          if-no-files-found: error
