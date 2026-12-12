@@ -120,6 +120,25 @@ namespace TheLastBell.Cinematics
         }
 
         private bool metroSealed;
+        private bool stationSealed, sealingStation;
+
+        private bool SafelyInsideStation(float depth)
+        {
+            if (station == null || actor == null) return false;
+            Vector3 p = station.InverseTransformPoint(actor.position);
+            return Mathf.Abs(p.x) < 15f && Mathf.Abs(p.y) < 3f && p.z >= depth;
+        }
+
+        private IEnumerator CloseStationBehind()
+        {
+            sealingStation = true;
+            yield return stationDoor.ClosePermanently(() => SafelyInsideStation(3f));
+            if (!SafelyInsideStation(3f)) { sealingStation = false; yield break; }
+            receptionDoor.RestorePermanentClosure();
+            stationSealed = true;
+            sealingStation = false;
+            station.GetComponentInChildren<MetroJourney>(true)?.RetireAtStation();
+        }
         public IEnumerator SealForMetro()
         {
             metroSealed = true;
@@ -132,6 +151,10 @@ namespace TheLastBell.Cinematics
         private void Update()
         {
             if (metroSealed || Paused || actor == null) return;
+            // Also seal the route when resuming a Metro checkpoint.
+            if (!stationSealed && !sealingStation && enteredStation && stationAuthorized &&
+                !DeveloperTestSession.Active && !DeveloperTestSession.LabMode && SafelyInsideStation(5f))
+                StartCoroutine(CloseStationBehind());
             if (finished && HattesProgress.Has(MetroProgress.Key(MetroStage.ControlRoom))) return;
             UpdateLighting();
             if (Time.time < nextSpatial) return;

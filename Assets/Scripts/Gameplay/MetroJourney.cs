@@ -69,6 +69,24 @@ namespace TheLastBell.Gameplay
         [SerializeField] private ForgottenTransit previousTransit;
         [SerializeField] private GameObject[] previousArea;
         private bool[] previousActive;
+        private bool arrivalRetired;
+
+        public void RetireAtStation()
+        {
+            if (arrivalRetired || DeveloperTestSession.Active || DeveloperTestSession.LabMode) return;
+            arrivalRetired = true;
+            SectorRetirement.MarkRetiredWorld();
+            // Keep the station ancestor chain and shared scripted owners.
+            // Only plain presentation roots can be destroyed without a full
+            // serialized-reference/additive-scene migration.
+            var releasable = new System.Collections.Generic.List<GameObject>();
+            if (previousArea != null)
+                foreach (var obj in previousArea)
+                    if (obj != null && obj.GetComponentsInChildren<MonoBehaviour>(true).Length == 0)
+                        releasable.Add(obj);
+            RetirePreviousArea();
+            SectorRetirement.ReleaseSet(releasable.ToArray());
+        }
 
         public void ConfigurePreviousArea(ForgottenTransit transit, GameObject[] area)
         { previousTransit = transit; previousArea = area; }
@@ -80,7 +98,7 @@ namespace TheLastBell.Gameplay
             for (int n=0;n<previousArea.Length;n++)
             {
                 var obj = previousArea[n];
-                if (obj == null) continue;
+                if (obj == null || obj.GetComponentInChildren<SectorRetirement>(true) != null) continue;
                 previousActive[n] = obj.activeSelf;
                 obj.SetActive(false);
             }
@@ -88,6 +106,7 @@ namespace TheLastBell.Gameplay
 
         public void RestorePreviousArea()
         {
+            if (arrivalRetired) return;
             RestorePriorSpeech();
             if (previousActive != null && previousArea != null)
                 for (int n=0;n<previousArea.Length;n++)
@@ -550,7 +569,7 @@ namespace TheLastBell.Gameplay
             OnDisable();
             if (position > 0f) train.position = origin;
             position = 0f;
-            if (retired) foreach (GameObject obj in retireAfterDeparture) obj.SetActive(true);
+            if (retired) foreach (GameObject obj in retireAfterDeparture) if (obj != null) obj.SetActive(true);
             RestorePreviousArea();
             retired = false;
             doorsOpen = false;

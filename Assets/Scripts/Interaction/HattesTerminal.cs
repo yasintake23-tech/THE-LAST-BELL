@@ -16,6 +16,7 @@ namespace TheLastBell.Interaction
         [SerializeField] private Texture2D icon;
         [SerializeField] private ChapterObjectiveManager objectives;
         [SerializeField] private GameObject operational;
+        [SerializeField] private GameObject administrationLighting;
         [SerializeField] private GameObject administrationSocket;
         [SerializeField] private SecurityAccessDoor administration;
         [SerializeField] private Transform administrationRoute;
@@ -75,6 +76,8 @@ namespace TheLastBell.Interaction
             operational = lights; administration = door; administrationSocket = socket; administrationRoute = route;
         }
 
+        public void ConfigureAdministrationLighting(GameObject lights) => administrationLighting = lights;
+
         public void ConfigureReceptionFixtures(Light[] spots, Renderer[] tubes, float poweredGain)
         {
             receptionSpots = spots;
@@ -117,6 +120,7 @@ namespace TheLastBell.Interaction
         {
             bool started = HattesProgress.Has(HattesProgress.Started);
             if (operational != null) operational.SetActive(started);
+            if (administrationLighting != null) administrationLighting.SetActive(started && !SectorRetirement.IsRetired("Administration"));
             float gain = started ? receptionPoweredGain : 1f;
             if (receptionSpots != null)
                 foreach (var spot in receptionSpots)
@@ -133,7 +137,7 @@ namespace TheLastBell.Interaction
                     tube.SetPropertyBlock(properties);
                 }
             }
-            if (administrationSocket != null) administrationSocket.SetActive(started);
+            if (administrationSocket != null) administrationSocket.SetActive(started && (administration == null || !administration.PermanentlyLocked));
             matenLighting?.Refresh();
         }
 

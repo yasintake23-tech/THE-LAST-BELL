@@ -157,6 +157,15 @@ namespace TheLastBell.UI
             ActionRow("El feneri · Kaldır", () => { if (flashlight != null) flashlight.SetForDeveloper(false); });
 
             Section("IŞINLANMA");
+            if (SectorRetirement.HasRetiredWorld && !DeveloperTestSession.LabMode)
+            {
+                ActionRow("Silinen bölgeleri TEST LAB'da yeniden yükle", () =>
+                {
+                    Time.timeScale = 1f;
+                    DeveloperTestSession.BeginLab();
+                    UnityEngine.SceneManagement.SceneManager.LoadScene("AbandonedSchool");
+                }, false);
+            }
             var mode = ActionRow(ModeText(), () => { prepare = !prepare; modeLabel.text = ModeText(); }, false);
             modeLabel = mode.GetComponentInChildren<Text>();
             foreach (var destination in destinations.Where(item => item.Stage < 31))
@@ -223,6 +232,11 @@ namespace TheLastBell.UI
         private void Teleport(DeveloperDestination destination, bool test, bool skipReport = false, bool resumeStudio = false)
         {
             if (teleporting || !CanChangeWorld()) return;
+            if (SectorRetirement.HasRetiredWorld && !DeveloperTestSession.LabMode)
+            {
+                Status("Tamamlanan bölgeler bellekten çıkarıldı. Yeniden test etmek için TEST LAB yüklemesini kullan.");
+                return;
+            }
             if (destination == null || destination.Sector == null)
             {
                 Status("Işınlanma hedefinin sektör bağlantısı eksik.");

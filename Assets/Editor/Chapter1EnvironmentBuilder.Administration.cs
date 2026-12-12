@@ -45,22 +45,26 @@ namespace TheLastBell.Editor
                 AddPractical(operation.transform,new Vector3(.48f,3.67f,z),lit,dark,true,
                     new Color(.91f,.86f,.70f),1.08f,7f,true);
             }
+            // Reception lighting must outlive the completed administration interior.
+            var receptionOperation = CreateGroup("Reception_Switched_Lighting",reception);
             for (int bay = 0; bay < 4; bay++)
             foreach (int side in new[] { -1, 1 })
             {
                 if (bay == 2 && side < 0) continue;
                 // BuildReception emits fixtures a side at a time. Share the exact optical origin.
                 var fixture = receptionSpots[bay + (side < 0 ? 0 : 4)];
-                var lamp = CreateFinaleLight(operation.transform,"Reception_Operational_Practical",
-                    operation.transform.InverseTransformPoint(fixture.transform.position),
+                var lamp = CreateFinaleLight(receptionOperation.transform,"Reception_Operational_Practical",
+                    receptionOperation.transform.InverseTransformPoint(fixture.transform.position),
                     side<0?new Color(.74f,.83f,.82f):new Color(.91f,.83f,.68f),1.59f * ReceptionLightingGain,9.35f);
                 AimPracticalAtFloor(lamp,105f,48f);
                 lamp.shadows=LightShadows.Soft;
                 lamp.shadowResolution=UnityEngine.Rendering.LightShadowResolution.Low;
             }
             operation.SetActive(false);
+            receptionOperation.SetActive(false);
             var computer = MakeHattesTerminal(desk,new Vector3(-.46f,1.12f,-.72f),null,objective, FindDeep(desk, "Reception_Offline_Monitor"));
-            computer.ConfigureSystems(operation,door,authorization.gameObject,portal);
+            computer.ConfigureSystems(receptionOperation,door,authorization.gameObject,portal);
+            computer.ConfigureAdministrationLighting(operation);
             computer.ConfigureReceptionFixtures(receptionSpots.ToArray(), receptionTubes.ToArray(), ReceptionLightingGain);
             computer.SetFollowingRoute(route);
             FacilitySign(desk,new Vector3(-.46f,.82f,-.956f),0,"MERKEZİ KONTROL SİSTEMİ",.025f,dark);

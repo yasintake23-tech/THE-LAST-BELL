@@ -203,7 +203,8 @@ namespace TheLastBell.Editor
                 foreach (Transform sibling in keep.parent)
                     if (sibling != keep && sibling != portal && !actor.IsChildOf(sibling) &&
                         sibling.GetComponentInChildren<ChapterDialogue>(true) == null &&
-                        sibling.GetComponentInChildren<ChapterObjectiveManager>(true) == null)
+                        sibling.GetComponentInChildren<ChapterObjectiveManager>(true) == null &&
+                        sibling.GetComponentInChildren<SectorRetirement>(true) == null)
                         previousArea.Add(sibling.gameObject);
             var journey = station.GetComponentInChildren<MetroJourney>(true);
             journey.ConfigurePreviousArea(transit,previousArea.ToArray());
