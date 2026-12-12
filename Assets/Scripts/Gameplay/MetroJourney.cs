@@ -38,6 +38,7 @@ namespace TheLastBell.Gameplay
         private bool stepBound;
         private float position, speed, elapsed;
         private bool running, retired, ownCamera;
+        private bool doorsOpen, doorsMoving;
         private bool backgrounded, wakePaused;
         private Vector3 shotEye;
         private Quaternion shotLook;
@@ -45,6 +46,11 @@ namespace TheLastBell.Gameplay
         private readonly SubtitleSegment[] wakeSubtitle = new SubtitleSegment[1];
         public AudioSource CarriageSpeaker => carriageSpeaker;
         public float Elapsed => elapsed;
+        // Boarding must wait until the doors and threshold have finished opening. Without this
+        // interlock a restore or a passenger already inside can start Depart during OpenDoors
+        // and the two coroutines fight over the same leaves and step.
+        public bool DoorsMoving => doorsMoving;
+        public bool BoardingReady => doorsOpen && !doorsMoving && !running;
         public int ActiveTunnelSegments => tunnel != null ? tunnel.ActiveSegments : 0;
         public int TunnelCapacity => tunnel != null ? tunnel.Capacity : 0;
 
@@ -100,6 +106,8 @@ namespace TheLastBell.Gameplay
 
         public IEnumerator OpenDoors()
         {
+            doorsMoving = true;
+            doorsOpen = false;
             foreach (Light lamp in interiorLamps) lamp.enabled = true;
             foreach (MetroMechanism leaf in leaves) leaf.Set(0f);
             if (!stepBound)
@@ -112,12 +120,17 @@ namespace TheLastBell.Gameplay
             yield return MoveDoors(0f, 1f);
             yield return MoveStep(1f, 0f);
             boardingGate.SetActive(false);
+            doorsMoving = false;
+            doorsOpen = true;
         }
 
         public IEnumerator Ride(Transform actor, MetroDialogue dialogue, bool preview, Action departed, Action incident, Action ended)
         {
             Vector3 p = passengerCar.InverseTransformPoint(actor.position);
             if (Mathf.Abs(p.x) > 1.10f) yield break;
+            // Never close the doors while the boarding sequence is still opening them.
+            doorsOpen = false;
+            doorsMoving = true;
             driver = actor.GetComponent<FirstPersonController>();
             narration = dialogue;
             view = actor.GetComponent<CameraModeController>();
@@ -129,6 +142,7 @@ namespace TheLastBell.Gameplay
             yield return MoveStep(0f, 1f);
             frontStep.gameObject.SetActive(false);
             boardingGate.SetActive(true);
+            doorsMoving = false;
             if (previousTransit != null) yield return previousTransit.SealForMetro();
             RetirePreviousArea();
             focus?.End();
@@ -543,6 +557,9 @@ namespace TheLastBell.Gameplay
         private void OnDisable()
         {
             running = ownCamera = wakePaused = false;
+            // A stopped coroutine cannot clear these, so release the boarding gate here.
+            doorsMoving = false;
+            doorsOpen = false;
             wakeCaptions?.ShowSpatialSubtitles(null,null);
             // Drop any forced fall/get-up pose so the actor can never come back prone.
             rig?.ResetAnimationState();

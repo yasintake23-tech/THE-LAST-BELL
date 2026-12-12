@@ -98,25 +98,30 @@ namespace TheLastBell.Gameplay
             if (previous<6.1f && windowTime>=6.1f || previous<11.28f && windowTime>=11.28f)
                 windowVoice.PlayOneShot(roar,.57f);
             if (previous<8.68f && windowTime>=8.68f) windowVoice.PlayOneShot(growl,.41f);
-            if (nextBlow<blows.Length)
+            float impulse=0f;
+            bool struck=false;
+            // Consume every marker this frame crosses. A stall, a long first frame or a load spike
+            // must not compress several blows into one instant or drop their anticipation cues.
+            while (nextBlow<blows.Length)
             {
                 Blow b=blows[nextBlow];
                 if (previous<b.time-b.wind && windowTime>=b.time-b.wind)
                     windowContact.PlayOneShot(servo,.16f*b.force);
-                if (windowTime>=b.time)
-                {
-                    PoseWindow(b.time);
-                    windowContact.transform.position=incidentWindow.TransformPoint(.30f*b.side,b.rise-.18f,-.03f);
-                    windowContact.PlayOneShot((nextBlow&1)==0 ? knockB : knockA,.72f*b.force);
-                    windowContact.PlayOneShot(glassStrike,.39f*b.force);
-                    if (b.side==0) sparks?.Play();
-                    nextBlow++;
-                    if (!(tifas.WindowGap<=.06f && tifas.WindowMinGap>=0f)) WindowContactFaults++;
-                    if (Debug.isDebugBuild)
-                        Debug.Log($"Metro window strike {nextBlow} at {b.time:F2}s, hand {b.side}, digit clearance {tifas.WindowGap:F3}m");
-                    return b.force;
-                }
+                if (windowTime<b.time) break;
+                PoseWindow(b.time);
+                windowContact.transform.position=incidentWindow.TransformPoint(.30f*b.side,b.rise-.18f,-.03f);
+                windowContact.PlayOneShot((nextBlow&1)==0 ? knockB : knockA,.72f*b.force);
+                windowContact.PlayOneShot(glassStrike,.39f*b.force);
+                if (b.side==0) sparks?.Play();
+                nextBlow++;
+                struck=true;
+                impulse=Mathf.Max(impulse,b.force);
+                if (!(tifas.WindowGap<=.06f && tifas.WindowMinGap>=0f)) WindowContactFaults++;
+                if (Debug.isDebugBuild)
+                    Debug.Log($"Metro window strike {nextBlow} at {b.time:F2}s, hand {b.side}, digit clearance {tifas.WindowGap:F3}m");
             }
+            // Keep the contact pose on a strike frame; otherwise follow the timeline.
+            if (struck) return impulse;
             PoseWindow(windowTime);
             if (nextBlow==0) return 0f;
             Blow last=blows[nextBlow-1];

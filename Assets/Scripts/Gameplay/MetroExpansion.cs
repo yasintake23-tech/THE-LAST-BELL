@@ -278,7 +278,8 @@ namespace TheLastBell.Gameplay
             }
             if (Stage == MetroStage.RouteApproved && spot.x > -14.4f && spot.z > 0f && spot.z < 56f && speech == null)
                 StartCoroutine(PrepareBoarding());
-            if (Stage == MetroStage.Boarding && !waitingForBoarding && journey.ContainsPassenger(actor.position) && speech == null)
+            if (Stage == MetroStage.Boarding && !waitingForBoarding && journey.BoardingReady &&
+                journey.ContainsPassenger(actor.position) && speech == null)
                 StartCoroutine(Depart());
         }
 
@@ -827,6 +828,15 @@ namespace TheLastBell.Gameplay
         {
             waitingForBoarding = true;
             while (speech != null) yield return null;
+            // A restore or an early passenger can reach this point while the station doors are
+            // still opening. Wait for a settled boarding state instead of closing on top of it.
+            for (float waited = 0f; journey.DoorsMoving && waited < 8f; waited += Time.deltaTime)
+                yield return null;
+            if (!journey.BoardingReady)
+            {
+                waitingForBoarding = false;
+                yield break;
+            }
             yield return dialogue.Play("Close", actor, journey.CarriageSpeaker);
             if (!journey.ContainsPassenger(actor.position))
             {

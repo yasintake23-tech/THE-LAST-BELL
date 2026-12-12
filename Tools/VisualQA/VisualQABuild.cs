@@ -123,13 +123,22 @@ namespace TheLastBell.Editor
                     target=BuildTarget.StandaloneLinux64, targetGroup=BuildTargetGroup.Standalone,
                     options=BuildOptions.Development
                 });
-                if (result.summary.result==BuildResult.Succeeded && File.Exists(output) &&
-                    Directory.Exists(Path.Combine(Path.GetDirectoryName(output),Path.GetFileNameWithoutExtension(output)+"_Data")))
+                // Path.GetFileNameWithoutExtension("VisualQA.x86_64") is "VisualQA.x86", so the
+                // player data folder has to be derived from the known Linux suffix instead.
+                string folder=Path.GetDirectoryName(output);
+                string leaf=Path.GetFileName(output);
+                const string linuxSuffix=".x86_64";
+                if (leaf.EndsWith(linuxSuffix,StringComparison.OrdinalIgnoreCase))
+                    leaf=leaf.Substring(0,leaf.Length-linuxSuffix.Length);
+                string data=Path.Combine(folder,leaf+"_Data");
+                bool complete=result.summary.result==BuildResult.Succeeded && File.Exists(output) && Directory.Exists(data);
+                Debug.Log($"Visual QA build: {result.summary.result}; executable={File.Exists(output)}; data={data} present={Directory.Exists(data)}");
+                if (complete)
                 {
-                    File.WriteAllText(Path.Combine(Path.GetDirectoryName(output),".tlb-qa-build-ok"),Path.GetFileName(output));
+                    File.WriteAllText(Path.Combine(folder,".tlb-qa-build-ok"),Path.GetFileName(output));
                     code=0;
                 }
-                Debug.Log("Visual QA build: "+result.summary.result);
+                else Debug.LogError("Visual QA build did not produce a complete player; no certification marker written.");
             }
             catch(Exception ex) { Debug.LogException(ex); }
             EditorApplication.Exit(code);
