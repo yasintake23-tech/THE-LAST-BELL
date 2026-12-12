@@ -69,21 +69,46 @@ namespace TheLastBell.QA
             }
             Record($"Ready: player={player.name} menu={menu.name} camera={camera.name}");
             manager?.ApplyPlatformControls();
+            yield return Screenshot(Path.Combine(output,"spawn.png"));
+            string selected = Environment.GetEnvironmentVariable("TLB_QA_STAGE");
+            bool isolated = !string.IsNullOrWhiteSpace(selected);
+            int stage = -1;
+            if (isolated && (!int.TryParse(selected,out stage) || stage<0 || stage>39))
+            {
+                Record("FAIL: expected one developer anchor 0..39");
+                Finish(1);
+                yield break;
+            }
             var stages=FindObjectsByType<DeveloperDestination>(FindObjectsInactive.Include,FindObjectsSortMode.None)
-                .Where(d=>d.Stage>=31&&d.Stage<=39).OrderBy(d=>d.Stage).ToArray();
-            Record("Discovered Metro anchors: "+stages.Length);
-            if(stages.Length!=9) failure=true;
+                .Where(d=>isolated ? d.Stage==stage : d.Stage>=31&&d.Stage<=39).OrderBy(d=>d.Stage).ToArray();
+            Record("Isolated developer setup, not a playthrough. Discovered anchors: "+stages.Length);
+            if (stages.Length!=(isolated ? 1 : 9) || stages.Select(d=>d.Stage).Distinct().Count()!=stages.Length ||
+                stages.Any(d=>d.Sector==null))
+            {
+                Record("FAIL: missing, unbound or duplicate developer anchors");
+                Finish(1);
+                yield break;
+            }
             foreach(var destination in stages)
             {
-                if(destination.Stage==39 && !video) continue;
+                if(!isolated && destination.Stage==39 && !video) continue;
                 // The moving train retires station sectors; keep it last.
-                if(destination.Stage==38 && video) continue;
+                if(!isolated && destination.Stage==38 && video) continue;
                 bool moved=false;
                 yield return Jump(destination,b=>moved=b);
                 if(!moved){Finish(1); yield break;}
                 string folder=Path.Combine(output,"stage-"+destination.Stage.ToString("00"));
                 Directory.CreateDirectory(folder);
                 Record("STAGE "+destination.Stage+" "+destination.Label+" player="+player.transform.position);
+                Record($"Snapshot {Screen.width}x{Screen.height} frame={Time.frameCount} " +
+                    $"allocatedBytes={UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong()} " +
+                    $"managedBytes={UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong()} " +
+                    $"objective={ChapterObjectiveManager.Instance?.VisibleObjective}");
+                if (isolated && video && (stage<31 || stage>=38))
+                {
+                    yield return RecordFrames(folder, stage>=38 ? (stage==38 ? 80f : 48f) : 15f);
+                    continue;
+                }
                 if(destination.Stage>=38)
                 {
                     if(video) yield return RecordFrames(folder,28f);
@@ -168,6 +193,10 @@ namespace TheLastBell.QA
         private IEnumerator Screenshot(string path)
         {
             yield return new WaitForEndOfFrame();
+            WriteFrame(path);
+        }
+        private static void WriteFrame(string path)
+        {
             var tex=ScreenCapture.CaptureScreenshotAsTexture();
             try {File.WriteAllBytes(path,tex.EncodeToPNG());}
             finally {Destroy(tex);}
@@ -175,15 +204,63 @@ namespace TheLastBell.QA
         private IEnumerator RecordFrames(string folder,float seconds)
         {
             Directory.CreateDirectory(folder);
-            for(int frame=0;frame<Mathf.RoundToInt(seconds*30);frame++)
-                yield return Screenshot(Path.Combine(folder,"frame-"+frame.ToString("00000")+".png"));
+            int frames = Mathf.RoundToInt(seconds*30);
+            var config = AudioSettings.GetConfiguration();
+            int channels = config.speakerMode switch {
+                AudioSpeakerMode.Mono => 1, AudioSpeakerMode.Quad => 4,
+                AudioSpeakerMode.Surround => 5, AudioSpeakerMode.Mode5point1 => 6,
+                AudioSpeakerMode.Mode7point1 => 8, _ => 2
+            };
+            // Offline mixer, one block per captured frame, even on a headless audio host.
+            // Do not record wall-clock output while software GL is slower than real time.
+            bool mixing = AudioRenderer.Start();
+            if (!mixing) { Record("FAIL: offline audio unavailable"); failure=true; }
+            long samples = 0;
+            float peak = 0;
+            bool renderError = false;
+            try
+            {
+                using var audio = new BinaryWriter(File.Create(Path.Combine(folder,"mix.f32")));
+                File.WriteAllText(Path.Combine(folder,"mix.txt"),$"{config.sampleRate} {channels}\n");
+                var end = new WaitForEndOfFrame();
+                for (int frame=0;frame<frames;frame++)
+                {
+                    yield return end;
+                    if (mixing)
+                    {
+                        int count = AudioRenderer.GetSampleCountForCaptureFrame();
+                        using var block = new Unity.Collections.NativeArray<float>(channels*count,Unity.Collections.Allocator.Temp);
+                        if (!AudioRenderer.Render(block)) renderError=true;
+                        for (int i=0;i<block.Length;i++)
+                        {
+                            float sample = block[i];
+                            audio.Write(sample);
+                            peak = Mathf.Max(peak,Mathf.Abs(sample));
+                        }
+                        samples += count;
+                    }
+                    WriteFrame(Path.Combine(folder,"frame-"+frame.ToString("00000")+".png"));
+                }
+            }
+            finally { if (mixing) AudioRenderer.Stop(); }
+            Record($"Mix: {folder} frames={frames} samples/channel={samples} rate={config.sampleRate} channels={channels} peak={peak}");
+            if (renderError || !(peak>0) || Math.Abs(samples - seconds*config.sampleRate) > config.sampleRate*.08f)
+            {
+                Record("FAIL: silent, failed or drifting capture mix");
+                failure=true;
+            }
         }
         private void OnLog(string message,string stack,LogType type)
         {
             if(type==LogType.Exception || type==LogType.Error || type==LogType.Assert)
             {errors++; Record(type+": "+message+" "+stack);}
         }
-        private void Record(string s){ report.Add(s); Debug.Log("VisualQA: "+s); }
+        private void Record(string s)
+        {
+            report.Add(s);
+            Debug.Log("VisualQA: "+s);
+            File.AppendAllText(Path.Combine(output,"progress.txt"),s+Environment.NewLine);
+        }
         private void Finish(int code)
         {
             Application.logMessageReceived-=OnLog;

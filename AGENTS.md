@@ -165,3 +165,5 @@ Follow Docs/QUALITY_OVERHAUL_V2_PROGRESS.md for checkpoints and current acceptan
 - Q01 bootstrap checkpoint after 4e9ce0f. Independent Linux QA restores touch-root startup for menu installation and checks pickup state. See the V2 progress ledger for tests and pending runtime verification.
 
 - V2.1 B00/A01/AU01 parent bf17286d. See Docs/QUALITY_OVERHAUL_V2.md and progress ledger. Independent VisualQABuild.Inventory exports regenerated scene paths, component references, lighting, models, audio and animation data to qa-output/bindings.tsv before runner injection. Source syntax and audio headers checked, actual bindings and capture still pending. Do not infer runtime behavior from headers or teleport tests.
+
+- V2.1 Q01/Q03/AU01 after 6025353. Tools/VisualQA/README.md documents optional TLB_QA_STAGE, mix validation and progress.txt. Independent workflow muxes real offline samples. FFmpeg fixture passed, missing mix rejected. Check latest player artifact before accepting any visual or audio result. Developer jumps do not establish normal progression.

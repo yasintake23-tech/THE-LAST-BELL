@@ -101,6 +101,7 @@ jobs:
       - name: Run actual Unity scene under virtual display
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
+          TLB_QA_STAGE: ${{ github.event_name == 'workflow_dispatch' && vars.TLB_QA_STAGE || '' }}
           TLB_QA_OUTPUT: ${{ github.workspace }}/qa-output
           TLB_QA_VIDEO: ${{ github.event_name == 'push' || inputs.video }}
         run: |
@@ -127,13 +128,21 @@ jobs:
       - name: Encode captured frames
         if: always()
         run: |
-          if ! command -v ffmpeg >/dev/null; then exit 0; fi
+          command -v ffmpeg >/dev/null
+          failed=0
           while IFS= read -r -d '' f; do
             dir=$(dirname "$f")
-            if ffmpeg -hide_banner -loglevel error -y -framerate 30 -i "$dir/frame-%05d.png" -c:v libx264 -pix_fmt yuv420p -crf 21 "$dir/preview.mp4"; then
+            if read -r rate channels < "$dir/mix.txt" && test -s "$dir/mix.f32" &&
+              ffmpeg -hide_banner -loglevel error -y -framerate 30 -i "$dir/frame-%05d.png" \
+                -f f32le -ar "$rate" -ac "$channels" -i "$dir/mix.f32" -map 0:v -map 1:a \
+                -c:a aac -b:a 192k -c:v libx264 -pix_fmt yuv420p -crf 21 "$dir/preview.mp4"; then
               find "$dir" -maxdepth 1 -name 'frame-*.png' ! -name 'frame-00000.png' -delete
+            else
+              echo "::error::Could not encode mixed preview in $dir"
+              failed=1
             fi
           done < <(find qa-output -name frame-00000.png -print0)
+          exit "$failed"
       - name: Publish test report
         if: always()
         run: |
