@@ -158,7 +158,12 @@ namespace TheLastBell.Cinematics
             {
                 ReportStationRetirement("station threshold clear; closing and locking");
                 yield return stationDoor.ClosePermanently(SafelyInsideStation);
-                if (stationDoor.IsOpen) { sealingStation = false; yield break; }
+                if (!stationDoor.PermanentlyLocked)
+                {
+                    sealingStation = false;
+                    ReportStationRetirement("player returned to the doorway; waiting for another clear exit");
+                    yield break;
+                }
                 HattesProgress.Commit(StationClosed);
             }
             receptionDoor.RestorePermanentClosure();

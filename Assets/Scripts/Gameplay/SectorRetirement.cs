@@ -188,7 +188,13 @@ namespace TheLastBell.Gameplay
                 else if (sector.swingDoor != null)
                 {
                     if (restore) sector.swingDoor.ClosePermanently();
-                    else yield return sector.swingDoor.CloseForRetirement(interactor);
+                    else yield return sector.swingDoor.CloseForRetirement(interactor, () => !TestWorld && Crossed(sector));
+                }
+                if ((sector.securityDoor != null && !sector.securityDoor.PermanentlyLocked) ||
+                    (sector.swingDoor != null && !sector.swingDoor.IsPermanentlyLocked))
+                {
+                    Report(sector, "player returned to the doorway; waiting for another clear exit");
+                    yield break;
                 }
                 while (!TestWorld && sector.root != null && (!Crossed(sector) || Occupies(sector.root))) yield return null;
                 if (TestWorld || sector.root == null || ReleaseBlock(sector.root) != null) yield break;

@@ -46,6 +46,15 @@ namespace TheLastBell.Cinematics
                 if (group != null) group.SetActive(active);
         }
 
+        internal void RetireAfterStationArrival()
+        {
+            if (phase != Phase.ChapterTwo || trapRunning) return;
+            enabled = false;
+            if (bodySound != null) Destroy(bodySound.gameObject);
+            if (aim != null) Destroy(aim.gameObject);
+            Destroy(this);
+        }
+
         internal void RevealPreviousAreaForDeveloper()
         {
             if (DeveloperTestSession.Active) SetPreviousArea(true);
@@ -504,6 +513,9 @@ namespace TheLastBell.Cinematics
                     SetEyeCamera(Quaternion.Slerp(head, awakening.rotation, settle), 0f);
                 }
                 SetEyes(Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.18f, 1.51f, t)));
+                if (bodySound != null && roomTone != null)
+                    bodySound.volume = .17f * (1f - Mathf.SmoothStep(0f, 1f,
+                        Mathf.InverseLerp(awakeTime + standStart - .94f, awakeTime + standStart, t)));
                 if (chapter != null) chapter.color = new Color(0.91f, 0.83f, 0.70f,
                     0.94f * Mathf.SmoothStep(0f, 1f, Mathf.Min(t / 0.72f, (3.55f - t) / 0.75f)));
                 yield return null;
@@ -659,6 +671,12 @@ namespace TheLastBell.Cinematics
         private void ReleaseActor()
         {
             if (graph.IsValid()) graph.Destroy();
+            if (bodySound != null && roomTone != null && bodySound.clip == roomTone)
+            {
+                bodySound.Stop();
+                bodySound.loop = false;
+                bodySound.clip = null;
+            }
             if (capsule != null) capsule.enabled = true;
             animation?.SetCinematicOverride(false);
             animation?.SetLowReach(0f);

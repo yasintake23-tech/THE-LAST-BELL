@@ -191,8 +191,7 @@ namespace TheLastBell.Interaction
 
         public IEnumerator ClosePermanently(System.Func<bool> clearance = null)
         {
-            LockPermanently();
-            if (leaf == null) yield break;
+            if (leaf == null || permanentlyLocked) yield break;
             InitializeLeaf();
             StopAllCoroutines();
             ReleaseDoorFrame();
@@ -200,15 +199,24 @@ namespace TheLastBell.Interaction
             Vector3 start = leaf.localPosition;
             Vector3 pairedStart = secondLeaf != null ? secondLeaf.localPosition : Vector3.zero;
             float duration = Mathf.Max(.4f, travelSeconds);
+            bool reopening = false;
             for (float t = 0f; t < duration;)
             {
-                if (clearance != null && !clearance()) { yield return null; continue; }
-                t += Time.deltaTime;
+                reopening |= clearance != null && !clearance();
+                t = Mathf.Clamp(t + (reopening ? -Time.deltaTime : Time.deltaTime), 0f, duration);
                 float blend = Mathf.SmoothStep(0f, 1f, t / duration);
                 leaf.localPosition = Vector3.Lerp(start, closedPosition, blend);
                 if (secondLeaf != null) secondLeaf.localPosition = Vector3.Lerp(pairedStart, secondClosed, blend);
+                if (reopening && t <= 0f)
+                {
+                    // A player who turns back must be able to cross again before the latch commits.
+                    if (!IsOpen && isActiveAndEnabled) StartCoroutine(Open());
+                    yield break;
+                }
+                if (t >= duration) break;
                 yield return null;
             }
+            LockPermanently();
             leaf.localPosition = closedPosition;
             if (secondLeaf != null) secondLeaf.localPosition = secondClosed;
             IsOpen = false;

@@ -236,6 +236,17 @@ namespace TheLastBell.QA
             try {File.WriteAllBytes(path,tex.EncodeToPNG());}
             finally {Destroy(tex);}
         }
+
+        private static void WriteVideoFrame(string folder, int frame)
+        {
+            var texture = ScreenCapture.CaptureScreenshotAsTexture();
+            try
+            {
+                if (frame == 0) File.WriteAllBytes(Path.Combine(folder, "frame-00000.png"), texture.EncodeToPNG());
+                File.WriteAllBytes(Path.Combine(folder, $"frame-{frame:00000}.jpg"), texture.EncodeToJPG(96));
+            }
+            finally { Destroy(texture); }
+        }
         private IEnumerator TestCableConnection(DeveloperDestination destination, MetroExpansion metro,
             PlayerInteractor interactor, string folder)
         {
@@ -426,7 +437,7 @@ namespace TheLastBell.QA
                         samples += count;
                     }
                     inspect?.Invoke();
-                    WriteFrame(Path.Combine(folder,"frame-"+frame.ToString("00000")+".png"));
+                    WriteVideoFrame(folder, frame);
                     if (journey!=null && journey.Stage==MetroStage.Complete)
                     {
                         frames=frame+1;

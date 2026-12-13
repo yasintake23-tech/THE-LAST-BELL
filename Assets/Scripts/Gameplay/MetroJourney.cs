@@ -95,6 +95,7 @@ namespace TheLastBell.Gameplay
                 if (route != null) Destroy(route);
                 var lighting = reception.GetComponentInParent<MatenLighting>();
                 if (lighting != null) Destroy(lighting);
+                reception.GetComponentInParent<ChapterFinale>()?.RetireAfterStationArrival();
             }
             var obsolete = new System.Collections.Generic.List<GameObject>();
             if (previousArea != null) obsolete.AddRange(previousArea);

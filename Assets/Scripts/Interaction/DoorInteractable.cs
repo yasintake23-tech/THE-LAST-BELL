@@ -67,6 +67,8 @@ namespace TheLastBell.Interaction
         private BoxCollider leftBox, rightBox;
         private bool blocked;
         private bool retirementLocked;
+        private System.Func<bool> retirementClearance;
+        private bool reversingRetirement;
 
         public InteractionTarget DoorInteractionTarget => interactionTarget;
         public bool IsOpen => isOpen;
@@ -101,7 +103,7 @@ namespace TheLastBell.Interaction
         private void OnDisable()
         {
             if (!isAnimating) return;
-            FinishDoor(blocked ? isOpen : targetOpen);
+            FinishDoor(blocked || retirementClearance != null ? isOpen : targetOpen);
         }
 
         private void EnsureDoorHandleTarget()
@@ -154,6 +156,7 @@ namespace TheLastBell.Interaction
         public string GetInteractionPrompt()
         {
             if (isAnimating) return "";
+            if (retirementLocked) return "Kilitli kapıyı incele";
             if (classroomRouteGate) return isOpen ? "Derslikler kapısını kapat" : "Derslikler kapısını aç";
             if (isLocked) return "[E] - Kapı kolunu dene";
             return isOpen ? "[E] - Kapıyı Kapat" : "[E] - Kapıyı Aç";
@@ -163,12 +166,17 @@ namespace TheLastBell.Interaction
 
         public void Interact(PlayerInteractor interactor)
         {
+            if (retirementLocked)
+            {
+                interactor?.ShowStatusMessage(lockedNotice);
+                return;
+            }
             if (classroomRouteGate && !TheLastBell.Gameplay.HattesProgress.Has(TheLastBell.Gameplay.ClassroomRoute.CardUsed))
             {
                 interactor?.ShowStatusMessage("Derslik kapısı elektrik kartı bekliyor.");
                 return;
             }
-            if (retirementLocked || !isActiveAndEnabled || isAnimating || (doorLeafLeft == null && doorLeafRight == null)) return;
+            if (!isActiveAndEnabled || isAnimating || (doorLeafLeft == null && doorLeafRight == null)) return;
 
             lockedAttempt = false;
             if (isLocked)
@@ -220,10 +228,12 @@ namespace TheLastBell.Interaction
             // Sample the sweep before committing each pose. Never pull the player
             // out of the way or advance the door clock through an occupied arc.
             float duration = Mathf.Max(.01f, transitionDuration);
-            float end = Mathf.Min(duration, elapsed + deltaTime);
-            while (elapsed < end)
+            reversingRetirement |= retirementClearance != null && !retirementClearance();
+            float remaining = Mathf.Min(deltaTime, reversingRetirement ? elapsed : duration - elapsed);
+            while (remaining > 0f)
             {
-                float next = Mathf.Min(end, elapsed + duration / 90f);
+                float step = Mathf.Min(remaining, duration / 90f);
+                float next = Mathf.Clamp(elapsed + (reversingRetirement ? -step : step), 0f, duration);
                 float progress = next / duration;
                 AnimationCurve curve = schoolEntrance ? EntranceSwing : classroomRouteGate ? PortalSwing : ClassroomSwing;
                 float swing = schoolEntrance || classroomDoor ? curve.Evaluate(progress) : Mathf.SmoothStep(0f, 1f, progress);
@@ -240,7 +250,7 @@ namespace TheLastBell.Interaction
                 if (occupant != null && occupant.enabled &&
                     (Occupied(leftBox, Quaternion.Slerp(closedRotL,openRotL,left)) ||
                      Occupied(rightBox, Quaternion.Slerp(closedRotR,openRotR,right)) ||
-                     (!targetOpen && blockerCollider != null && InThreshold())))
+                     (!targetOpen && !reversingRetirement && blockerCollider != null && InThreshold())))
                 {
                     if (!blocked) interactionActor.ShowStatusMessage("Kapının geçişi açık kalmalı.");
                     blocked = true;
@@ -249,10 +259,12 @@ namespace TheLastBell.Interaction
                 blocked = false;
                 ApplyLeafPair(left,right);
                 elapsed = next;
+                remaining -= step;
                 if (classroomDoor)
                     SetLatch(20f * Mathf.SmoothStep(0f,1f,progress/.12f) * (1f - Mathf.InverseLerp(.16f,.49f,progress)));
             }
-            if (elapsed >= duration) FinishDoor(targetOpen);
+            if (reversingRetirement && elapsed <= 0f) FinishDoor(true);
+            else if (elapsed >= duration) FinishDoor(targetOpen);
         }
 
         private bool Occupied(BoxCollider leaf, Quaternion localRotation)
@@ -317,6 +329,8 @@ namespace TheLastBell.Interaction
             occupant = null;
             blocked = false;
             interactionActor = null;
+            retirementClearance = null;
+            reversingRetirement = false;
             if (isOpen == open) return;
             isOpen = open;
             OnDoorStateChanged?.Invoke(isOpen);
@@ -389,16 +403,17 @@ namespace TheLastBell.Interaction
         /// Shuts the leaf and locks the door permanently for this run. The closed pose keeps
         /// the retired sector sealed and no interaction can open it again.
         /// </summary>
-        public IEnumerator CloseForRetirement(PlayerInteractor actor)
+        public IEnumerator CloseForRetirement(PlayerInteractor actor, System.Func<bool> clearance)
         {
-            retirementLocked = true;
-            SetLockState(true, string.Empty, lockedNotice);
             while (isAnimating) yield return null;
+            if (!clearance()) yield break;
             if (isOpen)
             {
+                retirementClearance = clearance;
                 lockedAttempt = false;
                 BeginSwing(actor);
                 while (isAnimating) yield return null;
+                if (isOpen) yield break;
             }
             PlayDoorSound(handleLatchClip, .58f);
             ClosePermanently();
@@ -409,7 +424,6 @@ namespace TheLastBell.Interaction
             retirementLocked = true;
             SetLockState(true, string.Empty, lockedNotice);
             SetOpenImmediate(false);
-            enabled = false;
         }
     }
 }
