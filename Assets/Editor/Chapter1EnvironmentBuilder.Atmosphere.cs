@@ -17,14 +17,15 @@ namespace TheLastBell.Editor
             Camera camera = Camera.main;
             if (camera == null) return;
             var atmosphere = camera.GetComponent<RoomAtmosphere>() ?? camera.gameObject.AddComponent<RoomAtmosphere>();
-            RoomAtmosphere.Zone Zone(string name, Vector3 center, Vector3 size, float density, Color tone, bool practicalDust = false) =>
+            RoomAtmosphere.Zone Zone(string name, Vector3 center, Vector3 size, float density, Color tone, bool practicalDust = false, float indirectFill = 0f) =>
                 new RoomAtmosphere.Zone
                 {
                     room = FindDeep(root, name),
                     space = new Bounds(center, size),
                     fogDensity = density,
                     fogColor = tone,
-                    practicalDust = practicalDust
+                    practicalDust = practicalDust,
+                    indirectFill = indirectFill
                 };
             atmosphere.ConfigureEntrance(GameObject.Find("SchoolEntrance_Doorway")?.transform);
             atmosphere.ConfigureHaze(AssetDatabase.LoadAssetAtPath<Shader>("Assets/FacilityLocalizedHaze.shader"));
@@ -36,21 +37,21 @@ namespace TheLastBell.Editor
                 Zone("Chapter2_Dragging_Corridor", new Vector3(0, 1.35f, 0), new Vector3(3.2f, 2.7f, 21f), .035f, steel, practicalDust: true),
                 Zone("Freight_Cabin", new Vector3(0, 2f, 0), new Vector3(6.9f, 4f, 5.96f), .019f, dust),
                 Zone("ChapterII_Service_Corridor", new Vector3(0, 1.8f, 34.1f), new Vector3(4.65f, 3.7f, 68.2f), .009f, steel),
-                Zone("Central_Reception", new Vector3(0, 2.6f, 13f), new Vector3(27.9f, 5.2f, 26f), .015f, dust),
-                Zone("Hattes_Maintenance_Archive", new Vector3(0,1.84f,4.18f), new Vector3(7.14f,3.68f,8.26f), .030f, steel),
-                Zone("East_Future_Clearance", new Vector3(0,1.84f,12f), new Vector3(4.50f,3.68f,23.75f), .032f, steel),
+                Zone("Central_Reception", new Vector3(0, 2.6f, 13f), new Vector3(27.9f, 5.2f, 26f), .015f, dust, indirectFill: .13f),
+                Zone("Hattes_Maintenance_Archive", new Vector3(0,1.84f,4.18f), new Vector3(7.14f,3.68f,8.26f), .030f, steel, indirectFill: .10f),
+                Zone("East_Future_Clearance", new Vector3(0,1.84f,12f), new Vector3(4.50f,3.68f,23.75f), .032f, steel, indirectFill: .11f),
                 Zone("Chapter2_Awakening_Only", new Vector3(0,1.36f,0), new Vector3(3.99f,2.72f,5.18f), .017f, dust),
-                Zone("Classroom_Interior", new Vector3(0, 1.8f, 27f), new Vector3(20f, 3.8f, 54f), .021f, steel),
-                Zone("ChapterII_Conference_Hall", new Vector3(0, 4f, 17f), new Vector3(27.8f, 8f, 34f), .027f, steel),
-                Zone("ChapterII_Hattes_Workshop", new Vector3(0, 1.8f, 3.91f), new Vector3(4.1f, 3.6f, 7.8f), .017f, dust),
-                Zone("Maten_Transit_Corridor", new Vector3(0, 2.15f, ForgottenTransit.CorridorLength * .5f), new Vector3(6.4f, 4.6f, ForgottenTransit.CorridorLength), .0112f, steel),
+                Zone("Classroom_Interior", new Vector3(0, 1.8f, 27f), new Vector3(20f, 3.8f, 54f), .021f, steel, indirectFill: .09f),
+                Zone("ChapterII_Conference_Hall", new Vector3(0, 4f, 17f), new Vector3(27.8f, 8f, 34f), .027f, steel, indirectFill: .12f),
+                Zone("ChapterII_Hattes_Workshop", new Vector3(0, 1.8f, 3.91f), new Vector3(4.1f, 3.6f, 7.8f), .017f, dust, indirectFill: .13f),
+                Zone("Maten_Transit_Corridor", new Vector3(0, 2.15f, ForgottenTransit.CorridorLength * .5f), new Vector3(6.4f, 4.6f, ForgottenTransit.CorridorLength), .0112f, steel, indirectFill: .08f),
                 Zone("Carriage_02", new Vector3(0,2.0f,0), new Vector3(2.9f,2.1f,17.6f), .007f, steel),
-                Zone("Metro_Room_1", new Vector3(0,1.75f,-4.9f), new Vector3(8f,3.5f,9.8f), .016f, dust),
-                Zone("Metro_Room_2", new Vector3(0,1.75f,-4.9f), new Vector3(8f,3.5f,9.8f), .021f, steel),
-                Zone("Metro_Room_3", new Vector3(0,2.17f,-6.4f), new Vector3(9.6f,4.35f,12.8f), .017f, steel),
-                Zone("Metro_Room_4", new Vector3(0,1.75f,-4.9f), new Vector3(8f,3.5f,9.8f), .015f, dust),
-                Zone("Rail_Maintenance_Service_Sector", new Vector3(-17.43f,1.8f,73f), new Vector3(3.5f,3.6f,47f), .023f, steel),
-                Zone("Harp_Transit_Station", new Vector3(0, 6.2f, 42f), new Vector3(31f, 15f, 84f), .0085f, dust)
+                Zone("Metro_Room_1", new Vector3(0,1.75f,-4.9f), new Vector3(8f,3.5f,9.8f), .016f, dust, indirectFill: .13f),
+                Zone("Metro_Room_2", new Vector3(0,1.75f,-4.9f), new Vector3(8f,3.5f,9.8f), .021f, steel, indirectFill: .12f),
+                Zone("Metro_Room_3", new Vector3(0,2.17f,-6.4f), new Vector3(9.6f,4.35f,12.8f), .017f, steel, indirectFill: .12f),
+                Zone("Metro_Room_4", new Vector3(0,1.75f,-4.9f), new Vector3(8f,3.5f,9.8f), .015f, dust, indirectFill: .13f),
+                Zone("Rail_Maintenance_Service_Sector", new Vector3(-17.43f,1.8f,73f), new Vector3(3.5f,3.6f,47f), .023f, steel, indirectFill: .08f),
+                Zone("Harp_Transit_Station", new Vector3(0, 6.2f, 42f), new Vector3(31f, 15f, 84f), .0085f, dust, indirectFill: .10f)
             });
         }
 

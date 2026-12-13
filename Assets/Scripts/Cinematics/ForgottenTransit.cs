@@ -134,8 +134,19 @@ namespace TheLastBell.Cinematics
 
         private bool SafelyInsideStation()
         {
-            if (station == null || actor == null) return false;
-            return station.InverseTransformPoint(actor.position).z >= 1.05f;
+            if (station == null || actor == null || DeveloperTestSession.Active || DeveloperTestSession.LabMode)
+                return false;
+            var capsule = actor.GetComponent<CharacterController>();
+            Vector3 center = capsule != null && capsule.enabled ? capsule.bounds.center : actor.position + Vector3.up * .9f;
+            Vector3 local = station.InverseTransformPoint(center);
+            // Test the entire capsule on the platform side of the portal, not
+            // just the player's pivot. The same predicate reverses an in-flight
+            // closure if the player retreats or leaves the platform envelope.
+            float radius = capsule != null ? capsule.radius * Mathf.Max(Mathf.Abs(actor.lossyScale.x), Mathf.Abs(actor.lossyScale.z)) : .4f;
+            float width = radius / Mathf.Max(.001f, Mathf.Abs(station.lossyScale.x));
+            float depth = radius / Mathf.Max(.001f, Mathf.Abs(station.lossyScale.z));
+            return local.z >= .65f + depth && Mathf.Abs(local.x) + width < 15f &&
+                local.y > -.1f && local.y < 3f;
         }
 
         private void ReportStationRetirement(string state)

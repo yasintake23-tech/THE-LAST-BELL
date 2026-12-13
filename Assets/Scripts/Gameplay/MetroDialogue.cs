@@ -27,7 +27,11 @@ namespace TheLastBell.Gameplay
             return headset;
         }
         private bool noticed, suspended, backgrounded;
+        private bool sequenceActive;
+        private int playbackEpoch;
         public bool IsPlaying => speaking != null;
+
+        private bool Paused => backgrounded || Time.timeScale <= 0f;
 
         public void Configure(Cinematics.MatenFirstContact.Line[] script, ChapterDialogue caption,
             AudioSource personalVoice, AudioSource[] mountedSpeakers)
@@ -40,30 +44,66 @@ namespace TheLastBell.Gameplay
 
         public IEnumerator Play(string cue, Transform listener, AudioSource localSpeaker = null)
         {
-            foreach (var line in lines)
+            int epoch = playbackEpoch;
+            // The moving-carriage sequence and ordinary objective queue share
+            // the caption channel. Do not let a second cue replace a live line.
+            while (sequenceActive && epoch == playbackEpoch && isActiveAndEnabled) yield return null;
+            if (epoch != playbackEpoch || !isActiveAndEnabled || listener == null || lines == null) yield break;
+            sequenceActive = true;
+            try
             {
-                if (line.cue != cue || line.clip == null) continue;
-                if (line.temporary && !noticed)
+                foreach (var line in lines)
                 {
-                    noticed = true;
-                    listener.GetComponent<PlayerInteractor>()?.ShowStatusMessage("Geçici seslendirme yapay zekâyla üretilmiştir.");
+                    if (epoch != playbackEpoch || !isActiveAndEnabled || listener == null) yield break;
+                    if (line.cue != cue || line.clip == null) continue;
+                    while (Paused && epoch == playbackEpoch && isActiveAndEnabled) yield return null;
+                    if (epoch != playbackEpoch || !isActiveAndEnabled || listener == null) yield break;
+                    if (line.temporary && !noticed)
+                    {
+                        noticed = true;
+                        listener.GetComponent<PlayerInteractor>()?.ShowStatusMessage("Geçici seslendirme yapay zekâyla üretilmiştir.");
+                    }
+                    var source = line.speaker == "Oyuncu" ? playerVoice :
+                        localSpeaker != null && localSpeaker.isActiveAndEnabled && Vector3.Distance(localSpeaker.transform.position,listener.position)<=5.5f
+                            ? localSpeaker : Nearest(listener) ?? Headset(listener);
+                    if (source == null || !source.isActiveAndEnabled)
+                    {
+                        Debug.LogWarning("[MetroDialogue] No active emitter for " + line.id);
+                        continue;
+                    }
+                    speaking = source;
+                    source.volume = subtitles != null ? subtitles.DialogueVolume : 1f;
+                    source.clip = line.clip;
+                    source.Play();
+                    subtitles?.ShowSpatialSubtitles(source, Cinematics.MatenFirstContact.Subtitles(line), large: true);
+                    while (epoch == playbackEpoch && source != null && source.isActiveAndEnabled && (source.isPlaying || Paused))
+                    {
+                        ApplyPause();
+                        source.volume = subtitles != null ? subtitles.DialogueVolume : 1f;
+                        yield return null;
+                    }
+                    if (epoch != playbackEpoch) yield break;
+                    if (source != null)
+                    {
+                        source.Stop();
+                        source.clip = null;
+                    }
+                    speaking = null;
+                    subtitles?.ShowSpatialSubtitles(null, null);
+                    for (float gap = 0f; gap < .24f && epoch == playbackEpoch && isActiveAndEnabled;)
+                    {
+                        yield return null;
+                        if (!Paused) gap += Time.deltaTime;
+                    }
                 }
-                speaking = line.speaker == "Oyuncu" ? playerVoice :
-                    localSpeaker != null && localSpeaker.isActiveAndEnabled && Vector3.Distance(localSpeaker.transform.position,listener.position)<=5.5f
-                        ? localSpeaker : Nearest(listener) ?? Headset(listener);
-                if (speaking == null) continue;
-                speaking.volume = subtitles.DialogueVolume;
-                speaking.clip = line.clip;
-                speaking.Play();
-                subtitles.ShowSpatialSubtitles(speaking, Cinematics.MatenFirstContact.Subtitles(line), large: true);
-                while (speaking != null && (speaking.isPlaying || suspended))
+            }
+            finally
+            {
+                if (epoch == playbackEpoch)
                 {
-                    speaking.volume = subtitles.DialogueVolume;
-                    yield return null;
+                    ClearCurrentLine();
+                    sequenceActive = false;
                 }
-                speaking = null;
-                subtitles.ShowSpatialSubtitles(null, null);
-                yield return new WaitForSeconds(.24f);
             }
         }
 
@@ -71,6 +111,7 @@ namespace TheLastBell.Gameplay
         {
             AudioSource best = null;
             float distance = float.PositiveInfinity;
+            if (speakers == null) return null;
             foreach (AudioSource source in speakers)
             {
                 if (source == null || !source.gameObject.activeInHierarchy) continue;
@@ -85,7 +126,7 @@ namespace TheLastBell.Gameplay
         // Reuse the existing short player exclamation; no unrelated new voice is synthesized.
         public void PlayIncidentReaction()
         {
-            if (playerVoice==null) return;
+            if (playerVoice == null || !playerVoice.isActiveAndEnabled || lines == null) return;
             foreach (var line in lines)
                 if (line.id=="Metro_48" && line.clip!=null)
                 { playerVoice.PlayOneShot(line.clip,subtitles.DialogueVolume); break; }
@@ -101,7 +142,7 @@ namespace TheLastBell.Gameplay
 
         private void ApplyPause()
         {
-            bool pause = backgrounded || Time.timeScale <= 0f;
+            bool pause = Paused;
             if (pause == suspended) return;
             suspended = pause;
             if (speaking == null) return;
@@ -111,12 +152,22 @@ namespace TheLastBell.Gameplay
 
         private void OnDisable() => StopPlayback();
 
+        private void ClearCurrentLine()
+        {
+            if (speaking != null)
+            {
+                speaking.Stop();
+                speaking.clip = null;
+                subtitles?.ShowSpatialSubtitles(null, null);
+            }
+            speaking = null;
+        }
+
         internal void StopPlayback()
         {
-            if (speaking == null) return;
-            speaking.Stop();
-            speaking = null;
-            subtitles?.ShowSpatialSubtitles(null, null);
+            playbackEpoch++;
+            sequenceActive = false;
+            ClearCurrentLine();
         }
     }
 }

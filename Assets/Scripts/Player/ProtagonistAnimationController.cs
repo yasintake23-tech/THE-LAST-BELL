@@ -715,6 +715,7 @@ namespace TheLastBell.Player
         private readonly RaycastHit[] armClearanceHits = new RaycastHit[12];
         private readonly RaycastHit[] footGroundHits = new RaycastHit[8];
         private readonly float[] soleCorrection = new float[2];
+        private readonly float[] soleWeights = new float[2];
         private readonly Vector3[] soleNormals = { Vector3.up, Vector3.up };
 
         private void SolveContactArm(HandCalibration hand, WristContact contact, bool right)
@@ -1091,6 +1092,7 @@ namespace TheLastBell.Player
             fullOverrideTimer = 0f;
             isCinematicOverride = false;
             fearLevel = 0f;
+            ResetSoleContacts();
             if (animator != null)
             {
                 // Rebind alone leaves the one-shot triggers latched, so a rig released from a
@@ -1199,10 +1201,21 @@ namespace TheLastBell.Player
             }
 
             // Layer 0: Foot IK (yalnızca yerdeyken ve tam gövde override yokken)
-            if (layerIndex == 0 && enableFootIK && isGroundedCached && !IsFullBodyOverrideActive)
+            if (layerIndex == 0)
             {
-                ApplyFootIK(AvatarIKGoal.LeftFoot);
-                ApplyFootIK(AvatarIKGoal.RightFoot);
+                if (enableFootIK && isGroundedCached && !IsFullBodyOverrideActive)
+                {
+                    ApplyFootIK(AvatarIKGoal.LeftFoot);
+                    ApplyFootIK(AvatarIKGoal.RightFoot);
+                }
+                else
+                {
+                    ResetSoleContacts();
+                    animator.SetIKPositionWeight(AvatarIKGoal.LeftFoot, 0f);
+                    animator.SetIKPositionWeight(AvatarIKGoal.RightFoot, 0f);
+                    animator.SetIKRotationWeight(AvatarIKGoal.LeftFoot, 0f);
+                    animator.SetIKRotationWeight(AvatarIKGoal.RightFoot, 0f);
+                }
             }
 
             if (IsFullBodyOverrideActive) return;
@@ -1305,6 +1318,15 @@ namespace TheLastBell.Player
             }
         }
 
+        private void ResetSoleContacts()
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                soleCorrection[i] = soleWeights[i] = 0f;
+                soleNormals[i] = Vector3.up;
+            }
+        }
+
         private void ApplyFootIK(AvatarIKGoal footGoal)
         {
             Vector3 footPos = animator.GetIKPosition(footGoal);
@@ -1350,9 +1372,12 @@ namespace TheLastBell.Player
             float blend = 1f - Mathf.Exp(-Time.deltaTime * 25f);
             soleCorrection[index] = Mathf.Lerp(soleCorrection[index], correction, blend);
             soleNormals[index] = Vector3.Slerp(soleNormals[index], normal, blend);
-            animator.SetIKPositionWeight(footGoal, footBlocked ? .9f : weight);
-            animator.SetIKRotationWeight(footGoal, weight * .7f);
-            if (weight > .001f || footBlocked)
+            // Fade planted-foot influence through contact changes. Immediate
+            // collision protection remains independent from the ground weight.
+            soleWeights[index] = Mathf.Lerp(soleWeights[index], weight, blend);
+            animator.SetIKPositionWeight(footGoal, footBlocked ? .9f : soleWeights[index]);
+            animator.SetIKRotationWeight(footGoal, soleWeights[index] * .7f);
+            if (soleWeights[index] > .001f || footBlocked)
             {
                 animator.SetIKPosition(footGoal, footPos + Vector3.up * soleCorrection[index]);
                 var tilt = Quaternion.FromToRotation(Vector3.up, soleNormals[index]);

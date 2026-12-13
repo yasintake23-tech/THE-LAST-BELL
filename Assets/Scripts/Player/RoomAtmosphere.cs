@@ -15,6 +15,7 @@ namespace TheLastBell.Player
             public Color fogColor;
             public float fogDensity;
             public bool practicalDust;
+            [Range(0f, .3f)] public float indirectFill;
         }
 
         [SerializeField] private Zone[] zones;
@@ -107,6 +108,7 @@ namespace TheLastBell.Player
             Color color = outdoorFog;
             float density = outdoorDensity;
             bool practicalDust = false;
+            float indirectFill = 0f;
             Vector3 view = captureView?.position ?? transform.position;
             // The entrance mesh can be retired while the metro is still moving.
             // Keep its authored boundary independent of the old object's lifetime.
@@ -121,6 +123,7 @@ namespace TheLastBell.Player
                     color = zone.fogColor;
                     density = zone.fogDensity;
                     practicalDust = zone.practicalDust;
+                    indirectFill = zone.indirectFill;
                     break;
                 }
             }
@@ -129,9 +132,8 @@ namespace TheLastBell.Player
             if (appliedInterior != interior)
             {
                 appliedInterior = interior;
-                RenderSettings.ambientSkyColor = interior ? Color.black : sky;
-                RenderSettings.ambientEquatorColor = interior ? Color.black : equator;
-                RenderSettings.ambientGroundColor = interior ? Color.black : ground;
+                // Camera and moon state still change at the authored boundary;
+                // the low, zone-specific bounce below blends independently.
                 RenderSettings.reflectionIntensity = interior ? .16f : reflection;
                 if (moon != null) moon.enabled = !interior && moonInitiallyEnabled;
                 if (viewCamera != null)
@@ -140,6 +142,13 @@ namespace TheLastBell.Player
                     viewCamera.backgroundColor = interior ? Color.black : originalBackground;
                 }
             }
+            // Low indirect light only in explicitly authored playable zones.
+            // Avoid perfectly black shadowed surfaces without adding another
+            // realtime lamp or altering the protected cinematic exposures.
+            float fill = interior ? indirectFill : 1f;
+            RenderSettings.ambientSkyColor = Color.Lerp(RenderSettings.ambientSkyColor, sky * fill, blend);
+            RenderSettings.ambientEquatorColor = Color.Lerp(RenderSettings.ambientEquatorColor, equator * fill, blend);
+            RenderSettings.ambientGroundColor = Color.Lerp(RenderSettings.ambientGroundColor, ground * fill, blend);
             if (practicalDust && Time.unscaledTime >= nextPracticalPoll)
             {
                 nextPracticalPoll = Time.unscaledTime + .35f;
