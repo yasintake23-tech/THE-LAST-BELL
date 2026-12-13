@@ -47,7 +47,7 @@ namespace TheLastBell.Gameplay
         private float position, speed, elapsed;
         private bool running, retired, ownCamera;
         private bool doorsOpen, doorsMoving;
-        private bool backgrounded, wakePaused;
+        private bool backgrounded, wakePaused, rideAudioPaused;
         private Vector3 shotEye;
         private Quaternion shotLook;
         private ChapterDialogue wakeCaptions;
@@ -220,7 +220,8 @@ namespace TheLastBell.Gameplay
 
         private void Update()
         {
-            if (!running || Time.deltaTime <= 0f) return;
+            UpdateRideAudioPause();
+            if (!running || backgrounded || Time.deltaTime <= 0f) return;
             float dt = Time.deltaTime;
             elapsed += dt;
             speed = Mathf.MoveTowards(speed, 8.4f, 1.3f * dt);
@@ -593,7 +594,27 @@ namespace TheLastBell.Gameplay
             wakeCaptions?.ShowSpatialSubtitles(wakeSpeaker,wakeSubtitle,large:true);
         }
 
-        private void OnApplicationPause(bool paused) => backgrounded = paused;
+        private void OnApplicationPause(bool paused)
+        {
+            backgrounded = paused;
+            UpdateRideAudioPause();
+        }
+
+        private void UpdateRideAudioPause()
+        {
+            if (!running) return;
+            bool pause = backgrounded || Time.timeScale <= 0f;
+            if (pause == rideAudioPaused) return;
+            rideAudioPaused = pause;
+            if (railAudio != null)
+            {
+                if (pause) railAudio.Pause(); else railAudio.UnPause();
+            }
+            if (tensionSource != null)
+            {
+                if (pause) tensionSource.Pause(); else tensionSource.UnPause();
+            }
+        }
 
         private void Sound(AudioClip clip, float gain) { if (clip != null) railAudio.PlayOneShot(clip, gain); }
 
@@ -617,7 +638,7 @@ namespace TheLastBell.Gameplay
 
         private void OnDisable()
         {
-            running = ownCamera = wakePaused = false;
+            running = ownCamera = wakePaused = rideAudioPaused = false;
             // A stopped coroutine cannot clear this, so release the boarding gate here. The open
             // state is kept: a restore must not replay a door animation that already finished.
             doorsMoving = false;

@@ -251,7 +251,8 @@ namespace TheLastBell.Interaction
         }
 
         public static bool ClearTargetLine(Vector3 start, Vector3 end, Transform actor, Transform owner,
-            InteractionTarget profile, out Collider blocker, int layerMask = Physics.DefaultRaycastLayers)
+            InteractionTarget profile, out Collider blocker, int layerMask = Physics.DefaultRaycastLayers,
+            Transform ignoredMovingItem = null)
         {
             blocker = null;
             Vector3 offset = end - start;
@@ -263,7 +264,8 @@ namespace TheLastBell.Interaction
             {
                 var hit = Hits[i];
                 if (hit.collider == null || hit.distance >= nearest || hit.transform.IsChildOf(actor) ||
-                    hit.transform.IsChildOf(owner) || (profile != null && profile.OwnsContactCollider(hit.collider))) continue;
+                    hit.transform.IsChildOf(owner) || (ignoredMovingItem != null && hit.transform.IsChildOf(ignoredMovingItem)) ||
+                    (profile != null && profile.OwnsContactCollider(hit.collider))) continue;
                 blocker = hit.collider;
                 nearest = hit.distance;
             }

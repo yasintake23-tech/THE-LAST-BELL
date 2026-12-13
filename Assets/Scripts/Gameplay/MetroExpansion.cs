@@ -403,20 +403,28 @@ namespace TheLastBell.Gameplay
                 Busy || !Available(MetroAction.ConnectCable) || cableConnector == null || cableSocket == null)
                 return false;
 
-            Vector3 toPlayer = actor.position - cableSocket.position;
-            Vector3 eye = actor.position + Vector3.up * (playerCapsule != null ? playerCapsule.height * .8f : 1.3f);
-            if (!target.IsWithinReach(actor.position) || Vector3.Dot(toPlayer, cableSocket.forward) > -.08f ||
-                !InteractionApproach.ClearTargetLine(eye, target.HandTarget.position, actor, target.transform, target, out _))
+            if (!HasCableSeatReach(target))
             {
                 interactor.ShowStatusMessage("Kabloyu bağlamak için yuvanın açık tarafına yaklaş.");
                 return false;
             }
 
-            StartCoroutine(SeatCable(target.HandTarget));
+            StartCoroutine(SeatCable(target, interactor));
             return true;
         }
 
-        private IEnumerator SeatCable(Transform approach)
+        private bool HasCableSeatReach(InteractionTarget target)
+        {
+            if (actor == null || target == null || target.HandTarget == null || cableSocket == null || cableConnector == null)
+                return false;
+            Vector3 toPlayer = actor.position - cableSocket.position;
+            Vector3 eye = actor.position + Vector3.up * (playerCapsule != null ? playerCapsule.height * .8f : 1.3f);
+            return target.IsWithinReach(actor.position) && Vector3.Dot(toPlayer, cableSocket.forward) <= -.08f &&
+                InteractionApproach.ClearTargetLine(eye, target.HandTarget.position, actor, target.transform, target, out _,
+                    ignoredMovingItem: cableConnector);
+        }
+
+        private IEnumerator SeatCable(InteractionTarget target, PlayerInteractor interactor)
         {
             actionActive = true;
             cableSeatFocus = InteractionFocus.Begin(actor.gameObject, null, this, steerGaze: false);
@@ -435,9 +443,22 @@ namespace TheLastBell.Gameplay
             {
                 // Animate the connector itself on its authored axis. IK follows it and may
                 // clamp the arm's reach without changing the physical seating result.
-                yield return MoveCableInHand(approach.position, cableSocket.rotation, .42f, 0f, bend);
+                yield return MoveCableInHand(target.HandTarget.position, cableSocket.rotation, .42f, 0f, bend);
+                if (Stage != MetroStage.EnergyRoom || !cableHeld) yield break;
+                if (!HasCableSeatReach(target))
+                {
+                    interactor?.ShowStatusMessage("Yuvanın önünde kalıp yeniden dene.");
+                    yield break;
+                }
                 yield return MoveCableInHand(cableSocket.position, cableSocket.rotation, .17f, bend, bend);
                 if (Stage != MetroStage.EnergyRoom || !cableHeld) yield break;
+                // An unreserved/aborted approach must not authorize a remote connection.
+                // The moving plug itself is ignored, never the wall or other blockers.
+                if (!HasCableSeatReach(target))
+                {
+                    interactor?.ShowStatusMessage("Kablo bağlanmadı. Yuvaya yaklaş.");
+                    yield break;
+                }
                 cableConnector.SetPositionAndRotation(cableSocket.position, cableSocket.rotation);
                 cableHeld = false;
                 ReleaseCablePose();
@@ -455,6 +476,7 @@ namespace TheLastBell.Gameplay
                 ReleaseCablePose();
                 EndCableSeatFocus();
                 actionActive = false;
+                if (cableHeld) CarryCable();
             }
         }
 

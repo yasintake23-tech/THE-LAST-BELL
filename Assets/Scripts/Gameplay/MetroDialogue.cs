@@ -12,6 +12,7 @@ namespace TheLastBell.Gameplay
         [SerializeField] private AudioSource[] speakers;
         private AudioSource speaking;
         private AudioSource headset;
+        private AudioSource reaction;
         private AudioSource Headset(Transform listener)
         {
             if (headset != null) return headset;
@@ -71,12 +72,13 @@ namespace TheLastBell.Gameplay
                         Debug.LogWarning("[MetroDialogue] No active emitter for " + line.id);
                         continue;
                     }
+                    ApplyPause();
                     speaking = source;
                     source.volume = subtitles != null ? subtitles.DialogueVolume : 1f;
                     source.clip = line.clip;
                     source.Play();
                     subtitles?.ShowSpatialSubtitles(source, Cinematics.MatenFirstContact.Subtitles(line), large: true);
-                    while (epoch == playbackEpoch && source != null && source.isActiveAndEnabled && (source.isPlaying || Paused))
+                    while (epoch == playbackEpoch && source != null && source.isActiveAndEnabled && (source.isPlaying || Paused || suspended))
                     {
                         ApplyPause();
                         source.volume = subtitles != null ? subtitles.DialogueVolume : 1f;
@@ -129,7 +131,26 @@ namespace TheLastBell.Gameplay
             if (playerVoice == null || !playerVoice.isActiveAndEnabled || lines == null) return;
             foreach (var line in lines)
                 if (line.id=="Metro_48" && line.clip!=null)
-                { playerVoice.PlayOneShot(line.clip,subtitles.DialogueVolume); break; }
+                {
+                    // The incident reaction must not change or stop the main voice
+                    // source while a MATEN exchange is being captioned.
+                    if (reaction == null)
+                    {
+                        var emitter = new GameObject("Metro_Player_Incident_Reaction");
+                        emitter.transform.SetParent(playerVoice.transform, false);
+                        reaction = emitter.AddComponent<AudioSource>();
+                        reaction.playOnAwake = false;
+                        reaction.outputAudioMixerGroup = playerVoice.outputAudioMixerGroup;
+                        reaction.spatialBlend = playerVoice.spatialBlend;
+                        reaction.minDistance = playerVoice.minDistance;
+                        reaction.maxDistance = playerVoice.maxDistance;
+                        reaction.dopplerLevel = 0f;
+                    }
+                    reaction.PlayOneShot(line.clip, (subtitles != null ? subtitles.DialogueVolume : 1f) *
+                        (speaking != null ? .78f : 1f));
+                    if (Paused) reaction.Pause();
+                    break;
+                }
         }
 
         private void Update() => ApplyPause();
@@ -145,9 +166,16 @@ namespace TheLastBell.Gameplay
             bool pause = Paused;
             if (pause == suspended) return;
             suspended = pause;
-            if (speaking == null) return;
-            if (pause) speaking.Pause();
-            else speaking.UnPause();
+            if (speaking != null)
+            {
+                if (pause) speaking.Pause();
+                else speaking.UnPause();
+            }
+            if (reaction != null)
+            {
+                if (pause) reaction.Pause();
+                else reaction.UnPause();
+            }
         }
 
         private void OnDisable() => StopPlayback();
@@ -168,6 +196,13 @@ namespace TheLastBell.Gameplay
             playbackEpoch++;
             sequenceActive = false;
             ClearCurrentLine();
+            if (reaction != null) reaction.Stop();
+        }
+
+        private void OnDestroy()
+        {
+            if (headset != null) Destroy(headset.gameObject);
+            if (reaction != null) Destroy(reaction.gameObject);
         }
     }
 }

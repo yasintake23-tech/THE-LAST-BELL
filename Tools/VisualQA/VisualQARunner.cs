@@ -311,9 +311,84 @@ namespace TheLastBell.QA
             bool restored = IsSeated();
             Record($"Cable interaction from offset stance: seated={seated} restored={restored}");
             if (!seated || !restored) failure = true;
+            else
+            {
+                // Continue through the real inventory, socket and rotation entry points.
+                // A seated cable by itself is not an accepted charging-room test.
+                var charge = StartCoroutine(DriveCharge(destination, metro, interactor));
+                if (video) yield return RecordFrames(Path.Combine(folder, "ChargeAndRetrieve"), 26f);
+                yield return charge;
+                bool completed = metro.Stage == MetroStage.DistributionRoom;
+                Record($"Cable-to-charge-and-retrieve: stage={metro.Stage}, completed={completed}");
+                if (!completed) failure = true;
+                yield return Screenshot(Path.Combine(folder, "after-charge.png"));
+            }
 
             bool IsSeated() => metro.Stage == MetroStage.CableConnected && socket != null && plug != null &&
                 (socket.position - plug.position).sqrMagnitude < .000001f && Quaternion.Angle(plug.rotation, socket.rotation) < .2f;
+        }
+
+        private IEnumerator DriveCharge(DeveloperDestination destination, MetroExpansion metro, PlayerInteractor interactor)
+        {
+            var dock = typeof(MetroExpansion).GetField("chargingDock", Private)?.GetValue(metro) as FestekDockEndpoint;
+            var socket = dock != null ? dock.Socket : null;
+            var profile = socket != null ? socket.GetComponent<InteractionTarget>() : null;
+            var stand = profile != null ? profile.StandAnchor : null;
+            var inventory = player.GetComponent<PlayerInventory>();
+            var device = FindFirstObjectByType<FestekItem>(FindObjectsInactive.Include);
+            var item = device != null && inventory != null ?
+                inventory.PhysicalItems.FirstOrDefault(entry => entry.Definition == device.Definition) : null;
+            if (stand == null || item == null || !socket.CanInteract())
+            {
+                Record("FAIL: charging socket, stance or inventory Feştek missing");
+                failure = true;
+                yield break;
+            }
+
+            // Isolated developer stance only; do not write any progress flag.
+            var marker = new GameObject("Visual QA charging stance");
+            var anchor = marker.AddComponent<DeveloperDestination>();
+            marker.transform.position = stand.position;
+            anchor.Configure(32, destination.Label, destination.Sector);
+            bool safe = anchor.TryGetSafePosition(player.GetComponent<CharacterController>(), out Vector3 floor);
+            Destroy(marker);
+            if (!safe) { Record("FAIL: charger approach has no safe floor"); failure = true; yield break; }
+            Vector3 heading = Vector3.ProjectOnPlane(socket.InsertionAnchor.position - floor, Vector3.up);
+            if (heading.sqrMagnitude < .001f) { Record("FAIL: charger facing invalid"); failure = true; yield break; }
+            player.RelocateForDeveloper(floor, Quaternion.LookRotation(heading));
+            Physics.SyncTransforms();
+            yield return null;
+            if (!inventory.IsEquipped(device)) inventory.ToggleEquipment(item);
+            for (float t = 0; t < 4f && (!inventory.IsEquipped(device) || inventory.IsTransferring); t += Time.deltaTime)
+                yield return null;
+            if (!inventory.IsEquipped(device) || inventory.IsTransferring)
+            { Record("FAIL: ordinary inventory equip did not complete"); failure = true; yield break; }
+            socket.Interact(interactor);
+            for (float t = 0; t < 5f && socket.SocketState != FestekSocketState.Activating; t += Time.deltaTime)
+                yield return null;
+            if (socket.SocketState != FestekSocketState.Activating)
+            { Record("FAIL: charger insertion did not reach rotation"); failure = true; yield break; }
+
+            // Send the same delta input consumed by the normal rotation control.
+            // The production regrasp, acceptance and charge sequence must run.
+            for (float t = 0; t < 3f && !socket.IsActivated; t += .10f)
+            {
+                socket.ApplyRotationDelta(10f);
+                yield return new WaitForSeconds(.10f);
+            }
+            if (!socket.IsActivated || dock.Item != device)
+            { Record("FAIL: charger rotation did not authorize the real device"); failure = true; yield break; }
+            for (float t = 0; t < 9f && metro.Stage == MetroStage.CableConnected; t += Time.deltaTime)
+                yield return null;
+            if (metro.Stage != MetroStage.Charged || dock.Item != device)
+            { Record($"FAIL: charging did not reach Charged ({metro.Stage})"); failure = true; yield break; }
+            if (!socket.CanInteract())
+            { Record("FAIL: charged Feştek cannot be retrieved"); failure = true; yield break; }
+            socket.Interact(interactor);
+            for (float t = 0; t < 5f && metro.Stage == MetroStage.Charged; t += Time.deltaTime)
+                yield return null;
+            if (metro.Stage != MetroStage.DistributionRoom || dock.Item != null)
+            { Record("FAIL: Feştek retrieval did not advance distribution"); failure = true; }
         }
 
         private IEnumerator RecordScanner(string folder)
