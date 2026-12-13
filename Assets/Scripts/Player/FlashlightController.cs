@@ -16,7 +16,7 @@ namespace TheLastBell.Player
         [SerializeField] private Texture spotCookie;
         [SerializeField] private float baseIntensity = 4.2f;
         private float BeamIntensity => Mathf.Lerp(Mathf.Max(5.1f, baseIntensity * 1.32f),
-            baseIntensity, cinematicAim ? 0f : undergroundMix);
+            baseIntensity, cinematicAim ? 0f : undergroundMix) * (cinematicAim || isPhysicsDropped ? 1f : proximityOutput);
         [SerializeField] private bool isOn = true;
 
         [Header("--- Montaj & Kamera Takibi (Sway) ---")]
@@ -39,6 +39,8 @@ namespace TheLastBell.Player
         private PlayerInventory playerInventory;
         private RoomAtmosphere atmosphere;
         private float undergroundMix;
+        private float proximityOutput = 1f, targetProximityOutput = 1f, nextBeamSample;
+        private readonly RaycastHit[] beamHits = new RaycastHit[16];
         private float flickerTimer = 0f;
         private bool isPhysicsDropped = false;
         private bool isAttachedToHand = false;
@@ -240,7 +242,43 @@ namespace TheLastBell.Player
                 }
             }
 
+            UpdateBeamExposure();
             HandleBattery();
+        }
+
+        private void UpdateBeamExposure()
+        {
+            // Preserve authored cinematics, distant navigation, battery behavior
+            // and dropped-torch light. Near indoor surfaces alone get less glare.
+            if (cinematicAim || isPhysicsDropped || undergroundMix < .5f || !isOn ||
+                flashlightLight == null || !flashlightLight.enabled)
+            {
+                targetProximityOutput = 1f;
+                proximityOutput = 1f;
+                nextBeamSample = 0f;
+                return;
+            }
+            if (Time.time >= nextBeamSample)
+            {
+                nextBeamSample = Time.time + .125f;
+                Transform lens = flashlightLight.transform;
+                Transform owner = playerInventory != null ? playerInventory.transform : transform.root;
+                int count = Physics.RaycastNonAlloc(lens.position, lens.forward, beamHits, 4f,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                float nearest = 4f;
+                for (int i = 0; i < count; i++)
+                {
+                    var hit = beamHits[i];
+                    if (hit.collider == null || hit.transform.IsChildOf(owner) ||
+                        hit.transform.IsChildOf(transform)) continue;
+                    nearest = Mathf.Min(nearest, hit.distance);
+                }
+                // Minimum 55% output at <=1.25 m, authored intensity at 4 m.
+                // Do not interpret a saturated hit buffer as a measured distance.
+                targetProximityOutput = count == beamHits.Length ? 1f :
+                    Mathf.Lerp(.55f, 1f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.25f, 4f, nearest)));
+            }
+            proximityOutput = Mathf.Lerp(proximityOutput, targetProximityOutput, 1f - Mathf.Exp(-6f * Time.deltaTime));
         }
 
         private void HandleSway()

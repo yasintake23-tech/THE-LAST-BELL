@@ -68,6 +68,18 @@ namespace TheLastBell.Editor
                 new Color(.87f,.89f,.88f));
             var corridorCeiling = Tiled("ServiceCeiling", shell, new(2f,1.6f), new Color(.85f,.86f,.83f));
             var roof = Tiled("CofferCeiling", shell, new(7.4f,2.5f), new Color(.81f,.83f,.80f));
+            // Shared repeats for actual repeated architectural bay sizes.
+            // All variants share the source PBR texture references.
+            var stainedBay = Tiled("V23_DampBay",shell,new Vector2(10f/1.8f,4.47f/1.8f),shell.color);
+            var transitRoofBay = Tiled("V23_TransitRoofBay",corridorCeiling,new Vector2(6.4f/2.4f,10f/2.4f),corridorCeiling.color);
+            var vaultBay = Tiled("V23_VaultBay",roof,new Vector2(31.24f/3f,9.77f/3f),roof.color);
+            var platformBay = Tiled("V23_PlatformBay",platformFloor,new Vector2(25.42f/2.4f,9.75f/2.4f),platformFloor.color);
+            var vaultPier = Tiled("V23_VaultPier",stationWall,new Vector2(.94f/1.8f,12.35f/1.8f),stationWall.color);
+            foreach (var surface in new[] {stainedBay, transitRoofBay, vaultBay, platformBay, vaultPier})
+            {
+                surface.SetFloat("_GlossMapScale",.65f);
+                EditorUtility.SetDirty(surface);
+            }
             var yellow = CreateSimpleStandardMat("Transit_Worn_Yellow", new Color(.57f,.41f,.17f), .04f,.30f);
             var haze = AssetDatabase.LoadAssetAtPath<Shader>("Assets/FacilityLocalizedHaze.shader");
             if (haze == null) throw new InvalidOperationException("Transit needs the mobile dust shader.");
@@ -102,13 +114,13 @@ namespace TheLastBell.Editor
                 float wallLength = z + 5f - wallStart;
                 float wallCenter = wallStart + wallLength * .5f;
                 BuildDetail("Transit_Corridor_Floor", envelope, new Vector3(0,-.145f,z), new Vector3(6.40f,.29f,10f), corridorFloor, true);
-                BuildDetail("Transit_Corridor_Roof", envelope,new Vector3(0,4.52f,wallCenter), new Vector3(6.40f,.38f,wallLength), corridorCeiling,true);
+                BuildDetail("Transit_Corridor_Roof", envelope,new Vector3(0,4.52f,wallCenter), new Vector3(6.40f,.38f,wallLength), transitRoofBay,true);
                 for (int side = -1; side <= 1; side += 2)
                 {
                     bool alcove = bay > 0 && bay < ForgottenTransit.CorridorLength / 10 - 1 && (bay + side) % 3 == 1;
                     float x = side * (alcove ? 3.06f : 2.66f);
                     BuildDetail("Transit_Concrete_Retaining_Wall", envelope,new Vector3(x,2.23f,wallCenter),new Vector3(.24f,4.47f,wallLength),
-                        bay % 3 == 0 ? shell : corridorWall,true);
+                        bay % 3 == 0 ? stainedBay : corridorWall,true);
                     BuildDetail("Transit_Reinforced_Bay_Pier", envelope,new Vector3(side*2.66f,2.19f,wallStart+.24f),
                         new Vector3(alcove ? 1.08f : .72f,4.39f,.42f),girderPaint,true);
                     BuildDetail("Transit_Kick_Protection", route,new Vector3(x - side*.14f,.40f,z),
@@ -288,12 +300,12 @@ namespace TheLastBell.Editor
                 for (int bay = 0; bay < 8; bay++)
                 {
                     float z = 4.875f + bay * 9.75f;
-                    BuildDetail("Station_Admin_Side_Slab",station,new Vector3(-2.72f,-.19f,z),new Vector3(25.42f,.38f,9.75f),platformFloor,true);
+                    BuildDetail("Station_Admin_Side_Slab",station,new Vector3(-2.72f,-.19f,z),new Vector3(25.42f,.38f,9.75f),platformBay,true);
                     BuildDetail("Station_Track_Slab",station,new Vector3(11.35f,-1.33f,z),new Vector3(8.8f,.32f,9.77f),shell,true);
                     BuildDetail("Station_Right_Retaining_Wall",station,new Vector3(StationWidth*.5f,5.94f,z),new Vector3(.37f,14.2f,9.77f),
                         stationWall,true);
 
-                    BuildDetail("Station_Overburden_Vault",station,new Vector3(0,StationCeiling+.25f,z),new Vector3(31.24f,.50f,9.77f),roof,true);
+                    BuildDetail("Station_Overburden_Vault",station,new Vector3(0,StationCeiling+.25f,z),new Vector3(31.24f,.50f,9.77f),vaultBay,true);
                     BuildDetail("Station_Portal_Girder",station,new Vector3(0,12.3f,z-4.64f),
                         new Vector3(31.14f,.95f,.86f),girderPaint);
                     BuildDetail("Station_Platform_Riser",station,new Vector3(9.93f,-.55f,z),
@@ -304,7 +316,7 @@ namespace TheLastBell.Editor
                     {
                         float x = column == 0 ? -12.2f : column == 1 ? -3.87f : 14.77f;
                         BuildDetail("Station_Vault_Column",station,new Vector3(x,6.17f,z-4.53f),new Vector3(.84f,12.35f,.94f),
-                            stationWall,true);
+                            vaultPier,true);
                         BuildDetail("Station_Column_Shoe",station,new Vector3(x,.31f,z-4.53f),new Vector3(1.06f,.63f,1.07f),
                             oxide,true);
                     }

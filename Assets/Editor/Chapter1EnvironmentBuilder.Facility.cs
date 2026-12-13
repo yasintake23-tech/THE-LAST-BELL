@@ -41,16 +41,26 @@ namespace TheLastBell.Editor
             Material stain = FloorWear("Service_Stain", new Color(.31f, .22f, .12f, .53f));
             Material crack = FloorWear("Floor_Crack", new Color(.16f, .13f, .12f, .67f));
 
+            // Service bay surfaces need their own repeats rather than sharing a
+            // full wall/floor texture scale with the elevator and reception.
+            var serviceWall = Tiled("V23_OldServiceWall",shell,new Vector2(6.28f/1.8f,3.73f/1.8f),shell.color);
+            var serviceFloor = Tiled("V23_OldServiceFloor",pavement,new Vector2(4.98f/1.5f,6.2454f/1.5f),pavement.color);
+            var serviceRoof = Tiled("V23_OldServiceRoof",shell,new Vector2(4.98f/2.4f,6.28f/2.4f),shell.color);
+            foreach (var surface in new[] {serviceWall,serviceFloor,serviceRoof})
+            {
+                if (surface.HasProperty("_GlossMapScale")) surface.SetFloat("_GlossMapScale",.65f);
+                UnityEditor.EditorUtility.SetDirty(surface);
+            }
             Transform service = CreateGroup("ChapterII_Service_Corridor",root).transform;
             for (int bay = 0; bay < 11; bay++)
             {
                 float z = 3.1227f + bay * 6.2454f;
-                BuildDetail("Service_Concrete_Floor", service, new Vector3(0, -.11f, z), new Vector3(4.98f, .22f, 6.2454f), pavement, true);
-                BuildDetail("Utility_Ceiling_Slab", service, new Vector3(0, 3.86f, z), new Vector3(4.98f, .26f, 6.28f), shell, true);
+                BuildDetail("Service_Concrete_Floor", service, new Vector3(0, -.11f, z), new Vector3(4.98f, .22f, 6.2454f), serviceFloor, true);
+                BuildDetail("Utility_Ceiling_Slab", service, new Vector3(0, 3.86f, z), new Vector3(4.98f, .26f, 6.28f), serviceRoof, true);
                 BuildDetail("Expansion_Joint", service, new Vector3(0, .003f, z - 3.04f), new Vector3(4.66f, .006f, .024f), edge);
                 foreach (int side in new[] { -1, 1 })
                 {
-                    BuildDetail("Concrete_Wall_Bay", service, new Vector3(side * 2.46f, 1.85f, z), new Vector3(.24f, 3.73f, 6.28f), shell, true);
+                    BuildDetail("Concrete_Wall_Bay", service, new Vector3(side * 2.46f, 1.85f, z), new Vector3(.24f, 3.73f, 6.28f), serviceWall, true);
                     BuildDetail("Wall_Reinforcement", service, new Vector3(side * 2.27f, 1.86f, z - 2.96f), new Vector3(.12f, 3.72f, .27f), steel);
                     BuildDetail("Flush_Cable_Tray", service, new Vector3(side * 2.20f, 3.35f, z), new Vector3(.34f, .12f, 6.28f), edge);
                     Pipe(service, "Water_Main", new Vector3(side * 2.13f, 3.57f, z - 3.14f), new Vector3(side * 2.13f, 3.57f, z + 3.14f), .062f, mats["RustedMetal"]);

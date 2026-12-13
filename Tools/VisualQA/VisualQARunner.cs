@@ -145,6 +145,23 @@ namespace TheLastBell.QA
                 // comparable baseline frames after an isolated developer jump.
                 yield return new WaitForSeconds(.85f);
                 yield return Screenshot(Path.Combine(folder,"gameplay.png"));
+                // Record the actual room without the portable light at the same
+                // camera pose; restore the original switch before any interactions.
+                var torch = FindFirstObjectByType<FlashlightController>();
+                if (torch != null && torch.isActiveAndEnabled && !torch.IsPhysicsDropped && !torch.HasSequenceAim)
+                {
+                    bool wasOn = torch.IsOn;
+                    if (wasOn) torch.ToggleFlashlight();
+                    yield return new WaitForSeconds(.35f);
+                    if (!torch.IsOn)
+                    {
+                        yield return Screenshot(Path.Combine(folder,"room-light-only.png"));
+                        Record("Lighting: real flashlight-off frame at stage "+destination.Stage);
+                    }
+                    else Record("Lighting: flashlight-only comparison unavailable at stage "+destination.Stage);
+                    if (torch.IsOn != wasOn) torch.ToggleFlashlight();
+                    yield return new WaitForSeconds(.25f);
+                }
                 // Use the existing studio camera, not an invented replacement scene.
                 var studio=gameObject.AddComponent<DeveloperCaptureCamera>();
                 if(!studio.Begin(camera,player.transform))
