@@ -476,5 +476,29 @@
         "md5": "18aae603188848200141f2b235c90dc9"
       }
     }
+  },
+  "metro_breaker_cabinet": {
+    "source": "https://www.blenderkit.com/asset-gallery-detail/014eedf5-987a-4dd2-952e-ce4822fdf1a9/",
+    "license": "CC0",
+    "author": "ALEX SAMUSENKO",
+    "generatedMasks": 1,
+    "size": 512,
+    "downloadEndpoint": "https://www.blenderkit.com/api/v1/downloads/11f5c303-fa70-4aee-8710-eb69b7005785/",
+    "sourceGlbSha256": "523b362657e4d94700ec8ed8afe26882384560524d8519189a6b682a212179f1",
+    "embeddedPackingTextureSha256": "855d1f51aa60a85e2883e5f8083899456ece27dbcf1a3af38b57799bddfd2152",
+    "embeddedBaseColorSha256": "dc6d4f4ddc28b4f0ae44cad81edbe2fb64bcf3a082063f6ff415855395f6a47f",
+    "existingColorCorrelation": 0.99951
+  },
+  "metro_control_enclosure": {
+    "source": "https://www.blenderkit.com/asset-gallery-detail/8073f8a9-e553-452f-9253-993dbba7f782/",
+    "license": "CC0",
+    "author": "Free poly",
+    "generatedMasks": 1,
+    "size": 512,
+    "downloadEndpoint": "https://www.blenderkit.com/api/v1/downloads/2d6b5792-d9e0-403d-8f55-5e7690ee85a5/",
+    "sourceGlbSha256": "48ee01df50f2eb584022a0626e8a2fdf7205c108702c8d2c75ab60442bbe4965",
+    "embeddedPackingTextureSha256": "bfe764e54523efb5fc75855ae0aa2d3b3931d5fc8a41632d41cf823e0b6bec1d",
+    "embeddedBaseColorSha256": "8db752c62d35c1b80cb9db9fb19b23022a7d6ea7a0536027895522dc92ac5ff7",
+    "existingColorCorrelation": 0.99985
   }
 }

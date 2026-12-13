@@ -46,8 +46,8 @@
       "textures": [
         {
           "file": "TransitMat00_MetallicSmoothness.png",
-          "width": 1024,
-          "height": 1024
+          "width": 512,
+          "height": 512
         },
         {
           "file": "image_0.png",
@@ -112,8 +112,8 @@
       "textures": [
         {
           "file": "TransitMat00_MetallicSmoothness.png",
-          "width": 1024,
-          "height": 1024
+          "width": 512,
+          "height": 512
         },
         {
           "file": "image_0.png",

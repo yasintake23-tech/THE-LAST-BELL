@@ -55,6 +55,7 @@ namespace TheLastBell.Player
         private readonly RaycastHit[] dustHits = new RaycastHit[8];
         public void ConfigureHaze(Shader shader) => hazeShader = shader;
         public void ConfigureEntrance(Transform doorway) => entrance = doorway;
+        internal bool IsBelowEntrance(Vector3 position) => hasEntrancePlane && position.y < entrancePlane.y - 1.5f;
 
         public void Configure(Zone[] rooms) => zones = rooms;
 

@@ -53,16 +53,18 @@ namespace TheLastBell.Gameplay
                 metro.TryUseDirect(action,interactor);
                 return;
             }
+            var target = GetComponent<InteractionTarget>();
+            if (action == MetroAction.ConnectCable)
+            {
+                // A carried connector already owns the left hand. The right-hand
+                // Feştek presentation cannot invalidate a legitimate socket action.
+                metro.TrySeatCable(interactor, target);
+                return;
+            }
             var animation = interactor.GetComponentInChildren<Player.ProtagonistAnimationController>(true);
             if (animation != null && animation.IsHoldingFestek)
             {
                 interactor.ShowStatusMessage("Ellerini kullanmak için Feştek’i cebine koy.");
-                return;
-            }
-            var target = GetComponent<InteractionTarget>();
-            if (action == MetroAction.ConnectCable)
-            {
-                metro.TrySeatCable(interactor, target);
                 return;
             }
             contact = PhysicalContact.TryBegin(interactor.gameObject, target, this);

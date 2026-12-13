@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       stage:
-        description: Optional individual story anchor (0–39). Empty runs the Metro suite.
+        description: Optional story anchors (0–39), separated by commas. Empty runs the Metro suite.
         type: string
         required: false
       video:
@@ -181,12 +181,15 @@ jobs:
           while IFS= read -r -d '' f; do
             dir=$(dirname "$f")
             if read -r rate channels < "$dir/mix.txt" && test -s "$dir/mix.f32" &&
-              ffmpeg -hide_banner -loglevel error -y -framerate 30 -i "$dir/frame-%05d.jpg" \
+              expected=$(cat "$dir/frames.txt") && [[ "$expected" =~ ^[1-9][0-9]*$ ]] &&
+              ffmpeg -nostdin -hide_banner -loglevel error -y -framerate 30 -i "$dir/frame-%05d.jpg" \
                 -f f32le -ar "$rate" -ac "$channels" -i "$dir/mix.f32" -map 0:v -map 1:a \
-                -c:a aac -b:a 192k -c:v libx264 -preset fast -pix_fmt yuv420p -crf 21 "$dir/preview.mp4"; then
+                -c:a aac -b:a 192k -c:v libx264 -preset fast -pix_fmt yuv420p -crf 21 "$dir/preview.mp4" &&
+              frames=$(ffprobe -v error -select_streams v:0 -show_entries stream=nb_frames -of csv=p=0 "$dir/preview.mp4") &&
+              [[ "$frames" == "$expected" ]]; then
               find "$dir" -maxdepth 1 -name 'frame-*.jpg' -delete
             else
-              echo "::error::Could not encode mixed preview in $dir"
+              echo "::error::Could not encode the complete synchronized preview in $dir"
               failed=1
             fi
           done < <(find qa-output -name frame-00000.png -print0)

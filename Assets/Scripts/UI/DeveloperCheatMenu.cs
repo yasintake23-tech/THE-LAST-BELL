@@ -405,7 +405,9 @@ namespace TheLastBell.UI
             else
             {
                 if (FacilityPowerManager.Instance is { IsPowerRestored: false } power) power.ExecuteImmediateForTest();
-                Recover(stage >= 4 && stage != 5 && stage != 6);
+                // Test destinations for a manual task start with Feştek available in
+                // the bag. It remains the same item, including charge and clearance.
+                Recover(stage >= 4 && stage is not (5 or 6 or 32 or 34 or 36));
             }
             foreach (var socket in FindObjectsByType<FestekSocketInteractable>(FindObjectsInactive.Include, FindObjectsSortMode.None))
                 socket.ResetForDeveloper();

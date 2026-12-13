@@ -15,7 +15,8 @@ namespace TheLastBell.Player
         [SerializeField] private Light flashlightLight;
         [SerializeField] private Texture spotCookie;
         [SerializeField] private float baseIntensity = 4.2f;
-        private float BeamIntensity => Mathf.Max(5.1f, baseIntensity * 1.32f);
+        private float BeamIntensity => Mathf.Lerp(Mathf.Max(5.1f, baseIntensity * 1.32f),
+            baseIntensity, cinematicAim ? 0f : undergroundMix);
         [SerializeField] private bool isOn = true;
 
         [Header("--- Montaj & Kamera Takibi (Sway) ---")]
@@ -36,6 +37,8 @@ namespace TheLastBell.Player
         [SerializeField] private AudioClip switchOffClick;
 
         private PlayerInventory playerInventory;
+        private RoomAtmosphere atmosphere;
+        private float undergroundMix;
         private float flickerTimer = 0f;
         private bool isPhysicsDropped = false;
         private bool isAttachedToHand = false;
@@ -178,6 +181,8 @@ namespace TheLastBell.Player
             }
             if (audioSource == null) audioSource = GetComponent<AudioSource>();
             playerInventory = GetComponentInParent<PlayerInventory>();
+            var view = Camera.main;
+            if (view != null) atmosphere = view.GetComponent<RoomAtmosphere>();
 
             if (flashlightLight != null)
             {
@@ -216,6 +221,10 @@ namespace TheLastBell.Player
 
         private void Update()
         {
+            // Below street level use the authored output instead of the outdoor boost.
+            // Keep the same beam optics, lens motion, battery and cinematic cues.
+            float targetOutput = atmosphere != null && atmosphere.IsBelowEntrance(transform.position) ? 1f : 0f;
+            undergroundMix = Mathf.MoveTowards(undergroundMix, targetOutput, Time.deltaTime * 2.8f);
             if (!isPhysicsDropped)
             {
                 HandleSway();
@@ -277,7 +286,11 @@ namespace TheLastBell.Player
                 if (flashlightLight != null) flashlightLight.intensity = BeamIntensity;
                 return;
             }
-            if (!useBattery) return;
+            if (!useBattery)
+            {
+                if (flashlightLight != null) flashlightLight.intensity = BeamIntensity;
+                return;
+            }
 
             currentBattery = Mathf.Max(0f, currentBattery - drainRatePerSecond * Time.deltaTime);
             OnBatteryChanged?.Invoke(BatteryPercent);

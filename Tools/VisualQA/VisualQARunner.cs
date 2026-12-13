@@ -72,17 +72,21 @@ namespace TheLastBell.QA
             yield return Screenshot(Path.Combine(output,"spawn.png"));
             string selected = Environment.GetEnvironmentVariable("TLB_QA_STAGE");
             bool isolated = !string.IsNullOrWhiteSpace(selected);
-            int stage = -1;
-            if (isolated && (!int.TryParse(selected,out stage) || stage<0 || stage>39))
+            var anchors = new HashSet<int>();
+            if (isolated)
             {
-                Record("FAIL: expected one developer anchor 0..39");
-                Finish(1);
-                yield break;
+                foreach (string token in selected.Split(','))
+                {
+                    if (int.TryParse(token,out int stage) && stage >= 0 && stage <= 39 && anchors.Add(stage)) continue;
+                    Record("FAIL: expected distinct developer anchors 0..39 separated by commas");
+                    Finish(1);
+                    yield break;
+                }
             }
             var stages=FindObjectsByType<DeveloperDestination>(FindObjectsInactive.Include,FindObjectsSortMode.None)
-                .Where(d=>isolated ? d.Stage==stage : d.Stage>=31&&d.Stage<=39).OrderBy(d=>d.Stage).ToArray();
+                .Where(d=>isolated ? anchors.Contains(d.Stage) : d.Stage>=31&&d.Stage<=39).OrderBy(d=>d.Stage).ToArray();
             Record("Isolated developer setup, not a playthrough. Discovered anchors: "+stages.Length);
-            if (stages.Length!=(isolated ? 1 : 9) || stages.Select(d=>d.Stage).Distinct().Count()!=stages.Length ||
+            if (stages.Length!=(isolated ? anchors.Count : 9) || stages.Select(d=>d.Stage).Distinct().Count()!=stages.Length ||
                 stages.Any(d=>d.Sector==null))
             {
                 Record("FAIL: missing, unbound or duplicate developer anchors");
@@ -114,7 +118,7 @@ namespace TheLastBell.QA
                     yield return RecordReceptionOpening(folder);
                     continue;
                 }
-                if (isolated && video && stage<31)
+                if (isolated && video && destination.Stage<31)
                 {
                     yield return RecordFrames(folder,15f);
                     continue;
@@ -180,6 +184,16 @@ namespace TheLastBell.QA
                     // Invoke normal interaction entry point (not a stage-advance shortcut).
                     var interactor=player.GetComponent<PlayerInteractor>();
                     if(interactor==null) { failure=true; continue; }
+                    var inventory = player.GetComponent<PlayerInventory>();
+                    var animation = player.GetComponentInChildren<ProtagonistAnimationController>();
+                    Record($"ACTION {wanted} equipment={inventory?.EquippedItem?.Definition?.DisplayName ?? "stored"}, " +
+                        $"handHoldingFestek={animation?.IsHoldingFestek}, distance={Vector3.Distance(player.transform.position,target.transform.position):F2}m");
+                    if (animation != null && animation.IsHoldingFestek)
+                    {
+                        Record("FAIL: developer destination left Feştek in hand for a manual interaction");
+                        failure = true;
+                        continue;
+                    }
                     target.Interact(interactor);
                     if(video) yield return RecordFrames(Path.Combine(folder,wanted),8f);
                     else yield return new WaitForSeconds(8f);
@@ -465,6 +479,7 @@ namespace TheLastBell.QA
                 }
             }
             finally { if (mixing) AudioRenderer.Stop(); }
+            File.WriteAllText(Path.Combine(folder,"frames.txt"),frames.ToString(System.Globalization.CultureInfo.InvariantCulture));
             Record($"Mix: {folder} frames={frames} samples/channel={samples} rate={config.sampleRate} channels={channels} peak={peak}");
             if (renderError || !(peak>0) || Math.Abs(samples - seconds*config.sampleRate) > config.sampleRate*.08f)
             {
