@@ -18,6 +18,7 @@ namespace TheLastBell.Cinematics
         private readonly RaycastHit[] handHits = new RaycastHit[10];
         private readonly Vector3[] plants = new Vector3[2];
         private readonly int[] steps = { int.MinValue, int.MinValue };
+        private const float CrawlCyclesPerSecond = 2.38f;
         private float previousTime;
 
         public Transform Face => head;
@@ -81,17 +82,20 @@ namespace TheLastBell.Cinematics
         public void Pose(Vector3 floor, Vector3 forward, float time, float height, float activity, Vector3? jamb = null,
             float catchAmount = 0f, bool narrow = false, float headYaw = 0f)
         {
-            float tilt = Mathf.Lerp(84f + Mathf.Sin(time * 9f) * 1.4f * activity, 66f, catchAmount);
-            float gape = (Mathf.Sin(time * 20f) * 6f + 8f) * activity + catchAmount * 13f;
-            Quaternion aim = SetBase(floor, forward, height, tilt, -43f - catchAmount * 12f, headYaw, gape);
-            float gait = time * 2.38f * Mathf.PI;
+            float gait = time * CrawlCyclesPerSecond * Mathf.PI * 2f;
             float weight = Mathf.Clamp01(activity) * (narrow ? .6f : 1f);
+            float transfer = Mathf.Sin(gait - .20f);
+            float compression = .5f + .5f * Mathf.Cos(gait * 2f - .35f);
+            float tilt = Mathf.Lerp(84f - 2.1f * compression * weight, 66f, catchAmount);
+            float gape = (Mathf.Sin(time * 17f) * 5f + 8f) * activity + catchAmount * 13f;
+            Quaternion aim = SetBase(floor, forward, height, tilt, -43f - catchAmount * 12f,
+                headYaw, gape, neckKick: .09f * compression * weight, roll: 2.8f * transfer * weight);
             // Put the cabinet's mass over the planted hand, then counter-rotate the head so it
             // stays level: the head lag is what sells the weight of the crawl.
-            transform.position += aim * (Vector3.right * (Mathf.Sin(gait) * .022f * weight) +
-                Vector3.up * (Mathf.Cos(gait * 2f) * .006f * weight));
-            head.rotation = Quaternion.AngleAxis(-Mathf.Sin(gait) * 3.2f * weight, aim * Vector3.up) * head.rotation;
-            jaw.rotation = Quaternion.AngleAxis(Mathf.Sin(gait * 2f) * 1.8f * weight, aim * Vector3.right) * jaw.rotation;
+            transform.position += aim * (Vector3.right * (.034f * transfer * weight) -
+                Vector3.up * (.009f * compression * weight));
+            head.rotation = Quaternion.AngleAxis(-3.4f * transfer * weight, aim * Vector3.up) * head.rotation;
+            mouthForward = head.TransformDirection(faceAxis);
             float trackWidth = narrow ? .235f : .42f;
             PlaceArm(0, upperA, elbowA, handA, fingersA, fingerRestsA, fingerAxesA, floor, aim, trackWidth, time, activity, null);
             PlaceArm(1, upperB, elbowB, handB, fingersB, fingerRestsB, fingerAxesB, floor, aim, -trackWidth, time, activity, jamb);
@@ -191,19 +195,17 @@ namespace TheLastBell.Cinematics
             Quaternion[] fingerRest, Vector3[] fingerAxes, Vector3 floor, Quaternion aim, float side,
             float clock, float activity, Vector3? jamb)
         {
-            float phase = clock * 2.38f + index * .5f;
+            float phase = clock * CrawlCyclesPerSecond + index * .5f;
             int stride = Mathf.FloorToInt(phase);
             float fraction = phase - stride;
             Vector3 rest = floor + aim * new Vector3(side, .068f, .72f);
+            bool newContact = false;
             if (steps[index] != stride || clock < previousTime)
             {
-                if (steps[index] != int.MinValue && activity > .2f && metal != null && plantSound != null)
-                {
-                    metal.pitch = index == 0 ? .84f : .91f;
-                    metal.PlayOneShot(plantSound, .23f);
-                }
+                newContact = steps[index] != int.MinValue && clock >= previousTime && activity > .2f && !jamb.HasValue;
                 steps[index] = stride;
                 plants[index] = rest + aim * new Vector3(0, 0, .18f);
+                if (newContact) newContact = GroundPlant(ref plants[index]);
             }
             Vector3 point = plants[index];
             if (fraction > .59f)
@@ -222,6 +224,14 @@ namespace TheLastBell.Cinematics
             Vector3 pole = aim * new Vector3(Mathf.Sign(side) * .36f, .83f, .21f);
             point = KeepHandInReachVolume(upper.position, point, jamb.HasValue);
             SolveArm(upper, elbow, wrist, point, pole, aim, jamb.HasValue);
+            Vector3 solvedPalm = wrist.position + aim * (Vector3.forward * .070f) - Vector3.up * .028f;
+            if (newContact && (plants[index] - solvedPalm).sqrMagnitude < .024f &&
+                metal != null && metal.isActiveAndEnabled && plantSound != null)
+            {
+                metal.transform.position = plants[index];
+                metal.pitch = index == 0 ? .84f : .91f;
+                metal.PlayOneShot(plantSound, Mathf.Lerp(.16f, .27f, activity));
+            }
             // Digits close on the floor at the plant and open again through the swing, so the
             // palm does not read as a rigid paddle dragging across the tiles.
             float swingOpen = fraction > .59f ? Mathf.InverseLerp(.59f, .78f, fraction) : 0f;
@@ -230,6 +240,23 @@ namespace TheLastBell.Cinematics
                 float flex = jamb.HasValue ? (i % 3 == 0 ? 44f : 32f) : Mathf.Lerp(18f, 4f, swingOpen);
                 fingers[i].localRotation = fingerRest[i] * Quaternion.AngleAxis(flex, fingerAxes[i]);
             }
+        }
+
+        private bool GroundPlant(ref Vector3 point)
+        {
+            int hitCount = Physics.RaycastNonAlloc(point + Vector3.up * .20f, Vector3.down, handHits, .41f,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            float nearest = float.PositiveInfinity;
+            for (int i = 0; i < hitCount; i++)
+            {
+                var hit = handHits[i];
+                if (hit.collider == null || hit.collider is CharacterController || hit.transform.IsChildOf(transform) ||
+                    hit.normal.y < .64f || hit.distance >= nearest) continue;
+                nearest = hit.distance;
+            }
+            if (float.IsPositiveInfinity(nearest)) return false;
+            point.y += .268f - nearest;
+            return true;
         }
 
         private static Vector3 KeepPalmForward(Vector3 shoulder, Vector3 palm, Quaternion frame, float side)

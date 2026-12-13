@@ -190,7 +190,7 @@ namespace TheLastBell.Editor
             stationDoor.Configure(1,true,left,leftStop,statusLens,null,null,null);
             var drive = CreateAudioEmitter(portal,"Modular_Door_Drive",new Vector3(0,3.62f,-.27f),2.7f,17f,"Interactions");
             stationDoor.ConfigureStoryDrive(drive,depotSound,motorClip,3.85f,right,rightStop);
-            stationDoor.ConfigureRetirementLatch(RailSfx("Station_Lock_Seat"));
+            stationDoor.ConfigureRetirementAudio(RailSfx("Carriage_Leaf_Closing"), RailSfx("Station_Lock_Seat"));
             stationDoor.ConfigureFollowingSector(station.gameObject);
 
             BuildTransitCorridorProps(art, route, steel);

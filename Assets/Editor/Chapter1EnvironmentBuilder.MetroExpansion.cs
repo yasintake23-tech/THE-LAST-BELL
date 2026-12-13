@@ -563,7 +563,8 @@ namespace TheLastBell.Editor
                 foreach (float offset in new[] {-2.49f,0f,2.49f})
                     BuildDetail("Observation_Glass_Mullion",serviceSector,new Vector3(7.70f,1.74f,endZ+offset),
                         new Vector3(.075f,1.72f,.045f),steel);
-                for (int i=0;i<4;i++) lightBank(serviceSector,new Vector3(-16f+i*7.2f,3.57f,endZ),6.2f,8.2f,78f,false);
+                for (int i=0;i<4;i++) lightBank(serviceSector,
+                    new Vector3(i == 3 ? 6.48f : -16f+i*7.2f,3.57f,endZ),6.2f,8.2f,78f,false);
                 speakers.Add(speaker(serviceSector,new Vector3(4.6f,2.7f,endZ+2.34f),0f,15f));
                 DressMetroService(dressing, serviceSector, startX, endZ);
                 float barrierDesk = DeskTop(serviceSector,new Vector3(6.91f,0,endZ+1.39f),1.84f);
@@ -574,10 +575,6 @@ namespace TheLastBell.Editor
                 BuildDetail("Hydraulic_Sill_Mount",serviceSector,new Vector3(7.56f,1.04f,endZ-.88f),
                     new Vector3(.20f,.29f,.28f),steel,true);
                 dressing.Place("modular_pipes_plastic_01",serviceSector,new Vector3(7.53f,.10f,endZ-1.02f),90f,size:.80f);
-                var valveTaskLight=CreateFinaleLight(serviceSector,"Hydraulic_Task_Light",new Vector3(6.95f,2.4f,endZ-.88f),
-                    new Color(.83f,.90f,.90f),.85f,2.8f);
-                AimPracticalAtFloor(valveTaskLight,75f,42f);
-                valveTaskLight.shadows=LightShadows.None;
                 ValveMesh(valve,"ValveBody",Vector3.zero,.30f,false);
                 var wheel = MakeMarker(valve,"Hydraulic_Lock_Handwheel",new Vector3(0,0,-.142f));
                 ValveMesh(wheel,"ValveWheel",Vector3.zero,.24f,true);

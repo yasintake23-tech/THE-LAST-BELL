@@ -350,12 +350,30 @@ namespace TheLastBell.QA
             }
             var fixedMeshes = vestibule.GetComponentsInChildren<Renderer>()
                 .Concat(entry.transform.parent.GetComponentsInChildren<Renderer>().Where(r =>
-                    r.name.StartsWith("Reception_Far_Wall_", StringComparison.Ordinal))).ToArray();
+                    r.name.StartsWith("Reception_Far_Wall_", StringComparison.Ordinal)))
+                .Concat(entry.transform.Cast<Transform>().Where(t =>
+                    t.name == "Reinforced_Jamb" || t.name == "Sealed_Headframe")
+                    .SelectMany(t => t.GetComponentsInChildren<Renderer>())).ToArray();
             var matrices = fixedMeshes.Select(renderer => renderer.localToWorldMatrix).ToArray();
             var centers = fixedMeshes.Select(renderer => renderer.bounds.center).ToArray();
             var leafStart = leaf.position;
-            bool stable = fixedMeshes.Length >= 10;
+            bool stable = fixedMeshes.Length >= 13;
             bool before = false, during = false, after = false;
+            // Use the player camera at the frontal approach shown in the owner report.
+            // This is a QA-only anchor, not a camera turn or move in the game sequence.
+            var marker = new GameObject("Visual QA frontal reception stance");
+            marker.transform.position = entry.transform.TransformPoint(new Vector3(0f,.025f,-7.55f));
+            var anchor = marker.AddComponent<DeveloperDestination>();
+            anchor.Configure(25, "Resepsiyon", entry.transform.parent.gameObject);
+            bool safe = anchor.TryGetSafePosition(player.GetComponent<CharacterController>(), out Vector3 floor);
+            Destroy(marker);
+            if (!safe)
+            {
+                Record("FAIL: the frontal reception approach is obstructed");
+                failure = true;
+                yield break;
+            }
+            player.RelocateForDeveloper(floor, entry.transform.rotation);
             Vector3 direction = entry.transform.position - player.transform.position;
             float yaw = Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg;
             player.SetScriptedGazeOverride(true, yaw, 0f);

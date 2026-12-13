@@ -119,6 +119,7 @@ namespace TheLastBell.Gameplay
         {
             MetroAction.PickUpCable => metro.TryFallbackPickup(interactor),
             MetroAction.RemoveAccessPanel => metro.TryFallbackPanel(interactor, target),
+            MetroAction.ReleaseBarrierLock => metro.TryFallbackWheel(interactor, target),
             _ => false
         };
 

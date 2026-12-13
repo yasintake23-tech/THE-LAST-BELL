@@ -76,7 +76,11 @@ namespace TheLastBell.Gameplay
         private ProtagonistAnimationController carryRig;
         private bool ownsCarryPose;
         private CharacterController playerCapsule;
-        private bool wheelCompleted;
+        private bool wheelCompleted, wheelPosing;
+        private InteractionFocus wheelFocus;
+        private Transform wheelGripPoint;
+        private Vector3 wheelGripRest;
+        private Quaternion wheelGripRotation;
         private InteractionFocus cableSeatFocus;
         private CameraModeController cableSeatCamera;
         private InteractionFocus panelFocus;
@@ -172,6 +176,8 @@ namespace TheLastBell.Gameplay
                 moduleItem = routeModule.GetComponent<MetroQuestItem>();
                 inventory = actor.GetComponent<PlayerInventory>();
                 playerCapsule = actor.GetComponent<CharacterController>();
+                wheelGripPoint = handwheel?.part != null ? handwheel.part.Find("Lock_Wheel_Grip") : null;
+                if (wheelGripPoint != null) (wheelGripRest, wheelGripRotation) = (wheelGripPoint.localPosition, wheelGripPoint.localRotation);
                 preExpansionBrightness = Array.ConvertAll(stationPowerLights, l => l.intensity);
                 initialStateCaptured = true;
             }
@@ -195,11 +201,8 @@ namespace TheLastBell.Gameplay
             boardingStuck = 0f;
             cableTracking = cableHeld = false;
             ReleaseCablePose();
-            if (handwheel?.part!=null && carryRig!=null && !wheelCompleted)
-            {
-                carryRig.ClearPhysicalContact(PreferredInteractionHand.Left);
-                handwheel.Set(Stage>=MetroStage.BarrierUnlocked?1f:0f);
-            }
+            RestoreWheelPose(Stage >= MetroStage.BarrierUnlocked);
+            EndWheelFocus();
         }
 
         public void Restore()
@@ -207,6 +210,8 @@ namespace TheLastBell.Gameplay
             EndCableSeatFocus();
             RestorePanelGrip();
             progress.Restore();
+            RestoreWheelPose(Stage >= MetroStage.BarrierUnlocked);
+            EndWheelFocus();
             cableTracking = cableHeld = actionActive = charging = returnedFromService = false;
             ReleaseCablePose();
             RestorePart(fuseItem, progress.HasSpareFuse, Stage >= MetroStage.FuseInstalled, fuseSlot);
@@ -726,9 +731,7 @@ namespace TheLastBell.Gameplay
                         yield return OperateRailBarrier();
                         break;
                     case MetroAction.ReleaseBarrierLock:
-                        yield return AnimateHandwheel(contact);
-                        if (wheelCompleted) Advance(MetroStage.BarrierDiagnosed);
-                        else actor.GetComponent<PlayerInteractor>()?.ShowStatusMessage("Çark kavranamadı. Önünde durup yeniden dene.");
+                        yield return ReleaseBarrierLock(contact);
                         break;
                     case MetroAction.SelectService: routeNotice = "SERVİS İSTASYONU • BULUNDUĞUNUZ KONUM"; break;
                     case MetroAction.SelectStorage: routeNotice = "GÜZERGÂH KAPALI."; Reject(); break;
@@ -897,31 +900,77 @@ namespace TheLastBell.Gameplay
             switchError = false;
         }
 
+        internal bool TryFallbackWheel(PlayerInteractor interactor, InteractionTarget target)
+        {
+            if (interactor == null || interactor.transform != actor || target == null || target.StandAnchor == null ||
+                wheelGripPoint == null || Busy || !Available(MetroAction.ReleaseBarrierLock) || !target.IsWithinReach(actor.position))
+                return false;
+            Vector3 front = Vector3.ProjectOnPlane(target.StandAnchor.position - wheelGripPoint.position, Vector3.up).normalized;
+            Vector3 eye = actor.position + Vector3.up * (playerCapsule != null ? playerCapsule.height * .8f : 1.3f);
+            if (Vector3.Dot(actor.position - wheelGripPoint.position, front) < .16f ||
+                !InteractionApproach.ClearTargetLine(eye, wheelGripPoint.position, actor, target.transform, target, out _)) return false;
+            wheelFocus = InteractionFocus.Begin(actor.gameObject, wheelGripPoint, this);
+            if (wheelFocus == null) return false;
+            StartCoroutine(ReleaseWheelFromReach());
+            return true;
+        }
+
+        private IEnumerator ReleaseWheelFromReach()
+        {
+            actionActive = true;
+            try { yield return ReleaseBarrierLock(null); }
+            finally
+            {
+                EndWheelFocus();
+                actionActive = false;
+            }
+        }
+
+        private void EndWheelFocus()
+        {
+            if (wheelFocus != null && wheelFocus.IsOwnedBy(this)) wheelFocus.End();
+            wheelFocus = null;
+        }
+
+        private IEnumerator ReleaseBarrierLock(PhysicalContact contact)
+        {
+            yield return AnimateHandwheel(contact);
+            if (wheelCompleted) Advance(MetroStage.BarrierDiagnosed);
+            else actor.GetComponent<PlayerInteractor>()?.ShowStatusMessage("Çark kavranamadı. Önünde durup yeniden dene.");
+        }
+
+        private void RestoreWheelPose(bool released)
+        {
+            if (wheelPosing) carryRig?.ClearPhysicalContact(PreferredInteractionHand.Left);
+            wheelPosing = false;
+            if (wheelGripPoint != null)
+            {
+                wheelGripPoint.localPosition = wheelGripRest;
+                wheelGripPoint.localRotation = wheelGripRotation;
+            }
+            if (handwheel?.part != null) handwheel.Set(released ? 1f : 0f);
+        }
+
         private IEnumerator AnimateHandwheel(PhysicalContact contact)
         {
-            wheelCompleted=false;
-            if (contact==null || contact.Failed || carryRig==null || handwheel.part==null) yield break;
-            Transform point=handwheel.part.Find("Lock_Wheel_Grip");
-            if (point==null) yield break;
-            Vector3 initial=point.localPosition;
-            Quaternion initialRotation=point.localRotation;
+            wheelCompleted = false;
+            if (contact?.Failed == true || wheelGripPoint == null || handwheel?.part == null) yield break;
+            Transform point = wheelGripPoint;
             var grip=WheelGrip();
             handwheel.Set(0f);
+            wheelPosing = true;
             try
             {
                 // Phase 1: the existing PhysicalContact approach has already aligned the
                 // body. Settle the closed fingers on the upper rim before moving the valve.
                 for (float t=0;t<.38f;t+=Time.deltaTime)
                 {
-                    if (contact.Failed) yield break;
-                    carryRig.SetPhysicalContact(PreferredInteractionHand.Left,point,grip,1f);
+                    if (contact?.Failed == true) yield break;
+                    carryRig?.SetPhysicalContact(PreferredInteractionHand.Left,point,grip,1f);
                     yield return null;
                 }
                 // The approach already validated reach. A missed calibration only changes the
                 // hand presentation and must never block the mandatory barrier lock.
-                bool settledOnRim=carryRig.TryGetCalibratedGrip(PreferredInteractionHand.Left,grip,out var settled) &&
-                    Vector3.Distance(settled.position,point.position)<=.07f;
-                if (!settledOnRim) carryRig.SetPhysicalContact(PreferredInteractionHand.Left,point,grip,1f);
                 // Phase 2: three controlled 110-degree turns. The hand follows a material
                 // point on the moving rim. Between turns release, move back and regrip;
                 // this avoids twisting the wrist through a full revolution.
@@ -930,10 +979,10 @@ namespace TheLastBell.Gameplay
                     Play(wheelSound,.44f);
                     for (float t=0;t<.88f;t+=Time.deltaTime)
                     {
-                        if (contact.Failed) yield break;
+                        if (contact?.Failed == true) yield break;
                         float f=Mathf.SmoothStep(0,1,t/.88f);
                         handwheel.Set((turn+f)/3f);
-                        carryRig.PoseCalibratedGrip(PreferredInteractionHand.Left,point.position,
+                        carryRig?.PoseCalibratedGrip(PreferredInteractionHand.Left,point.position,
                             Quaternion.LookRotation(point.right,-point.forward),grip,1f);
                         yield return null;
                     }
@@ -941,18 +990,18 @@ namespace TheLastBell.Gameplay
                     if (turn==2) break;
                     Vector3 released=point.localPosition;
                     Quaternion releasedRotation=point.localRotation;
-                    Vector3 reset=Quaternion.Euler(0,0,-110f*(turn+1))*initial;
-                    Quaternion resetRotation=Quaternion.Euler(0,0,-110f*(turn+1))*initialRotation;
+                    Vector3 reset=Quaternion.Euler(0,0,-110f*(turn+1))*wheelGripRest;
+                    Quaternion resetRotation=Quaternion.Euler(0,0,-110f*(turn+1))*wheelGripRotation;
                     for (float t=0;t<.40f;t+=Time.deltaTime)
                     {
-                        if (contact.Failed) yield break;
+                        if (contact?.Failed == true) yield break;
                         float f=Mathf.SmoothStep(0,1,t/.40f);
                         // Arc across the front of the wheel with open fingers.
                         point.localPosition=Vector3.Lerp(released,reset,f)+Vector3.back*(Mathf.Sin(f*Mathf.PI)*.075f);
                         point.localRotation=Quaternion.Slerp(releasedRotation,resetRotation,f);
                         var open=grip;
                         open.closure=Mathf.Lerp(.94f,.10f,Mathf.Sin(f*Mathf.PI));
-                        carryRig.SetPhysicalContact(PreferredInteractionHand.Left,point,open,1f);
+                        carryRig?.SetPhysicalContact(PreferredInteractionHand.Left,point,open,1f);
                         yield return null;
                     }
                     point.localPosition=reset; point.localRotation=resetRotation;
@@ -960,20 +1009,15 @@ namespace TheLastBell.Gameplay
                 // Phase 3: let go gradually; only now is the lock logically released.
                 for (float t=0;t<.36f;t+=Time.deltaTime)
                 {
-                    if (contact.Failed) yield break;
+                    if (contact?.Failed == true) yield break;
                     float f=Mathf.SmoothStep(0,1,t/.36f);
                     var open=grip; open.closure=Mathf.Lerp(.94f,0f,f);
-                    carryRig.SetPhysicalContact(PreferredInteractionHand.Left,point,open,1f-f);
+                    carryRig?.SetPhysicalContact(PreferredInteractionHand.Left,point,open,1f-f);
                     yield return null;
                 }
                 wheelCompleted=true;
             }
-            finally
-            {
-                carryRig.ClearPhysicalContact(PreferredInteractionHand.Left);
-                point.localPosition=initial; point.localRotation=initialRotation;
-                handwheel.Set(wheelCompleted?1f:0f);
-            }
+            finally { RestoreWheelPose(wheelCompleted); }
         }
 
         private IEnumerator OperateRailBarrier()

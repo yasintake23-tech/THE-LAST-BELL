@@ -15,8 +15,12 @@ namespace TheLastBell.Interaction
         [SerializeField] private AudioSource motor;
         [SerializeField] private AudioClip unlock;
         [SerializeField] private AudioClip travel;
-        [SerializeField] private AudioClip retirementLatch;
-        public void ConfigureRetirementLatch(AudioClip clip) => retirementLatch = clip;
+        [SerializeField] private AudioClip retirementTravel, retirementLatch;
+        public void ConfigureRetirementAudio(AudioClip closing, AudioClip latch)
+        {
+            retirementTravel = closing;
+            retirementLatch = latch;
+        }
         [SerializeField] private GameObject followingSector;
         [SerializeField] private FestekSocketInteractable authorizationSocket;
         public void ConfigureAuthorizationSocket(FestekSocketInteractable socket) => authorizationSocket = socket;
@@ -195,14 +199,23 @@ namespace TheLastBell.Interaction
             InitializeLeaf();
             StopAllCoroutines();
             ReleaseDoorFrame();
-            if (motor != null && travel != null) motor.PlayOneShot(travel, .5f);
+            AudioClip closure = retirementTravel != null ? retirementTravel : travel;
+            if (motor != null && closure != null) motor.PlayOneShot(closure, .5f);
             Vector3 start = leaf.localPosition;
             Vector3 pairedStart = secondLeaf != null ? secondLeaf.localPosition : Vector3.zero;
             float duration = Mathf.Max(.4f, travelSeconds);
             bool reopening = false;
             for (float t = 0f; t < duration;)
             {
-                reopening |= clearance != null && !clearance();
+                if (!reopening && clearance != null && !clearance())
+                {
+                    reopening = true;
+                    if (motor != null)
+                    {
+                        motor.Stop();
+                        if (travel != null && t > 0f) motor.PlayOneShot(travel, .36f);
+                    }
+                }
                 t = Mathf.Clamp(t + (reopening ? -Time.deltaTime : Time.deltaTime), 0f, duration);
                 float blend = Mathf.SmoothStep(0f, 1f, t / duration);
                 leaf.localPosition = Vector3.Lerp(start, closedPosition, blend);

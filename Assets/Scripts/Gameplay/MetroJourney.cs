@@ -292,6 +292,9 @@ namespace TheLastBell.Gameplay
                 focus = InteractionFocus.Begin(actor.gameObject,incidentWindow,this);
                 if (focus == null) yield return null;
             }
+            // Keep ownership of the first-person view, but let this sequence track
+            // the bogie instead of the generic interaction gaze chasing the window.
+            focus.UseManualGaze();
             flashlight = actor.GetComponentInChildren<FlashlightController>();
             var camera = Camera.main;
             Vector3 eyeOffset = passengerCar.InverseTransformVector(
@@ -310,17 +313,15 @@ namespace TheLastBell.Gameplay
             sparks?.Play();
             var entry = new Vector3(0f,current.y,current.z);
             yield return WalkShot(actor,entry,eyeOffset,bogie,startLook,1.65f);
-            Vector3 entryEye = passengerCar.InverseTransformPoint(actor.position)+eyeOffset;
-            yield return WalkShot(actor,aisle,eyeOffset,bogie,LookAtLocal(entryEye,bogie),12f);
-            Vector3 aisleEye = passengerCar.InverseTransformPoint(actor.position)+eyeOffset;
-            yield return WalkShot(actor,windowStand,eyeOffset,bogie,LookAtLocal(aisleEye,bogie),2.1f);
+            yield return WalkShot(actor,aisle,eyeOffset,bogie,CurrentCarriageView(actor),12f);
+            yield return WalkShot(actor,windowStand,eyeOffset,bogie,CurrentCarriageView(actor),2.1f);
 
             driver?.SetScriptedGazeOverride(false,0f,0f);
             Vector3 standingEye = passengerCar.InverseTransformPoint(Camera.main != null ? Camera.main.transform.position :
                 actor.position+Vector3.up*eyeOffset.y);
             Vector3 leaningEye = new(Mathf.Min(.94f, standingEye.x+.19f),standingEye.y-.18f,standingEye.z);
             Quaternion down = LookAtLocal(leaningEye,bogie);
-            Quaternion actualLook=Quaternion.Inverse(passengerCar.rotation)*(Camera.main!=null?Camera.main.transform.rotation:actor.rotation);
+            Quaternion actualLook=CurrentCarriageView(actor);
             yield return EyeMove(standingEye,leaningEye,actualLook,down,.85f);
             sparks?.Play();
             yield return HoldEye(leaningEye,down,.62f);
@@ -386,6 +387,12 @@ namespace TheLastBell.Gameplay
             yield return EyeMove(floorEye,floorEye+Vector3.up*.016f,floorLook,floorLook*Quaternion.Euler(2f,0f,3f),.16f,true);
         }
 
+        private Quaternion CurrentCarriageView(Transform actor)
+        {
+            var camera = Camera.main;
+            return Quaternion.Inverse(passengerCar.rotation) * (camera != null ? camera.transform.rotation : actor.rotation);
+        }
+
         private IEnumerator WalkShot(Transform actor, Vector3 target, Vector3 eyeOffset, Vector3 gaze, Quaternion initialLook, float limit)
         {
             ownCamera=false;
@@ -404,14 +411,14 @@ namespace TheLastBell.Gameplay
                 }
                 // During walking use the real player's moving camera and body heading, not an
                 // independently translated world-space eye override.
-                Vector3 gazeWorld=passengerCar.TransformPoint(gaze);
-                Vector3 eyeWorld=actor.position+Vector3.up*eyeOffset.y;
-                Vector3 lookWorld=gazeWorld-eyeWorld;
-                if (lookWorld.sqrMagnitude>.01f)
+                Vector3 eye = from + eyeOffset;
+                if ((gaze - eye).sqrMagnitude > .01f)
                 {
-                    float yaw=Mathf.Atan2(lookWorld.x,lookWorld.z)*Mathf.Rad2Deg;
-                    float pitch=-Mathf.Atan2(lookWorld.y,new Vector2(lookWorld.x,lookWorld.z).magnitude)*Mathf.Rad2Deg;
-                    driver?.SetScriptedGazeOverride(true,yaw,pitch,Mathf.SmoothStep(0f,1f,t/.85f));
+                    Quaternion look = Quaternion.Slerp(initialLook, LookAtLocal(eye,gaze), Mathf.SmoothStep(0f,1f,t/.85f));
+                    Vector3 forward = passengerCar.TransformDirection(look * Vector3.forward);
+                    float yaw = Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg;
+                    float pitch = -Mathf.Atan2(forward.y, new Vector2(forward.x, forward.z).magnitude) * Mathf.Rad2Deg;
+                    driver?.SetScriptedGazeOverride(true,yaw,pitch);
                 }
                 yield return null;
             }

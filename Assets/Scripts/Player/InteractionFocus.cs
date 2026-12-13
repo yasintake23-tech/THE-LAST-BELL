@@ -120,6 +120,8 @@ namespace TheLastBell.Player
 
         public void FrameMovingContact() => composeContact = framedDoor == null;
 
+        public void UseManualGaze() => steerGaze = false;
+
         public void FrameDoor(Transform doorway, float height = 1.52f)
         {
             if (!IsFocused || doorway == null) return;
