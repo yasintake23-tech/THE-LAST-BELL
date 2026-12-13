@@ -280,7 +280,11 @@ namespace TheLastBell.Editor
                 float x = side * (1.91f + (j%2)*.31f);
                 float z = 1.56f+j*1.23f;
                 var desk = ExistingProp(room,"SchoolDesk_01","Classroom_Student_Desk",new Vector3(x,0,z),0,1.06f,true);
-                if (desk != null && (number + j + (side > 0 ? 1 : 0)) % 2 == 0)
+                // The media table in classroom 02 must remain clear for the
+                // projector. Move its two former stationery details to distinct,
+                // previously undecorated student desks, using their measured tops.
+                bool mediaStudyDesk = projectionRoom && ((side > 0 && j == 0) || (side < 0 && j == 1));
+                if (desk != null && ((number + j + (side > 0 ? 1 : 0)) % 2 == 0 || mediaStudyDesk))
                     OnDesk(room, desk.transform, number + 2 * j + (side > 0 ? 1 : 0), .13f * side, .12f);
                 ExistingProp(room,"SchoolChair_01","Classroom_Student_Chair",new Vector3(x,.003f,z-.50f),0,.86f,true);
             }
