@@ -863,6 +863,8 @@ namespace TheLastBell.Editor
             var schoolPlaster = new TransitArt().Surface("plaster_grey_04", "SchoolInteriorPlaster",
                 Vector2.one, new Color(.79f,.78f,.74f));
             var plasterScales = new Dictionary<Vector2Int, Material>();
+            var schoolFloorScales = new Dictionary<Vector2Int, Material>();
+            var schoolCeilingScales = new Dictionary<Vector2Int, Material>();
             var allRenderers = UnityEngine.Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include);
             foreach (var mr in allRenderers)
             {
@@ -874,7 +876,13 @@ namespace TheLastBell.Editor
                 else if (n.StartsWith("Path_Cobble")) mr.sharedMaterial = mats["Cobble"];
                 else if (n.StartsWith("Courtyard_Wall")) mr.sharedMaterial = mats["Brick"];
                 else if (n.StartsWith("School_FrontFacade")) mr.sharedMaterial = mats["FacadePlaster"];
-                else if (n.EndsWith("_Floor") || n == "Corridor_Floor") mr.sharedMaterial = mats["FloorTiles"];
+                else if (n == "Corridor_Floor" || n == "C101_Floor" || n == "C102_Floor" ||
+                    n == "C103_Floor" || n == "Lounge_Floor")
+                    mr.sharedMaterial = ScaledHorizontal(mr, mats["FloorTiles"], schoolFloorScales, "School_Tiles", 1.8f);
+                else if (n == "Corridor_Ceiling" || n == "C101_Ceiling" || n == "C102_Ceiling" ||
+                    n == "C103_Ceiling" || n == "Lounge_Ceiling")
+                    mr.sharedMaterial = ScaledHorizontal(mr, mats["Concrete"], schoolCeilingScales, "School_Ceiling", 2.4f);
+                else if (n.EndsWith("_Floor")) mr.sharedMaterial = mats["FloorTiles"];
                 else if (n.EndsWith("_Ceiling") || n.Contains("Pillar") || n.Contains("Stair")) mr.sharedMaterial = mats["Concrete"];
                 else if (n.StartsWith("Wall_L_", StringComparison.Ordinal) ||
                     n.StartsWith("Wall_R_", StringComparison.Ordinal) ||
@@ -890,6 +898,24 @@ namespace TheLastBell.Editor
                     mr.sharedMaterial = mats["ClassroomGlass"];
                     mr.shadowCastingMode = ShadowCastingMode.Off;
                 }
+            }
+
+            Material ScaledHorizontal(MeshRenderer face, Material source, Dictionary<Vector2Int, Material> cache,
+                string family, float metresPerRepeat)
+            {
+                Vector3 size = face.localBounds.size;
+                float width = face.transform.TransformVector(Vector3.right * size.x).magnitude;
+                float length = face.transform.TransformVector(Vector3.forward * size.z).magnitude;
+                var key = new Vector2Int(Mathf.Clamp(Mathf.RoundToInt(2f*width/metresPerRepeat),1,48),
+                    Mathf.Clamp(Mathf.RoundToInt(2f*length/metresPerRepeat),1,48));
+                if (!cache.TryGetValue(key,out var material))
+                {
+                    material = Tiled($"{family}_{key.x}_{key.y}",source,new Vector2(key.x,key.y)*.5f,source.color);
+                    if (material.HasProperty("_GlossMapScale")) material.SetFloat("_GlossMapScale",.65f);
+                    EditorUtility.SetDirty(material);
+                    cache.Add(key,material);
+                }
+                return material;
             }
 
             Material ScaledPlaster(MeshRenderer face)

@@ -413,7 +413,7 @@ namespace TheLastBell.Editor
                 // an empty entrance-side wall bay; no new interaction/collider.
                 int mountSide = index % 2 == 0 ? -1 : 1;
                 float inside = mountSide*(width*.5f-.145f);
-                var alarm=art.Place("fire_alarm",room,new Vector3(inside,1.55f,-1.35f),mountSide*90f,size:.22f);
+                var alarm=art.Place("fire_alarm",room,new Vector3(inside,1.55f,-1.35f),-mountSide*90f,size:.22f);
                 Bounds fit=MetroBoundsInFrame(alarm,room);
                 float edge=mountSide>0?fit.max.x:fit.min.x;
                 alarm.localPosition += Vector3.right*(inside-mountSide*.006f-edge);

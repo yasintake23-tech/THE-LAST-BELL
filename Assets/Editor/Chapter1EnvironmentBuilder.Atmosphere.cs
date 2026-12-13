@@ -46,6 +46,14 @@ namespace TheLastBell.Editor
                 Zone("ChapterII_Hattes_Workshop", new Vector3(0, 1.8f, 3.91f), new Vector3(4.1f, 3.6f, 7.8f), .017f, dust, indirectFill: .60f),
                 Zone("Maten_Transit_Corridor", new Vector3(0, 2.15f, ForgottenTransit.CorridorLength * .5f), new Vector3(6.4f, 4.6f, ForgottenTransit.CorridorLength), .0112f, steel, indirectFill: .32f),
                 Zone("Carriage_02", new Vector3(0,2.0f,0), new Vector3(2.9f,2.1f,17.6f), .007f, steel),
+                // These are the measured original school floor volumes, in the
+                // unchanged world-aligned Interior_Course_Props frame. Do not
+                // include the exterior or the elevator/dragging exposures.
+                Zone("Interior_Course_Props", new Vector3(0,1.75f,13f), new Vector3(4f,3.5f,26f), .012f, steel, indirectFill: .30f),
+                Zone("Interior_Course_Props", new Vector3(-6f,1.75f,6f), new Vector3(8f,3.5f,7f), .010f, dust, indirectFill: .38f),
+                Zone("Interior_Course_Props", new Vector3(-6f,1.75f,14f), new Vector3(8f,3.5f,7f), .012f, steel, indirectFill: .33f),
+                Zone("Interior_Course_Props", new Vector3(6f,1.75f,14f), new Vector3(8f,3.5f,7f), .014f, steel, indirectFill: .26f),
+                Zone("Puzzle_Electrical_Festek_TV", new Vector3(6f,1.75f,6f), new Vector3(8f,3.5f,7f), .012f, dust, indirectFill: .34f),
                 Zone("Metro_Room_1", new Vector3(0,1.75f,-4.9f), new Vector3(8f,3.5f,9.8f), .016f, dust, indirectFill: .62f),
                 Zone("Metro_Room_2", new Vector3(0,1.75f,-4.9f), new Vector3(8f,3.5f,9.8f), .021f, steel, indirectFill: .57f),
                 Zone("Metro_Room_3", new Vector3(0,2.17f,-6.4f), new Vector3(9.6f,4.35f,12.8f), .017f, steel, indirectFill: .58f),
@@ -176,6 +184,11 @@ namespace TheLastBell.Editor
         private static void DressSchoolAtmosphere(Transform classrooms, Transform lounge, Transform courtyard)
         {
             DressWalkway(classrooms, 1.86f, 2.14f, 4.29f);
+            // Existing approved school desk models: their imported tops determine
+            // the resting point. Keep the first student's notebook and teacher's
+            // clipboard unchanged and use the other empty desks.
+            OnDesk(classrooms, FindDeep(classrooms,"C101_RealDesk_1"), 2, .12f, -.08f);
+            OnDesk(classrooms, FindDeep(classrooms,"C101_RealDesk_3"), 3, -.10f, .09f);
             Props(courtyard,
                 ("wooden_crate_01", -8.61f, 0, -1.72f, .56f, 14, true),
                 ("wooden_crate_02", -9.38f, 0, -2.16f, .74f, -11, true),
