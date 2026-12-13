@@ -73,7 +73,8 @@ namespace TheLastBell.Gameplay
         private void Start()
         {
             if (OwnsObjective && serviceHinge != null) serviceHinge.localRotation = Quaternion.Euler(0, 102f, 0);
-            if (authorizedLight != null) authorizedLight.enabled = AccessGranted;
+            if (authorizedLight != null)
+                authorizedLight.enabled = AccessGranted && classroomDoor != null && !classroomDoor.IsPermanentlyLocked;
             // A retired classroom sector is already destroyed or releasing. Never reactivate it.
             if (classroomSector != null && !SectorRetirement.IsRetired("Classrooms"))
                 classroomSector.SetActive(AccessGranted);

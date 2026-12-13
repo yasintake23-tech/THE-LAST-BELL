@@ -18,6 +18,8 @@ namespace TheLastBell.Interaction
         [SerializeField] private AudioClip retirementLatch;
         public void ConfigureRetirementLatch(AudioClip clip) => retirementLatch = clip;
         [SerializeField] private GameObject followingSector;
+        [SerializeField] private FestekSocketInteractable authorizationSocket;
+        public void ConfigureAuthorizationSocket(FestekSocketInteractable socket) => authorizationSocket = socket;
         public void ConfigureFollowingSector(GameObject sector) => followingSector = sector;
         [SerializeField] private bool storyControlled;
         [SerializeField] private Transform secondLeaf, secondStop;
@@ -172,6 +174,7 @@ namespace TheLastBell.Interaction
             permanentlyLocked = true;
             narrativeLocked = true;
             authorized = false;
+            if (authorizationSocket != null) authorizationSocket.SetInsertionEnabled(false);
         }
 
         public void RestorePermanentClosure()

@@ -383,7 +383,7 @@ namespace TheLastBell.Editor
             if (click.clip == null) click.clip = FinaleAudio("Finale/Cab_Lock_Bolt");
             nextRoute.Configure(administrationPortal, service.entry, service.hinge, service.audio, wing.lamp.transform,
                 wing.lamp, wing.door, click, wing.chase, objective, wing.sector);
-            WireSectorRetirement(hall, administrationPortal, wing.sector, wing.door);
+            WireSectorRetirement(hall, administrationPortal, wing.sector, wing.door, wing.lamp);
             AddProp(hall, "portable_welding_cart", new Vector3(-11.63f, 0, 21.12f), 20f, 1.38f, true);
             AddProp(hall, "industrial_storage_cart", new Vector3(11.09f, 0, 22.47f), 110f, 1.11f, true);
             AddProp(hall, "metal_tool_chest", new Vector3(10.08f, 0, 24.29f), 0, 1.34f, true);

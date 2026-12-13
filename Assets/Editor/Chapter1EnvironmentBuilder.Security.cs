@@ -161,6 +161,7 @@ namespace TheLastBell.Editor
             model.GetComponent<InteractionTarget>().ConfigureApproach(stand, null);
             var endpoint = model.AddComponent<FestekDockEndpoint>();
             endpoint.Configure(socket, audio, prompt, access);
+            if (access != null) access.ConfigureAuthorizationSocket(socket);
             return endpoint;
         }
 

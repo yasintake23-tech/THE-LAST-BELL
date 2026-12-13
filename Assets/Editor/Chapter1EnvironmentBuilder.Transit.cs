@@ -87,7 +87,8 @@ namespace TheLastBell.Editor
             receptionDoor.ConfigureFollowingSector(route.gameObject);
             Pipe(existing,"Transit_Reception_Pendant_Support", new Vector3(0,3.67f,-.81f),
                 new Vector3(0,5.40f,-.81f),.035f,steel);
-            var welcome = Lamp(existing, new Vector3(0,3.67f,-.81f), 9.5f, 10f, 58f, true);
+            // Keep the threshold readable without flattening its wet concrete to white.
+            var welcome = Lamp(existing, new Vector3(0,3.67f,-.81f), 6.5f, 10f, 64f, true);
             var lamps = new ForgottenTransit.Lamp[ForgottenTransit.GuidanceCount];
             var routeSpeakers = new List<AudioSource>();
 

@@ -13,7 +13,7 @@ namespace TheLastBell.Editor
         /// one interior group, one door and one exit threshold on the reception side.
         /// </summary>
         private static void WireSectorRetirement(Transform hall, Transform administrationPortal,
-            GameObject classroomSector, DoorInteractable classroomDoor)
+            GameObject classroomSector, DoorInteractable classroomDoor, Light classroomGuide)
         {
             var adminRoot = FindDeep(administrationPortal, "Administration_Sector_Interior");
             if (adminRoot == null)
@@ -51,7 +51,8 @@ namespace TheLastBell.Editor
                     threshold = classroomThreshold,
                     exitDirection = -classroomDoor.transform.forward,
                     clearance = .25f,
-                    swingDoor = classroomDoor
+                    swingDoor = classroomDoor,
+                    remainingGuide = classroomGuide
                 }
             });
             EditorUtility.SetDirty(retirement);

@@ -161,6 +161,12 @@ jobs:
           if [[ ! -x "$executable" ]]; then chmod u+x "$executable"; fi
           test -x "$executable"
           stat -c 'QA player: %U:%G %a %n' "$executable"
+          # The runner has no sound card. Keep the live output on an ALSA null
+          # sink while Unity's offline mixer records synchronized audio.
+          export ALSA_CONFIG_PATH="$RUNNER_TEMP/tlb-asound.conf"
+          printf '%s\n' 'pcm.!default { type null }' > "$ALSA_CONFIG_PATH"
+          export MESA_SHADER_CACHE_DIR="$RUNNER_TEMP/tlb-mesa-cache"
+          mkdir -p "$MESA_SHADER_CACHE_DIR"
           status=0
           timeout 30m xvfb-run -a -s "-screen 0 1920x1080x24" "$executable" -force-glcore -screen-width 1920 -screen-height 1080 -screen-fullscreen 0 -logFile "$TLB_QA_OUTPUT/player.log" || status=$?
           if [[ "$status" -ne 0 && -f "$TLB_QA_OUTPUT/player.log" ]]; then

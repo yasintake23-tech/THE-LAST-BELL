@@ -148,6 +148,7 @@ namespace TheLastBell.Cinematics
         private IEnumerator CloseStationBehind()
         {
             sealingStation = true;
+            SectorRetirement.MarkRetiredWorld();
             if (HattesProgress.Has(StationClosed))
             {
                 ReportStationRetirement("restoring a saved station lock");

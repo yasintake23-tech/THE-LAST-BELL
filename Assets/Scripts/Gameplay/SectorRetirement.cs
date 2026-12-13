@@ -23,6 +23,7 @@ namespace TheLastBell.Gameplay
             [NonSerialized] public string diagnostic;
             public SecurityAccessDoor securityDoor;
             public DoorInteractable swingDoor;
+            public Light remainingGuide;
         }
 
         private const string Prefix = "TLB.Sector.";
@@ -176,6 +177,9 @@ namespace TheLastBell.Gameplay
             try
             {
                 if (TestWorld || sector.root == null || !Crossed(sector) || ReleaseBlock(sector.root) != null) yield break;
+                // A permanent lock already makes the previous world unsuitable for a
+                // developer jump. Route test requests through scene reconstruction now.
+                MarkRetiredWorld();
                 if (sector.securityDoor != null)
                 {
                     if (restore) sector.securityDoor.RestorePermanentClosure();
@@ -190,6 +194,7 @@ namespace TheLastBell.Gameplay
                 if (TestWorld || sector.root == null || ReleaseBlock(sector.root) != null) yield break;
                 if (sector.securityDoor != null && sector.securityDoor.IsOpen) yield break;
                 if (sector.swingDoor != null && sector.swingDoor.IsOpen) yield break;
+                if (sector.remainingGuide != null) sector.remainingGuide.enabled = false;
                 Report(sector, "locked; waiting for asset release");
                 yield return ReleaseAll(new[] { sector.root });
                 if (sector.root != null) yield break;

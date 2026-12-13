@@ -137,7 +137,8 @@ namespace TheLastBell.Interaction
                     tube.SetPropertyBlock(properties);
                 }
             }
-            if (administrationSocket != null) administrationSocket.SetActive(started && (administration == null || !administration.PermanentlyLocked));
+            // The retired door closes its socket interaction. Keep the visible housing mounted.
+            if (administrationSocket != null) administrationSocket.SetActive(started);
             matenLighting?.Refresh();
         }
 
