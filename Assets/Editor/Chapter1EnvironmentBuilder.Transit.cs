@@ -88,7 +88,7 @@ namespace TheLastBell.Editor
             Pipe(existing,"Transit_Reception_Pendant_Support", new Vector3(0,3.67f,-.81f),
                 new Vector3(0,5.40f,-.81f),.035f,steel);
             // Keep the threshold readable without flattening its wet concrete to white.
-            var welcome = Lamp(existing, new Vector3(0,3.67f,-.81f), 6.5f, 10f, 64f, true);
+            var welcome = Lamp(existing, new Vector3(0,3.67f,-.81f), 4.6f, 10f, 78f, true);
             var lamps = new ForgottenTransit.Lamp[ForgottenTransit.GuidanceCount];
             var routeSpeakers = new List<AudioSource>();
 
@@ -537,7 +537,7 @@ namespace TheLastBell.Editor
                         new Vector3(at.x+side*.57f,ceiling,at.z),.019f,steel);
             }
 
-            void CeilingBank(Transform parent, Vector3 mountingPlane, float gain, float range, float opening, bool shadows)
+            Light CeilingBank(Transform parent, Vector3 mountingPlane, float gain, float range, float opening, bool shadows)
             {
                 var fixture = MakeMarker(parent,"Transit_Twin_Tube_Luminaire",mountingPlane);
                 var tubes = InstantiateFbx("Assets/Environment/External/Models/mounted_fluorescent_lights/mounted_fluorescent_lights.fbx",
@@ -574,6 +574,7 @@ namespace TheLastBell.Editor
                     lamp.shadows = LightShadows.Soft;
                     lamp.shadowResolution = LightShadowResolution.Low;
                 }
+                return lamp;
             }
         }
 

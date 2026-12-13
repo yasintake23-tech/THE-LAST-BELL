@@ -1972,6 +1972,17 @@ namespace TheLastBell.Editor
             Check("Freight_Cabin", "Start_Button_Red_Glow", new[] { .38f });
             Check("Central_Reception", "Reception_Operational_Practical", Enumerable.Repeat(2.226f, 7).ToArray());
 
+            for (int index = 1; index <= 4; index++)
+            {
+                string room = "Metro_Room_" + index;
+                var banks = LightsIn(room, "Transit_Tube_Practical");
+                if (banks.Length != 2 || banks.Any(lamp => lamp.type != LightType.Spot ||
+                    lamp.spotAngle < 100f || lamp.range < 8.5f || lamp.intensity < 5f || lamp.intensity > 6f) ||
+                    banks.Count(lamp => lamp.shadows != LightShadows.None) != 1)
+                    failures.Add("Metro room must retain two wide modeled banks and one shadow caster: " + room);
+            }
+            log.AppendLine("  Metro room lighting: four two-bank coverage layouts checked.");
+
             var reception = UnityEngine.Object.FindObjectsByType<HattesTerminal>(FindObjectsInactive.Include)
                 .Select(terminal => new SerializedObject(terminal))
                 .FirstOrDefault(terminal => terminal.FindProperty("receptionSpots").arraySize > 0);

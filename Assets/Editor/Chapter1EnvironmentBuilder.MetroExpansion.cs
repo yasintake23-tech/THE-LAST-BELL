@@ -27,7 +27,7 @@ namespace TheLastBell.Editor
             ChapterDialogue captions, ChapterObjectiveManager objectives, AudioSource playerVoice, AudioSource[] stationSpeakers,
             Func<string, Transform, Vector3, float, bool, GameObject> prop,
             Func<Transform, Vector3, float, float, AudioSource> speaker,
-            Action<Transform, Vector3, float, float, float, bool> lightBank)
+            Func<Transform, Vector3, float, float, float, bool, Light> lightBank)
         {
             var root = MakeMarker(station, "Metro_Expansion_V1", Vector3.zero);
             var metro = root.gameObject.AddComponent<MetroExpansion>();
@@ -130,7 +130,7 @@ namespace TheLastBell.Editor
                 {
                     float length = i == 2 ? 12.8f : 9.8f;
                     float span = i == 2 ? 9.6f : 8.0f;
-                    ShellRoom(rooms[i], length, span, i == 2 ? 4.35f : 3.5f, width);
+                    ShellRoom(rooms[i], length, span, i == 2 ? 4.35f : 3.5f, width, i);
                     speakers.Add(speaker(rooms[i],new Vector3(-span*.45f,2.65f,-length+.16f),180f,12f));
                 }
             }
@@ -364,25 +364,59 @@ namespace TheLastBell.Editor
                     new Vector3(.42f,top-bottom,to-from),concrete,true);
             }
 
-            void ShellRoom(Transform room,float length,float width,float height,float opening)
+            void ShellRoom(Transform room,float length,float width,float height,float opening,int index)
             {
+                // Separate wall/floor variants use the actual architectural dimensions.
+                // Reuse existing licensed texture maps; no new texture allocations.
+                Color wallTone = index switch
+                {
+                    0 => new Color(.91f,.93f,.91f), // control: slightly green-grey plaster
+                    1 => new Color(.92f,.88f,.81f), // generator: warmer stained wall
+                    2 => new Color(.86f,.89f,.92f), // distribution: cool concrete
+                    _ => new Color(.91f,.92f,.94f)
+                };
+                Material sourceWall = index == 2 ? ceiling : concrete;
+                var sideWall = Tiled("V23_Room"+index+"_Side",sourceWall,new Vector2(length/1.8f,height/1.8f),wallTone);
+                var backWall = Tiled("V23_Room"+index+"_Back",sourceWall,new Vector2((width+.38f)/1.8f,height/1.8f),wallTone);
+                var slab = Tiled("V23_Room"+index+"_Slab",floor,new Vector2(width/1.9f,(length+.48f)/1.9f),floor.color);
+                var soffit = Tiled("V23_Room"+index+"_Soffit",ceiling,new Vector2((width+.38f)/2.4f,(length+.38f)/2.4f),ceiling.color);
+                float run = (width-opening)*.5f;
+                var returnWall = Tiled("V23_Room"+index+"_Return",sourceWall,new Vector2(run/1.8f,height/1.8f),wallTone);
+                slab.SetFloat("_GlossMapScale",.60f);
+                sideWall.SetFloat("_GlossMapScale",.62f);
+                backWall.SetFloat("_GlossMapScale",.62f);
+                returnWall.SetFloat("_GlossMapScale",.62f);
+                foreach (var mat in new[] { slab, sideWall, backWall, returnWall }) EditorUtility.SetDirty(mat);
                 BuildDetail("Metro_Room_Finished_Slab",room,new Vector3(0,-.17f,-length*.5f),
-                    new Vector3(width,.34f,length+.48f),floor,true);
+                    new Vector3(width,.34f,length+.48f),slab,true);
                 BuildDetail("Metro_Room_Concrete_Ceiling",room,new Vector3(0,height+.13f,-length*.5f),
-                    new Vector3(width+.38f,.26f,length+.38f),ceiling,true);
+                    new Vector3(width+.38f,.26f,length+.38f),soffit,true);
                 BuildDetail("Metro_Room_Back_Wall",room,new Vector3(0,height*.5f,-length),
-                    new Vector3(width+.38f,height,.29f),concrete,true);
+                    new Vector3(width+.38f,height,.29f),backWall,true);
                 foreach (int side in new[] {-1,1})
                 {
                     BuildDetail("Metro_Room_Concrete_Return",room,new Vector3(side*width*.5f,height*.5f,-length*.5f),
-                        new Vector3(.29f,height,length),concrete,true);
-                    float run = (width-opening)*.5f;
+                        new Vector3(.29f,height,length),sideWall,true);
                     BuildDetail("Metro_Room_Front_Return",room,new Vector3(side*(opening*.5f+run*.5f),height*.5f,-.18f),
-                        new Vector3(run,height,.28f),concrete,true);
+                        new Vector3(run,height,.28f),returnWall,true);
                     art.Place("modular_electric_cables",room,new Vector3(side*(width*.5f-.23f),height-.34f,-length*.64f),90f,size:2.98f);
                 }
-                lightBank(room,new Vector3(-.67f,height,-length*.37f),7.4f,8.1f,76f,false);
-                lightBank(room,new Vector3(.72f,height,-length*.72f),6.1f,7.5f,72f,true);
+                // Keep the original two modeled fixtures. Broad, overlapping
+                // beams lift the aisle and walls without doubling pixel lights.
+                var front = lightBank(room,new Vector3(-.67f,height,-length*.30f),5.7f,9.0f,108f,false);
+                var rear = lightBank(room,new Vector3(.72f,height,-length*.75f),5.2f,8.8f,102f,true);
+                front.innerSpotAngle=65f;
+                rear.innerSpotAngle=60f;
+                front.color=index==1 ? new Color(.98f,.88f,.72f) : new Color(.83f,.92f,1f);
+                rear.color=index==2 ? new Color(.79f,.90f,1f) : new Color(.94f,.94f,.84f);
+                // Existing licensed alarm housings, mounted by mesh bounds on
+                // an empty entrance-side wall bay; no new interaction/collider.
+                int mountSide = index % 2 == 0 ? -1 : 1;
+                float inside = mountSide*(width*.5f-.145f);
+                var alarm=art.Place("fire_alarm",room,new Vector3(inside,1.55f,-1.35f),mountSide*90f,size:.22f);
+                Bounds fit=MetroBoundsInFrame(alarm,room);
+                float edge=mountSide>0?fit.max.x:fit.min.x;
+                alarm.localPosition += Vector3.right*(inside-mountSide*.006f-edge);
             }
 
             MetroGuideLamp Guide(Transform parent, Vector3 at, float yaw, float intensity, bool boardingLamp=false)
@@ -518,11 +552,11 @@ namespace TheLastBell.Editor
                     }
                     if (i % 2 == 0)
                     {
-                        lightBank(serviceSector,new Vector3(startX+.39f,3.57f,z),2.6f,7.0f,94f,false);
+                        lightBank(serviceSector,new Vector3(startX+.39f,3.57f,z),3.0f,7.6f,106f,false);
                         art.Place("modular_airduct_rectangular_01",serviceSector,new Vector3(startX-.95f,3.18f,z),90f,size:2.4f);
                     }
                     if (i % 2 == 1)
-                        lightBank(serviceSector,new Vector3(startX+.39f,3.57f,z),1.5f,6.0f,92f,false);
+                        lightBank(serviceSector,new Vector3(startX+.39f,3.57f,z),2.15f,7.2f,104f,false);
                     if (i % 3 == 1) art.Place("industrial_pastic_container",serviceSector,new Vector3(startX-1.05f,0,z),90f,size:.42f);
                     if (i % 2 == 0)
                     {
@@ -564,7 +598,7 @@ namespace TheLastBell.Editor
                     BuildDetail("Observation_Glass_Mullion",serviceSector,new Vector3(7.70f,1.74f,endZ+offset),
                         new Vector3(.075f,1.72f,.045f),steel);
                 for (int i=0;i<4;i++) lightBank(serviceSector,
-                    new Vector3(i == 3 ? 6.48f : -16f+i*7.2f,3.57f,endZ),6.2f,8.2f,78f,false);
+                    new Vector3(i == 3 ? 6.48f : -16f+i*7.2f,3.57f,endZ),5.6f,9.2f,110f,false);
                 speakers.Add(speaker(serviceSector,new Vector3(4.6f,2.7f,endZ+2.34f),0f,15f));
                 DressMetroService(dressing, serviceSector, startX, endZ);
                 float barrierDesk = DeskTop(serviceSector,new Vector3(6.91f,0,endZ+1.39f),1.84f);

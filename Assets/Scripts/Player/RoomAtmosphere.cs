@@ -15,7 +15,7 @@ namespace TheLastBell.Player
             public Color fogColor;
             public float fogDensity;
             public bool practicalDust;
-            [Range(0f, .3f)] public float indirectFill;
+            [Range(0f, .8f)] public float indirectFill;
         }
 
         [SerializeField] private Zone[] zones;
@@ -146,9 +146,15 @@ namespace TheLastBell.Player
             // Avoid perfectly black shadowed surfaces without adding another
             // realtime lamp or altering the protected cinematic exposures.
             float fill = interior ? indirectFill : 1f;
-            RenderSettings.ambientSkyColor = Color.Lerp(RenderSettings.ambientSkyColor, sky * fill, blend);
-            RenderSettings.ambientEquatorColor = Color.Lerp(RenderSettings.ambientEquatorColor, equator * fill, blend);
-            RenderSettings.ambientGroundColor = Color.Lerp(RenderSettings.ambientGroundColor, ground * fill, blend);
+            // Gameplay bounce is a restrained three-band palette. Warm rooms
+            // reflect their plaster/concrete tone, cool rooms retain a steel tint.
+            // Authored zero-fill cinematic zones remain exactly black in the ambient term.
+            Color targetSky = interior ? Color.Lerp(sky, color, .34f) * fill : sky;
+            Color targetEquator = interior ? Color.Lerp(equator, color * .8f, .36f) * fill : equator;
+            Color targetGround = interior ? Color.Lerp(ground, color * .5f, .42f) * fill : ground;
+            RenderSettings.ambientSkyColor = Color.Lerp(RenderSettings.ambientSkyColor, targetSky, blend);
+            RenderSettings.ambientEquatorColor = Color.Lerp(RenderSettings.ambientEquatorColor, targetEquator, blend);
+            RenderSettings.ambientGroundColor = Color.Lerp(RenderSettings.ambientGroundColor, targetGround, blend);
             if (practicalDust && Time.unscaledTime >= nextPracticalPoll)
             {
                 nextPracticalPoll = Time.unscaledTime + .35f;

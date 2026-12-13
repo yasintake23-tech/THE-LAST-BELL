@@ -141,6 +141,9 @@ namespace TheLastBell.QA
                     else yield return Screenshot(Path.Combine(folder,"gameplay.png"));
                     continue;
                 }
+                // Allow the real atmosphere transition to settle before taking
+                // comparable baseline frames after an isolated developer jump.
+                yield return new WaitForSeconds(.85f);
                 yield return Screenshot(Path.Combine(folder,"gameplay.png"));
                 // Use the existing studio camera, not an invented replacement scene.
                 var studio=gameObject.AddComponent<DeveloperCaptureCamera>();
