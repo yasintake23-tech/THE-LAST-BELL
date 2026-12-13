@@ -16,7 +16,7 @@ namespace TheLastBell.Interaction
 
         public static void Play(AudioSource emitter, Cue cue, float volume = 0.65f)
         {
-            if (emitter == null) return;
+            if (emitter == null || !emitter.isActiveAndEnabled) return;
             int index = (int)cue;
             if (Clips[index] == null) Clips[index] = Create(cue, Voicings[index]);
             emitter.PlayOneShot(Clips[index], volume);

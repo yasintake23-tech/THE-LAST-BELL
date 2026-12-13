@@ -42,6 +42,11 @@ namespace TheLastBell.Gameplay
             ApplyUnpoweredVisuals();
         }
 
+        private void OnEnable()
+        {
+            if (isPoweredOn && !showingScreening) SetScreeningAudio(false);
+        }
+
         public void Configure(
             Renderer screenRend, Light glowLight,
             Material offMat, Material onStaticMat,
@@ -101,7 +106,7 @@ namespace TheLastBell.Gameplay
 
             if (tvAudioSource != null)
             {
-                if (crtStartupClip != null && Application.isPlaying)
+                if (crtStartupClip != null && Application.isPlaying && tvAudioSource.isActiveAndEnabled)
                 {
                     tvAudioSource.PlayOneShot(crtStartupClip, 0.90f);
                 }
@@ -110,7 +115,7 @@ namespace TheLastBell.Gameplay
                     tvAudioSource.clip = staticLoopClip;
                     tvAudioSource.loop = true;
                     tvAudioSource.volume = immediate ? 0.42f : 0.12f;
-                    if (Application.isPlaying) tvAudioSource.Play();
+                    if (Application.isPlaying && tvAudioSource.isActiveAndEnabled) tvAudioSource.Play();
                 }
             }
 
@@ -142,7 +147,7 @@ namespace TheLastBell.Gameplay
         public void SetScreeningAudio(bool screening)
         {
             showingScreening = screening;
-            if (tvAudioSource == null || !isPoweredOn) return;
+            if (tvAudioSource == null || !tvAudioSource.isActiveAndEnabled || !isPoweredOn) return;
             if (screening) tvAudioSource.Stop();
             else if (staticLoopClip != null && !tvAudioSource.isPlaying)
             {
