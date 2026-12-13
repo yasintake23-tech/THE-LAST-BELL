@@ -143,6 +143,7 @@ namespace TheLastBell.Player
         private float currentAnimSpeed = 0f;
         private float currentAnimStrafe = 0f;
         private Vector3 measuredPlayerVelocity;
+        private readonly RaycastHit[] ceilingHits = new RaycastHit[12];
 
         // Mobil Girdiler (MobileControlsUI tarafından set edilir)
         public Vector2 MobileMoveInput { get; set; }
@@ -490,22 +491,21 @@ namespace TheLastBell.Player
 
         public void SetCrouch(bool crouch)
         {
-            if (crouch)
-            {
-                isCrouching = true;
-            }
-            else
-            {
-                // Ayağa kalkarken tavan engeli kontrolü (SphereCast)
-                Vector3 sphereOrigin = transform.position + Vector3.up * crouchHeight;
-                float castDist = standingHeight - crouchHeight;
-                bool ceilingBlocked = Physics.SphereCast(sphereOrigin, ceilingCheckRadius, Vector3.up, out _, castDist, ceilingLayers, QueryTriggerInteraction.Ignore);
+            if (crouch || CanRaiseCapsule(standingHeight)) isCrouching = crouch;
+        }
 
-                if (!ceilingBlocked)
-                {
-                    isCrouching = false;
-                }
-            }
+        private bool CanRaiseCapsule(float requestedHeight)
+        {
+            if (controller == null || !controller.enabled) return true;
+            float rise = requestedHeight - controller.height;
+            if (rise <= .002f) return true;
+
+            float radius = Mathf.Min(ceilingCheckRadius, controller.radius);
+            Vector3 center = transform.TransformPoint(controller.center);
+            Vector3 topCap = center + Vector3.up * (controller.height * .5f - radius);
+            Vector3 target = topCap + Vector3.up * rise;
+            Vector3 free = BodyClearance.Sweep(topCap, target, radius, transform, ceilingHits, ceilingLayers);
+            return (target - free).sqrMagnitude < .000001f;
         }
 
         private void HandleCrouch(float dt)
@@ -524,17 +524,27 @@ namespace TheLastBell.Player
 
         private void UpdateCrouchHeight(float dt)
         {
-            // CharacterController yükseklik ve merkez lerp
             float targetHeight = isCrouching ? crouchHeight : standingHeight;
-            controller.height = Mathf.Lerp(controller.height, targetHeight, dt * crouchTransitionSpeed);
-            controller.center = new Vector3(0f, controller.height * 0.5f, 0f);
+            float height = Mathf.Lerp(controller.height, targetHeight, 1f - Mathf.Exp(-dt * crouchTransitionSpeed));
+            if (Mathf.Abs(height - targetHeight) < .002f) height = targetHeight;
+            if (!CanRaiseCapsule(height))
+            {
+                // The player can walk under another obstruction before the rise finishes.
+                isCrouching = true;
+                return;
+            }
+            if (controller.height != height)
+            {
+                controller.height = height;
+                controller.center = new Vector3(0f, controller.height * .5f, 0f);
+            }
 
             // Camera_Pivot yükseklik lerp
             if (cameraHolder != null)
             {
-                float targetCamY = isCrouching ? crouchCameraY : standingCameraY;
                 Vector3 camPos = cameraHolder.localPosition;
-                camPos.y = Mathf.Lerp(camPos.y, targetCamY, dt * crouchTransitionSpeed);
+                camPos.y = Mathf.Lerp(crouchCameraY, standingCameraY,
+                    Mathf.InverseLerp(crouchHeight, standingHeight, controller.height));
                 cameraHolder.localPosition = camPos;
             }
         }

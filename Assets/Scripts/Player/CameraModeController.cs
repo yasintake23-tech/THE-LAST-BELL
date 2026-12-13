@@ -398,12 +398,13 @@ namespace TheLastBell.Player
             bool fullOverride = animController != null && animController.IsFullBodyOverrideActive;
             if (fullOverride && proceduralController != null && proceduralController.EyeAnchor != null)
             {
-                // Düşme / kalkma / sinematik sırasında kafa yönelimini (roll sınırlı) takip et
-                Vector3 fwd = proceduralController.EyeAnchor.forward;
-                if (fwd.sqrMagnitude > 0.001f)
-                {
-                    return Quaternion.LookRotation(fwd.normalized, Vector3.up);
-                }
+                Transform eyes = proceduralController.EyeAnchor;
+                Vector3 horizon = Vector3.ProjectOnPlane(Vector3.up, eyes.forward);
+                // Near vertical, a world-up look can flip by 180 degrees. Keep the
+                // recorded head roll there, then progressively level toward the horizon.
+                float level = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.12f, .58f, horizon.magnitude));
+                if (level <= 0f) return eyes.rotation;
+                return Quaternion.Slerp(eyes.rotation, Quaternion.LookRotation(eyes.forward, horizon), level);
             }
 
             return gazeRot;

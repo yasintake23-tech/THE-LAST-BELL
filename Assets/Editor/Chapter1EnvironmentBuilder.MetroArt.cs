@@ -10,6 +10,7 @@ namespace TheLastBell.Editor
     public static partial class Chapter1EnvironmentBuilder
     {
         private const string MetroArtPath = "Assets/Environment/External/Metro/";
+        private const string TeachingAndMaintenanceArt = "Assets/Environment/External/TeachingAndMaintenance/";
         private const string MetroTrainName = "Station_Transit_Train";
 
         [Serializable]

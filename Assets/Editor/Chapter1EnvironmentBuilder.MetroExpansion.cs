@@ -228,6 +228,8 @@ namespace TheLastBell.Editor
             art.Place("steel_frame_shelves_02",distributionRoom,new Vector3(-3.85f,0,-8.2f),90f,solid:true,size:2.05f);
             art.Place("industrial_pastic_container",distributionRoom,new Vector3(-3.75f,0,-6.9f),size:.48f);
             float fuseBench = DeskTop(distributionRoom,new Vector3(-2.75f,0,-5.8f),1.75f);
+            new TransitArt(TeachingAndMaintenanceArt,"Maintenance_").Place("screwdrivers_02",
+                distributionRoom, new Vector3(-3.31f,fuseBench+.002f,-5.91f), 16f);
             var fusePanelRoot = MakeMarker(distributionRoom,"Power_Unit_Fuse_Door",new Vector3(2.64f,1.30f,breakerFronts[2]+.065f));
             var body = CAD(fusePanelRoot,"Schurter",new Vector3(-.09f,0,0),Quaternion.Euler(0,0,90f),10f,aged);
             MakeHit(fusePanelRoot,Vector3.zero,new Vector3(.43f,.45f,.22f));

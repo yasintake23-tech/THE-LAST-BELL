@@ -46,8 +46,8 @@
       "textures": [
         {
           "file": "TransitMat00_MetallicSmoothness.png",
-          "width": 1024,
-          "height": 1024
+          "width": 256,
+          "height": 256
         },
         {
           "file": "image_0_normal.jpg",
@@ -112,8 +112,8 @@
       "textures": [
         {
           "file": "TransitMat00_MetallicSmoothness.png",
-          "width": 1024,
-          "height": 1024
+          "width": 256,
+          "height": 256
         },
         {
           "file": "image_0_normal.jpg",
@@ -178,8 +178,8 @@
       "textures": [
         {
           "file": "TransitMat00_MetallicSmoothness.png",
-          "width": 1024,
-          "height": 1024
+          "width": 256,
+          "height": 256
         },
         {
           "file": "image_0_normal.jpg",
@@ -268,13 +268,13 @@
       "textures": [
         {
           "file": "TransitMat02_MetallicSmoothness.png",
-          "width": 1024,
-          "height": 1024
+          "width": 256,
+          "height": 256
         },
         {
           "file": "TransitMat03_MetallicSmoothness.png",
-          "width": 1024,
-          "height": 1024
+          "width": 256,
+          "height": 256
         },
         {
           "file": "image_10.jpg",
@@ -349,8 +349,8 @@
       "textures": [
         {
           "file": "TransitMat00_MetallicSmoothness.png",
-          "width": 1024,
-          "height": 1024
+          "width": 256,
+          "height": 256
         },
         {
           "file": "image_0_normal.jpg",
@@ -415,8 +415,8 @@
       "textures": [
         {
           "file": "TransitMat00_MetallicSmoothness.png",
-          "width": 1024,
-          "height": 1024
+          "width": 256,
+          "height": 256
         },
         {
           "file": "image_0_normal.jpg",
@@ -505,13 +505,13 @@
       "textures": [
         {
           "file": "TransitMat00_MetallicSmoothness.png",
-          "width": 1024,
-          "height": 1024
+          "width": 512,
+          "height": 512
         },
         {
           "file": "TransitMat01_MetallicSmoothness.png",
-          "width": 1024,
-          "height": 1024
+          "width": 512,
+          "height": 512
         },
         {
           "file": "image_0.jpg",
@@ -615,8 +615,8 @@
       "textures": [
         {
           "file": "TransitMat00_MetallicSmoothness.png",
-          "width": 1024,
-          "height": 1024
+          "width": 512,
+          "height": 512
         },
         {
           "file": "image_0.jpg",
@@ -691,8 +691,8 @@
       "textures": [
         {
           "file": "TransitMat00_MetallicSmoothness.png",
-          "width": 1024,
-          "height": 1024
+          "width": 256,
+          "height": 256
         },
         {
           "file": "image_0_normal.jpg",
@@ -781,13 +781,13 @@
       "textures": [
         {
           "file": "TransitMat00_MetallicSmoothness.png",
-          "width": 1024,
-          "height": 1024
+          "width": 512,
+          "height": 512
         },
         {
           "file": "TransitMat01_MetallicSmoothness.png",
-          "width": 1024,
-          "height": 1024
+          "width": 512,
+          "height": 512
         },
         {
           "file": "image_0.jpg",
@@ -872,8 +872,8 @@
       "textures": [
         {
           "file": "TransitMat00_MetallicSmoothness.png",
-          "width": 1024,
-          "height": 1024
+          "width": 256,
+          "height": 256
         },
         {
           "file": "image_0_normal.jpg",
@@ -962,13 +962,13 @@
       "textures": [
         {
           "file": "TransitMat00_MetallicSmoothness.png",
-          "width": 1024,
-          "height": 1024
+          "width": 512,
+          "height": 512
         },
         {
           "file": "TransitMat01_MetallicSmoothness.png",
-          "width": 1024,
-          "height": 1024
+          "width": 512,
+          "height": 512
         },
         {
           "file": "image_0_normal.jpg",
@@ -1043,8 +1043,8 @@
       "textures": [
         {
           "file": "TransitMat00_MetallicSmoothness.png",
-          "width": 1024,
-          "height": 1024
+          "width": 256,
+          "height": 256
         },
         {
           "file": "image_0_normal.jpg",
@@ -1133,13 +1133,13 @@
       "textures": [
         {
           "file": "TransitMat00_MetallicSmoothness.png",
-          "width": 1024,
-          "height": 1024
+          "width": 256,
+          "height": 256
         },
         {
           "file": "TransitMat01_MetallicSmoothness.png",
-          "width": 1024,
-          "height": 1024
+          "width": 256,
+          "height": 256
         },
         {
           "file": "image_0_normal.jpg",
@@ -1238,13 +1238,13 @@
       "textures": [
         {
           "file": "TransitMat00_MetallicSmoothness.png",
-          "width": 1024,
-          "height": 1024
+          "width": 512,
+          "height": 512
         },
         {
           "file": "TransitMat01_MetallicSmoothness.png",
-          "width": 1024,
-          "height": 1024
+          "width": 512,
+          "height": 512
         },
         {
           "file": "image_0_normal.jpg",
@@ -1319,8 +1319,8 @@
       "textures": [
         {
           "file": "TransitMat00_MetallicSmoothness.png",
-          "width": 1024,
-          "height": 1024
+          "width": 256,
+          "height": 256
         },
         {
           "file": "image_0_normal.jpg",
@@ -1385,8 +1385,8 @@
       "textures": [
         {
           "file": "TransitMat00_MetallicSmoothness.png",
-          "width": 1024,
-          "height": 1024
+          "width": 256,
+          "height": 256
         },
         {
           "file": "image_0_normal.jpg",
@@ -1475,13 +1475,13 @@
       "textures": [
         {
           "file": "TransitMat00_MetallicSmoothness.png",
-          "width": 1024,
-          "height": 1024
+          "width": 512,
+          "height": 512
         },
         {
           "file": "TransitMat01_MetallicSmoothness.png",
-          "width": 1024,
-          "height": 1024
+          "width": 512,
+          "height": 512
         },
         {
           "file": "image_1_normal.jpg",
@@ -1580,13 +1580,13 @@
       "textures": [
         {
           "file": "TransitMat00_MetallicSmoothness.png",
-          "width": 1024,
-          "height": 1024
+          "width": 256,
+          "height": 256
         },
         {
           "file": "TransitMat01_MetallicSmoothness.png",
-          "width": 1024,
-          "height": 1024
+          "width": 256,
+          "height": 256
         },
         {
           "file": "image_0_normal.jpg",
@@ -1661,8 +1661,8 @@
       "textures": [
         {
           "file": "TransitMat00_MetallicSmoothness.png",
-          "width": 1024,
-          "height": 1024
+          "width": 256,
+          "height": 256
         },
         {
           "file": "image_0_normal.jpg",
@@ -1727,8 +1727,8 @@
       "textures": [
         {
           "file": "TransitMat00_MetallicSmoothness.png",
-          "width": 1024,
-          "height": 1024
+          "width": 256,
+          "height": 256
         },
         {
           "file": "image_0_normal.jpg",
@@ -1817,13 +1817,13 @@
       "textures": [
         {
           "file": "TransitMat00_MetallicSmoothness.png",
-          "width": 1024,
-          "height": 1024
+          "width": 256,
+          "height": 256
         },
         {
           "file": "TransitMat01_MetallicSmoothness.png",
-          "width": 1024,
-          "height": 1024
+          "width": 256,
+          "height": 256
         },
         {
           "file": "image_0_normal.jpg",
@@ -1898,8 +1898,8 @@
       "textures": [
         {
           "file": "TransitMat00_MetallicSmoothness.png",
-          "width": 1024,
-          "height": 1024
+          "width": 256,
+          "height": 256
         },
         {
           "file": "image_0_normal.jpg",
@@ -1964,8 +1964,8 @@
       "textures": [
         {
           "file": "TransitMat00_MetallicSmoothness.png",
-          "width": 1024,
-          "height": 1024
+          "width": 256,
+          "height": 256
         },
         {
           "file": "image_0_normal.jpg",
@@ -2030,8 +2030,8 @@
       "textures": [
         {
           "file": "TransitMat00_MetallicSmoothness.png",
-          "width": 1024,
-          "height": 1024
+          "width": 256,
+          "height": 256
         },
         {
           "file": "image_0_normal.jpg",
@@ -2096,8 +2096,8 @@
       "textures": [
         {
           "file": "TransitMat00_MetallicSmoothness.png",
-          "width": 1024,
-          "height": 1024
+          "width": 256,
+          "height": 256
         },
         {
           "file": "image_0_normal.jpg",
@@ -2162,8 +2162,8 @@
       "textures": [
         {
           "file": "TransitMat00_MetallicSmoothness.png",
-          "width": 1024,
-          "height": 1024
+          "width": 256,
+          "height": 256
         },
         {
           "file": "image_0_normal.jpg",
@@ -2228,8 +2228,8 @@
       "textures": [
         {
           "file": "TransitMat00_MetallicSmoothness.png",
-          "width": 1024,
-          "height": 1024
+          "width": 256,
+          "height": 256
         },
         {
           "file": "image_0_normal.jpg",

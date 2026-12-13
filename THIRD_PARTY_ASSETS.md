@@ -93,3 +93,19 @@ V2.3 adds three natural mechanical recordings released into the public domain by
 - stephan, **Rusty metal door clasp**, for the administration and station bolts at the end of closure. [Source](https://commons.wikimedia.org/wiki/File:Rusty_metal_door_clasp.ogg)
 - stephan, **Metal cabinet door jarring**, for the transfer panel release. [Source](https://commons.wikimedia.org/wiki/File:Metal_cabinet_door_jarring.ogg)
 - ezwa, **Train doors closing**, for the sliding leaves on the passenger carriage. [Source](https://commons.wikimedia.org/wiki/File:Train_doors_closing.ogg)
+
+### V2.3 Teaching and maintenance equipment
+
+The individually listed models are [Poly Haven CC0](https://polyhaven.com/license), which permits commercial use, modification and redistribution. No attribution is required. Authors are credited below. Downloaded 1K glTF, buffer and image file URLs and MD5s are recorded in [V23_ART_SOURCES.json](Docs/V23_ART_SOURCES.json). Unity FBXs, 1K base color and OpenGL normal maps, and packed metallic/AO/smoothness maps are in `Assets/Environment/External/TeachingAndMaintenance/`. Reimport in Blender verified UVs, material slots, triangle counts, grounding and dimensions. Unity applies the existing normal, linear mask, mipmap and Android ASTC import settings.
+
+| Asset | Author and source | Area and adaptation |
+|---|---|---|
+| Filmstrip Projector 8mm | PeterM, [source](https://polyhaven.com/a/filmstrip_projector_8mm) | Derslik 02, centered on the metal media desk facing the screen. Reduced from 32,697 to 15,989 triangles. The authored spools, lens housing, controls and cable geometry remain. 0.254 × 0.345 × 0.603 m at source scale (width × height × depth). |
+| Projector Screen | PeterM, [source](https://polyhaven.com/a/projector_screen) | Derslik 02, tripod grounded in front of the teaching wall facing the projector. 8,727 triangles. 1.094 × 1.799 × 0.916 m. |
+| Screwdrivers 02 | BKS, [source](https://polyhaven.com/a/screwdrivers_02) | Metro distribution fuse bench, laid to the side of the quest item and report. 3,548 triangles. 0.100 × 0.027 × 0.270 m. |
+
+The supplied 1K color and normal maps are retained. Masks are packed from the downloaded source ARM images at 256–512 px. Identical maps share the same texture path within the projector asset.
+
+### V2.3 corrections to existing Metro material maps
+
+The previous generated masks for 28 Metro models were identical flat RGBA files. Repacked 37 Unity masks from their original, individually matched and checksum-verified [Poly Haven CC0 sources](https://polyhaven.com/license). This includes ventilation, practical fixtures, track-side equipment, generators, cabinets used as props, and tools. The blender-imported PA horn also uses its matching original [Megaphone 01](https://polyhaven.com/a/Megaphone_01) surface channels. These are mask repairs on licensed existing geometry. Exact source URLs, creators, resolutions and hashes are recorded in [V23_MATERIAL_REPAIRS.json](Docs/V23_MATERIAL_REPAIRS.json).

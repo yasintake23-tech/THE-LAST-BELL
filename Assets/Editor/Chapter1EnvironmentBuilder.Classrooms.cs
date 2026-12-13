@@ -245,6 +245,7 @@ namespace TheLastBell.Editor
             bool unusual)
         {
             Material shell=mats["Plaster"], wall=mats["Concrete"], dark=mats["PanelDark"];
+            bool projectionRoom = number == 2 && !unusual;
             var door = CreateClassroomDoor($"Derslik{number:00}",0,0,mats["PaintedWood"],mats,room);
             door.transform.localRotation = Quaternion.identity;
             float clearance = unusual ? 1.72f : 1.48f;
@@ -270,8 +271,9 @@ namespace TheLastBell.Editor
             foreach(int side in new[]{-1,1})
                 BuildDetail("Classroom_Depth_Wall",room,new Vector3(side*3.66f,1.86f,3.56f),new Vector3(.15f,3.72f,7.27f),shell,true);
             FacilitySign(room,new Vector3(0,2.70f,-.170f),0,$"DERSLİK {number:00}",.061f,dark);
-            BuildDetail("Classroom_Chalkboard_Frame",room,new Vector3(-.39f,1.99f,7.01f),new Vector3(2.66f,1.14f,.09f),mats["DarkWood"]);
-            BuildDetail("Classroom_Chalkboard",room,new Vector3(-.39f,1.99f,6.953f),new Vector3(2.50f,1.02f,.04f),dark);
+            float boardX = projectionRoom ? -2.05f : -.39f;
+            BuildDetail("Classroom_Chalkboard_Frame",room,new Vector3(boardX,1.99f,7.01f),new Vector3(2.66f,1.14f,.09f),mats["DarkWood"]);
+            BuildDetail("Classroom_Chalkboard",room,new Vector3(boardX,1.99f,6.953f),new Vector3(2.50f,1.02f,.04f),dark);
             foreach(int side in new[]{-1,1})
             for(int j=0;j<4;j++)
             {
@@ -282,13 +284,49 @@ namespace TheLastBell.Editor
                     OnDesk(room, desk.transform, number + 2 * j + (side > 0 ? 1 : 0), .13f * side, .12f);
                 ExistingProp(room,"SchoolChair_01","Classroom_Student_Chair",new Vector3(x,.003f,z-.50f),0,.86f,true);
             }
-            var teacher = ExistingProp(room,"WoodenTable_01","Classroom_Teacher_Desk",new Vector3(2.11f,0,6.21f),180,1.44f,true);
-            DressClassroomDetails(room, teacher != null ? teacher.transform : null, number);
+            Vector3 teacherPosition = projectionRoom ? new Vector3(0f,0f,3.75f) : new Vector3(2.11f,0f,6.21f);
+            var teacher = ExistingProp(room,projectionRoom ? "metal_office_desk" : "WoodenTable_01",
+                "Classroom_Teacher_Desk",teacherPosition,180,1.44f,true);
+            if (projectionRoom) DressProjectionRoom(room, teacher.transform);
+            DressClassroomDetails(room, !projectionRoom && teacher != null ? teacher.transform : null, number);
             AddPractical(room, new Vector3(-1.75f, 3.59f, 3.52f), tube, dark, false,
                 new Color(.73f, .83f, .82f), .65f, 5.6f);
             AddPractical(room, new Vector3(1.73f, 3.59f, 4.46f), tube, dark, true,
                 new Color(.89f, .81f, .66f), unusual ? .47f : .32f, 5.8f, focused: true);
             return door;
+        }
+
+        private static void DressProjectionRoom(Transform room, Transform table)
+        {
+            var art = new TransitArt(TeachingAndMaintenanceArt, "Teaching_");
+            var screen = art.Place("projector_screen", room, new Vector3(0f,0f,6.47f), solid:true);
+            Face(screen, Centre(screen,"projector_screen_frame"), Centre(screen,"projector_screen"), Vector3.back);
+            if (MetroBoundsInFrame(screen, room).max.z > 7.03f)
+                throw new System.InvalidOperationException("The projection screen clips into the teaching wall.");
+
+            Bounds support = MetroBoundsInFrame(table, room);
+            Vector3 at = new Vector3(support.center.x, support.max.y + .002f, support.center.z);
+            var projector = art.Place("filmstrip_projector_8mm", room, at);
+            Face(projector, Centre(projector,"filmstrip_projector_8mm_takeup_holder"),
+                Centre(projector,"filmstrip_projector_8mm_feed_holder"), screen.localPosition - at);
+            Bounds footprint = MetroBoundsInFrame(projector, room);
+            if (footprint.min.x < support.min.x || footprint.max.x > support.max.x ||
+                footprint.min.z < support.min.z || footprint.max.z > support.max.z)
+                throw new System.InvalidOperationException("The projection equipment must fit on the media table.");
+
+            Vector3 Centre(Transform prop, string part)
+            {
+                foreach (var renderer in prop.GetComponentsInChildren<MeshRenderer>())
+                    if (renderer.name == part) return room.InverseTransformPoint(renderer.bounds.center);
+                throw new System.InvalidOperationException($"Imported projection equipment missing {part}.");
+            }
+
+            static void Face(Transform prop, Vector3 rear, Vector3 front, Vector3 direction)
+            {
+                Vector3 supplied = Vector3.ProjectOnPlane(front - rear, Vector3.up);
+                float heading = Vector3.SignedAngle(supplied, Vector3.ProjectOnPlane(direction, Vector3.up), Vector3.up);
+                prop.localRotation = Quaternion.Euler(0f, heading, 0f);
+            }
         }
 
         private static void BuildWallPair(Transform frame,float span,float height,float opening,Dictionary<string,Material> mats)

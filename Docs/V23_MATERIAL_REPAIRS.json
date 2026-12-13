@@ -1,0 +1,480 @@
+{
+  "filmstrip_projector_8mm": {
+    "source": "https://polyhaven.com/a/filmstrip_projector_8mm",
+    "license": "CC0",
+    "author": "PeterM",
+    "generatedMasks": 2,
+    "size": 512,
+    "sourceFiles": {
+      "textures/filmstrip_projector_8mm_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/filmstrip_projector_8mm/filmstrip_projector_8mm_arm_1k.jpg",
+        "md5": "9245a9554ff8d7226baebedafe5188f8",
+        "size": 835281
+      }
+    }
+  },
+  "projector_screen": {
+    "source": "https://polyhaven.com/a/projector_screen",
+    "license": "CC0",
+    "author": "PeterM",
+    "generatedMasks": 2,
+    "size": 512,
+    "sourceFiles": {
+      "textures/projector_screen_frame_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/projector_screen/projector_screen_frame_arm_1k.jpg",
+        "md5": "d409e79fb2ef6fda0c1069b6668d7f39",
+        "size": 663411
+      },
+      "textures/projector_screen_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/projector_screen/projector_screen_arm_1k.jpg",
+        "md5": "247f974f2bb53ac014255d09a58d0381",
+        "size": 532782
+      }
+    }
+  },
+  "screwdrivers_02": {
+    "source": "https://polyhaven.com/a/screwdrivers_02",
+    "license": "CC0",
+    "author": "BKS",
+    "generatedMasks": 1,
+    "size": 256,
+    "sourceFiles": {
+      "textures/screwdrivers_02_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/screwdrivers_02/screwdrivers_02_arm_1k.jpg",
+        "md5": "1baf85c1455267bddd0198f4c081774c",
+        "size": 656498
+      }
+    }
+  },
+  "bench_vice_01": {
+    "source": "https://polyhaven.com/a/bench_vice_01",
+    "license": "CC0",
+    "author": "Yann Kervran, Antanas Kep",
+    "generatedMasks": 1,
+    "size": 256,
+    "sourceFiles": {
+      "textures/bench_vice_01_arm_1k.jpg": {
+        "size": 704241,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/bench_vice_01/bench_vice_01_arm_1k.jpg",
+        "md5": "3609f55fe2315d08136b3610ba319cc9"
+      }
+    }
+  },
+  "bolt_cutters_01": {
+    "source": "https://polyhaven.com/a/bolt_cutters_01",
+    "license": "CC0",
+    "author": "Yann Kervran, Antanas Kep",
+    "generatedMasks": 1,
+    "size": 256,
+    "sourceFiles": {
+      "textures/bolt_cutters_01_arm_1k.jpg": {
+        "size": 810127,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/bolt_cutters_01/bolt_cutters_01_arm_1k.jpg",
+        "md5": "76dfdd3a5de336ec2a725e3209976b81"
+      }
+    }
+  },
+  "drill_press_01": {
+    "source": "https://polyhaven.com/a/drill_press_01",
+    "license": "CC0",
+    "author": "Viktor",
+    "generatedMasks": 1,
+    "size": 256,
+    "sourceFiles": {
+      "textures/drill_press_01_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/drill_press_01/drill_press_01_arm_1k.jpg",
+        "md5": "ee280b9ca3252dad7cf28c60c53eed10",
+        "size": 817996
+      }
+    }
+  },
+  "exterior_aircon_unit": {
+    "source": "https://polyhaven.com/a/exterior_aircon_unit",
+    "license": "CC0",
+    "author": "Monsta3D",
+    "generatedMasks": 2,
+    "size": 256,
+    "sourceFiles": {
+      "textures/exterior_aircon_unit_rusted_01_arm_1k.jpg": {
+        "size": 673246,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/exterior_aircon_unit/exterior_aircon_unit_rusted_01_arm_1k.jpg",
+        "md5": "f1c2653ac0fb58e8641f9076a2af8a67"
+      },
+      "textures/exterior_aircon_unit_rusted_02_arm_1k.jpg": {
+        "size": 605557,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/exterior_aircon_unit/exterior_aircon_unit_rusted_02_arm_1k.jpg",
+        "md5": "6e2bee1569b55a3b01d18799e942a6af"
+      }
+    }
+  },
+  "fire_alarm": {
+    "source": "https://polyhaven.com/a/fire_alarm",
+    "license": "CC0",
+    "author": "Slinc",
+    "generatedMasks": 1,
+    "size": 256,
+    "sourceFiles": {
+      "textures/fire_alarm_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/fire_alarm/fire_alarm_arm_1k.jpg",
+        "md5": "d1f8f0db345f229194be811413ca4c5f",
+        "size": 650243
+      }
+    }
+  },
+  "flathead_screwdriver": {
+    "source": "https://polyhaven.com/a/flathead_screwdriver",
+    "license": "CC0",
+    "author": "Dylan Detwiller",
+    "generatedMasks": 1,
+    "size": 256,
+    "sourceFiles": {
+      "textures/flathead_screwdriver_arm_1k.jpg": {
+        "size": 605478,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/flathead_screwdriver/flathead_screwdriver_arm_1k.jpg",
+        "md5": "11017a7efe43289c8657b5d8cb8dc0a4"
+      }
+    }
+  },
+  "flood_lights": {
+    "source": "https://polyhaven.com/a/flood_lights",
+    "license": "CC0",
+    "author": "James Ray Cock",
+    "generatedMasks": 2,
+    "size": 512,
+    "sourceFiles": {
+      "textures/flood_lights_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/flood_lights/flood_lights_arm_1k.jpg",
+        "md5": "c626f1b639cfb0002eb2f7e0033bb626",
+        "size": 912503
+      },
+      "textures/flood_lights_glass_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/flood_lights/flood_lights_glass_arm_1k.jpg",
+        "md5": "f6e9a913749b1d691a975a2c5d152642",
+        "size": 578459
+      }
+    }
+  },
+  "hanging_industrial_lamp": {
+    "source": "https://polyhaven.com/a/hanging_industrial_lamp",
+    "license": "CC0",
+    "author": "Kuutti Siitonen",
+    "generatedMasks": 1,
+    "size": 512,
+    "sourceFiles": {
+      "textures/hanging_industrial_lamp_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/hanging_industrial_lamp/hanging_industrial_lamp_arm_1k.jpg",
+        "md5": "077f309d4ed9d38b19be1aa75462771e",
+        "size": 835394
+      }
+    }
+  },
+  "industrial_pastic_container": {
+    "source": "https://polyhaven.com/a/industrial_pastic_container",
+    "license": "CC0",
+    "author": "Galo Benivegna",
+    "generatedMasks": 1,
+    "size": 256,
+    "sourceFiles": {
+      "textures/industrial_pastic_container_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/industrial_pastic_container/industrial_pastic_container_arm_1k.jpg",
+        "md5": "74c4ca9b23d48b709d571c20d11ee689",
+        "size": 881895
+      }
+    }
+  },
+  "industrial_pipe_lamp": {
+    "source": "https://polyhaven.com/a/industrial_pipe_lamp",
+    "license": "CC0",
+    "author": "Mateusz Sadek",
+    "generatedMasks": 2,
+    "size": 512,
+    "sourceFiles": {
+      "textures/industrial_pipe_lamp_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/industrial_pipe_lamp/industrial_pipe_lamp_arm_1k.jpg",
+        "md5": "f8b38078596d89f70e3dc6e4320f03c0",
+        "size": 771842
+      }
+    }
+  },
+  "ladder_sectioned_01": {
+    "source": "https://polyhaven.com/a/ladder_sectioned_01",
+    "license": "CC0",
+    "author": "MP",
+    "generatedMasks": 1,
+    "size": 256,
+    "sourceFiles": {
+      "textures/ladder_sectioned_01_arm_1k.jpg": {
+        "size": 797514,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ladder_sectioned_01/ladder_sectioned_01_arm_1k.jpg",
+        "md5": "bacfe7d5a6b96b0153a52cf78dfedf2a"
+      }
+    }
+  },
+  "modular_airduct_rectangular_01": {
+    "source": "https://polyhaven.com/a/modular_airduct_rectangular_01",
+    "license": "CC0",
+    "author": "James Ray Cock",
+    "generatedMasks": 2,
+    "size": 512,
+    "sourceFiles": {
+      "textures/modular_airduct_rectangular_01_parts02_arm_1k.jpg": {
+        "size": 188686,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_airduct_rectangular_01/modular_airduct_rectangular_01_parts02_arm_1k.jpg",
+        "md5": "a9ff2f1df22d2f6de80b51b15e2c1a87"
+      },
+      "textures/modular_airduct_rectangular_01_parts01_arm_1k.jpg": {
+        "size": 247732,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_airduct_rectangular_01/modular_airduct_rectangular_01_parts01_arm_1k.jpg",
+        "md5": "62dd69fb3c04f8665ff5a6d51686b4eb"
+      }
+    }
+  },
+  "modular_electric_cables": {
+    "source": "https://polyhaven.com/a/modular_electric_cables",
+    "license": "CC0",
+    "author": "Kuutti Siitonen",
+    "generatedMasks": 1,
+    "size": 256,
+    "sourceFiles": {
+      "textures/modular_electric_cables_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_electric_cables/modular_electric_cables_arm_1k.jpg",
+        "md5": "196560790b8dcb085c569a7755648d7b",
+        "size": 797169
+      }
+    }
+  },
+  "old_military_compressor": {
+    "source": "https://polyhaven.com/a/old_military_compressor",
+    "license": "CC0",
+    "author": "Brian Speight",
+    "generatedMasks": 2,
+    "size": 256,
+    "sourceFiles": {
+      "textures/old_military_compressor_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/old_military_compressor/old_military_compressor_arm_1k.jpg",
+        "md5": "405857ffd078143dde6a8f649446f557",
+        "size": 821928
+      }
+    }
+  },
+  "overhead_crane": {
+    "source": "https://polyhaven.com/a/overhead_crane",
+    "license": "CC0",
+    "author": "Timothy3D",
+    "generatedMasks": 2,
+    "size": 512,
+    "sourceFiles": {
+      "textures/overhead_crane_trim_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/overhead_crane/overhead_crane_trim_arm_1k.jpg",
+        "md5": "97c9cf3925801459bc72d6f55791cdb0",
+        "size": 759873
+      },
+      "textures/overhead_crane_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/overhead_crane/overhead_crane_arm_1k.jpg",
+        "md5": "de0505cdd2cb157b639738dbecc0e63a",
+        "size": 771365
+      }
+    }
+  },
+  "plastic_crate_03": {
+    "source": "https://polyhaven.com/a/plastic_crate_03",
+    "license": "CC0",
+    "author": "Pacific Penguin",
+    "generatedMasks": 1,
+    "size": 256,
+    "sourceFiles": {
+      "textures/plastic_crate_03_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/plastic_crate_03/plastic_crate_03_arm_1k.jpg",
+        "md5": "2cbe3f6f3599f188dfb036b2c957af89",
+        "size": 937207
+      }
+    }
+  },
+  "pliers": {
+    "source": "https://polyhaven.com/a/pliers",
+    "license": "CC0",
+    "author": "PierreB3D",
+    "generatedMasks": 1,
+    "size": 256,
+    "sourceFiles": {
+      "textures/pliers_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/pliers/pliers_arm_1k.jpg",
+        "md5": "1241ca682bb58e3e1395f0818f4331f6",
+        "size": 774330
+      }
+    }
+  },
+  "portable_generator": {
+    "source": "https://polyhaven.com/a/portable_generator",
+    "license": "CC0",
+    "author": "James Ray Cock",
+    "generatedMasks": 2,
+    "size": 512,
+    "sourceFiles": {
+      "textures/portable_generator_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/portable_generator/portable_generator_arm_1k.jpg",
+        "md5": "7dbb8b9f0aa4e9d3ce6ad37e0326299f",
+        "size": 887711
+      }
+    }
+  },
+  "portable_searchlight": {
+    "source": "https://polyhaven.com/a/portable_searchlight",
+    "license": "CC0",
+    "author": "Elijah Cragg",
+    "generatedMasks": 2,
+    "size": 256,
+    "sourceFiles": {
+      "textures/portable_searchlight_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/portable_searchlight/portable_searchlight_arm_1k.jpg",
+        "md5": "2a6b4186d425bcd9ce42af3c1052265c",
+        "size": 638155
+      }
+    }
+  },
+  "propane_tank": {
+    "source": "https://polyhaven.com/a/propane_tank",
+    "license": "CC0",
+    "author": "Slinc",
+    "generatedMasks": 1,
+    "size": 256,
+    "sourceFiles": {
+      "textures/propane_tank_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/propane_tank/propane_tank_arm_1k.jpg",
+        "md5": "23773169952447a34c90944eb17563a0",
+        "size": 675391
+      }
+    }
+  },
+  "ratchet_wrench": {
+    "source": "https://polyhaven.com/a/ratchet_wrench",
+    "license": "CC0",
+    "author": "John Hutcheson",
+    "generatedMasks": 1,
+    "size": 256,
+    "sourceFiles": {
+      "textures/ratchet_wrench_arm_1k.jpg": {
+        "size": 622307,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/ratchet_wrench/ratchet_wrench_arm_1k.jpg",
+        "md5": "647ec2fe71b5f0d2749cf22b83e9e09b"
+      }
+    }
+  },
+  "retro_multimeter": {
+    "source": "https://polyhaven.com/a/retro_multimeter",
+    "license": "CC0",
+    "author": "elli moeller",
+    "generatedMasks": 2,
+    "size": 256,
+    "sourceFiles": {
+      "textures/retro_multimeter_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/retro_multimeter/retro_multimeter_arm_1k.jpg",
+        "md5": "79e1c577441d03097ab2230e55df5a89",
+        "size": 454111
+      }
+    }
+  },
+  "rusted_wheel_rim_01": {
+    "source": "https://polyhaven.com/a/rusted_wheel_rim_01",
+    "license": "CC0",
+    "author": "John Hutcheson",
+    "generatedMasks": 1,
+    "size": 256,
+    "sourceFiles": {
+      "textures/rusted_wheel_rim_01_arm_1k.jpg": {
+        "size": 606086,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rusted_wheel_rim_01/rusted_wheel_rim_01_arm_1k.jpg",
+        "md5": "bb7c0076656eaa5d357ca753d4048c3a"
+      }
+    }
+  },
+  "sledgehammer_01": {
+    "source": "https://polyhaven.com/a/sledgehammer_01",
+    "license": "CC0",
+    "author": "Dylan Guzman",
+    "generatedMasks": 1,
+    "size": 256,
+    "sourceFiles": {
+      "textures/sledgehammer_01_arm_1k.jpg": {
+        "size": 656760,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/sledgehammer_01/sledgehammer_01_arm_1k.jpg",
+        "md5": "e23c3430ba00ef62607d8aed59ea5c38"
+      }
+    }
+  },
+  "small_oil_can_01": {
+    "source": "https://polyhaven.com/a/small_oil_can_01",
+    "license": "CC0",
+    "author": "Raven van de Werken",
+    "generatedMasks": 1,
+    "size": 256,
+    "sourceFiles": {
+      "textures/small_oil_can_01_arm_1k.jpg": {
+        "size": 209908,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/small_oil_can_01/small_oil_can_01_arm_1k.jpg",
+        "md5": "19e4e0e2b84bdc6be64712dbb9c3fc72"
+      }
+    }
+  },
+  "steel_frame_shelves_02": {
+    "source": "https://polyhaven.com/a/steel_frame_shelves_02",
+    "license": "CC0",
+    "author": "James Ray Cock",
+    "generatedMasks": 1,
+    "size": 256,
+    "sourceFiles": {
+      "textures/steel_frame_shelves_02_arm_1k.jpg": {
+        "size": 199312,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/steel_frame_shelves_02/steel_frame_shelves_02_arm_1k.jpg",
+        "md5": "1d5b59cc3d07b56bfb32e2f9615855d0"
+      }
+    }
+  },
+  "water_manhole_cover": {
+    "source": "https://polyhaven.com/a/water_manhole_cover",
+    "license": "CC0",
+    "author": "Raunox",
+    "generatedMasks": 1,
+    "size": 256,
+    "sourceFiles": {
+      "textures/water_manhole_cover_arm_1k.jpg": {
+        "size": 669586,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/water_manhole_cover/water_manhole_cover_arm_1k.jpg",
+        "md5": "e94e96f6f560b6f0a5d95f99a4b98e82"
+      }
+    }
+  },
+  "worn_metal_rack": {
+    "source": "https://polyhaven.com/a/worn_metal_rack",
+    "license": "CC0",
+    "author": "Luca B",
+    "generatedMasks": 1,
+    "size": 256,
+    "sourceFiles": {
+      "textures/worn_metal_rack_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/worn_metal_rack/worn_metal_rack_arm_1k.jpg",
+        "md5": "32a956dcffe9745b1d95970b0bf58e5a",
+        "size": 696941
+      }
+    }
+  },
+  "metro_pa_horn": {
+    "source": "https://polyhaven.com/a/Megaphone_01",
+    "license": "CC0",
+    "author": "Poly Haven",
+    "generatedMasks": 1,
+    "size": 256,
+    "sourceFiles": {
+      "textures/Megaphone_01_arm_1k.jpg": {
+        "size": 157841,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/Megaphone_01/Megaphone_01_arm_1k.jpg",
+        "md5": "6e99cd0674031cf5ec17fc55075c8b12"
+      },
+      "textures/Megaphone_01_diff_1k.jpg": {
+        "size": 75722,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/Megaphone_01/Megaphone_01_diff_1k.jpg",
+        "md5": "18aae603188848200141f2b235c90dc9"
+      }
+    }
+  }
+}

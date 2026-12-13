@@ -1,0 +1,265 @@
+{
+  "models": [
+    {
+      "id": "filmstrip_projector_8mm",
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "filmstrip_projector_8mm",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        },
+        {
+          "slot": "TransitMat01",
+          "name": "filmstrip_projector_8mm_film",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "BLEND",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ],
+      "sourceTriangles": 32697,
+      "triangles": 15989,
+      "farTriangles": 0,
+      "bounds": [
+        [
+          -0.12683960795402527,
+          -0.3013187348842621,
+          -3.0666624567434603e-15
+        ],
+        [
+          0.12683963775634766,
+          0.30130940675735474,
+          0.3454076647758484
+        ]
+      ],
+      "textures": [
+        {
+          "file": "TransitMat00_MetallicSmoothness.png",
+          "width": 512,
+          "height": 512
+        },
+        {
+          "file": "image_0_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_1.jpg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "author": "PeterM",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/filmstrip_projector_8mm",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/filmstrip_projector_8mm/filmstrip_projector_8mm_1k.gltf",
+      "span": 0.6026281416416168
+    },
+    {
+      "id": "projector_screen",
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "projector_screen_frame",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        },
+        {
+          "slot": "TransitMat01",
+          "name": "projector_screen",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_4.jpg",
+          "normal": "image_3_normal.jpg",
+          "packed": "TransitMat01_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ],
+      "sourceTriangles": 8727,
+      "triangles": 8727,
+      "farTriangles": 0,
+      "bounds": [
+        [
+          -0.5467833280563354,
+          -0.45790040493011475,
+          0.0
+        ],
+        [
+          0.5467833280563354,
+          0.45790040493011475,
+          1.799464225769043
+        ]
+      ],
+      "textures": [
+        {
+          "file": "TransitMat00_MetallicSmoothness.png",
+          "width": 512,
+          "height": 512
+        },
+        {
+          "file": "TransitMat01_MetallicSmoothness.png",
+          "width": 512,
+          "height": 512
+        },
+        {
+          "file": "image_0_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_1.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_3_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_4.jpg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "author": "PeterM",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/projector_screen",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/projector_screen/projector_screen_1k.gltf",
+      "span": 1.799464225769043
+    },
+    {
+      "id": "screwdrivers_02",
+      "materials": [
+        {
+          "slot": "TransitMat00",
+          "name": "screwdrivers_02",
+          "color": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "metallic": 1,
+          "smoothness": 0,
+          "albedo": "image_1.jpg",
+          "normal": "image_0_normal.jpg",
+          "packed": "TransitMat00_MetallicSmoothness.png",
+          "emission": [
+            0,
+            0,
+            0
+          ],
+          "emissionMap": "",
+          "alpha": "OPAQUE",
+          "cutoff": 0.5,
+          "twoSided": true
+        }
+      ],
+      "sourceTriangles": 3548,
+      "triangles": 3548,
+      "farTriangles": 0,
+      "bounds": [
+        [
+          -0.05022919178009033,
+          -0.1349663883447647,
+          0.0
+        ],
+        [
+          0.05022919178009033,
+          0.1349663883447647,
+          0.02707698941230774
+        ]
+      ],
+      "textures": [
+        {
+          "file": "TransitMat00_MetallicSmoothness.png",
+          "width": 256,
+          "height": 256
+        },
+        {
+          "file": "image_0_normal.jpg",
+          "width": 1024,
+          "height": 1024
+        },
+        {
+          "file": "image_1.jpg",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "author": "BKS",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/screwdrivers_02",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/screwdrivers_02/screwdrivers_02_1k.gltf",
+      "span": 0.2699327766895294
+    }
+  ]
+}

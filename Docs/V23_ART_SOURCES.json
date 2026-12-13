@@ -93,5 +93,101 @@
         "size": 602404
       }
     }
+  },
+  "filmstrip_projector_8mm": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/filmstrip_projector_8mm/filmstrip_projector_8mm_1k.gltf",
+    "md5": "c2ff3599353990b66e55c4f495860f3a",
+    "size": 27195,
+    "include": {
+      "textures/filmstrip_projector_8mm_nor_gl_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/filmstrip_projector_8mm/filmstrip_projector_8mm_nor_gl_1k.jpg",
+        "md5": "4c05df8354944628df3d76851c9207da",
+        "size": 636895
+      },
+      "textures/filmstrip_projector_8mm_diff_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/filmstrip_projector_8mm/filmstrip_projector_8mm_diff_1k.jpg",
+        "md5": "d8f9b73e1101f24352299452b11a9a6b",
+        "size": 533640
+      },
+      "textures/filmstrip_projector_8mm_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/filmstrip_projector_8mm/filmstrip_projector_8mm_arm_1k.jpg",
+        "md5": "9245a9554ff8d7226baebedafe5188f8",
+        "size": 835281
+      },
+      "filmstrip_projector_8mm.bin": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/filmstrip_projector_8mm/filmstrip_projector_8mm.bin",
+        "md5": "fc9b5024ecca1370a70001ccb356c61b",
+        "size": 1088504
+      }
+    }
+  },
+  "projector_screen": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/projector_screen/projector_screen_1k.gltf",
+    "md5": "5ab22d856ef3e7c0c40af6314b5167a4",
+    "size": 6530,
+    "include": {
+      "textures/projector_screen_frame_nor_gl_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/projector_screen/projector_screen_frame_nor_gl_1k.jpg",
+        "md5": "5af340c52736d6940e2978a98dd62d53",
+        "size": 415844
+      },
+      "textures/projector_screen_frame_diff_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/projector_screen/projector_screen_frame_diff_1k.jpg",
+        "md5": "053f8612237beb221bbda2d6968ef62c",
+        "size": 406642
+      },
+      "textures/projector_screen_frame_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/projector_screen/projector_screen_frame_arm_1k.jpg",
+        "md5": "d409e79fb2ef6fda0c1069b6668d7f39",
+        "size": 663411
+      },
+      "textures/projector_screen_nor_gl_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/projector_screen/projector_screen_nor_gl_1k.jpg",
+        "md5": "fd54590685c08c7ca846cdb4c9f216b5",
+        "size": 513627
+      },
+      "textures/projector_screen_diff_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/projector_screen/projector_screen_diff_1k.jpg",
+        "md5": "ebd3232ff335b0e4bb7ecf781dc9393e",
+        "size": 300451
+      },
+      "textures/projector_screen_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/projector_screen/projector_screen_arm_1k.jpg",
+        "md5": "247f974f2bb53ac014255d09a58d0381",
+        "size": 532782
+      },
+      "projector_screen.bin": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/projector_screen/projector_screen.bin",
+        "md5": "6d76dfa1496319bfb1130b1d27812b48",
+        "size": 268972
+      }
+    }
+  },
+  "screwdrivers_02": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/screwdrivers_02/screwdrivers_02_1k.gltf",
+    "md5": "c1003780afe867ae6805014392b1b91a",
+    "size": 4293,
+    "include": {
+      "textures/screwdrivers_02_nor_gl_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/screwdrivers_02/screwdrivers_02_nor_gl_1k.jpg",
+        "md5": "4b224d7db9b38783e0c7852f00ee8462",
+        "size": 673685
+      },
+      "textures/screwdrivers_02_diff_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/screwdrivers_02/screwdrivers_02_diff_1k.jpg",
+        "md5": "5c372914e0abccd1cb96f2c8e4774474",
+        "size": 642727
+      },
+      "textures/screwdrivers_02_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/screwdrivers_02/screwdrivers_02_arm_1k.jpg",
+        "md5": "1baf85c1455267bddd0198f4c081774c",
+        "size": 656498
+      },
+      "screwdrivers_02.bin": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/screwdrivers_02/screwdrivers_02.bin",
+        "md5": "933a66ae1ae77bd47d03dd1000dff33e",
+        "size": 103720
+      }
+    }
   }
 }
