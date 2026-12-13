@@ -277,7 +277,9 @@ namespace TheLastBell.Editor
             PlaceOnBench("small_oil_can_01",-.18f,.68f,19f);
             PlaceOnBench("flathead_screwdriver",.12f,-.28f,67f);
             PlaceOnBench("ratchet_wrench",.07f,-.02f,-7f);
-            PlaceOnBench("pliers",.10f,.17f,-42f);
+            // Prior Unity inventory measured a 2 cm AABB overlap with the wrench.
+            // The 8 cm shift remains within the verified bench footprint.
+            PlaceOnBench("pliers",.10f,.25f,-42f);
 
             var drillStand = ExistingProp(station, "metal_office_desk", "Metro_Drill_Stand",
                 new Vector3(-14.59f,0,16.67f),90f,1.60f,true);

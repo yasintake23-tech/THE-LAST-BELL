@@ -59,9 +59,13 @@ namespace TheLastBell.Editor
         {
             dressing.Place("metal_stool_03", room, new Vector3(-2.18f,0,-5.36f), 8f, solid:true, size:.81f);
             dressing.Place("painted_wooden_cabinet_02",room,new Vector3(3.10f,0,-3.05f),-90f,solid:true,size:1.34f);
-            dressing.Place("wooden_military_crate", room, new Vector3(-3.14f,0,-4.18f), 90f, solid:true, size:1.03f);
-            // Keep the live route controls and detachable data module clear; this torch is stored on the crate.
-            dressing.Place("signal_flashlight", room, new Vector3(-3.14f,0,-3.58f), -21f, size:.15f);
+            var crate = dressing.Place("wooden_military_crate", room, new Vector3(-3.14f,0,-4.18f), 90f, solid:true, size:1.03f);
+            // Measured authored footprint: the old torch was on the floor beside
+            // the crate, not on its lid. Keep it clear of the live route controls.
+            Bounds lid = MetroBoundsInFrame(crate, room);
+            Vector3 torchAt = new Vector3(lid.center.x, lid.max.y + .003f, lid.center.z);
+            var signalTorch = dressing.Place("signal_flashlight", room, torchAt, -21f, size:.15f);
+            RestFlatOnSurface(signalTorch, room, torchAt, -21f);
         }
 
         private static void DressMetroService(TransitArt dressing, Transform sector, float corridorX, float endZ)
@@ -81,11 +85,31 @@ namespace TheLastBell.Editor
             dressing.Place("old_drill_press", sector, new Vector3(-7.38f,0,endZ+1.78f), 4f, solid:true, size:1.05f);
             dressing.Place("steel_frame_shelves_03", sector, new Vector3(-10.15f,0,endZ+1.87f), 180f, solid:true, size:1.92f);
             dressing.Place("Drill_01", sector, new Vector3(-4.47f,benchTop,endZ+1.66f), -24f, size:.185f);
-            dressing.Place("rusted_hacksaw", sector, new Vector3(-4.05f,benchTop,endZ+1.61f), 18f, size:.497f);
+            Vector3 sawAt = new Vector3(-4.05f,benchTop+.003f,endZ+1.61f);
+            var saw = dressing.Place("rusted_hacksaw", sector, sawAt, 18f, size:.497f);
+            RestFlatOnSurface(saw, sector, sawAt, 18f);
             dressing.Place("lubricant_spray", sector, new Vector3(-3.74f,benchTop,endZ+1.87f), 0f, size:.165f);
             dressing.Place("oil_tin", sector, new Vector3(-3.51f,benchTop,endZ+1.86f), 6f, size:.205f);
             dressing.Place("spray_paint_bottles", sector, new Vector3(-3.30f,benchTop,endZ+1.81f), -13f, size:.229f);
             dressing.Place("crowbar_01", sector, new Vector3(-6.67f,0,endZ+2.11f), 97f, size:.555f);
+        }
+
+        // Only for portable hand tools with a safe broad resting side.
+        // Compute the actual bottom after rotation, not the model's pivot.
+        private static void RestFlatOnSurface(Transform obj, Transform frame, Vector3 at, float yaw)
+        {
+            Quaternion heading = Quaternion.Euler(0f, yaw, 0f);
+            Quaternion best = heading;
+            float smallest = float.PositiveInfinity;
+            foreach (var tilt in new[] { Quaternion.identity, Quaternion.Euler(90f,0f,0f), Quaternion.Euler(0f,0f,90f) })
+            {
+                obj.localRotation = heading * tilt;
+                float height = MetroBoundsInFrame(obj, frame).size.y;
+                if (height < smallest) { smallest = height; best = obj.localRotation; }
+            }
+            obj.localRotation = best;
+            Bounds fit = MetroBoundsInFrame(obj, frame);
+            obj.localPosition += new Vector3(at.x - fit.center.x, at.y - fit.min.y, at.z - fit.center.z);
         }
 
         private static Bounds MetroBoundsInFrame(Transform obj,Transform frame)

@@ -40,6 +40,36 @@ namespace TheLastBell.Gameplay
         private bool testSessionLogged;
         private float nextCheck;
         private bool releasing;
+        private bool backgrounded;
+
+        private void OnApplicationPause(bool paused) => backgrounded = paused;
+
+        // Native allocator totals are not the same as Android process RAM.
+        // Sample PSS only at retirement boundaries, never every frame.
+        private static long AndroidPssKiB()
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using (var debug = new AndroidJavaClass("android.os.Debug"))
+                    return debug.CallStatic<long>("getPss");
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[SectorRetirement] Android PSS unavailable: " + e.Message);
+            }
+#endif
+            return -1;
+        }
+
+        private static string MemorySample()
+        {
+            long allocated = Profiler.GetTotalAllocatedMemoryLong();
+            long reserved = Profiler.GetTotalReservedMemoryLong();
+            long managed = Profiler.GetMonoUsedSizeLong();
+            long pss = AndroidPssKiB();
+            return $"allocatedBytes={allocated}, reservedBytes={reserved}, managedBytes={managed}, androidPssKiB={(pss >= 0 ? pss.ToString() : "unavailable")}";
+        }
 
         public void Configure(Transform player, Sector[] items) { actor = player; sectors = items; }
         public static bool IsRetired(string key) => !TestWorld && !string.IsNullOrEmpty(key) && retired.Contains(key);
@@ -79,7 +109,7 @@ namespace TheLastBell.Gameplay
 
         private void Update()
         {
-            if (sectors == null || actor == null || Time.timeScale <= 0f || Time.time < nextCheck) return;
+            if (sectors == null || actor == null || backgrounded || Time.timeScale <= 0f || Time.time < nextCheck) return;
             nextCheck = Time.time + .25f;
             if (TestWorld)
             {
@@ -227,7 +257,7 @@ namespace TheLastBell.Gameplay
 
         private IEnumerator ReleaseAll(GameObject[] roots)
         {
-            while (releasing && !TestWorld) yield return null;
+            while ((releasing || backgrounded || Time.timeScale <= 0f) && !TestWorld) yield return null;
             if (TestWorld) yield break;
             releasing = true;
             try
@@ -255,6 +285,7 @@ namespace TheLastBell.Gameplay
                 }
                 if (pending.Count == 0) yield break;
                 long before = Profiler.GetTotalAllocatedMemoryLong();
+                string beforeSample = MemorySample();
                 MarkRetiredWorld();
                 foreach (var root in pending) if (root != null) { root.SetActive(false); Destroy(root); }
                 yield return null;
@@ -262,7 +293,9 @@ namespace TheLastBell.Gameplay
                 var unload = Resources.UnloadUnusedAssets();
                 while (!unload.isDone) yield return null;
                 long after = Profiler.GetTotalAllocatedMemoryLong();
+                string afterSample = MemorySample();
                 Debug.Log($"[SectorRetirement] {pending.Count} roots ({string.Join(", ", names)}): allocated memory {before / 1048576f:F1} MB -> {after / 1048576f:F1} MB. Shared assets may remain.");
+                Debug.Log($"[SectorRetirement] memory BEFORE [{beforeSample}] AFTER [{afterSample}]. Allocator totals and process PSS are separate measurements.");
             }
             finally { releasing = false; }
         }
