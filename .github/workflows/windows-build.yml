@@ -133,9 +133,19 @@ jobs:
             echo "::error title=Windows player output incomplete::Missing: ${missing[*]}"
             exit 1
           fi
-          mkdir -p package
-          (cd "$root" && zip -qr "../../package/THE-LAST-BELL-Windows-x64.zip" .)
-          unzip -l package/THE-LAST-BELL-Windows-x64.zip | sed -n '1,80p'
+          mkdir -p package/stage
+          ln -sfn "$(cd "$root" && pwd)" "package/stage/THE LAST BELL"
+          (cd package/stage && zip -qr "$(cd ../.. && pwd)/THE-LAST-BELL-Windows-x64.zip" "THE LAST BELL")
+          rm -rf package/stage
+          if [ ! -s package/THE-LAST-BELL-Windows-x64.zip ]; then
+            echo "::error title=Windows package missing::Archive was not created"
+            exit 1
+          fi
+          if ! unzip -l package/THE-LAST-BELL-Windows-x64.zip | grep -q 'THE LAST BELL.exe'; then
+            echo "::error title=Windows package incomplete::Archive does not contain THE LAST BELL.exe"
+            exit 1
+          fi
+          unzip -l package/THE-LAST-BELL-Windows-x64.zip | sed -n '1,20p'
       - name: Upload Windows executable package
         if: always()
         uses: actions/upload-artifact@v4
