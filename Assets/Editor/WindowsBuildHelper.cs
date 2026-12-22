@@ -97,8 +97,8 @@ namespace TheLastBell.Editor
             PlayerSettings.productName = ProductName;
             PlayerSettings.companyName = "TheLastBellStudio";
             PlayerSettings.SetApplicationIdentifier(standalone, "com.thelastbell.game");
-            PlayerSettings.SetScriptingBackend(standalone, ScriptingImplementation.IL2CPP);
-            PlayerSettings.SetIl2CppCompilerConfiguration(standalone, Il2CppCompilerConfiguration.Release);
+            // The Linux editor image used by CI ships Windows Mono support only; Windows IL2CPP needs a Windows runner.
+            PlayerSettings.SetScriptingBackend(standalone, ScriptingImplementation.Mono2x);
             PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64, true);
             PlayerSettings.defaultScreenWidth = 1280;
             PlayerSettings.defaultScreenHeight = 720;

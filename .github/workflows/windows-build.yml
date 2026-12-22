@@ -92,6 +92,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           unityVersion: auto
+          cliVersion: v0.1.84
           targetPlatform: StandaloneWindows64
           buildName: THE LAST BELL
           buildsPath: Builds/Windows-x64
@@ -111,15 +112,22 @@ jobs:
         id: package
         if: always()
         run: |
-          set -euo pipefail
+          set -uo pipefail
           root='Builds/Windows-x64'
           exe="$root/THE LAST BELL.exe"
           data="$root/THE LAST BELL_Data"
-          test -s "$exe"
-          test -d "$data"
-          test -s "$root/UnityPlayer.dll"
-          test -d "$data/Managed"
-          test -d "$data/StreamingAssets"
+          echo "Windows build tree:"
+          find "$root" -maxdepth 2 -printf '%s %p\n' 2>/dev/null | sort -k2 | head -40 || true
+          missing=()
+          [ -s "$exe" ] || missing+=("$exe")
+          [ -d "$data" ] || missing+=("$data/")
+          [ -s "$root/UnityPlayer.dll" ] || missing+=("$root/UnityPlayer.dll")
+          [ -d "$data/Managed" ] || missing+=("$data/Managed/")
+          [ -d "$data/StreamingAssets" ] || missing+=("$data/StreamingAssets/")
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::error title=Windows player output incomplete::Missing: ${missing[*]}"
+            exit 1
+          fi
           mkdir -p package
           (cd "$root" && zip -qr "../../package/THE-LAST-BELL-Windows-x64.zip" .)
           unzip -l package/THE-LAST-BELL-Windows-x64.zip | sed -n '1,80p'
