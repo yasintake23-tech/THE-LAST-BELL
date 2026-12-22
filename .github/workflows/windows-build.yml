@@ -133,11 +133,19 @@ jobs:
             echo "::error title=Windows player output incomplete::Missing: ${missing[*]}"
             exit 1
           fi
+          archive="$PWD/package/THE-LAST-BELL-Windows-x64.zip"
           mkdir -p package/stage
-          ln -sfn "$(cd "$root" && pwd)" "package/stage/THE LAST BELL"
-          (cd package/stage && zip -qr "$(cd ../.. && pwd)/THE-LAST-BELL-Windows-x64.zip" "THE LAST BELL")
+          rm -rf "package/stage/THE LAST BELL"
+          cp -al "$root" "package/stage/THE LAST BELL" 2>/dev/null || cp -a "$root" "package/stage/THE LAST BELL"
+          set +e
+          (cd package/stage && zip -qr "$archive" "THE LAST BELL")
+          status=$?
+          set -e
           rm -rf package/stage
-          if [ ! -s package/THE-LAST-BELL-Windows-x64.zip ]; then
+          echo "zip exit: $status"
+          ls -l package || true
+          df -h . || true
+          if [ ! -s "$archive" ]; then
             echo "::error title=Windows package missing::Archive was not created"
             exit 1
           fi
