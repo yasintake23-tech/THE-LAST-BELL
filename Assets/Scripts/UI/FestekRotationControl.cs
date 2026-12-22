@@ -37,7 +37,7 @@ namespace TheLastBell.UI
             heading.color = FacilityUI.Accent;
             heading.fontStyle = FontStyle.Bold;
             heading.raycastTarget = false;
-            var label = CreateText(target, "Kadranı ok yönünde sürükle.",
+            var label = CreateText(target, DesktopGraphicsSettings.IsDesktop ? "Kadranı ← → tuşlarıyla çevir." : "Kadranı ok yönünde sürükle.",
                 new Vector2(.5f, .12f), Vector2.zero, new Vector2(292, 54), 23);
             label.raycastTarget = false;
 
@@ -120,7 +120,13 @@ namespace TheLastBell.UI
             if (finger == eventData.pointerId) ClearGesture();
         }
 
-        private void OnDisable() => ClearGesture();
+        private void OnEnable() => PointerUiSession.Begin();
+
+        private void OnDisable()
+        {
+            PointerUiSession.End();
+            ClearGesture();
+        }
         private void OnApplicationFocus(bool focused)
         {
             if (!focused) ClearGesture();
@@ -149,7 +155,21 @@ namespace TheLastBell.UI
 
         private void Update()
         {
+            HandleDesktopRotation();
             if (!demonstrated && socket != null && Time.timeScale > 0f) UpdateMarker();
+        }
+
+        private void HandleDesktopRotation()
+        {
+            if (!DesktopGraphicsSettings.IsDesktop || socket == null || Time.timeScale <= 0f) return;
+            float axis = 0f;
+            if (Input.GetKey(KeyCode.RightArrow) || Input.GetKey(KeyCode.UpArrow)) axis += 1f;
+            if (Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.DownArrow)) axis -= 1f;
+            if (axis == 0f) return;
+            float before = socket.RotationDegrees;
+            socket.ApplyRotationDelta(axis * 55f * Time.unscaledDeltaTime);
+            if (socket.RotationDegrees > before + 0.01f) demonstrated = true;
+            UpdateMarker();
         }
 
         private void UpdateMarker()

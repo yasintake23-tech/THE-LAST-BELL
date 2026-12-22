@@ -13,6 +13,8 @@ namespace TheLastBell.UI
     public sealed class DeveloperCheatMenu : MonoBehaviour
     {
         public static bool IsOpen { get; private set; }
+        private static DeveloperCheatMenu instance;
+        public static bool Available => DeveloperTestSession.MenuEnabled && instance != null;
         private MobileControlsUI controls;
         private PlayerInteractor interactor;
         private FirstPersonController player;
@@ -45,6 +47,7 @@ namespace TheLastBell.UI
             var canvas = pause.GetComponentInParent<Canvas>();
             if (canvas == null || canvas.GetComponent<DeveloperCheatMenu>() != null) return;
             var menu = canvas.gameObject.AddComponent<DeveloperCheatMenu>();
+            instance = menu;
             menu.controls = controls;
             menu.interactor = interactor;
             var pauseRect = (RectTransform)pause.transform;
@@ -54,6 +57,14 @@ namespace TheLastBell.UI
             rect.pivot = pauseRect.pivot;
             rect.sizeDelta = new Vector2(pauseRect.rect.width, 82f);
             rect.anchoredPosition = pauseRect.anchoredPosition + Vector2.down * (pauseRect.rect.height + 12f);
+        }
+
+        /// <summary>Klavye kısayolu (F8) ile aç/kapat; mobil düğme gizliyken de çalışır.</summary>
+        public static void Toggle()
+        {
+            if (instance == null) return;
+            if (IsOpen) instance.Close();
+            else instance.Open();
         }
 
         private void Open()
@@ -559,6 +570,7 @@ namespace TheLastBell.UI
 
         private void OnDestroy()
         {
+            if (instance == this) instance = null;
             IsOpen = false;
             studio?.End();
             DeveloperTestSession.End();

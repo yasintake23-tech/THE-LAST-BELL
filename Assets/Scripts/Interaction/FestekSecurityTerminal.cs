@@ -30,6 +30,7 @@ namespace TheLastBell.Interaction
         private Coroutine activity;
         private GameObject player;
         private SecurityTerminalControls controls;
+        private bool pointerSession;
         private Page page;
         private UpgradePhase upgradePhase;
         private bool chapterStarted, sessionReserved, activeControls, upgradeStarted, completedThisSession, powered;
@@ -127,8 +128,23 @@ namespace TheLastBell.Interaction
             cameraOwner.SetFinaleEyePose(framedPosition, framed);
             activeControls = true;
             controls = SecurityTerminalControls.Create(this);
+            BeginPointerSession();
             display.AllowTouch(cam, true);
             OpenPage(upgradeStarted && dock.Item.SecurityLevel == 0 ? Page.Upgrade : Page.Menu);
+        }
+
+        private void BeginPointerSession()
+        {
+            if (pointerSession) return;
+            pointerSession = true;
+            PointerUiSession.Begin();
+        }
+
+        private void EndPointerSession()
+        {
+            if (!pointerSession) return;
+            pointerSession = false;
+            PointerUiSession.End();
         }
 
         public void Navigate(int direction)
@@ -168,6 +184,7 @@ namespace TheLastBell.Interaction
             display.AllowTouch(null, false);
             if (controls != null) Destroy(controls.gameObject);
             controls = null;
+            EndPointerSession();
             StartCoroutine(ReturnCamera());
         }
 
@@ -196,6 +213,7 @@ namespace TheLastBell.Interaction
             memory?.Pause();
             if (controls != null) Destroy(controls.gameObject);
             controls = null;
+            EndPointerSession();
             display?.AllowTouch(null, false);
             cameraOwner?.ClearFinaleEyePose();
             cameraOwner = null;

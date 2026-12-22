@@ -8,6 +8,9 @@ namespace TheLastBell.UI
 {
     public sealed class SecurityTerminalControls : MonoBehaviour
     {
+        private Action<Vector2Int, int> move;
+        private Action confirm;
+
         public static SecurityTerminalControls Create(FestekSecurityTerminal terminal)
         {
             return Create(terminal.Navigate, terminal.Confirm, terminal.Exit);
@@ -42,7 +45,22 @@ namespace TheLastBell.UI
             MakeButton(group, "Onayla", "BAS", Vector2.zero, new Vector2(71, 66), confirm);
             var exit = MakeButton(safe, "Terminal_Exit", "Çıkış", new Vector2(-111, -58), new Vector2(120, 49), exitAction);
             exit.anchorMin = exit.anchorMax = Vector2.one;
-            return overlay.GetComponent<SecurityTerminalControls>();
+            var overlayControls = overlay.GetComponent<SecurityTerminalControls>();
+            overlayControls.move = Move;
+            overlayControls.confirm = confirm;
+            return overlayControls;
+        }
+
+        // PC'de fare olmadan da gezinme: ok tuşları yön, Enter/Boşluk onay.
+        private void Update()
+        {
+            if (move == null || !DesktopGraphicsSettings.IsDesktop) return;
+            if (Input.GetKeyDown(KeyCode.UpArrow)) move(Vector2Int.up, -1);
+            else if (Input.GetKeyDown(KeyCode.DownArrow)) move(Vector2Int.down, 1);
+            else if (Input.GetKeyDown(KeyCode.LeftArrow)) move(Vector2Int.left, -1);
+            else if (Input.GetKeyDown(KeyCode.RightArrow)) move(Vector2Int.right, 1);
+            else if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Space))
+                confirm?.Invoke();
         }
 
         private static RectTransform MakeButton(Transform parent, string name, string caption, Vector2 at, Vector2 size, Action action)

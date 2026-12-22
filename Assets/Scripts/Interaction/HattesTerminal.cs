@@ -33,6 +33,7 @@ namespace TheLastBell.Interaction
         public bool IsMetroTerminal => metroOwner != null;
         public void ConfigureMetro(MetroExpansion owner, MetroAction action, Text readout)
         { metroOwner = owner; metroAction = action; metroReadout = readout; }
+        private bool pointerSession;
         private InteractionFocus focus;
         private CameraModeController cameraOwner;
         private Vector3 restingPosition;
@@ -212,6 +213,7 @@ namespace TheLastBell.Interaction
             terminalCanvas.worldCamera = cam;
             terminalRaycaster.enabled = !IsMetroTerminal;
             controls = SecurityTerminalControls.Create(Navigate, Confirm, Close, NavigateFromPad);
+            BeginPointerSession();
             RefreshDisplay();
             opening = false;
         }
@@ -549,6 +551,20 @@ namespace TheLastBell.Interaction
             objectives?.SetFinaleObjective(objective);
         }
 
+        private void BeginPointerSession()
+        {
+            if (pointerSession) return;
+            pointerSession = true;
+            PointerUiSession.Begin();
+        }
+
+        private void EndPointerSession()
+        {
+            if (!pointerSession) return;
+            pointerSession = false;
+            PointerUiSession.End();
+        }
+
         private void Close()
         {
             if (returning) return;
@@ -558,6 +574,7 @@ namespace TheLastBell.Interaction
             if (terminalRaycaster != null) terminalRaycaster.enabled = false;
             if (controls != null) { controls.gameObject.SetActive(false); Destroy(controls.gameObject); }
             controls = null;
+            EndPointerSession();
             opening = false;
             if (hasFramedCamera && cameraOwner != null && Camera.main != null && isActiveAndEnabled)
             {
@@ -610,6 +627,7 @@ namespace TheLastBell.Interaction
             if (terminalRaycaster != null) terminalRaycaster.enabled = false;
             if (controls != null) { controls.gameObject.SetActive(false); Destroy(controls.gameObject); }
             controls = null;
+            EndPointerSession();
             ReleaseSession();
         }
 

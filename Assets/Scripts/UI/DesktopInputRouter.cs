@@ -32,6 +32,7 @@ namespace TheLastBell.UI
         private void OnDisable() => UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoaded;
         private void OnSceneLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
         {
+            PointerUiSession.Reset();
             controller = FindAnyObjectByType<FirstPersonController>();
             mobileUi = FindAnyObjectByType<MobileControlsUI>(FindObjectsInactive.Include);
             inventory = controller != null ? controller.GetComponent<PlayerInventory>() : null;
@@ -54,15 +55,25 @@ namespace TheLastBell.UI
                 mobileUi.TogglePause();
             if (Input.GetKeyDown(KeyCode.Tab) && mobileUi != null && controller != null && controller.AllowMovement)
                 mobileUi.OpenBag(false);
+            HandleDeveloperMenuKey();
             HandleQuickSlots();
-            if (controller != null && mobileUi != null && mobileUi.IsPaused) UnlockCursor();
-            else if (!IsInterfaceOpen()) LockGameplayCursor();
+            if (IsInterfaceOpen()) UnlockCursor();
+            else LockGameplayCursor();
+        }
+
+        private void HandleDeveloperMenuKey()
+        {
+            if (!Input.GetKeyDown(KeyCode.F8) || !DeveloperCheatMenu.Available) return;
+            if (DeveloperCheatMenu.IsOpen) { DeveloperCheatMenu.Toggle(); return; }
+            if (PointerUiSession.Active || (PlayerHUD.Instance != null && PlayerHUD.Instance.IsReadingNote)) return;
+            DeveloperCheatMenu.Toggle();
         }
 
         private bool IsInterfaceOpen()
         {
             if (mobileUi != null && mobileUi.IsPaused) return true;
             if (PlayerHUD.Instance != null && PlayerHUD.Instance.IsReadingNote) return true;
+            if (PointerUiSession.Active) return true;
             return Time.timeScale <= 0f;
         }
 
