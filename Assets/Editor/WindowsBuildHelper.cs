@@ -144,7 +144,6 @@ namespace TheLastBell.Editor
         public void OnPostprocessBuild(BuildReport report)
         {
             if (report.summary.platform != BuildTarget.StandaloneWindows64) return;
-            WindowsBuildHelper.ConfigureWindowsSettings();
             var sb = new StringBuilder();
             sb.AppendLine("=== THE LAST BELL - Windows Build Postprocess ===");
             sb.AppendLine("Result: " + report.summary.result);

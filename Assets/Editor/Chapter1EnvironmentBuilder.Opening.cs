@@ -17,8 +17,23 @@ namespace TheLastBell.Editor
 
         private static T OpeningAsset<T>(string file) where T : UnityEngine.Object
         {
-            var asset = AssetDatabase.LoadAssetAtPath<T>(OpeningAssets+file);
-            if (asset == null) throw new InvalidOperationException("Missing licensed opening asset: " + file);
+            string path = OpeningAssets+file;
+            var asset = AssetDatabase.LoadAssetAtPath<T>(path);
+            if (asset == null)
+            {
+                // A cold Library can leave a half-written artifact; reimport once before failing.
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+                asset = AssetDatabase.LoadAssetAtPath<T>(path);
+            }
+            if (asset == null)
+            {
+                var main = AssetDatabase.LoadMainAssetAtPath(path);
+                var importer = AssetImporter.GetAtPath(path);
+                throw new InvalidOperationException("Missing licensed opening asset: " + file +
+                    " (expected " + typeof(T).Name + ", imported " +
+                    (main == null ? "nothing" : main.GetType().Name) + " via " +
+                    (importer == null ? "no importer" : importer.GetType().Name) + ")");
+            }
             return asset;
         }
 

@@ -113,11 +113,16 @@ jobs:
         if: always()
         run: |
           set -uo pipefail
-          root='Builds/Windows-x64'
-          exe="$root/THE LAST BELL.exe"
-          data="$root/THE LAST BELL_Data"
           echo "Windows build tree:"
-          find "$root" -maxdepth 2 -printf '%s %p\n' 2>/dev/null | sort -k2 | head -40 || true
+          find Builds/Windows-x64 -maxdepth 3 -printf '%s %p\n' 2>/dev/null | sort -k2 | head -60 || true
+          exe=$(find Builds/Windows-x64 -maxdepth 3 -type f -name 'THE LAST BELL.exe' -print -quit 2>/dev/null)
+          if [ -z "$exe" ]; then
+            echo "::error title=Windows player executable missing::No 'THE LAST BELL.exe' found under Builds/Windows-x64"
+            exit 1
+          fi
+          root=$(dirname "$exe")
+          echo "Player root: $root"
+          data="$root/THE LAST BELL_Data"
           missing=()
           [ -s "$exe" ] || missing+=("$exe")
           [ -d "$data" ] || missing+=("$data/")
