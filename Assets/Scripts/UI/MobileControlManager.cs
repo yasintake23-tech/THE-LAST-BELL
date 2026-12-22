@@ -30,6 +30,7 @@ namespace TheLastBell.UI
         private bool isPaused = false;
 
         public bool IsMobileActive { get; private set; }
+        public bool IsDesktopRuntime => !IsMobileActive;
 
         private void Awake()
         {
@@ -110,6 +111,26 @@ namespace TheLastBell.UI
                     Cursor.visible = true;
                 }
             }
+        }
+
+        private void OnApplicationFocus(bool focused)
+        {
+            if (!focused)
+            {
+                SetMobileUIActive(false);
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+                FindAnyObjectByType<TheLastBell.Player.FirstPersonController>()?.ResetDesktopInputs();
+            }
+            else
+            {
+                ApplyPlatformControls();
+            }
+        }
+
+        private void OnApplicationPause(bool paused)
+        {
+            if (paused) FindAnyObjectByType<TheLastBell.Player.FirstPersonController>()?.ResetDesktopInputs();
         }
 
         public void SetMobileUIActive(bool active)

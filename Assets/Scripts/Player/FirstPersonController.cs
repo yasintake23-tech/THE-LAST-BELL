@@ -153,6 +153,30 @@ namespace TheLastBell.Player
         public bool AllowMovement { get; set; } = true;
         public bool FreezeGazeForInspection { get; set; } = false;
 
+        private bool desktopSprintToggle;
+        private bool desktopSprintToggleState;
+        private bool desktopInvertY;
+
+        public void ResetDesktopInputs()
+        {
+            MobileMoveInput = Vector2.zero;
+            MobileLookInput = Vector2.zero;
+            MobileSprintInput = false;
+            MobileCrouchInput = false;
+            desktopSprintToggleState = false;
+            moveVelocity = Vector3.zero;
+            guidedVelocity = Vector3.zero;
+        }
+
+        public void ApplyDesktopInputSettings()
+        {
+            if (Application.isMobilePlatform) return;
+            mouseSensitivityX = PlayerPrefs.GetFloat("TLB_PC_MouseSensitivity", mouseSensitivityX);
+            mouseSensitivityY = mouseSensitivityX;
+            desktopSprintToggle = PlayerPrefs.GetInt("TLB_PC_SprintToggle", 0) == 1;
+            desktopInvertY = PlayerPrefs.GetInt("TLB_PC_InvertY", 0) == 1;
+        }
+
         public float StaminaPercent => currentStamina / maxStamina;
         public bool IsCrouching => isCrouching;
         public bool IsSprinting => isSprinting;
@@ -252,6 +276,11 @@ namespace TheLastBell.Player
             if (playerCamera != null)
             {
                 playerCamera.fieldOfView = baseFOV;
+            }
+
+            if (!Application.isMobilePlatform)
+            {
+                ApplyDesktopInputSettings();
             }
 
             if (characterAnimator == null)
@@ -396,7 +425,7 @@ namespace TheLastBell.Player
                 if (Cursor.lockState == CursorLockMode.Locked)
                 {
                     lookX += Input.GetAxisRaw("Mouse X") * mouseSensitivityX;
-                    lookY += Input.GetAxisRaw("Mouse Y") * mouseSensitivityY;
+                    lookY += Input.GetAxisRaw("Mouse Y") * mouseSensitivityY * (desktopInvertY ? -1f : 1f);
                 }
 
                 if (MobileLookInput != Vector2.zero)
@@ -512,8 +541,11 @@ namespace TheLastBell.Player
         {
             if (!DeveloperCaptureCamera.Active && (Input.GetKeyDown(KeyCode.LeftControl) || Input.GetKeyDown(KeyCode.C)))
             {
-                ToggleCrouch();
+                bool toggle = PlayerPrefs.GetInt("TLB_PC_CrouchToggle", 1) == 1;
+                if (toggle) ToggleCrouch();
             }
+            if (!DeveloperCaptureCamera.Active && PlayerPrefs.GetInt("TLB_PC_CrouchToggle", 1) == 0)
+                SetCrouch(Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.C));
             else if (!DeveloperCaptureCamera.Active && MobileCrouchInput && !isCrouching)
             {
                 SetCrouch(true);
@@ -577,7 +609,12 @@ namespace TheLastBell.Player
             GetCombinedMoveInput(out float h, out float v);
             bool movingEnough = (v > 0.1f) || ((h * h + v * v) > 0.09f && v >= -0.15f);
             bool mobileSprint = (TheLastBell.UI.MobileControlsUI.Instance != null && TheLastBell.UI.MobileControlsUI.Instance.IsSprinting) || MobileSprintInput;
-            bool wantSprint = (Input.GetKey(KeyCode.LeftShift) || mobileSprint) && movingEnough && !isCrouching;
+            if (!Application.isMobilePlatform && desktopSprintToggle)
+            {
+                if (Input.GetKeyDown(KeyCode.LeftShift)) desktopSprintToggleState = !desktopSprintToggleState;
+            }
+            bool desktopSprint = desktopSprintToggle ? desktopSprintToggleState : Input.GetKey(KeyCode.LeftShift);
+            bool wantSprint = (desktopSprint || mobileSprint) && movingEnough && !isCrouching;
 
             if (isExhausted)
             {

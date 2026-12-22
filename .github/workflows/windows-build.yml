@@ -1,0 +1,151 @@
+name: Windows PC Build & Validation
+
+on:
+  workflow_dispatch:
+    inputs:
+      clean_library_cache:
+        description: 'Unity Library önbelleğini temizden oluştur'
+        required: false
+        default: false
+        type: boolean
+  push:
+    branches:
+      - main
+      - codex/chapter1-android-polish
+    paths:
+      - 'Assets/**'
+      - 'Packages/**'
+      - 'ProjectSettings/**'
+      - '.gitattributes'
+      - '.github/workflows/windows-build.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'Assets/**'
+      - 'Packages/**'
+      - 'ProjectSettings/**'
+      - '.github/workflows/windows-build.yml'
+
+concurrency:
+  group: windows-build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  UNITY_VERSION: 6000.6.7f1
+
+jobs:
+  build-windows:
+    name: Native Windows x64 Build & Validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository with Git LFS objects
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          lfs: true
+      - name: Verify Git LFS objects and Unity version
+        run: |
+          set -euo pipefail
+          git lfs install --local
+          git lfs pull
+          git lfs fsck
+          grep -q 'm_EditorVersion: 6000.6.7f1' ProjectSettings/ProjectVersion.txt
+          python3 - <<'PY'
+          import os
+          bad=[]
+          for root, _, files in os.walk('Assets'):
+              for name in files:
+                  p=os.path.join(root,name)
+                  if os.path.getsize(p) <= 512:
+                      try:
+                          if open(p,'rb').read(45).startswith(b'version https://git-lfs.github.com/spec/v1'):
+                              bad.append(p)
+                      except OSError: pass
+          if bad:
+              raise SystemExit('Unresolved LFS pointers: '+', '.join(bad[:10]))
+          print('All checked Assets are real files, not LFS pointers.')
+          PY
+      - name: Restore Unity Library cache
+        if: ${{ inputs.clean_library_cache != true }}
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: unity-library-windows-${{ hashFiles('ProjectSettings/ProjectVersion.txt', 'Packages/manifest.json') }}-${{ github.run_id }}
+          restore-keys: |
+            unity-library-windows-${{ hashFiles('ProjectSettings/ProjectVersion.txt', 'Packages/manifest.json') }}-
+            unity-library-windows-
+      - name: Build and validate native Windows player
+        id: unity-build
+        continue-on-error: true
+        uses: game-ci/unity-builder@v6
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_LICENSING_SERVER: ${{ secrets.UNITY_LICENSING_SERVER }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          unityVersion: auto
+          targetPlatform: StandaloneWindows64
+          buildName: THE LAST BELL
+          buildsPath: Builds/Windows-x64
+          buildMethod: TheLastBell.Editor.WindowsBuildHelper.BuildWindowsBatch
+          manualExit: true
+          allowDirtyBuild: true
+          containerRegistryImageVersion: '4'
+          customParameters: '-windowsBuildPath Builds/Windows-x64'
+      - name: Surface Unity diagnostics
+        if: always()
+        run: |
+          set -uo pipefail
+          echo "Unity step outcome: ${{ steps.unity-build.outcome }}"
+          find Logs Builds -maxdepth 4 -type f -printf '%s %p\n' 2>/dev/null | sort -rn | head -80 || true
+          grep -RIn -m 20 -E 'error CS|BuildFailed|Exception|FAILED|failed' Logs 2>/dev/null || true
+      - name: Verify and package Windows player
+        id: package
+        if: always()
+        run: |
+          set -euo pipefail
+          root='Builds/Windows-x64'
+          exe="$root/THE LAST BELL.exe"
+          data="$root/THE LAST BELL_Data"
+          test -s "$exe"
+          test -d "$data"
+          test -s "$root/UnityPlayer.dll"
+          test -d "$data/Managed"
+          test -d "$data/StreamingAssets"
+          mkdir -p package
+          (cd "$root" && zip -qr "../../package/THE-LAST-BELL-Windows-x64.zip" .)
+          unzip -l package/THE-LAST-BELL-Windows-x64.zip | sed -n '1,80p'
+      - name: Upload Windows executable package
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: THE-LAST-BELL-Windows-x64
+          path: |
+            package/THE-LAST-BELL-Windows-x64.zip
+            Builds/Windows-x64/**
+            Logs/**
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Publish build summary
+        if: always()
+        run: |
+          {
+            echo '## THE LAST BELL Windows x64';
+            echo "Unity build outcome: ${{ steps.unity-build.outcome }}";
+            if [ -f Logs/windows-validation-report.txt ]; then cat Logs/windows-validation-report.txt; fi
+            if [ -f Logs/windows-build-report.txt ]; then cat Logs/windows-build-report.txt; fi
+            if [ -f Logs/windows-prebuild-report.txt ]; then cat Logs/windows-prebuild-report.txt; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Fail when player or validation failed
+        if: always()
+        run: |
+          test "${{ steps.unity-build.outcome }}" = success
+          test "${{ steps.package.outcome }}" = success

@@ -70,6 +70,7 @@ namespace TheLastBell.UI
             SetupButtonListeners();
             InstallTestButton();
             LoadSettings();
+            DesktopSettingsPanel.Install(settingsPanel);
             InstallFPSCounterToggle();
             CheckSaveData();
             CloseAllPanels();
@@ -264,6 +265,7 @@ namespace TheLastBell.UI
             if (hapticsToggle != null) hapticsToggle.isOn = haptics;
 
             ApplyFPS(fpsIndex);
+            DesktopGraphicsSettings.ApplySaved();
         }
 
         public void SetMasterVolume(float val)
