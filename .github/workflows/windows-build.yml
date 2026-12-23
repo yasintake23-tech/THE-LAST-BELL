@@ -75,10 +75,10 @@ jobs:
         uses: actions/cache@v4
         with:
           path: Library
-          key: unity-library-windows-${{ hashFiles('ProjectSettings/ProjectVersion.txt', 'Packages/manifest.json') }}-${{ github.run_id }}
+          key: unity-library-windows-shm-v2-${{ hashFiles('ProjectSettings/ProjectVersion.txt', 'Packages/manifest.json') }}-${{ github.run_id }}
           restore-keys: |
-            unity-library-windows-${{ hashFiles('ProjectSettings/ProjectVersion.txt', 'Packages/manifest.json') }}-
-            unity-library-windows-
+            unity-library-windows-shm-v2-${{ hashFiles('ProjectSettings/ProjectVersion.txt', 'Packages/manifest.json') }}-
+            unity-library-windows-shm-v2-
       - name: Build and validate native Windows player
         id: unity-build
         continue-on-error: true
@@ -100,6 +100,9 @@ jobs:
           manualExit: true
           allowDirtyBuild: true
           containerRegistryImageVersion: '4'
+          # Unity 6.6 UDS exhausted the default 1025m tmpfs during FBX import (run 51408887069).
+          # This increases the capacity, not preallocated host RAM.
+          dockerShmSize: 4g
           customParameters: '-windowsBuildPath Builds/Windows-x64'
       - name: Surface Unity diagnostics
         if: always()
@@ -107,7 +110,7 @@ jobs:
           set -uo pipefail
           echo "Unity step outcome: ${{ steps.unity-build.outcome }}"
           find Logs Builds -maxdepth 4 -type f -printf '%s %p\n' 2>/dev/null | sort -rn | head -80 || true
-          grep -RIn -m 20 -E 'error CS|BuildFailed|Exception|FAILED|failed' Logs 2>/dev/null || true
+          grep -RIn -m 20 -E 'error CS|BuildFailed|Exception|FAILED|failed|/dev/shm|Pool pressure|Failed to allocate|Caught fatal signal' Logs 2>/dev/null || true
       - name: Verify and package Windows player
         id: package
         if: always()
