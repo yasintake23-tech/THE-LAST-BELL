@@ -747,6 +747,8 @@ namespace TheLastBell.Player
             if (playerCamera == null) return;
 
             float targetFOV = isSprinting ? sprintFOV : baseFOV;
+            if (!Application.isMobilePlatform)
+                targetFOV += Mathf.Clamp(PlayerPrefs.GetFloat("TLB_PC_FOV", baseFOV), 55f, 95f) - baseFOV;
             playerCamera.fieldOfView = Mathf.Lerp(playerCamera.fieldOfView, targetFOV, dt * fovChangeSpeed);
 
             if (isTrueFPS || !enableHeadBob || cameraHolder == null) return;

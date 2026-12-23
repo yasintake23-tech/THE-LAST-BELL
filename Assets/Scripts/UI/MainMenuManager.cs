@@ -67,13 +67,10 @@ namespace TheLastBell.UI
 
         private void Start()
         {
-            SetupButtonListeners();
-            InstallTestButton();
             LoadSettings();
-            DesktopSettingsPanel.Install(settingsPanel);
-            InstallFPSCounterToggle();
-            CheckSaveData();
-            CloseAllPanels();
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+            gameObject.AddComponent<PremiumDemoMenu>().Initialize(this);
         }
 
         private void SetupButtonListeners()
@@ -236,6 +233,13 @@ namespace TheLastBell.UI
             }
         }
 
+        public void OpenTestLab()
+        {
+            if (!DeveloperTestSession.MenuEnabled || !Application.CanStreamedLevelBeLoaded(gameplaySceneName)) return;
+            DeveloperTestSession.BeginLab();
+            SceneManager.LoadScene(gameplaySceneName);
+        }
+
         public void OnExitClicked()
         {
             Debug.Log("[THE LAST BELL] Oyundan çıkılıyor...");
@@ -264,6 +268,8 @@ namespace TheLastBell.UI
             if (fpsDropdown != null) fpsDropdown.value = fpsIndex;
             if (hapticsToggle != null) hapticsToggle.isOn = haptics;
 
+            AudioListener.volume = masterVol;
+            if (Application.isMobilePlatform) QualitySettings.SetQualityLevel(Mathf.Clamp(quality, 0, QualitySettings.names.Length - 1), true);
             ApplyFPS(fpsIndex);
             DesktopGraphicsSettings.ApplySaved();
         }

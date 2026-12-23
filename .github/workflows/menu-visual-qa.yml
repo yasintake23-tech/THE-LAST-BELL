@@ -1,0 +1,75 @@
+name: Premium Menu Screenshot QA
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/chapter1-android-polish]
+    paths:
+      - 'Assets/Scripts/UI/PremiumDemoMenu*'
+      - 'Assets/Scripts/UI/DisplayGamma*'
+      - 'Assets/Resources/PremiumMenu/**'
+      - 'Tools/MenuQA/**'
+      - '.github/workflows/menu-visual-qa.yml'
+permissions:
+  contents: read
+jobs:
+  menu-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - name: Inject test-only runner
+        run: |
+          mkdir -p Assets/MenuQA Assets/Editor menu-qa-output
+          cp Tools/MenuQA/MenuQARunner.cs Assets/MenuQA/
+          cp Tools/MenuQA/MenuQABuild.cs Assets/Editor/
+      - name: Build real Unity menu preview
+        uses: game-ci/unity-builder@v6
+        continue-on-error: true
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: StandaloneLinux64
+          unityVersion: auto
+          containerRegistryImageVersion: '4'
+          unityLicensingServer: ${{ secrets.UNITY_LICENSING_SERVER }}
+          buildMethod: TheLastBell.Editor.MenuQABuild.BuildLinux
+          manualExit: true
+          allowDirtyBuild: true
+      - name: Verify preview build
+        run: |
+          test -s menu-qa-build/build-ok
+          test -s menu-qa-build/MenuQA.x86_64
+          chmod +x menu-qa-build/MenuQA.x86_64
+      - name: Install display and video runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libgl1-mesa-dri libgstreamer1.0-0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav
+      - name: Capture PC and mobile layout screenshots
+        run: |
+          set +e
+          result=0
+          for layout in pc mobile; do
+            out="$PWD/menu-qa-output/$layout"
+            mkdir -p "$out" "$RUNNER_TEMP/menu-$layout"
+            args=()
+            width=1920; height=1080
+            if [ "$layout" = mobile ]; then args+=(-tlb-menu-mobile); width=1280; height=720; fi
+            TLB_MENU_QA_OUTPUT="$out" XDG_CONFIG_HOME="$RUNNER_TEMP/menu-$layout" LIBGL_ALWAYS_SOFTWARE=1 timeout 100s xvfb-run -a -s "-screen 0 ${width}x${height}x24" ./menu-qa-build/MenuQA.x86_64 -screen-width "$width" -screen-height "$height" -screen-fullscreen 0 -force-glcore -logFile "$out/player.log" "${args[@]}"
+            if [ $? -ne 0 ]; then result=1; fi
+            cat "$out/report.txt" || result=1
+          done
+          exit "$result"
+      - name: Upload real screenshots and reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: THE-LAST-BELL-Premium-Menu-Screenshots
+          path: |
+            menu-qa-output/
+            Logs/
+          if-no-files-found: warn

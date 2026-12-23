@@ -31,7 +31,7 @@ namespace TheLastBell.UI
             int preset = Mathf.Clamp(PlayerPrefs.GetInt(QualityPref, 1), 0, 3);
             ApplyPreset(preset, false);
             ApplyIndividualSettings();
-            ApplyResolution(PlayerPrefs.GetInt(ResolutionPref, 0), PlayerPrefs.GetInt(DisplayModePref, 0));
+            if (PlayerPrefs.HasKey(ResolutionPref)) ApplyResolution(PlayerPrefs.GetInt(ResolutionPref), PlayerPrefs.GetInt(DisplayModePref, 1));
             ApplyFrameRate(PlayerPrefs.GetInt(FpsPref, 1), PlayerPrefs.GetInt(VsyncPref, 0));
             ApplyFov(PlayerPrefs.GetFloat(FovPref, 60f));
         }
@@ -65,6 +65,9 @@ namespace TheLastBell.UI
                 PlayerPrefs.SetInt(ShadowPref, preset);
                 PlayerPrefs.SetInt(TexturePref, preset);
                 PlayerPrefs.SetInt(AntiAliasingPref, QualitySettings.antiAliasing);
+                PlayerPrefs.SetFloat(ShadowDistancePref, QualitySettings.shadowDistance);
+                PlayerPrefs.SetInt(ReflectionPref, preset >= 2 ? 1 : 0);
+                PlayerPrefs.SetInt(LodPref, preset);
                 PlayerPrefs.Save();
             }
         }
@@ -73,6 +76,9 @@ namespace TheLastBell.UI
         {
             if (!IsDesktop) return;
             int shadow = Mathf.Clamp(PlayerPrefs.GetInt(ShadowPref, PlayerPrefs.GetInt(QualityPref, 1)), 0, 3);
+            QualitySettings.shadows = shadow == 0 ? ShadowQuality.Disable : ShadowQuality.All;
+            QualitySettings.shadowResolution = (ShadowResolution)shadow;
+            QualitySettings.shadowCascades = shadow < 2 ? 2 : 4;
             QualitySettings.shadowDistance = Mathf.Clamp(PlayerPrefs.GetFloat(ShadowDistancePref, new[] { 28f, 45f, 70f, 110f }[shadow]), 15f, 150f);
             QualitySettings.globalTextureMipmapLimit = Mathf.Clamp(PlayerPrefs.GetInt(TexturePref, 1), 0, 3) == 0 ? 1 : 0;
             QualitySettings.antiAliasing = Mathf.Clamp(PlayerPrefs.GetInt(AntiAliasingPref, QualitySettings.antiAliasing), 0, 8);
