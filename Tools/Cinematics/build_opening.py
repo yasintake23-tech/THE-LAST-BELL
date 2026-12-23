@@ -22,6 +22,7 @@ P.add_argument('--details',action='store_true',help='Render the two sign inspect
 P.add_argument('--device',choices=['CPU','CUDA','OPTIX','HIP','METAL','ONEAPI'],default='CPU')
 P.add_argument('--no-denoise',action='store_true',help='For Blender builds compiled without OpenImageDenoise')
 A=P.parse_args(sys.argv[sys.argv.index('--')+1:])
+CACHE=Path(__file__).resolve().parent/'.asset-cache'
 ROOT=Path(__file__).resolve().parents[2]; AS=ROOT/'Assets'; MODELS=AS/'Environment/External/Models'; FAC=AS/'Environment/External/Facility'; OPEN=AS/'Environment/External/Opening'; MAT=AS/'Characters/Protagonist/Materials'
 A.out=A.out.resolve(); A.out.mkdir(parents=True,exist_ok=True)
 random.seed(103)
@@ -48,7 +49,7 @@ S.frame_start=1; S.frame_end=1080 if A.shot=='room' else 900
 
 def real(path):
     path=Path(path)
-    if not path.is_file() or path.stat().st_size<150 and path.read_bytes().startswith(b'version https://git-lfs'):
+    if not path.is_file() or path.stat().st_size<256 and path.read_bytes().startswith(b'version https://git-lfs'):
         raise RuntimeError('Missing hydrated asset: '+str(path))
     return str(path)
 
@@ -161,7 +162,9 @@ def key(o,frame,loc=None,rot=None):
     if rot is not None: o.rotation_euler=rot; o.keyframe_insert('rotation_euler',frame=frame)
 
 def import_fbx(path):
-    before=set(bpy.data.objects); bpy.ops.import_scene.fbx(filepath=real(path),use_image_search=False)
+    before=set(bpy.data.objects)
+    if Path(path).suffix.lower()=='.gltf':bpy.ops.import_scene.gltf(filepath=real(path))
+    else:bpy.ops.import_scene.fbx(filepath=real(path),use_image_search=False)
     return list(set(bpy.data.objects)-before)
 
 def bounds(objs):
@@ -184,13 +187,41 @@ def fit(path,n,loc,dim=None,yaw=0,material=None):
 
 def asset(folder,id,n,loc,dim=None,yaw=0):
     path=folder/id; f=next(path.glob('*.fbx'))
-    # Poly Haven models have their actual UVs and packed ARM maps.
-    diff=next(path.glob('*_diff*.*'),None)
-    if diff and diff.suffix=='.meta': diff=next((x for x in path.glob('*_diff*.*') if x.suffix!='.meta'),None)
-    normal=next((x for x in path.glob('*_nor_gl*.*') if x.suffix!='.meta'),None)
-    arm=next((x for x in path.glob('*_arm*.*') if x.suffix!='.meta'),None)
-    m=scanned(n+' source PBR',diff,normal,arm=arm) if diff else None
-    return fit(f,n,loc,dim,yaw,m)[0]
+    root,objs=fit(f,n,loc,dim,yaw)
+    processed={}
+    for o in objs:
+        if o.type!='MESH': continue
+        for i,source in enumerate(o.data.materials):
+            key=source.name.split('.')[0]
+            if key not in processed:
+                if 'glass' in key:
+                    m=mat('Clock protective glass',(.97,.98,1),.14)
+                    nt=m.node_tree; p=nt.nodes.get('Principled BSDF'); p.inputs['Transmission Weight'].default_value=1
+                    tr=nt.nodes.new('ShaderNodeBsdfTransparent'); mix=nt.nodes.new('ShaderNodeMixShader');mix.inputs[0].default_value=.86
+                    nt.links.new(p.outputs[0],mix.inputs[1]);nt.links.new(tr.outputs[0],mix.inputs[2]);nt.links.new(mix.outputs[0],nt.nodes.get('Material Output').inputs['Surface'])
+                else:
+                    def choose(kind):
+                        files=sorted(x for x in path.glob('*_'+kind+'*') if x.suffix.lower() in ('.jpg','.png','.exr'))
+                        return next((x for x in files if x.name.startswith(key+'_')),files[0] if len(files)==1 else None)
+                    diff=choose('diff');normal=choose('nor_gl');arm=choose('arm')
+                    m=scanned(n+' '+key,diff,normal,arm=arm,roughness=.57) if diff else source
+                processed[key]=m
+            if processed[key]:o.data.materials[i]=processed[key]
+    return root
+
+def texture_set(name,folder,rough=.5,tile=(1,1,1),tone=None):
+    path=AS/'Environment/External/Textures'/folder
+    def get(suffix):return next(p for p in path.glob('*_'+suffix+'.jpg') if p.is_file())
+    m=scanned(name,get('Color'),get('NormalGL'),get('Roughness'),tile=tile,roughness=rough)
+    if tone:
+        nt=m.node_tree;p=nt.nodes.get('Principled BSDF');link=p.inputs['Base Color'].links[0];src=link.from_socket;nt.links.remove(link)
+        tint=nt.nodes.new('ShaderNodeMixRGB');tint.blend_type='MULTIPLY';tint.inputs[0].default_value=1;tint.inputs[2].default_value=(*tone,1)
+        nt.links.new(src,tint.inputs[1]);nt.links.new(tint.outputs[0],p.inputs['Base Color'])
+    return m
+
+def downloaded_model(asset_id,name,loc,dim,yaw=0):
+    p=CACHE/asset_id/(asset_id+'_1k.gltf')
+    return fit(p,name,loc,dim,yaw)
 
 # Project's actual gameplay FBX (scene prefab GUID 43465f72df4933449a78e9c85a3b656c).
 def actor(loc,yaw,parent=None):
@@ -254,17 +285,35 @@ def reset_pose(rig):
     for b in rig.pose.bones: b.matrix_basis=Matrix.Identity(4)
     bpy.context.view_layer.update()
 
-def fingers(rig,side,curl):
-    for dig in ['Index','Middle','Ring','Pinky']:
-        for j in (1,2,3):
-            b=rig.pose.bones.get(side+'Hand'+dig+str(j))
+def orient_hand(rig,side,forward,palm):
+    """Full wrist basis: Y along fingers, Z towards palm, X perpendicular.
+    Avoid shortest-arc roll flips and incorrect mirrored flexion axes."""
+    b=rig.pose.bones[side+'Hand']; inv=rig.matrix_world.inverted().to_3x3()
+    y=(inv@Vector(forward)).normalized(); z=inv@Vector(palm);z=(z-y*z.dot(y)).normalized()
+    if z.length<.01:raise ValueError('Degenerate hand basis')
+    x=y.cross(z).normalized();z=x.cross(y).normalized()
+    m=Matrix((x,y,z)).transposed().to_4x4();m.translation=b.head
+    b.matrix=m;bpy.context.view_layer.update()
+
+def fingers(rig,side,curl,thumb=.6):
+    # Both imported palms have positive local Z pointing toward the palm.
+    # Flexing about +X is correct on BOTH sides; the previous left-hand
+    # sign produced an extended/splayed hand despite the requested curl.
+    for digit,offset in [('Index',.90),('Middle',1.02),('Ring',1.08),('Pinky',1.12)]:
+        for j,factor in ((1,.82),(2,1.18),(3,.84)):
+            b=rig.pose.bones.get(side+'Hand'+digit+str(j))
             if b:
-                b.rotation_mode='QUATERNION'; b.rotation_quaternion=Quaternion((1,0,0),(-1 if side=='Left' else 1)*curl*(.7 if j==1 else 1))
+                b.rotation_mode='QUATERNION';b.rotation_quaternion=Quaternion((1,0,0),curl*factor*offset)
+    for j,factor in ((1,.44),(2,.76),(3,.62)):
+        b=rig.pose.bones.get(side+'HandThumb'+str(j))
+        if b:
+            b.rotation_mode='QUATERNION';b.rotation_quaternion=Quaternion((1,0,0),thumb*factor)
+    bpy.context.view_layer.update()
 
 def marker(name,sec): S.timeline_markers.new(name,frame=round(sec*30)+1)
 
-wood=mat('Aged walnut, grain and edge wear',(.19,.084,.036),.42,0,7,(.32,18,12))
-woodDark=mat('Dark varnish',(.065,.033,.019),.36,0,9,(.25,12,7))
+wood=texture_set('Scanned worn walnut','Wood035',.42,(.65,1.8,1.3),(.72,.53,.40))
+woodDark=texture_set('Scanned dark wood varnish','Wood035',.36,(.65,1.8,1.3),(.29,.21,.17))
 steel=mat('Oxidized dark steel',(.11,.13,.13),.48,.68,10)
 brass=mat('Oxidized brass',(.36,.20,.065),.31,.83,14)
 black=mat('Bakelite',(.022,.021,.018),.28,0,38)
@@ -273,8 +322,9 @@ paper=mat('Yellowed paper',(.62,.51,.34),.8,0,30)
 ink=mat('Ivory lettering',(.76,.69,.52),.55)
 cloth=mat('Coarse wool',(.052,.045,.038),.88,0,55)
 plaster=scanned('Aged cracked plaster',OPEN/'Cracked_Wall_2k_Color.jpg',OPEN/'Cracked_Wall_2k_nor_gl.jpg',tile=(.65,.65,.65),roughness=.81)
-lower=mat('Deteriorated blue-green lower wall',(.075,.12,.12),.84,0,4)
-floor_mats=[mat('Walnut parquet tone '+str(i),(.12+i*.017,.068+i*.008,.038+i*.004),.33,0,8,(.18,18,12)) for i in range(5)]
+lower=texture_set('Weathered blue-green painted plaster','Plaster007',.84,(.75,.75,.75),(.16,.26,.26))
+floor_mats=[texture_set('Scanned oak parquet '+str(i),'Wood035',.38,(1.15,3.6,1.6),(.41+i*.035,.35+i*.025,.31+i*.018)) for i in range(5)]
+room_plaster=texture_set('Aged plaster scan','Plaster007',.89,(.65,.65,.65),(.43,.43,.40))
 glass=mat('Wet glass transmission',(.9,.95,1),.08)
 gp=glass.node_tree.nodes.get('Principled BSDF'); gp.inputs['Transmission Weight'].default_value=1; gp.inputs['IOR'].default_value=1.45
 
@@ -293,15 +343,15 @@ def desk_room():
             if abs(x)>2.85 or abs(y)>2.85: continue
             ang=pi/4 if k==0 else 3*pi/4
             box('Parquet stave',(x,y,-.016),(n*w-.004,w-.004,.032),random.choice(floor_mats),bevel=.002,rot=(0,0,ang))
-    box('Ceiling',(0,0,3.15),(6,6,.18),plaster,bevel=0)
+    box('Ceiling',(0,0,3.15),(6,6,.18),mat('Darker aged ceiling plaster',(.12,.12,.11),.86,0,6),bevel=0)
     for x in (-2.95,2.95):
-        box('Side plaster wall',(x,0,1.55),(.18,6,3.1),plaster,bevel=0)
+        box('Side plaster wall',(x,0,1.55),(.18,6,3.1),room_plaster,bevel=0)
         box('Lower painted wall',(x+(.097 if x<0 else -.097),0,.56),(.012,6,1.10),lower,bevel=0)
-    box('Front enclosed wall',(0,-2.95,1.55),(6,.18,3.1),plaster,bevel=0)
+    box('Front enclosed wall',(0,-2.95,1.55),(6,.18,3.1),room_plaster,bevel=0)
     # Back wall physical aperture: window right two-thirds, exposed plaster and door left.
-    box('Back wall left',(-1.93,2.95,1.55),(2.12,.18,3.1),plaster,bevel=0)
-    box('Back wall window sill wall',(.97,2.95,.42),(3.84,.18,.84),plaster,bevel=0)
-    box('Back wall header',(.97,2.95,2.97),(3.84,.18,.26),plaster,bevel=0)
+    box('Back wall left',(-1.93,2.95,1.55),(2.12,.18,3.1),room_plaster,bevel=0)
+    box('Back wall window sill wall',(.97,2.95,.42),(3.84,.18,.84),room_plaster,bevel=0)
+    box('Back wall header',(.97,2.95,2.97),(3.84,.18,.26),room_plaster,bevel=0)
     box('Window left masonry jamb',(-.62,2.95,1.84),(.50,.18,2.02),plaster,bevel=0)
     box('Window right masonry jamb',(2.82,2.95,1.84),(.18,.18,2.02),plaster,bevel=0)
     for x,w in [(-1.93,2.12),(.97,3.84)]: box('Back lower paint',(x,2.847,.50),(w,.014,1.0),lower,bevel=0)
@@ -330,7 +380,7 @@ def desk_room():
     coat.modifiers.new('Cloth thickness','SOLIDIFY').thickness=.012
     for p in me.polygons:p.use_smooth=True
     # Clock intentionally uses existing actual mesh.
-    asset(MODELS,'wall_clock','Analog wall clock',(-1.42,2.74,2.28),(.35,.075,.35))
+    asset(MODELS,'wall_clock','Analog wall clock',(-1.57,2.76,2.34),(.41,.07,.41))
     # Four drawer filing cabinet plus independent handles and label plates.
     cabinet=(-.72,2.37); box('Filing enclosure',(cabinet[0],cabinet[1],.89),(.57,.61,1.78),steel)
     for i in range(4):
@@ -346,48 +396,102 @@ def desk_room():
         box('Window mullion',(x,2.80,(z0+z1)/2),(.075,.17,z1-z0+.12),fr)
     for z in [z0,z0+.65,z0+1.3,z1]:
         box('Window transom',((x0+x1)/2,2.80,z),(x1-x0+.1,.17,.071),fr)
-    frost=mat('Condensed window, uneven frosted wet glass',(.42,.54,.67),.43,0,32,(3,1,.22))
-    fp=frost.node_tree.nodes.get('Principled BSDF'); fp.inputs['Transmission Weight'].default_value=0; fp.inputs['IOR'].default_value=1.45; fp.inputs['Coat Weight'].default_value=.35; fp.inputs['Coat Roughness'].default_value=.48; fp.inputs['Emission Color'].default_value=(.035,.095,.20,1); fp.inputs['Emission Strength'].default_value=.22
-    # Thick condensation scatters nearly all exterior details. Radial glow suggests weather behind it.
-    nt=frost.node_tree; geo=nt.nodes.new('ShaderNodeNewGeometry'); dist=nt.nodes.new('ShaderNodeVectorMath'); dist.operation='DISTANCE'; dist.inputs[1].default_value=(1.76,2.855,2.13); nt.links.new(geo.outputs['Position'],dist.inputs[0]); ramp=nt.nodes.new('ShaderNodeValToRGB'); ramp.color_ramp.elements[0].position=.02; ramp.color_ramp.elements[0].color=(.24,.44,.76,1); ramp.color_ramp.elements[1].position=.9; ramp.color_ramp.elements[1].color=(.016,.043,.086,1); nt.links.new(dist.outputs['Value'],ramp.inputs[0]); nt.links.new(ramp.outputs['Color'],fp.inputs['Emission Color'])
+    # The original huge area-light reflection was rejected. Frost is rough diffuse
+    # glass over a soft illuminated backing, with physically rounded clear water
+    # beads: no triangular specular lobe or flat azure overlay.
+    frost=mat('Condensation / translucent rough ice',(.10,.19,.27),.78)
+    nt=frost.node_tree; fp=nt.nodes.get('Principled BSDF')
+    fp.inputs['Specular IOR Level'].default_value=.08;fp.inputs['Coat Weight'].default_value=0
+    fp.inputs['Transmission Weight'].default_value=.12;fp.inputs['Emission Strength'].default_value=.46
+    geo=nt.nodes.new('ShaderNodeNewGeometry');dist=nt.nodes.new('ShaderNodeVectorMath');dist.operation='DISTANCE';dist.inputs[1].default_value=(1.62,2.855,2.20)
+    nt.links.new(geo.outputs['Position'],dist.inputs[0])
+    ramp=nt.nodes.new('ShaderNodeValToRGB');ramp.color_ramp.elements[0].position=.05;ramp.color_ramp.elements[0].color=(.39,.65,1,1);ramp.color_ramp.elements[1].position=1;ramp.color_ramp.elements[1].color=(.025,.09,.18,1)
+    nt.links.new(dist.outputs['Value'],ramp.inputs[0])
+    mapn=nt.nodes.new('ShaderNodeVectorMath');mapn.operation='MULTIPLY';mapn.inputs[1].default_value=(5,5,1.3);nt.links.new(geo.outputs['Position'],mapn.inputs[0])
+    micro=nt.nodes.new('ShaderNodeTexNoise');micro.inputs['Scale'].default_value=38;micro.inputs['Detail'].default_value=4;nt.links.new(mapn.outputs[0],micro.inputs['Vector'])
+    mottled=nt.nodes.new('ShaderNodeMixRGB');mottled.blend_type='MULTIPLY';mottled.inputs[0].default_value=.45
+    nt.links.new(ramp.outputs[0],mottled.inputs[1]);nt.links.new(micro.outputs['Fac'],mottled.inputs[2]);nt.links.new(mottled.outputs[0],fp.inputs['Emission Color'])
+    bump=nt.nodes.new('ShaderNodeBump');bump.inputs['Strength'].default_value=.28;bump.inputs['Distance'].default_value=.008;nt.links.new(micro.outputs['Fac'],bump.inputs['Height']);nt.links.new(bump.outputs[0],fp.inputs['Normal'])
+    # Visible frosted diffusion is deliberately reflection-free: the physical
+    # beads carry the specular response separately. The old triangular reflection
+    # is not acceptable, so no area-light highlight reaches the frost layer.
+    streak=nt.nodes.new('ShaderNodeVectorMath');streak.operation='MULTIPLY';streak.inputs[1].default_value=(28,2,1.35);nt.links.new(geo.outputs['Position'],streak.inputs[0])
+    runoff=nt.nodes.new('ShaderNodeTexNoise');runoff.inputs['Scale'].default_value=18;runoff.inputs['Detail'].default_value=2;nt.links.new(streak.outputs[0],runoff.inputs['Vector'])
+    palette=nt.nodes.new('ShaderNodeValToRGB');palette.color_ramp.elements[0].position=.32;palette.color_ramp.elements[0].color=(.27,.31,.38,1);palette.color_ramp.elements[1].position=.72;palette.color_ramp.elements[1].color=(1.0,1.0,1.0,1)
+    nt.links.new(runoff.outputs['Fac'],palette.inputs[0]);diffusion=nt.nodes.new('ShaderNodeMixRGB');diffusion.blend_type='MULTIPLY';diffusion.inputs[0].default_value=.8
+    nt.links.new(mottled.outputs[0],diffusion.inputs[1]);nt.links.new(palette.outputs[0],diffusion.inputs[2])
+    em=nt.nodes.new('ShaderNodeEmission');em.inputs['Strength'].default_value=.78;nt.links.new(diffusion.outputs[0],em.inputs['Color']);nt.links.new(em.outputs[0],nt.nodes.get('Material Output').inputs['Surface'])
     for i in range(3):
         for j in range(3):
-            xa=x0+i*(x1-x0)/3; xb=x0+(i+1)*(x1-x0)/3; za=[z0,z0+.65,z0+1.3,z1][j]; zb=[z0,z0+.65,z0+1.3,z1][j+1]
-            box('Frosted glazing',((xa+xb)/2,2.855,(za+zb)/2),(xb-xa-.07,.012,zb-za-.067),frost,bevel=0)
-    # Behind the frosted window are diffuse luminous surfaces, not a blue screen.
-    outdoors=mat('Overcast exterior behind thick condensation',(.075,.17,.31),.85,0,7,emit=.24)
+            xa=x0+i*(x1-x0)/3;xb=x0+(i+1)*(x1-x0)/3;za=[z0,z0+.65,z0+1.3,z1][j];zb=[z0,z0+.65,z0+1.3,z1][j+1]
+            box('Opaque condensation-coated pane',((xa+xb)/2,2.855,(za+zb)/2),(xb-xa-.07,.012,zb-za-.067),frost,bevel=0)
+    outdoors=mat('Defocused featureless rainy outdoor illumination',(.05,.12,.27),.85,0,emit=.35)
     box('Exterior occlusion backdrop',(1.18,3.53,1.92),(4.4,.14,3.2),outdoors,bevel=0)
-    droplet=mat('Water droplets on glazing',(.47,.63,.82),.14,.15,14)
-    # Merged ribbon mesh for 1,900 wet trails; varied width/length to mimic condensation.
-    v=[]; f=[]
-    for i in range(1900):
-        x=random.uniform(x0+.05,x1-.05); z=random.uniform(z0+.04,z1-.04); w=random.uniform(.001,.004); h=random.uniform(.012,.13)
-        if any(abs(x-q)<.045 for q in [x0+(x1-x0)/3,x0+2*(x1-x0)/3]) or any(abs(z-q)<.05 for q in [z0+.65,z0+1.3]):continue
-        k=len(v); v.extend([(x-w,2.841,z),(x+w,2.841,z),(x+w*.35,2.841,max(z0+.035,z-h)),(x-w*.35,2.841,max(z0+.035,z-h))]); f.append((k,k+1,k+2,k+3))
-    me=bpy.data.meshes.new('Condensation droplet film'); me.from_pydata(v,[],f); o=bpy.data.objects.new('Window rain runoff',me); S.collection.objects.link(o); me.materials.append(droplet)
-    windowLight=light('Cool storm bounce','AREA',(1.2,2.62,1.95),115,(.39,.62,1),(-.15,-.4,.8),2.65)
-    light('Exterior cold silhouette','AREA',(1.1,3.35,2.5),65,(.47,.68,1),(1.1,2.5,1.5),2.5)
-    for t,e in [(0,115),(21,115),(21.8,172 if not A.reduced_flash else 115),(22.7,115),(36,115)]:
-        windowLight.data.energy=e; windowLight.data.keyframe_insert('energy',frame=round(t*30)+1)
+    droplet=mat('Clear beaded rainwater',(.65,.72,.84),.1,0)
+    dp=droplet.node_tree.nodes.get('Principled BSDF');dp.inputs['Transmission Weight'].default_value=.42;dp.inputs['IOR'].default_value=1.333;dp.inputs['Coat Weight'].default_value=0;dp.inputs['Specular IOR Level'].default_value=.04;dp.inputs['Emission Color'].default_value=(.12,.26,.51,1);dp.inputs['Emission Strength'].default_value=.20
+    # Isolate broad light rectangles from the drop layer as well. Rounded droplet
+    # surfaces use view-angle highlights over a translucent optical frost response.
+    dnt=droplet.node_tree;lw=dnt.nodes.new('ShaderNodeLayerWeight');col=dnt.nodes.new('ShaderNodeValToRGB');col.color_ramp.elements[0].color=(.025,.060,.12,1);col.color_ramp.elements[1].color=(.42,.61,.86,1)
+    dnt.links.new(lw.outputs['Facing'],col.inputs[0]);em=dnt.nodes.new('ShaderNodeEmission');em.inputs['Strength'].default_value=.51;dnt.links.new(col.outputs[0],em.inputs['Color'])
+    tr=dnt.nodes.new('ShaderNodeBsdfTransparent');mx=dnt.nodes.new('ShaderNodeMixShader');mx.inputs[0].default_value=.62;dnt.links.new(tr.outputs[0],mx.inputs[1]);dnt.links.new(em.outputs[0],mx.inputs[2]);dnt.links.new(mx.outputs[0],dnt.nodes.get('Material Output').inputs['Surface'])
+    # Rounded independent beads and streak cross sections across each pane, not ribbons.
+    # Animate periodic falling streak strands by moving the highlights in world space.
+    rng=random.Random(936)
+    v=[];f=[]
+    for i in range(3400):
+        ci=rng.randrange(3);ri=rng.randrange(3);xa=x0+ci*(x1-x0)/3;xb=xa+(x1-x0)/3
+        za=[z0,z0+.65,z0+1.3][ri];zb=[z0+.65,z0+1.3,z1][ri]
+        x=rng.uniform(xa+.045,xb-.045);z=rng.uniform(za+.045,zb-.045)
+        w=rng.uniform(.0008,.0034);h=min(z-za-.03,rng.uniform(.009,.105) if i%5==0 else rng.uniform(.003,.017))
+        if h<=.001:continue
+        # shallow hemi-ellipsoid protruding into the room
+        k=len(v)
+        for angle in (0,pi/3,2*pi/3,pi):
+            for zc in (z-h,z):
+                v.append((x+w*cos(angle),2.845-w*sin(angle)*.83,zc))
+        for seg in range(3):f.append((k+seg*2,k+seg*2+1,k+(seg+1)*2+1,k+(seg+1)*2))
+    me=bpy.data.meshes.new('Submillimetre rounded glass runoff');me.from_pydata(v,[],f);me.update();o=bpy.data.objects.new('Glass condensed beads',me);S.collection.objects.link(o);me.materials.append(droplet)
+    for poly in me.polygons:poly.use_smooth=True
+    # visible-moving streak highlights, clamped to the height of each pane
+    for j in range(28):
+        ci=j%3;ri=(j//3)%3;xa=x0+ci*(x1-x0)/3;xb=xa+(x1-x0)/3;lo=[z0,z0+.65,z0+1.3][ri]+.085;hi=[z0+.65,z0+1.3,z1][ri]-.07
+        x=rng.uniform(xa+.06,xb-.06);q=tube('Falling raindrop on pane',[(0,0,0),(0,-.001,.025),(0,0,.065)],.0017,droplet)
+        phase=rng.random();period=rng.uniform(3.9,7.5)
+        for k in range(12):
+            t=(k-phase)*period;a=max(0,t);b=min(36,t+period-.08)
+            if a>b:continue
+            key(q,round(a*30)+1,(x,2.836,hi-(hi-lo)*(a-t)/period))
+            key(q,round(b*30)+1,(x,2.836,hi-(hi-lo)*(b-t)/period))
+    windowLight=light('Cool storm bounce','AREA',(1.20,2.65,1.95),155,(.40,.62,1),(-.15,-.4,.75),2.4)
+    light('Soft exterior light','AREA',(1.5,3.34,2.3),85,(.42,.61,1),(1.1,2.6,1.5),2.2)
+    for t,e in [(0,155),(21,155),(21.8,225 if not A.reduced_flash else 155),(22.7,155),(36,155)]:
+        windowLight.data.energy=e;windowLight.data.keyframe_insert('energy',frame=round(t*30)+1)
     assetpath=AS/'Environment/Original/Props/Radiator_CastIron.fbx'
     fit(assetpath,'Cast iron radiator under window',(1.15,2.61,.06),(1.55,.26,.64),0,steel)
     tube('Radiator copper pipe',[(1.85,2.52,.25),(2.19,2.52,.25),(2.19,2.75,.25),(2.76,2.75,.25)],.018,steel)
-    # Right bookshelf with fitted shelf back, individual book spines and binder rings.
-    shelf=empty('Archive shelving',(2.58,1.65,0)); shelf.rotation_euler.z=-pi/2
-    box('Shelf back',(0,.20,1.40),(1.95,.055,2.78),woodDark,shelf)
-    for x in (-.99,.99): box('Tall bookshelf side',(x,0,1.40),(.065,.49,2.78),woodDark,shelf)
-    for z in (.07,.65,1.19,1.73,2.27,2.77): box('Shelf plank',(0,0,z),(2.0,.53,.055),wood,shelf)
-    covers=[mat('Archive book cover '+str(i),c,.75,0,24) for i,c in enumerate([(.11,.12,.10),(.17,.06,.036),(.18,.15,.10),(.06,.10,.15),(.27,.23,.17)])]
-    for z in (.68,1.22,1.76,2.30):
-        x=-.92
-        while x<.86:
-            w=random.uniform(.055,.12); h=random.uniform(.25,.44); cm=random.choice(covers)
-            box('Archival volume',(x+w/2,-.035,z+h/2),(w-.006,.36,h),cm,shelf,bevel=.006)
-            box('Spine label',(x+w/2,-.221,z+h*.61),(w*.67,.007,.065),paper,shelf,bevel=.001)
-            x+=w+.014
-    for x in [-.5,.5]: box('Lower cupboard door',(x,-.28,.35),(.91,.047,.5),woodDark,shelf)
+    # Original commercial-use bookshelf using its real UVs and geometry.
+    # Shelf elevations measured from source upward polygons, not guessed spacings.
+    shelf=asset(MODELS,'wooden_bookshelf_worn','Worn oak archival bookshelf',(2.60,1.48,0),(1.92,.51,2.78),-pi/2)
+    covers=[mat('Archive book cover '+str(i),c,.70,0,24) for i,c in enumerate([(.08,.09,.07),(.12,.045,.03),(.19,.15,.1),(.05,.09,.14),(.19,.18,.15)])]
+    for i,z0s in enumerate([.39,.67,.96,1.28,1.66]):
+        z=z0s*2.78/2.063
+        for j in range(2 if i%2==0 else 1):
+            ys=.86+j*.64+.18*(i%2)
+            asset(MODELS,'book_encyclopedia_set_01','Textured archival book group %d-%d'%(i,j),(2.39,ys,z+.008),(.53+.04*(i%3),.24,.28+.025*(i%2)),-pi/2)
+        # Individual dark catalog binders with fabric spines and metal eyelets.
+        for j in range(3 if i%2 else 2):
+            ys=1.78+j*.115
+            if ys>2.30:continue
+            box('Cloth archive binder',(2.40,ys,z+.17),(.31,.09,.34),covers[(i+j)%len(covers)],bevel=.009)
+            box('Binder spine label',(2.236,ys,z+.23),(.009,.058,.10),paper,bevel=.002)
+            ring('Binder finger pull',(2.229,ys,z+.06),.014,.003,steel,axis='X')
+    # Lower closed cupboards to match the reference rather than endless identical books.
+    for y in [1.06,1.93]:
+        box('Recessed lower archive cabinet door',(2.322,y,.29),(.055,.84,.49),woodDark,bevel=.012)
+        tube('Cupboard forged handle',[(2.29,y,.31),(2.25,y,.31),(2.25,y,.37),(2.29,y,.37)],.012,brass)
     desk=empty('Heavy desk',(-.88,.18,0))
-    box('Solid walnut desktop',(0,0,.79),(2.16,1.16,.105),wood,desk,bevel=.034)
+    box('Solid walnut desktop',(0,0,.79),(2.46,1.20,.105),wood,desk,bevel=.024)
+    box('Desk lower routed edge',(0,0,.733),(2.41,1.155,.035),woodDark,desk,bevel=.010)
     box('Desk apron',(0,.44,.65),(2.03,.10,.20),woodDark,desk)
     for x in [-.93,.93]:
         box('Desk panel',(x,0,.37),(.13,1.05,.70),woodDark,desk)
@@ -402,9 +506,9 @@ def desk_room():
         box(name+' pages',(x,y,z+h/2),(w-.018,d-.014,h*.81),paper,bevel=.004)
         for zz in (z+.008,z+h):box(name+' cover',(x,y,zz),(w,d,.013),m,bevel=.004)
         box(name+' spine',(x-w/2+.008,y,z+h/2),(.019,d,h),m,bevel=.004)
-    for i in range(3): book('Stacked archival ledger',-1.72,.20,.85+i*.067,.39,.31,.065,covers[i])
+    for i in range(3): book('Stacked archival ledger',-1.84,-.08,.85+i*.067,.48,.37,.065,covers[i])
     for i in range(3): book('Old documents',-1.38,.53,.85+i*.039,.34,.25,.036,covers[(i+2)%5])
-    book('Notebook',-.62,-.21,.85,.34,.24,.035,covers[0])
+    asset(MODELS,'binder_notebook','Real closed and open notebook pair',(-.94,-.16,.853),(.41,.22,.035),.04)
     cylinder('Pen holder',(-.79,.50,.94),.064,.18,brass)
     for i in range(6):
         x=-.79+random.uniform(-.035,.035); y=.50+random.uniform(-.035,.035)
@@ -424,8 +528,8 @@ def desk_room():
     mesh=bpy.data.meshes.new('Spun brass shade'); mesh.from_pydata(verts,[],faces); shade=bpy.data.objects.new('Curved brass desk shade',mesh); S.collection.objects.link(shade); mesh.materials.append(brass); shade.modifiers.new('Metal shell','SOLIDIFY').thickness=.003
     for f in mesh.polygons:f.use_smooth=True
     sphere('Lamp filament bulb',(shadecenter[0],shadecenter[1],1.41),(.045,.045,.055),mat('Warm bulb',(.95,.58,.16),.2,emit=4))
-    light('Desk lamp amber pool','AREA',(shadecenter[0],shadecenter[1],1.39),62,(1,.62,.26),(-1.0,.20,.83),.16)
-    light('Warm desk bounce','AREA',(-1.30,-.25,1.05),11,(1,.64,.39),(-.4,.1,1.25),.58)
+    light('Desk lamp amber pool','AREA',(shadecenter[0],shadecenter[1],1.39),100,(1,.62,.26),(-1.0,.20,.83),.16)
+    light('Warm desk bounce','AREA',(-1.30,-.25,1.05),23,(1,.64,.39),(-.4,.1,1.25),.58)
     light('Subtle room bounce','AREA',(-2,-1.9,2.55),16,(.60,.67,.80),(0,1,1),2.1)
     # Bakelite rotary phone, 10 individual dial holes and number plate.
     phone=(-.10,-.28,.85)
@@ -443,19 +547,15 @@ def desk_room():
     for x in (-.112,.112):
         sphere('Receiver earpiece',(x,0,-.012),(.047,.045,.036),black,recv)
         cylinder('Perforated earpiece insert',(x,0,-.038),.030,.007,steel,recv)
-    # Chair with backrest, armrests, upholstery and support rail.
-    chair=empty('Upholstered wooden armchair',(-.43,-.70,0));
-    box('Leather seat cushion',(0,0,.47),(.54,.51,.12),leather,chair,bevel=.048)
-    box('Seat timber frame',(0,0,.385),(.58,.55,.075),woodDark,chair)
-    for x in (-.23,.23):
-        for y in (-.21,.21):
-            line('Tapered chair leg',(x*1.1,y*1.1,.02),(x,y,.41),.031,woodDark,chair)
-        tube('Carved armrest',[(x,.18,.65),(x,-.12,.70),(x,-.28,.77),(x,-.23,1.03)],.033,woodDark,chair)
-        line('Arm support',(x,.19,.42),(x,.18,.65),.025,woodDark,chair)
-    box('Leather back cushion',(0,-.28,.84),(.51,.10,.48),leather,chair,bevel=.055,rot=(.11,0,0))
-    tube('Curved wooden top rail',[(-.27,-.30,1.08),(-.12,-.32,1.12),(.12,-.32,1.12),(.27,-.30,1.08)],.036,woodDark,chair)
+    # Licensed actual upholstered timber seat, rest geometry close to reference.
+    # Fitted to the established 1.8m player's hip/feet rather than replacing player.
+    chair,_chair_objs=downloaded_model('mid_century_lounge_chair','Textured leather and timber chair',(-.43,-.72,0),(.64,.68,1.09),pi)
+    # The chair's back remains a scanned timber shell; add a padded inset
+    # and sewn welt physically supported by that shell.
+    box('Dark leather rear upholstery inset',(-.43,-1.054,.85),(.48,.038,.32),leather,bevel=.028,rot=(.12,0,0))
+    tube('Leather back upholstery welt',[(-.65,-1.082,.69),(-.65,-1.112,.96),(-.21,-1.112,.96),(-.21,-1.082,.69)],.005,leather,closed=True)
     # Actual character, 1.8m rig. Keyed body, two-bone hand/leg targets and finger curls.
-    root,rig,objs=actor((-.43,-.66,-.42),pi)
+    root,rig,objs=actor((-.43,-.69,-.41),pi)
     def receiver_pose(t):
         # Start on cradle, lift, listen, three lines, hang up. Positions are in room metres.
         knots=[(0,(-.10,-.20,.995),0),(3,(-.10,-.20,.995),0),(5.5,(-.30,-.67,1.15),pi/2),(11,(-.30,-.67,1.15),pi/2),(15,(-.30,-.665,1.14),pi/2+.08),(22,(-.305,-.65,1.17),pi/2-.06),(27,(-.30,-.66,1.15),pi/2),(30,(-.10,-.20,.995),0),(36,(-.10,-.20,.995),0)]
@@ -469,7 +569,7 @@ def desk_room():
         frame=min(1080,round(t*30)+1); S.frame_set(frame); reset_pose(rig)
         rp,ang=receiver_pose(t); key(recv,frame,rp,(0,ang,0))
         # hips sit at 0.51m; feet supported; spine subtly leans, head looks at telephone.
-        lean=.045*sin(t*.9)+(.055 if 19<t<28 else 0)
+        lean=.045*sin(t*.9)+(.085 if 19<t<28 else .018)
         for bname in ['Spine','Spine1','Spine2']:
             b=rig.pose.bones[bname]; b.rotation_mode='QUATERNION'; b.rotation_quaternion=Quaternion((1,0,0),.022*sin(t*1.7)+lean*.36)
         h=rig.pose.bones['Head']; h.rotation_mode='QUATERNION'; h.rotation_quaternion=Quaternion((1,0,0),.035*sin(t*1.2)+(.075 if 12<t<16 else 0))
@@ -477,13 +577,25 @@ def desk_room():
             limb(rig,side,'leg',(-.43+sgn*.15,-.19,.09),(-.43+sgn*.18,-.04,.43))
             aim(rig,side+'Foot',(-.43+sgn*.15,.01,.055))
         # Right hand reaches and carries the receiver, other hand supported on desk edge.
-        grip=(rp.x+.045,rp.y-.04,rp.z+.015)
-        if t<2 or t>31: grip=(-.21,-.18,.93)
-        limb(rig,'Right','arm',grip,(-.08,-.57,.83))
-        aim(rig,'RightHand',rp+Vector((-.015,.015,.055)) if 3<t<30 else (-.18,.03,.85))
-        fingers(rig,'Right',.44 if 3<t<30 else .15)
+        bpy.context.view_layer.update()
+        contact=recv.matrix_world@Vector((0,0,.033))
+        # Reach and release before/after the receiver itself moves. Smoothly
+        # blend the hand orientation and flexion to avoid a contact-pose snap.
+        reach=max(0,min(1,(t-1.7)/1.3,(31.3-t)/1.3)); reach=reach*reach*(3-2*reach)
+        # On the cradle the wrist must be on the shoulder side of the receiver;
+        # the fixed ear pose was too distant for the imported arm at pickup.
+        toward=world_head(rig,'RightArm')-contact
+        handle=recv.matrix_world.to_3x3()@Vector((1,0,0))
+        toward=(toward-handle.normalized()*toward.dot(handle.normalized())).normalized()
+        cradle_hold=contact+toward*.123
+        lifted=max(0,min(1,(t-3)/2.5,(30-t)/3));lifted=lifted*lifted*(3-2*lifted)
+        hold=cradle_hold.lerp(contact+Vector((.075,-.040,-.075)),lifted)
+        grip=Vector((-.20,-.19,.91)).lerp(hold,reach)
+        limb(rig,'Right','arm',grip,(-.11,-.54,.83))
+        orient_hand(rig,'Right',Vector((0,.98,-.10)).lerp((contact-hold).normalized(),reach),Vector((0,0,-1)).lerp(Vector((-.30,.05,-.85)),reach))
+        fingers(rig,'Right',.18+.68*reach,.18+.57*reach)
         left=(-.70,-.29+.025*sin(t*.8),.87)
-        limb(rig,'Left','arm',left,(-.83,-.61,.74)); aim(rig,'LeftHand',(-.68,-.13,.85)); fingers(rig,'Left',.18+(.11 if 20<t<27 else 0))
+        limb(rig,'Left','arm',left,(-.83,-.61,.74)); orient_hand(rig,'Left',Vector((.05,1,-.08)),Vector((0,0,-1))); fingers(rig,'Left',.23+(.12 if 20<t<27 else 0),.22)
         pose_keys(rig,frame)
         # Cord from case side to receiver, drooping in centre.
         start=Vector((-.23,-.27,.91)); end=rp+Vector((-.065,0,-.035))
@@ -491,7 +603,7 @@ def desk_room():
             u=i/240; v=start.lerp(end,u); v.z-=.12*sin(pi*u); v.x+=.014*cos(u*34*2*pi); v.y+=.014*sin(u*34*2*pi); p.co=(*v,1); p.keyframe_insert('co',frame=frame)
     for name,t in [('ROOM_START',0),('PHONE_REACH',2),('LINE_1_IN',8),('LINE_1_OUT',11),('LINE_2_IN',14),('LINE_2_OUT',18),('LINE_3_IN',22),('LINE_3_OUT',25),('RECEIVER_DOWN',30),('FADE_OUT',34)]: marker(name,t)
     # Source character performance is visible in an unmoving, diagonal rear camera.
-    camera('Locked room camera',(1.05,-2.67,1.59),(.00,1.30,1.29),25)
+    camera('Locked room camera',(-.66,-2.55,1.54),(.38,1.95,1.42),25.5)
     S.world.node_tree.nodes.get('Background').inputs[1].default_value=.10
 
 def finish():
@@ -520,22 +632,24 @@ def finish():
 def drive():
     asphalt=scanned('Wet asphalt scan',OPEN/'Asphalt025C_1K-JPG_Color.jpg',OPEN/'Asphalt025C_1K-JPG_NormalGL.jpg',OPEN/'Asphalt025C_1K-JPG_Roughness.jpg',tile=(.65,.65,.65))
     nt=asphalt.node_tree
-    p=nt.nodes.get('Principled BSDF'); p.inputs['Coat Weight'].default_value=.55; p.inputs['Coat Roughness'].default_value=.16
-    ground=mat('Wet grass and loam',(.11,.13,.065),.78,0,5)
+    p=nt.nodes.get('Principled BSDF'); p.inputs['Coat Weight'].default_value=.78; p.inputs['Coat Roughness'].default_value=.09
+    # Patchy wetness uses scanned base normal + spatial mask, not uniform shiny road.
+    rough=p.inputs['Roughness'].links[0].from_socket;nt.links.remove(p.inputs['Roughness'].links[0]);wet=nt.nodes.new('ShaderNodeMath');wet.operation='MULTIPLY';wet.inputs[1].default_value=.39;nt.links.new(rough,wet.inputs[0]);nt.links.new(wet.outputs[0],p.inputs['Roughness'])
+    ground=mat('Wet grass and loam',(.12,.145,.077),.83,0,8)
     mud=mat('Waterlogged irregular mud',(.078,.052,.036),.24,0,12)
-    stone=mat('Weathered retaining stone',(.25,.25,.22),.73,0,7)
-    concrete=mat('Worn sidewalk concrete',(.37,.34,.29),.55,0,15)
+    stone=texture_set('Weathered stone masonry scan','Bricks097',.73,(.55,.55,.65),(.51,.50,.48))
+    concrete=texture_set('Wet sidewalk paving scan','PavingStones141',.50,(.75,.75,.75),(.64,.61,.55))
     marking=mat('Worn road paint',(.67,.66,.56),.58,0,30)
     roofs=[mat('Roof tiles '+str(i),c,.75,0,15,(9,1,2)) for i,c in enumerate([(.20,.08,.053),(.14,.15,.15),(.27,.14,.10)])]
-    walls=[mat('Weathered facade '+str(i),c,.78,0,7) for i,c in enumerate([(.40,.35,.28),(.48,.45,.38),(.33,.32,.28),(.40,.38,.33),(.34,.29,.23)])]
+    walls=[texture_set('Weathered residential plaster '+str(i),'Plaster007',.78,(.40,.45,.40),c) for i,c in enumerate([(.51,.47,.39),(.65,.58,.49),(.46,.49,.46),(.62,.55,.43),(.48,.39,.31)])]
     window=mat('Smoky residential glass',(.07,.10,.12),.20,.34)
     lit=mat('Warm residential window',(.72,.40,.14),.4,0,emit=1.4)
     trim=mat('Window painted trim',(.30,.27,.22),.6,0,9)
     foliage=[mat('Autumn leaf '+str(i),c,.85) for i,c in enumerate([(.12,.21,.055),(.19,.25,.075),(.31,.25,.06),(.23,.16,.052)])]
     bark=mat('Tree bark',(.12,.084,.047),.89,0,18,(3,3,.3))
     def path_y(s): return -s
-    def cx(s): return -24*(1-cos(min(s,210)/210*pi/2)) + 7*sin(min(s,250)/250*pi)
-    def h(s): return 8.0-7.7*sin(min(s,255)/255*pi/2)
+    def cx(s): return -24*(1-cos(min(s,215)/215*pi)) + 1.7*sin(min(s,255)/37)
+    def h(s): return 18.0-17.7*sin(min(s,255)/255*pi/2)
     def path(s,offset=0): return Vector((cx(s)+offset,path_y(s),h(s)))
     def tangent(s):
         v=path(s+.1)-path(s-.1); return v.normalized()
@@ -573,7 +687,7 @@ def drive():
     old_wheel=next(o for o in imported if o.name=='Sedan_black')
     transform=car.matrix_world.inverted() @ old_wheel.matrix_world
     bm=bmesh.new(); bm.from_mesh(old_wheel.data)
-    remaining=set(bm.verts); remove=[]; count=0
+    remaining=set(bm.verts); remove=[]; count=0; original_wipers=0
     while remaining:
         seed=remaining.pop(); island=[seed]; todo=[seed]
         while todo:
@@ -581,78 +695,142 @@ def drive():
             for edge in v.link_edges:
                 n=edge.other_vert(v)
                 if n in remaining: remaining.remove(n); island.append(n); todo.append(n)
-        if len(island)<20: continue
+        if len(island)<4: continue
         coords=[transform @ v.co for v in island]
-        if all(.18<=v.x<=.62 and -1.05<=v.y<=-.68 and .82<=v.z<=1.15 for v in coords):
+        if len(island)>=20 and all(.18<=v.x<=.62 and -1.05<=v.y<=-.68 and .82<=v.z<=1.15 for v in coords):
             remove.extend(island); count+=1
-    if count!=2:
-        bm.free(); raise RuntimeError(f'Expected two source steering islands, found {count}; inspect revised sedan asset')
+        # Measured original FBX: two static wiper arms, blades and small endcaps.
+        elif all(-.38<=v.x<=.38 and -1.314<=v.y<=-1.117 and 1.062<=v.z<=1.181 for v in coords):
+            remove.extend(island);original_wipers+=1
+    if count!=2 or original_wipers!=16:
+        bm.free(); raise RuntimeError(f'Expected two steering and sixteen static wiper islands; found {count}/{original_wipers}; inspect revised sedan asset')
     bmesh.ops.delete(bm,geom=remove,context='VERTS'); bm.to_mesh(old_wheel.data); bm.free()
     old_wheel.data.update()
-    dash=mat('Textured black dashboard vinyl',(.033,.030,.026),.52,0,65)
-    dash2=mat('Dashboard edge worn material',(.065,.060,.052),.46,0,38)
-    # World camera forward -Y, driver sits on car's left (+X).
-    box('Dashboard sculpted padded top',(0,-.92,.91),(1.43,.46,.13),dash,car,bevel=.055)
-    box('Instrument panel housing',(.37,-.75,.84),(.58,.13,.30),dash2,car,bevel=.055)
-    box('Instrument fascia',(.37,-.67,.84),(.54,.028,.255),black,car,bevel=.03)
-    speed=empty('Analogue speedometer',(.38,-.638,.88),car)
-    for name,x,r in [('Fuel',.60,.058),('Speedometer',.38,.101),('Clock',.16,.064)]:
-        loc=(x,-.635,.875); cylinder(name+' gauge bezel',loc,r,.015,steel,car,rot=(pi/2,0,0))
-        cylinder(name+' gauge dial',(x,-.623,.875),r*.90,.012,black,car,rot=(pi/2,0,0))
-        for i in range(27 if name=='Speedometer' else 13):
-            ang=(-140+i*(280/(26 if name=='Speedometer' else 12)))*pi/180
-            v=Vector((sin(ang),0,cos(ang))); center=Vector((x,-.613,.875))
-            line('Analogue tick',center+v*r*.73,center+v*r*.84,.0014,ink,car)
+    dash=mat('Grained desaturated aged dashboard vinyl',(.035,.031,.026),.47,0,125)
+    dash2=mat('Textured scuffed charcoal fascia',(.055,.048,.04),.50,0,72)
+    rubber=mat('Worn steering rubber and gasket',(.027,.025,.023),.53,0,155)
+    # Continuous molded dashboard cross-section, curved top without blocky silhouette.
+    # Profile runs along rear-to-front; curved brow, stepped fascia, rounded lower trim.
+    prof=[(-1.17,.945),(-1.08,.972),(-.94,.985),(-.80,.973),(-.71,.948),(-.66,.909),(-.655,.735),(-.72,.665),(-1.10,.65)]
+    vs=[];faces=[]
+    for x in (-.755,-.64,-.45,-.19,.07,.34,.58,.76):
+        for y,z in prof:vs.append((x,y,z+.015*cos(x*2.2)))
+    n=len(prof)
+    for j in range(7):
+        for i in range(n-1):k=j*n+i;faces.append((k,k+1,k+n+1,k+n))
+    me=bpy.data.meshes.new('Continuous molded automotive dash');me.from_pydata(vs,[],faces);me.update();ob=bpy.data.objects.new('Molded dashboard shell',me);S.collection.objects.link(ob);ob.parent=car;me.materials.append(dash)
+    ob.modifiers.new('Dash skin thickness','SOLIDIFY').thickness=.035
+    mod=ob.modifiers.new('Rounded vinyl transitions','BEVEL');mod.width=.02;mod.segments=3
+    for poly in me.polygons:poly.use_smooth=True
+    # Sculpted instrument hood and individually recessed gauge apertures.
+    box('Instrument housing',(.37,-.743,.852),(.585,.19,.27),dash2,car,bevel=.068)
+    box('Black instrument face',(.37,-.631,.844),(.54,.016,.246),black,car,bevel=.022)
+    tube('Instrument hood edge',[(.075,-.610,.92),(.10,-.607,.969),(.22,-.607,.994),(.52,-.607,.994),(.65,-.607,.963),(.665,-.607,.91)],.014,rubber,car)
+    gaugehi=mat('Warm gauge tick pigment',(.70,.60,.43),.63,0,emit=.23)
+    needle_red=mat('Instrument red-orange needles',(.66,.055,.021),.32,0,emit=.14)
+    for name,x,z,r in [('Fuel',.615,.851,.045),('Temperature',.525,.851,.042),('Speedometer',.375,.856,.091),('Clock',.218,.856,.066)]:
+        cylinder(name+' steel rim',(x,-.611,z),r,.012,dash2,car,rot=(pi/2,0,0))
+        ring(name+' polished rim',(x,-.602,z),r*.94,.0025,steel,car,'Y')
+        cylinder(name+' gauge backing',(x,-.604,z),r*.89,.009,black,car,rot=(pi/2,0,0))
+        ticks=36 if name=='Speedometer' else (12 if name=='Clock' else 7)
+        for i in range(ticks+1):
+            ang=math.radians(135-i*270/ticks) if name!='Clock' else i*2*pi/ticks
+            v=Vector((sin(ang),0,cos(ang)));c=Vector((x,-.597,z));long=(i%3==0)
+            line(name+' tick',c+v*r*(.67 if long else .76),c+v*r*.85,.0013 if long else .0008,gaugehi,car)
         if name=='Speedometer':
-            for i in range(7):
-                ang=(-120+i*40)*pi/180
-                text('Speed numeral',str(i*30),(x+sin(ang)*r*.61,-.61,.875+cos(ang)*r*.61),.017,ink,car,(pi/2,0,pi),.0001)
-    needle=empty('Speed needle pivot',(.38,-.603,.875),car)
-    line('Speedometer red needle',(0,0,0),(0,0,.079),.0025,red,needle)
-    cylinder('Speedometer spindle',(.38,-.594,.875),.009,.008,brass,car,rot=(pi/2,0,0))
-    for x in (-.40,-.08,.70):
-        box('Air vent housing',(x,-.66,.82),(.21,.045,.145),dash2,car)
-        for z in [.77,.79,.81,.83,.85,.87]:box('Vent louvre',(x,-.63,z),(.184,.018,.008),black,car,bevel=.002)
-    box('Radio unit',(-.20,-.65,.63),(.40,.085,.15),black,car,bevel=.016)
-    box('Radio amber scale',(-.20,-.595,.66),(.22,.014,.025),mat('Radio display',(.58,.29,.08),emit=.6),car)
-    for x in [-.34,-.06]:cylinder('Radio volume knob',(x,-.579,.63),.028,.04,black,car,rot=(pi/2,0,0))
-    wheel=empty('Steering wheel pivot',(.38,-.45,.91),car)
-    ring('Leather steering rim',(0,0,0),.195,.026,leather,wheel,'Y')
-    box('Steering centre hub',(0,0,-.025),(.17,.075,.13),dash,wheel,bevel=.035)
-    for x in (-1,1):
-        box('Steering spoke',(x*.095,0,-.012),(.16,.056,.035),dash2,wheel,bevel=.010)
-    # Interior mirrors use reflective metallic glass, real road behind in Cycles.
-    mirror=mat('Reflective mirror glass',(.75,.78,.80),.035,1)
-    box('Rearview housing',(-.02,-.42,1.39),(.33,.07,.105),dash,car,bevel=.035)
-    box('Rearview reflective glass',(-.02,-.377,1.39),(.30,.01,.083),mirror,car,bevel=.016)
-    box('Driver side mirror frame',(.90,-.64,.99),(.23,.12,.13),dash,car,bevel=.025)
-    box('Driver side mirror glass',(.90,-.565,.99),(.19,.01,.103),mirror,car,bevel=.015)
+            for i in range(10):
+                ang=math.radians(135-i*270/9)
+                text('km/h gauge numeral',str(i*20),(x+sin(ang)*r*.59,-.595,z+cos(ang)*r*.59),.013,gaugehi,car,(pi/2,0,pi),.0001)
+            text('km/h','km/h',(x,-.594,z+.020),.009,gaugehi,car,(pi/2,0,pi),.00005)
+            text('Odometer','148 627',(x,-.594,z-.032),.010,gaugehi,car,(pi/2,0,pi),.00004)
+        else:
+            for i,ang in enumerate((-.9,.72)):
+                line(name+' needle',(x,-.592,z),(x+sin(ang)*r*.67,-.592,z+cos(ang)*r*.67),.0019,needle_red,car)
+    needle=empty('Speed needle pivot',(.375,-.592,.856),car)
+    line('Speedometer red needle',(0,0,0),(0,0,.073),.0022,needle_red,needle)
+    cylinder('Speedometer spindle',(.375,-.585,.856),.007,.007,dash2,car,rot=(pi/2,0,0))
+    # A real dash grille assembly with deep open cavities, individually oriented louvres and tabs.
+    for x in (-.47,-.18,.697):
+        box('Air vent perimeter bezel',(x,-.674,.832),(.249,.052,.15),dash2,car,bevel=.017)
+        box('Air vent recess',(x,-.643,.832),(.224,.02,.124),black,car,bevel=.009)
+        for z in [.784,.804,.824,.844,.864,.884]:
+            box('Air vent movable horizontal vane',(x,-.623,z),(.213,.034,.006),dash2,car,bevel=.002,rot=(.16,0,0))
+        for dx in [-.067,.067]:box('Air vent vertical ribs',(x+dx,-.611,.832),(.006,.014,.119),black,car,bevel=.001)
+        box('Vent adjustment thumb tab',(x+.027,-.606,.834),(.033,.012,.022),rubber,car,bevel=.004)
+    box('Climate radio surround',(-.329,-.688,.651),(.53,.10,.20),dash2,car,bevel=.015)
+    box('Vintage radio fascia',(-.329,-.628,.679),(.48,.035,.115),black,car,bevel=.008)
+    box('Radio frequency window',(-.33,-.603,.706),(.252,.014,.03),mat('Soft amber backlit radio',(.50,.26,.084),.46,emit=.3),car,bevel=.004)
+    for i in range(6):
+        box('Preset button',(-.443+i*.045,-.599,.668),(.038,.026,.020),dash2,car,bevel=.003)
+    for x in [-.524,-.135]:
+        cylinder('Radio grooved rotary control',(x,-.592,.683),.029,.034,rubber,car,rot=(pi/2,0,0))
+        ring('Control metal collar',(x,-.573,.683),.022,.0015,steel,car,'Y')
+    for x in [-.43,-.33,-.23]:
+        cylinder('Climate control',(x,-.604,.587),.027,.026,rubber,car,rot=(pi/2,0,0))
+    box('Glove compartment seam',(-.565,-.67,.75),(.31,.014,.09),rubber,car,bevel=.012)
+    box('Glove compartment latch',(-.565,-.655,.75),(.08,.013,.023),dash2,car,bevel=.006)
+    wheel=empty('Steering wheel pivot',(.38,-.45,.895),car)
+    wheelmat=mat('Steering worn leather-grain',(.025,.022,.018),.46,0,178)
+    ring('Leather steering wheel rim',(0,0,0),.205,.023,wheelmat,wheel,'Y')
+    # Fine hand-sewn seam around inner circumference.
+    for i in range(48):
+        a=2*pi*i/48;aa=a+.022
+        p1=(.190*sin(a),.011,.190*cos(a));p2=(.190*sin(aa),.016,.190*cos(aa))
+        line('Steering rim recessed stitch',p1,p2,.00065,dash2,wheel)
+    box('Padded horn centre',(0,.008,-.025),(.19,.072,.13),dash,wheel,bevel=.035)
+    for sign in (-1,1):
+        box('Sculpted steering spoke',(sign*.101,0,-.037),(.164,.052,.058),dash2,wheel,bevel=.016,rot=(0,sign*.2,0))
+    # Real Cycles mirror reflections; aim each face towards driver and rearward scene.
+    mirror=mat('Reflective mirror glass',(.83,.86,.89),.065,1)
+    rear=empty('Rearview housing pivot',(-.095,-.40,1.30),car);rear.rotation_euler.z=-.15
+    box('Rearview rounded backing',(0,0,0),(.335,.06,.105),rubber,rear,bevel=.025)
+    box('Rearview reflective surface',(0,.036,0),(.301,.012,.079),mirror,rear,bevel=.017)
+    side=empty('Door mirror pivot',(.90,-.65,.982),car);side.rotation_euler.z=.13
+    box('Driver side mirror housing',(0,0,0),(.234,.11,.144),dash,side,bevel=.035)
+    box('Driver side mirror reflective glass',(0,.060,0),(.202,.012,.107),mirror,side,bevel=.022)
     # Wipers mounted at windshield base with articulated sweep. Rain mesh remains in car space.
     wipers=[]
     for x in (-.43,.37):
-        o=empty('Windshield wiper pivot',(x,-1.23,.97),car)
+        mount=empty('Windshield wiper glass-aligned mount',(x,-1.343,.997),car)
+        mount.rotation_euler.x=-math.atan(.694/.403)
+        o=empty('Windshield wiper pivot',(0,0,0),mount)
         tube('Wiper articulated arm',[(0,0,0),(.16,.01,.04),(.44,.03,.07)],.011,black,o)
-        box('Wiper rubber blade',(.34,.037,.075),(.35,.018,.017),black,o,bevel=.003)
+        box('Wiper rubber blade',(.34,.025,.075),(.35,.018,.017),black,o,bevel=.003)
         wipers.append(o)
-    rainmat=mat('Windshield water',(.56,.68,.76),.07,.05)
-    rainmat.node_tree.nodes.get('Principled BSDF').inputs['Transmission Weight'].default_value=.75
-    for band in range(4):
+    # Water beads have elliptical curved surfaces and are grouped by radial
+    # wiper sectors. Individual swept regions clear in sequence, then regrow
+    # through transparency, rather than blinking all droplets on/off.
+    rng=random.Random(391)
+    for band in range(12):
+        rainmat=mat('Windshield water sweep sector '+str(band),(.69,.77,.86),.065,.0)
+        nt=rainmat.node_tree;p=nt.nodes.get('Principled BSDF');p.inputs['Transmission Weight'].default_value=.70;p.inputs['IOR'].default_value=1.333
+        tr=nt.nodes.new('ShaderNodeBsdfTransparent');mx=nt.nodes.new('ShaderNodeMixShader')
+        nt.links.new(tr.outputs[0],mx.inputs[1]);nt.links.new(p.outputs[0],mx.inputs[2]);nt.links.new(mx.outputs[0],nt.nodes.get('Material Output').inputs['Surface'])
         vs=[];fs=[]
-        for i in range(280):
-            x=random.uniform(-.68,.68); z=random.uniform(.995,1.39); y=-1.30+(z-.995)*1.13
-            w=random.uniform(.001,.0032); l=random.uniform(.004,.020); k=len(vs)
-            vs.extend([(x-w,y,z),(x+w,y,z),(x+w*.35,y+.005,z+l),(x-w*.35,y+.005,z+l)])
-            fs.append((k,k+1,k+2,k+3))
-        mesh=bpy.data.meshes.new('Windshield beaded rain patch'); mesh.from_pydata(vs,[],fs);ob=bpy.data.objects.new('Rain accumulation layer '+str(band),mesh);S.collection.objects.link(ob);ob.parent=car;mesh.materials.append(rainmat)
-        # Replenish layers in staggered cycles following clearing sweeps.
-        for i in range(17):
-            f=i*54+1+band*3; ob.hide_render=True;ob.keyframe_insert('hide_render',frame=f); ob.hide_render=False;ob.keyframe_insert('hide_render',frame=f+9+band*3)
+        for i in range(112):
+            x=rng.uniform(-.68,.68);z=rng.uniform(.99,1.39);y=-1.350+(z-.988)*(.694/.403)
+            # Actual sector angle measured relative to the closer wiper pivot.
+            pivot=-.43 if x<-.03 else .37;theta=math.atan2(z-.97,abs(x-pivot)+.05)
+            if int(min(11,max(0,theta/(pi/2)*12)))!=band:continue
+            w=rng.uniform(.0011,.0033);l=rng.uniform(.002,.012);base=len(vs)
+            vs.append((x,y+.0018,z))
+            for j in range(8):
+                a=j*2*pi/8;zz=z+sin(a)*l
+                vs.append((x+cos(a)*w,-1.350+(zz-.988)*(.694/.403),zz))
+            for j in range(8):fs.append((base,base+1+j,base+1+(j+1)%8))
+        if not vs:continue
+        mesh=bpy.data.meshes.new('Rounded windshield droplets');mesh.from_pydata(vs,[],fs);mesh.update();ob=bpy.data.objects.new('Wiper sector rain '+str(band),mesh);S.collection.objects.link(ob);ob.parent=car;mesh.materials.append(rainmat)
+        for poly in mesh.polygons:poly.use_smooth=True
+        for cycle in range(18):
+            f=cycle*54+1+band*2
+            for k,val in ((0,.95),(4,.07),(15,.29),(48,.95)):
+                mx.inputs[0].default_value=val;mx.inputs[0].keyframe_insert('default_value',frame=f+k)
     # Original rig, camera at seated eye; hide head/eyes only in this driver view to avoid near clip.
-    actor_root,rig,objs=actor((.38,.06,-.48),0,car)
+    actor_root,rig,objs=actor((.38,-.045,-.48),0,car)
     for o in objs:
         if o.type=='MESH' and any(t in o.name for t in ['AvatarHead','Eyeball','Eyelashes','AvatarTeeth']):o.hide_render=True
-    eye=camera('Fixed first-person driver eye',(.38,.19,1.235),(.38,-4.5,.66),24,car)
-    light('Soft instrument reflected fill','AREA',(.40,-.25,1.37),9,(.54,.66,.80),(.38,-.55,.82),.43,car)
+    eye=camera('Fixed first-person driver eye',(.38,.035,1.19),(.38,-4.5,.92),20.5,car)
+    light('Soft instrument reflected fill','AREA',(.40,-.25,1.34),5,(.54,.66,.80),(.38,-.55,.82),.43,car)
     # 30-second path, gradual acceleration and final braking to closed gate.
     # Distance is arclength-approximated, not scenery movement.
     def distance(t):
@@ -662,27 +840,34 @@ def drive():
             u=(t-23)/5.5
             return 258.7+11.7*5.5*(u-.5*u*u)
         return 290.875
-    # End at s=268m, approximately 7m before the gate.
-    def travelled(t):return distance(t)*(268/290.875)
+    # End approximately 10 metres before the closed gate so the plaque fits in the windshield.
+    def travelled(t):return distance(t)*(265/290.875)
     for f in range(1,901,3):
         t=(f-1)/30; s=travelled(t); q=path(s,-1.65)
         yaw=math.atan2(tangent(s).x,-tangent(s).y)
         speedm=(travelled(min(30,t+.05))-travelled(max(0,t-.05)))/(.1 if .05<t<29.95 else .05)
         vibration=0.003*sin(t*18)*min(1,speedm/5)
-        key(car,f,q+Vector((0,0,vibration)),(math.atan2(tangent(s).z,-tangent(s).y),0,yaw))
+        key(car,f,q+Vector((0,0,vibration)),(-math.atan2(tangent(s).z,-tangent(s).y),0,yaw))
         wheelturn=-.09*sin(s*.036)-.06*cos(s*.05); key(wheel,f,rot=(0,wheelturn,0))
-        key(needle,f,rot=(0,math.radians(140-min(180,speedm*3.6)/180*280),0))
+        key(needle,f,rot=(0,math.radians(135-min(180,speedm*3.6)/180*270),0))
         for j,o in enumerate(wipers):
             phase=(t%1.8)/1.8
             angle=1.02*sin(pi*min(1,phase/.68)) if phase<.68 else 0
-            key(o,f,rot=(0,angle*(.95 if j else 1),0))
+            key(o,f,rot=(0,-angle*(.95 if j else 1),0))
         if (f-1)%9: continue
         S.frame_set(f); reset_pose(rig)
         for side,sgn in [('Left',1),('Right',-1)]:
             # hands grasp actual wheel at 10/2 o'clock, following steering rotation.
-            wrist=wheel.matrix_world@Vector((sgn*.17,.105,.08))
-            pole=car.matrix_world@Vector((.38+sgn*.27,.01,.69))
-            limb(rig,side,'arm',wrist,pole); aim(rig,side+'Hand',wheel.matrix_world@Vector((sgn*.144,-.02,.13))); fingers(rig,side,.61)
+            radial=Vector((sgn*.84,0,.543)).normalized()
+            contact=radial*.205
+            # Wrist sits outside the rim, palm face points into the rear of the
+            # rim; finger flexion wraps across its actual 23mm tube.
+            wrist=wheel.matrix_world@(contact+Vector((sgn*.065,.047,-.073)))
+            palm_contact=wheel.matrix_world@contact
+            pole=car.matrix_world@Vector((.38+sgn*.27,-.04,.68))
+            limb(rig,side,'arm',wrist,pole)
+            orient_hand(rig,side,palm_contact-wrist,wheel.matrix_world.to_3x3()@Vector((0,-1,0)))
+            fingers(rig,side,1.08,.84)
             foot=car.matrix_world@Vector((.38+sgn*.12,-.57,.39)); knee=car.matrix_world@Vector((.38+sgn*.14,-.26,.60))
             limb(rig,side,'leg',foot,knee)
         pose_keys(rig,f)
@@ -735,6 +920,8 @@ def drive():
         wm=walls[style%len(walls)]
         box('Masonry plinth',(0,0,.27),(w+.14,d+.14,.54),stone,root)
         box('Residential masonry',(0,0,height/2+.45),(w,d,height),wm,root,bevel=.025)
+        # Inter-storey plaster bands and stone base detail, exposed eaves.
+        for f in range(1,floors):box('Storey shadow course',(0,0,f*2.8+.42),(w+.13,d+.13,.105),trim,root,bevel=.006)
         for z in [.46, height+.45]:
             box('Cornice',(0,0,z),(w+.24,d+.24,.16),concrete,root)
         # Two different realistic roof profiles.
@@ -770,35 +957,69 @@ def drive():
                         box('Side window frame',(side*(w/2+.02),yy,z),(.05,1.02,1.40),trim,root)
                         box('Side dark glazing',(side*(w/2+.05),yy,z),(.025,.86,1.23),window,root)
         box('Entry door',(0,-d/2-.04,1.14),(1.12,.07,2.05),woodDark,root)
+        if detail:
+            for dx in (-w*.42,w*.42):
+                tube('Rainwater drainpipe',[(dx,-d/2-.12,.18),(dx,-d/2-.12,height+.40),(dx,-d/2-.20,height+.48)],.032,steel,root)
+            for i in range(2 if style%2 else 1):
+                x=-w*.25+i*w*.4
+                box('Masonry chimney',(x,.2,height+1.16),(.43,.42,.85),stone,root)
+                box('Chimney coping',(x,.2,height+1.64),(.51,.50,.105),concrete,root)
+            if style%3==0:
+                box('Overhanging corner bay window mass',(w*.33,-d/2-.37,4.2),(.98,.72,2.75),wm,root)
+            if style%2==0:
+                for zz in [2.2,5.0][:floors-1]:
+                    box('Weathered external AC unit',(w*.32,-d/2-.14,zz),(.57,.31,.34),trim,root)
+                    for j in range(5):box('AC vent',(w*.32,-d/2-.304,zz-.10+j*.045),(.45,.012,.009),black,root,bevel=0)
         return root
     # Near road inhabited buildings on left, further downslope on right, then city blocks behind.
-    for i,(s,xoff,w,d,f,st) in enumerate([(12,12,8,7,3,0),(45,12,7,6,2,2),(78,14,11,8,3,1),(114,12,8,6,3,4),(155,13,10,8,4,0),(196,14,8,7,2,2),(65,-19,10,8,2,3),(105,-22,11,8,3,1),(155,-21,8,6,2,4),(194,-21,12,8,3,0)]):
-        q=path(s,xoff); q.z+=1.05 if xoff>0 else -2.8
+    for i,(s,xoff,w,d,f,st) in enumerate([(11,11.8,8.8,7.2,3,0),(47,13,7.4,6.2,2,2),(83,14,11,8,3,1),(115,11.4,8.5,6.5,3,4),(155,13,10,8,4,0),(196,14,8,7,2,2),(75,-29,10,8,2,3),(121,-31,11,8,3,1),(155,-33,8,6,2,4),(199,-29,12,8,3,0)]):
+        q=path(s,xoff); q.z+=1.05 if xoff>0 else -5.5
         ob=house('Street address '+str(i+1),q,w,d,f,st); ob.rotation_euler.z=pi/2 if xoff>0 else -pi/2
     for j in range(5):
         for i in range(8):
             x=-66-i*13+(j%2)*4; y=-88-j*29; z=-2.5+2*sin(x*.06)+1.8*cos(y*.05)
             house('Distant valley block',(x,y,z),random.uniform(6,10),random.uniform(6,9),2+(i+j)%3,(i+j)%5,False)
-    # Shape-specific tree trunks and real quads for layered foliage, instanced as linked groups.
+    # Commercially licensed detailed broadleaf mesh, shared (not per-tree copies).
+    tree_root,tree_objs=downloaded_model('tree_small_02','Roadside broadleaf source',(0,0,0),(3.3,4.2,5.3))
+    bpy.context.view_layer.update();tree_meshes=[o for o in tree_objs if o.type=='MESH']
+    template=[(o.data,tree_root.matrix_world.inverted()@o.matrix_world) for o in tree_meshes]
+    for matl in set(m for o in tree_meshes for m in o.data.materials):
+        if 'leaves' in matl.name.lower() and matl.use_nodes:
+            nt=matl.node_tree;bs=next((n for n in nt.nodes if n.type=='BSDF_PRINCIPLED'),None)
+            if bs and bs.inputs['Base Color'].is_linked:
+                link=bs.inputs['Base Color'].links[0];src=link.from_socket;nt.links.remove(link)
+                hue=nt.nodes.new('ShaderNodeHueSaturation');hue.inputs['Hue'].default_value=.47;hue.inputs['Saturation'].default_value=.64;hue.inputs['Value'].default_value=.76
+                nt.links.new(src,hue.inputs['Color']);nt.links.new(hue.outputs[0],bs.inputs['Base Color'])
+    for o in tree_objs:bpy.data.objects.remove(o,do_unlink=True)
+    bpy.data.objects.remove(tree_root,do_unlink=True)
     def tree(n,loc,scale,seed):
-        rng=random.Random(seed); root=empty(n,loc); root.scale=(scale,scale,scale)
-        tube('Tree curving bark trunk',[(0,0,0),(.08,0,1.2),(-.08,.03,2.5),(.14,.03,4.1)],.115,bark,root)
-        vs=[]; fs=[]; faceindices=[]
-        for a in range(8):
-            u=a*2*pi/8+rng.uniform(-.2,.2); end=Vector((1.35*cos(u),1.35*sin(u),2.6+rng.random()*1.7))
-            tube('Branch',[(0,0,1.6+a*.15),(.5*end.x,.5*end.y,2.7),tuple(end)],.039,bark,root)
-            for k in range(250):
-                pos=end+Vector((rng.gauss(0,.49),rng.gauss(0,.49),rng.gauss(0,.65)))
-                a1=rng.uniform(0,2*pi); w=rng.uniform(.055,.10); ln=rng.uniform(.13,.23)
-                v=Vector((cos(a1)*w,sin(a1)*w,.01)); u2=Vector((-sin(a1)*ln*.3,cos(a1)*ln*.3,ln))
-                p=len(vs); vs.extend([pos-u2,pos+v,pos+u2,pos-v]); fs.append((p,p+1,p+2,p+3)); faceindices.append(rng.randrange(len(foliage)))
-        mesh=bpy.data.meshes.new('Branch leaf surfaces'); mesh.from_pydata(vs,[],fs); leaf=bpy.data.objects.new('Individual leaf geometry',mesh); S.collection.objects.link(leaf); leaf.parent=root
-        for m in foliage:mesh.materials.append(m)
-        for poly,idx in zip(mesh.polygons,faceindices):poly.material_index=idx
-    for i,s in enumerate(range(-5,240,12)):
-        q=path(s,random.uniform(8.3,10.5)); q.z+=.85; tree('Roadside tree left',q,random.uniform(.85,1.45),i+100)
+        rng=random.Random(seed);root=empty(n,loc);root.rotation_euler.z=rng.uniform(0,2*pi);root.scale=(scale*rng.uniform(.82,1.16),scale*rng.uniform(.80,1.15),scale)
+        for mesh,local in template:
+            ob=bpy.data.objects.new(n+' linked mesh',mesh);S.collection.objects.link(ob);ob.parent=root
+            # Restore actual source dimensions after mesh data instancing.
+            ob.matrix_basis=Matrix.Diagonal((3.3/2.917,4.2/4.293,5.3/4.557,1))@local
+    for i,s in enumerate(range(-3,240,15)):
+        q=path(s,random.uniform(7.4,10.7));q.z+=.48;tree('Roadside broadleaf left',q,random.uniform(.86,1.27),i+100)
         if i%2==0:
-            q=path(s+4,-8); q.z-=.55; tree('Valley roadside tree right',q,random.uniform(.8,1.2),i+300)
+            q=path(s+7,-10);q.z-=1.65;tree('Valley broadleaf right',q,random.uniform(.70,1.12),i+400)
+    for i,(x,y) in enumerate([(-58,-90),(-73,-125),(-80,-154),(-110,-160),(-120,-190),(-138,-228),(-147,-230),(-165,-256)]):
+        tree('Distant trees on slope',(x,y,-1.3),1.2,i+900)
+    # Existing authored hillside vegetation, in measured clumps rather than flat green planes.
+    weather=OPEN/'Weathering'
+    grass_col=weather/'Opening_Grass_Color.png'
+    if grass_col.stat().st_size>256:
+        gm=scanned('Source grass blade atlas',grass_col,weather/'Opening_Grass_nor_gl.jpg')
+        nt=gm.node_tree;bs=nt.nodes.get('Principled BSDF');tc=next(n for n in nt.nodes if n.type=='TEX_IMAGE' and n.image.filepath.endswith('Opening_Grass_Color.png'))
+        nt.links.new(tc.outputs['Alpha'],bs.inputs['Alpha'])
+        g,go=fit(weather/'Opening_Grass_tall_a.fbx','Existing grass prototype',(0,0,0),None,material=gm);bpy.context.view_layer.update()
+        meshes=[(o.data,g.matrix_world.inverted()@o.matrix_world) for o in go if o.type=='MESH']
+        for o in go:bpy.data.objects.remove(o,do_unlink=True)
+        bpy.data.objects.remove(g,do_unlink=True)
+        for j,s in enumerate(range(-8,237,3)):
+            for offset in [6.3,7.1,-6.05,-7.8]:
+                pos=path(s+random.uniform(-.3,.3),offset);pos.z-=.13
+                for mesh,local in meshes:
+                    ob=bpy.data.objects.new('Roadside grass clump linked',mesh);S.collection.objects.link(ob);ob.matrix_basis=Matrix.Translation(pos)@Matrix.Rotation(random.uniform(0,6.28),4,'Z')@Matrix.Scale(random.uniform(.7,1.08),4)@local
     # Curved public street lamps and warning sign.
     bulb=mat('Sodium street lamp',(.95,.69,.35),.25,0,emit=4)
     for i,s in enumerate(range(-6,251,22)):
@@ -838,12 +1059,24 @@ def drive():
     for side in (-1,1):
         q=gatepos+Vector((side*5,0,0)); box('Facility boundary wall',q+Vector((0,0,1.5)),(3.4,.65,3),plaster)
     # Sign is on the gate's right support; each glyph becomes its own mesh.
-    board=(-4.9,.42,2.28)
+    board=(-3.92,.47,2.18)
     box('Weathered sign backplate',board,(3.04,.095,1.02),steel,gate,bevel=.025)
+    box('Sign sandstone support',(board[0],.03,1.67),(3.15,.74,3.06),room_plaster,gate,bevel=.025)
     signmetal=mat('Oxidized raised sign lettering',(.53,.47,.34),.38,.74,18)
     for xx in (-1.39,1.39):
         for zz in (-.40,.40): cylinder('Original sign bracket bolt',(board[0]+xx,board[1]+.063,board[2]+zz),.032,.037,brass,gate,rot=(pi/2,0,0))
-    mudpos=(board[0],.7,.06); box('Muddy sign footings',mudpos,(3.3,1.40,.08),mud,gate,bevel=.07)
+    # Uneven waterlogged ground beneath sign: real non-planar triangles,
+    # with depressed small puddles and independent fallen metal letters.
+    vs=[];fs=[];nx=31;ny=17
+    def mud_h(x,y):return .045+.008*sin(x*18+y*12)+.005*cos(y*32-x*14)
+    for j in range(ny):
+        for i in range(nx):
+            x=board[0]-1.5+i*3/(nx-1);y=.42+j*1.7/(ny-1);vs.append((x,y,mud_h(x,y)))
+            if i and j:k=j*nx+i;fs.append((k-nx-1,k-nx,k,k-1))
+    me=bpy.data.meshes.new('Waterlogged ground depression mesh');me.from_pydata(vs,[],fs);me.update();ob=bpy.data.objects.new('Localized wet mud',me);S.collection.objects.link(ob);ob.parent=gate;me.materials.append(mud)
+    wetmud=mat('Local water puddles',(.095,.072,.050),.08,0,20);wp=wetmud.node_tree.nodes.get('Principled BSDF');wp.inputs['Coat Weight'].default_value=.72
+    for x,y,r in [(board[0]-.65,1.04,.22),(board[0]+.56,1.20,.28),(board[0]+.16,1.68,.16)]:
+        sphere('Muddy depression shallow puddle',(x,y,.046),(r,r*.55,.004),wetmud,gate)
     def letter_mesh(char,label,loc,rot,size=.35):
         o=text(label,char,loc,size,signmetal,gate,rot,.018)
         bpy.ops.object.select_all(action='DESELECT'); bpy.context.view_layer.objects.active=o; o.select_set(True); bpy.ops.object.convert(target='MESH'); o.select_set(False)
@@ -856,20 +1089,20 @@ def drive():
             gone=(row==0 and i==7) or (row==1 and i==len(letters)-1)
             if gone:
                 box('Broken letter attachment',(xx,board[1]+.058,zz),(.055,.033,.055),brass,gate)
-                offset=-.40 if row==0 else .43
-                letter_mesh(ch,'Fallen E' if row==0 else 'Fallen dotted İ',(board[0]+offset,.85+row*.2,.11),(0,0,.38 if row==0 else -.65),.34)
+                offset=-.36 if row==0 else -.90
+                letter_mesh(ch,'Fallen E' if row==0 else 'Fallen dotted İ',(board[0]+offset,1.04+row*.15,.065),(.012,-.012,.38 if row==0 else -.65),.36)
             else:letter_mesh(ch,'Mounted glyph '+str(row)+'_'+str(i)+'_'+ch,(xx,board[1]+.062,zz),(pi/2,0,pi),.34)
     cinematic_camera=S.camera
-    detail=camera('QA sign close-up only',gatepos+Vector((-4.65,2.75,2.50)),gatepos+Vector((-4.9,.45,2.28)),22)
-    detail2=camera('QA fallen letters only',gatepos+Vector((-4.8,2.3,1.24)),gatepos+Vector((-4.9,.85,.08)),55)
+    detail=camera('QA sign close-up only',gatepos+Vector((board[0]+.25,3.3,2.50)),gatepos+Vector((board[0],.49,2.18)),28)
+    detail2=camera('QA fallen letters only',gatepos+Vector((board[0]-.60,2.55,1.42)),gatepos+Vector((board[0]-.61,1.10,.05)),41)
     S.camera=cinematic_camera
-    # Procedural cloud field over sky lighting, with muted gold strip near horizon.
-    world=S.world.node_tree; tc=world.nodes.new('ShaderNodeTexCoord'); noise=world.nodes.new('ShaderNodeTexNoise');noise.inputs['Scale'].default_value=6; noise.inputs['Detail'].default_value=4
-    world.links.new(tc.outputs['Normal'],noise.inputs['Vector'])
-    ramp=world.nodes.new('ShaderNodeValToRGB');ramp.color_ramp.elements[0].position=.32;ramp.color_ramp.elements[0].color=(.075,.09,.13,1);ramp.color_ramp.elements[1].position=.65;ramp.color_ramp.elements[1].color=(.60,.63,.69,1)
-    world.links.new(noise.outputs['Fac'],ramp.inputs[0]);world.links.new(ramp.outputs[0],bg.inputs['Color']);bg.inputs[1].default_value=.62
-    sun=light('Overcast late-afternoon directional light','SUN',(-15,-120,80),1.7,(1,.82,.62),(-30,-160,0),1)
-    sun.data.angle=math.radians(16)
+    # Real photographic overcast evening sky, verified CC0 source HDRI.
+    world=S.world.node_tree;tc=world.nodes.new('ShaderNodeTexCoord');mapping=world.nodes.new('ShaderNodeMapping')
+    world.links.new(tc.outputs['Normal'],mapping.inputs[0])
+    mapping.inputs['Rotation'].default_value[2]=math.radians(118)
+    env=world.nodes.new('ShaderNodeTexEnvironment');env.image=bpy.data.images.load(real(CACHE/'evening_road_01_puresky'/'evening_road_01_puresky_2k.hdr'),check_existing=True)
+    world.links.new(mapping.outputs[0],env.inputs['Vector']);world.links.new(env.outputs['Color'],bg.inputs['Color']);bg.inputs[1].default_value=.78
+    sun=light('Diffuse low evening direction','SUN',(-15,-120,80),.55,(1,.82,.64),(-30,-160,0),1);sun.data.angle=math.radians(19)
 
 if __name__=='__main__':
     if A.shot=='room': desk_room()

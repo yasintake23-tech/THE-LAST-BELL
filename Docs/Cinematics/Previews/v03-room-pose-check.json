@@ -1,0 +1,186 @@
+{
+  "shot": "room",
+  "note": "Bone-tip distance to grip centerline. Surface skin contact and exact finger placement are NOT proven. Phone grip radius 0.030m; wheel tube radius 0.023m.",
+  "records": [
+    {
+      "frame": 1,
+      "camera_world_m": [
+        -0.66,
+        -2.55,
+        1.54
+      ],
+      "receiver_world_m": [
+        -0.1,
+        -0.2,
+        0.995
+      ],
+      "right_finger_tip_bone_to_receiver_centerline_m": {
+        "Thumb": 0.16685,
+        "Index": 0.17027,
+        "Middle": 0.18749,
+        "Ring": 0.17746,
+        "Pinky": 0.16335
+      }
+    },
+    {
+      "frame": 67,
+      "camera_world_m": [
+        -0.66,
+        -2.55,
+        1.54
+      ],
+      "receiver_world_m": [
+        -0.1,
+        -0.2,
+        0.995
+      ],
+      "right_finger_tip_bone_to_receiver_centerline_m": {
+        "Thumb": 0.13503,
+        "Index": 0.14974,
+        "Middle": 0.16827,
+        "Ring": 0.16108,
+        "Pinky": 0.15438
+      }
+    },
+    {
+      "frame": 91,
+      "camera_world_m": [
+        -0.66,
+        -2.55,
+        1.54
+      ],
+      "receiver_world_m": [
+        -0.1,
+        -0.2,
+        0.995
+      ],
+      "right_finger_tip_bone_to_receiver_centerline_m": {
+        "Thumb": 0.09759,
+        "Index": 0.04238,
+        "Middle": 0.06491,
+        "Ring": 0.07419,
+        "Pinky": 0.07369
+      }
+    },
+    {
+      "frame": 121,
+      "camera_world_m": [
+        -0.66,
+        -2.55,
+        1.54
+      ],
+      "receiver_world_m": [
+        -0.1704,
+        -0.36544,
+        1.04956
+      ],
+      "right_finger_tip_bone_to_receiver_centerline_m": {
+        "Thumb": 0.11225,
+        "Index": 0.05466,
+        "Middle": 0.05774,
+        "Ring": 0.04331,
+        "Pinky": 0.03308
+      }
+    },
+    {
+      "frame": 166,
+      "camera_world_m": [
+        -0.66,
+        -2.55,
+        1.54
+      ],
+      "receiver_world_m": [
+        -0.3,
+        -0.67,
+        1.15
+      ],
+      "right_finger_tip_bone_to_receiver_centerline_m": {
+        "Thumb": 0.03553,
+        "Index": 0.03242,
+        "Middle": 0.01071,
+        "Ring": 0.02261,
+        "Pinky": 0.0379
+      }
+    },
+    {
+      "frame": 390,
+      "camera_world_m": [
+        -0.66,
+        -2.55,
+        1.54
+      ],
+      "receiver_world_m": [
+        -0.3,
+        -0.66756,
+        1.14513
+      ],
+      "right_finger_tip_bone_to_receiver_centerline_m": {
+        "Thumb": 0.03621,
+        "Index": 0.03059,
+        "Middle": 0.00848,
+        "Ring": 0.02473,
+        "Pinky": 0.03981
+      }
+    },
+    {
+      "frame": 655,
+      "camera_world_m": [
+        -0.66,
+        -2.55,
+        1.54
+      ],
+      "receiver_world_m": [
+        -0.30499,
+        -0.65004,
+        1.16993
+      ],
+      "right_finger_tip_bone_to_receiver_centerline_m": {
+        "Thumb": 0.03551,
+        "Index": 0.03519,
+        "Middle": 0.01431,
+        "Ring": 0.01952,
+        "Pinky": 0.03502
+      }
+    },
+    {
+      "frame": 900,
+      "camera_world_m": [
+        -0.66,
+        -2.55,
+        1.54
+      ],
+      "receiver_world_m": [
+        -0.10007,
+        -0.20017,
+        0.99506
+      ],
+      "right_finger_tip_bone_to_receiver_centerline_m": {
+        "Thumb": 0.09806,
+        "Index": 0.04203,
+        "Middle": 0.06458,
+        "Ring": 0.07421,
+        "Pinky": 0.07379
+      }
+    },
+    {
+      "frame": 1080,
+      "camera_world_m": [
+        -0.66,
+        -2.55,
+        1.54
+      ],
+      "receiver_world_m": [
+        -0.1,
+        -0.2,
+        0.995
+      ],
+      "right_finger_tip_bone_to_receiver_centerline_m": {
+        "Thumb": 0.16519,
+        "Index": 0.16577,
+        "Middle": 0.18304,
+        "Ring": 0.17337,
+        "Pinky": 0.15976
+      }
+    }
+  ]
+}

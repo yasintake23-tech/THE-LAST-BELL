@@ -8,16 +8,18 @@ Blender 4.3.2, Cycles, AgX, 16:9, 30 fps. Hydrate the original LFS objects befor
 
 ```sh
 git lfs pull
+python3 Tools/Cinematics/prepare_assets.py
 blender -b -P Tools/Cinematics/build_opening.py -- --shot room --out /tmp/tlb/room --frames 1,390,655 --pack
 blender -b -P Tools/Cinematics/build_opening.py -- --shot drive --out /tmp/tlb/drive --frames 1,450,870 --pack --details
 # For a compatible GPU and sufficient offline rendering time:
-Tools/Cinematics/render_masters.sh /path/to/render/output OPTIX
+# Full render only after motion and comparison approval:
+TLB_OWNER_VISUAL_APPROVAL=APPROVED Tools/Cinematics/render_masters.sh /path/to/render/output OPTIX
 python3 Tools/Cinematics/validate_masters.py /path/to/render/output/media
 # Only after actual visual/motion approval:
 python3 Tools/Cinematics/validate_masters.py /path/to/render/output/media --install
 ```
 
-The generator writes editable room.blend, room_reduced.blend and drive.blend, named cameras, meshes, materials, armatures with baked joint curves and timeline markers. The independent [Blender Preview workflow](../../.github/workflows/opening-cinematic-preview.yml) generates packed editable projects and real 1080p frames. It is not an animation render job. Use `--device CPU` instead of OPTIX without a suitable NVIDIA GPU; local Debian Blender is built without OIDN, so use `--no-denoise` for preview frames (not recommended for final delivery). Local packing checks removed unused legacy image references and successfully packed 26 room and 33 drive images. Master generation takes significant GPU time, storage and quality review. No generated recordings or soundtrack are used.
+The generator writes editable room.blend, room_reduced.blend and drive.blend, named cameras, meshes, materials, armatures with baked joint curves and timeline markers. The independent [Blender Preview workflow](../../.github/workflows/opening-cinematic-preview.yml) generates packed editable projects and real 1080p frames. In V0.3 it also renders short actual motion previews, not full films. Use `--device CPU` instead of OPTIX without a suitable NVIDIA GPU; local Debian Blender is built without OIDN, so use `--no-denoise` for preview frames (not recommended for final delivery). Local packing checks removed unused legacy image references and successfully packed 26 room and 33 drive images. Master generation takes significant GPU time, storage and quality review. No generated recordings or soundtrack are used.
 
 | Timeline | Frames | Planned duration | Details |
 |---|---:|---:|---|
@@ -39,3 +41,35 @@ OpeningCinematic scene plays room (reduced lighting by default) then drive from 
 - Studio, both warnings, main menu and credits are included in the Unity menu screenshot QA. No local Unity editor/device was available, so actual screenshots for these are pending CI, not fabricated.
 
 Remaining release requirements: professional character/facial performance and finger contact corrections, refinements to surface maps, condensation, rain/wiper clearing, vehicle/mirror/wheel and road motion review, depth and detail pass for city environment, signage/arrival continuity, normal and reduced-light master renders (all 3,060 frames), actual video decode tests on Windows and Android, playback/transition/save regression and Android memory profiling. Owner audio recordings are not supplied. Do not market this checkpoint as photorealistic/AAA complete.
+
+## V0.3 visual revision — owner review required
+
+V0.3 continues from `ae514318` after the Windows shared-memory repair. The offline generator now hydrates three pinned Poly Haven CC0 assets (see [licenses](../../THIRD_PARTY_ASSETS.md#opening-v03-offline-art-revision-2026-12-23)), applies existing PBR scans and correct per-mesh texture assignments, replaces the visible room chair and many road trees with licensed original geometry, adjusts desk/window/door/shelf proportions, and adds genuine individual books, binders and upholstery. Updated rain has rounded bead geometry and mapped vertical diffusion rather than the previous broad diagonal reflected light. The hand rig uses a full wrist basis, positive flexion on both sides, analytically placed elbows, a smoothed reach and release, and hand targets relative to the moving steering rim. The car has a curved dashboard, detailed vents, gauge numerals, real route elevation and corrected pitch; the wipers sweep and clear sectors of beads; sign and muddy letters are separate meshes with worn surfaces.
+
+**Approval gate**: full master generation now refuses to run unless `TLB_OWNER_VISUAL_APPROVAL=APPROVED` is explicitly supplied after the owner approves both comparison frames and motion. No master is installed or active in this revision. Preview workflow produces packed editable scenes, three actual full-resolution stills per shot, and 54 separately rendered timeline frames encoded to 3.6 seconds per shot. Unity game code, menu, existing game media and audio cues are unchanged.
+
+Reproduce the review (Blender 4.3.2, LFS data required):
+
+```sh
+git lfs pull
+python3 Tools/Cinematics/prepare_assets.py
+blender -b -P Tools/Cinematics/build_opening.py -- --shot room --out /tmp/tlb-v03/room --frames 1,390,655 --resolution 1920 --pack
+blender -b -P Tools/Cinematics/build_opening.py -- --shot drive --out /tmp/tlb-v03/drive --frames 1,450,870 --resolution 1920 --details --pack
+blender -b /tmp/tlb-v03/room/room.blend -P Tools/Cinematics/render_review.py -- --shot room --out /tmp/tlb-v03/room-motion
+Tools/Cinematics/encode_review.sh room /tmp/tlb-v03/room-motion /tmp/tlb-v03/room-review.mp4
+blender -b /tmp/tlb-v03/drive/drive.blend -P Tools/Cinematics/render_review.py -- --shot drive --out /tmp/tlb-v03/drive-motion
+Tools/Cinematics/encode_review.sh drive /tmp/tlb-v03/drive-motion /tmp/tlb-v03/drive-review.mp4
+# Only AFTER explicit visual approval:
+# TLB_OWNER_VISUAL_APPROVAL=APPROVED Tools/Cinematics/render_masters.sh /path/to/output OPTIX
+```
+
+Local evidence (not a photorealism claim):
+- [Room 1920×1080](Previews/v03-room-1080.jpg), [reference alongside actual render](Previews/v03-room-comparison.jpg), [real pickup/body-motion timeline sample](Previews/v03-room-motion.mp4).
+- [Driver 1920×1080](Previews/v03-drive-1080.jpg), [reference alongside actual render](Previews/v03-drive-comparison.jpg), [actual moving car/wiper/grip timeline sample](Previews/v03-drive-motion.mp4).
+- [Midpoint](Previews/v03-drive-midpoint.jpg), [arrival](Previews/v03-arrival.jpg), [sign](Previews/v03-sign.jpg) and [fallen letters](Previews/v03-fallen-letters.jpg).
+
+The 3.6-second samples are deliberately low-resolution CPU review clips (480×270, 15 fps), not completed films. This CPU Blender lacks OpenImageDenoise; the frames are noisy. The source timelines are still 36 and 30 seconds at 30 fps. Keyframed contact is improved but is not collision-solved skin or proven exact contact for every digit. Vehicle interior remains custom geometry fitted to the established sedan, rather than a verified new photoreal interior asset; roof/windshield framing, hand anatomy, mirror optics, wiper/clearing alignment, architectural detail, leaf variation, atmospheric depth, glazing optical realism, and source/gameplay gate continuity remain areas for professional art review. The reference silhouettes and lighting are substantially more nuanced than this render. Do not approve on the basis of source changes or numerical render settings.
+
+Actual pose inspection: [room](Previews/v03-room-pose-check.json) and [drive](Previews/v03-drive-pose-check.json), generated by `Tools/Cinematics/inspect_motion.py`. At room frame 91 the thumb-tip bone is still 0.098 m from the receiver grip centerline (grip radius 0.030 m); at frame 166 it is 0.036 m. Driving thumb-tip bones stay about 0.057–0.058 m from the steering rim centerline (tube radius 0.023 m), and other fingers are closer. These distances are not skin contact measurements, and do not justify approval. The automatic car progresses from y=0 to -265 m, z=18.0 to 0.3 m and remains stopped at both frames 870/900; wiper curves vary at the inspected frames. Duplicate static imported wipers were removed in the offline scene only, and fallen letters are now both visible in the detail frame.
+
+Windows repair [run 51412237366](https://github.com/yasintake23-tech/THE-LAST-BELL/actions/runs/51412237366) completed successfully at 40f7c70; Windows build/validation, packaging and upload all green. [Artifact 17698465627](https://github.com/yasintake23-tech/THE-LAST-BELL/actions/runs/51412237366/artifacts/17698465627) is 1,820,736,409 bytes. Base Android [run 51408887114](https://github.com/yasintake23-tech/THE-LAST-BELL/actions/runs/51408887114) green at ae514318. This offline visual-source-only revision does not rebuild Unity by design (no Assets, Packages, ProjectSettings or runtime/workflow change); no device runtime test was performed.

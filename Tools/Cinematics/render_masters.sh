@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 # Long offline production render, explicitly invoked. No generated voices/audio.
 set -euo pipefail
+if [[ "${TLB_OWNER_VISUAL_APPROVAL:-}" != "APPROVED" ]]; then
+  echo "Full master blocked: review both comparison frames and motion preview clips with owner first." >&2; exit 2
+fi
 cd "$(dirname "$0")/../.."
 ROOT="$PWD"
+python3 Tools/Cinematics/prepare_assets.py
 OUT="$(realpath -m "${1:?usage: render_masters.sh OUTPUT_DIR [CPU|CUDA|OPTIX|HIP|METAL|ONEAPI]}")"
 DEVICE="${2:-CPU}"
 BLENDER="${BLENDER:-blender}"

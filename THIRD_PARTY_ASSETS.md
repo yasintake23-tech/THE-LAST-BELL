@@ -121,3 +121,15 @@ No newly downloaded third-party assets or synthesized audio. Production generato
 - Existing Asphalt025C PBR maps (ambientCG CC0), Cracked Concrete Wall maps (Dimitrios Savva, Poly Haven CC0), and existing facility steel entrance: see [opening rain asset sources](Docs/OPENING_RAIN_ASSETS.md).
 - Existing renamed MenuSans font subset and its OFL notice: `Assets/Resources/PremiumMenu/Barlow-OFL.txt`. Turkish sign characters are converted to individual 3D mesh objects, not images.
 - New procedural materials, geometry, animation keyframes, cue sheet and render pipeline are project-authored; preview renders derive from these sources. No reference image is used as footage, texture or implementation screenshot.
+
+## Opening V0.3 offline art revision (2026-12-23)
+
+These newly acquired [Poly Haven CC0 1.0](https://polyhaven.com/license) assets may be used commercially, modified and redistributed. The exact publisher file URLs, sizes and MD5 checksums (including glTF buffers and original PBR textures) are pinned in [assets_v03.json](Tools/Cinematics/assets_v03.json); `prepare_assets.py` verified every local file. They reside only in the ignored offline production cache, not the Unity project or Android player.
+
+| Asset | Author | Production use |
+| --- | --- | --- |
+| [Tree Small 02](https://polyhaven.com/a/tree_small_02) | Rico Cilliers | Original high-detail tree geometry and albedo/normal/ARM maps; shared mesh instances along the route. |
+| [Mid Century Lounge Chair](https://polyhaven.com/a/mid_century_lounge_chair) | Kuutti Siitonen | Genuine upholstered wood chair mesh, original PBR maps; fitted to protagonist seating. |
+| [Evening Road 01 Pure Sky](https://polyhaven.com/a/evening_road_01_puresky) | Sergej Majboroda (original), Jarod Guest (sky edits) | Real HDR sky and indirect illumination, not a background motion plate. |
+
+Reused existing licensed project assets including the worn wooden bookshelf, encyclopedia set, scanned Wood035, Plaster007, Bricks097 and PavingStones141 surfaces, sedan, protagonist and facility models. Existing provenance remains authoritative. The owner-provided reference images are reproduced solely in clearly labeled comparison evidence; none is applied to scene geometry, used as a video, or distributed as a third-party model. No audio assets added. Bespoke interior, architecture and prop meshes are still project-authored, not newly acquired detailed commercial car or Turkish building scans.

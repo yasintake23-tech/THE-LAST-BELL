@@ -1,0 +1,2 @@
+# Small offline QA motion videos; never applies to Assets or master media.
+/v03-*-motion.mp4 -filter -diff -merge -text
