@@ -24,7 +24,7 @@ namespace TheLastBell.UI
             settings=Rect(safe,"SettingsFullscreen",0,0,1,1); settingsGroup=Group(settings);
             Image(settings,"DarkGlass",-1,-1,2,2,new Color(.025f,.015f,.023f,.84f));
             Label(settings,"Title","AYARLAR",.07f,.785f,.62f,.95f,92,Ink,true,TextAlignmentOptions.Left);
-            Label(settings,"Section","THE LAST BELL  /  DEMO",.60f,.87f,.94f,.95f,24,Muted,false,TextAlignmentOptions.Right);
+            Label(settings,"Section","THE LAST BELL",.60f,.87f,.94f,.95f,24,Muted,false,TextAlignmentOptions.Right);
             Image(settings,"HeaderRule",.07f,.78f,.94f,.783f,Rule).raycastTarget=false;
             tabs=Rect(settings,"Categories",.07f,.15f,.25f,.75f);
             for(int i=0;i<Categories.Length;i++)
@@ -126,6 +126,7 @@ namespace TheLastBell.UI
                     break;
                 case 4:
                     Switch("Altyazılar",Int("DialogueSubtitles",1)!=0,b=>Save("DialogueSubtitles",b?1:0));
+                    Switch("Açılışta azaltılmış ışık efektleri",Int("TLB_ReducedOpeningFlash",1)!=0,b=>Save("TLB_ReducedOpeningFlash",b?1:0));
                     Switch("FPS sayacı",PlayerHUD.ShowFPS,PlayerHUD.SetShowFPS);
                     Command("Görüntü kalibrasyonu","AYARLA ›",()=>OpenGamma());
                     break;

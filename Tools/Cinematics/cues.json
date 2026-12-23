@@ -1,0 +1,21 @@
+{
+  "version": "V0.2 candidate",
+  "fps": 30,
+  "room_seconds": 36,
+  "drive_seconds": 30,
+  "tracks": [
+    {"track": "dialogue_1", "shot": "room", "in": 8, "out": 11, "text": "Evet biliyorum ama yapmalıyım", "recording": null},
+    {"track": "dialogue_2", "shot": "room", "in": 14, "out": 18, "text": "Hayır bak dinle. bunun başka bir yolu yok.", "recording": null},
+    {"track": "dialogue_3", "shot": "room", "in": 22, "out": 25, "text": "YETER KAPAT ŞU TELEFONU.", "recording": null},
+    {"track": "optional_dialogue", "shot": "room", "in": 6, "out": 7.5, "text": "Bir saniye, beni dinle.", "recording": null, "enabled": false},
+    {"track": "rain_room", "shot": "room", "in": 0, "out": 36, "recording": null},
+    {"track": "distant_thunder", "shot": "room", "in": 21.4, "out": 24, "recording": null},
+    {"track": "telephone_pickup", "shot": "room", "in": 3, "out": 5.5, "recording": null},
+    {"track": "telephone_cradle", "shot": "room", "in": 28.6, "out": 30, "recording": null},
+    {"track": "chair_movement", "shot": "room", "in": 19, "out": 24, "recording": null},
+    {"track": "engine", "shot": "drive", "in": 0, "out": 30, "recording": null},
+    {"track": "wipers", "shot": "drive", "in": 0, "out": 30, "recording": null, "cycle_seconds": 1.8},
+    {"track": "rain_windshield", "shot": "drive", "in": 0, "out": 30, "recording": null},
+    {"track": "wet_tire_road", "shot": "drive", "in": 0, "out": 28.5, "recording": null}
+  ]
+}

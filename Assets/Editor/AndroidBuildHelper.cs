@@ -542,13 +542,20 @@ namespace TheLastBell.Editor
                     issues.Add($"[{scenePath}] Missing VideoPlayer component.");
                     return;
                 }
-                string expectedStreamingFile = scenePath.EndsWith("MainMenu.unity", StringComparison.OrdinalIgnoreCase)
-                    ? "Assets/StreamingAssets/MainMenuBackground.mp4"
-                    : "Assets/StreamingAssets/OpeningCinematicVideo.mp4";
+                bool mainMenu = scenePath.EndsWith("MainMenu.unity", StringComparison.OrdinalIgnoreCase);
+                string expectedStreamingFile = "Assets/StreamingAssets/MainMenuBackground.mp4";
                 bool hasStreamingMp4 = File.Exists(expectedStreamingFile) && new FileInfo(expectedStreamingFile).Length > 1024;
-                if (vp.clip == null && !hasStreamingMp4)
-                {
+                if (mainMenu && vp.clip == null && !hasStreamingMp4)
                     issues.Add($"[{scenePath}] VideoPlayer.clip is null and fallback {expectedStreamingFile} is missing.");
+                if (!mainMenu)
+                {
+                    string[] masters = {"Cinematics/OpeningRoom.mp4","Cinematics/OpeningRoomReduced.mp4","Cinematics/OpeningDrive.mp4"};
+                    int available = masters.Count(file => File.Exists("Assets/StreamingAssets/"+file) && new FileInfo("Assets/StreamingAssets/"+file).Length > 1024);
+                    hasStreamingMp4 = available == masters.Length;
+                    if (vp.clip != null) issues.Add($"[{scenePath}] Legacy AI clip must not be bound to the authored opening.");
+                    if (available > 0 && available < masters.Length)
+                        issues.Add($"[{scenePath}] Incomplete authored cinematic bundle ({available}/3).");
+                    sb.AppendLine($"  Authored opening masters: {available}/3; { (hasStreamingMp4 ? "ready for runtime validation" : "candidate build, opening bypasses missing media; old AI clip disabled") }");
                 }
                 if (vp.renderMode != VideoRenderMode.RenderTexture) issues.Add($"[{scenePath}] VideoPlayer.renderMode is {vp.renderMode}, expected RenderTexture.");
                 if (vp.targetTexture == null) issues.Add($"[{scenePath}] VideoPlayer.targetTexture is null.");

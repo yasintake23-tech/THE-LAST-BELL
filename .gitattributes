@@ -176,3 +176,6 @@ LightingData.asset     binary
 
 # Small original menu font subsets, distributed with OFL licenses (no external LFS objects).
 Assets/Resources/PremiumMenu/*.ttf -filter -diff -merge -text
+
+# Small, actual offline cinematic QA render evidence (not game assets).
+Docs/Cinematics/Previews/*.jpg -filter -diff -merge -text

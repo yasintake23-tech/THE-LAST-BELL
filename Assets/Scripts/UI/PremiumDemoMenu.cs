@@ -14,7 +14,8 @@ namespace TheLastBell.UI
     {
         private static bool studioShown;
         private MainMenuManager owner;
-        private RectTransform root, safe, home, settings, credits, calibration, studio;
+        private RectTransform root, safe, home, settings, credits, calibration, studio, warningAudio, warningLight;
+        private bool warningAccepted;
         private CanvasGroup homeGroup, settingsGroup, creditsGroup, blackGroup;
         private Image veil, underline;
         private RectTransform navRoot;
@@ -64,6 +65,7 @@ namespace TheLastBell.UI
             BuildCredits();
             BuildCalibration();
             BuildStudio();
+            BuildWarnings();
             blackGroup = Group(Rect(root, "SceneFade", 0, 0, 1, 1));
             Image(blackGroup.transform, "Black", 0, 0, 1, 1, Color.black);
             blackGroup.alpha = 1; blackGroup.blocksRaycasts = true;
@@ -95,6 +97,8 @@ namespace TheLastBell.UI
                     title.characterSpacing = Mathf.Lerp(12f, 5f, Ease(t / 2f));
                     yield return null;
                 }
+                yield return ShowWarning(warningAudio, 7f);
+                yield return ShowWarning(warningLight, 7f);
             }
             if (PlayerPrefs.GetInt(DisplayGamma.CalibratedKey, 0) == 0) OpenGamma(false);
             else RevealHome();
@@ -110,17 +114,58 @@ namespace TheLastBell.UI
             Label(studio, "StudioByline", "sunar", .15f, .40f, .85f, .49f, 35, Ink, false).alpha = 0;
         }
 
+        private void BuildWarnings()
+        {
+            warningAudio = BuildWarning("ContentWarningAudio", "UYARI",
+                "Bu oyun yoğun gerilim, psikolojik korku, rahatsız edici görüntüler, ani ve yüksek şiddetli ses efektleri içermektedir.",
+                "Daha rahat bir oyun deneyimi için ses seviyenizi uygun şekilde ayarlamanızı öneririz.");
+            warningLight = BuildWarning("ContentWarningLight", "IŞIK VE GÖRSEL EFEKT UYARISI",
+                "Oyun içerisinde zaman zaman ani parlak ışıklar, şimşek efektleri, hızlı aydınlatma değişimleri ve yoğun görsel efektler bulunabilir.",
+                "Bu tür görsel efektlere karşı hassasiyetiniz varsa lütfen dikkatli olun.");
+        }
+
+        private RectTransform BuildWarning(string name, string heading, string body, string advisory)
+        {
+            var panel = Rect(safe, name, 0, 0, 1, 1);
+            Image(panel, "Black", -1, -1, 2, 2, Color.black);
+            var content = Rect(panel, "Content", .07f, .07f, .93f, .93f);
+            Group(content);
+            Label(content, "Heading", heading, .02f,.69f,.98f,.88f, 58,Ink).characterSpacing = 3;
+            Image(content, "Rule", .38f,.655f,.62f,.659f,Accent).raycastTarget = false;
+            var text = Label(content, "Body", body,.07f,.39f,.93f,.63f,42,Ink);
+            text.textWrappingMode = TextWrappingModes.Normal;
+            var note = Label(content, "Advisory", advisory,.10f,.23f,.90f,.39f,36,Muted);
+            note.textWrappingMode = TextWrappingModes.Normal;
+            var button = ActionText(content,"DEVAM ET",.29f,.025f,.71f,.15f,34,()=>warningAccepted=true);
+            button.Button.navigation = new Navigation { mode = Navigation.Mode.Automatic };
+            return panel;
+        }
+
+        private IEnumerator ShowWarning(RectTransform panel, float minimumReadingTime)
+        {
+            warningAccepted = false;
+            ShowOnly(panel);
+            var content = panel.Find("Content").GetComponent<CanvasGroup>();
+            var next = content.transform.Find("DEVAM ET").GetComponent<MenuTextAction>();
+            next.Button.interactable = false;
+            yield return FadeGroup(content);
+            yield return new WaitForSecondsRealtime(minimumReadingTime);
+            next.Button.interactable = true;
+            if (!mobile && EventSystem.current) EventSystem.current.SetSelectedGameObject(next.gameObject);
+            while (!warningAccepted) yield return null;
+            for (float t=0;t<.45f;t+=Time.unscaledDeltaTime) { content.alpha=1-Ease(t/.45f); yield return null; }
+            content.alpha=0;
+        }
+
         private void BuildHome()
         {
             home = Rect(safe, "CinematicHome", 0, 0, 1, 1);
             homeGroup = Group(home);
             var eyebrow = Label(home, "StudioSignature", "ERNEYS STUDIO", .065f, .89f, .5f, .956f, 24, Ink, false, TextAlignmentOptions.Left);
             eyebrow.characterSpacing = 9;
-            Label(home, "Demo", "DEMO  /  " + Application.version, .65f, .89f, .94f, .956f, 25, Ink, false, TextAlignmentOptions.Right).characterSpacing = 3;
             var title = Label(home, "Title", "THE LAST\nBELL", .06f, .30f, .72f, .84f, 166, Ink, true, TextAlignmentOptions.Left);
-            title.lineSpacing = -17; title.characterSpacing = 5; title.fontStyle = FontStyles.Normal;
+            title.lineSpacing = -13; title.characterSpacing = 6; title.fontStyle = FontStyles.Normal;
             Image(home, "TitleAccent", .066f, .279f, .20f, .284f, Accent).raycastTarget = false;
-            Label(home, "Genre", "PSİKOLOJİK KORKU", .066f, .218f, .58f, .275f, 24, Muted, false, TextAlignmentOptions.Left).characterSpacing = 6;
             navRoot = Rect(home, "Navigation", .06f, .075f, .94f, .195f);
             underline = Image(navRoot, "TravelingUnderline", 0, .02f, .16f, .055f, Accent);
             underline.raycastTarget = false;
@@ -145,7 +190,8 @@ namespace TheLastBell.UI
             Image(credits, "DarkGlass", -1, -1, 2, 2, new Color(.025f,.015f,.023f,.88f));
             Label(credits, "Heading", "YAPIMCILAR", .08f,.76f,.92f,.91f, 70, Ink,true);
             Label(credits, "Studio", "Erneys Studio", .12f,.53f,.88f,.73f, 92,Ink,true);
-            Label(credits, "Credit", "THE LAST BELL  /  DEMO\nOyun tasarımı ve geliştirme", .15f,.34f,.85f,.53f, 40,Muted);
+            Label(credits, "Producer", "Yapımcı: Yasin", .15f,.40f,.85f,.55f, 53,Ink);
+            Label(credits, "Credit", "THE LAST BELL\nOyun tasarımı ve geliştirme", .15f,.25f,.85f,.40f, 34,Muted);
             ActionText(credits, "‹  ANA MENÜ", .30f,.09f,.70f,.20f, 36, RevealHome);
         }
 
@@ -177,7 +223,7 @@ namespace TheLastBell.UI
         }
         private void ShowOnly(RectTransform current)
         {
-            foreach (var panel in new[] {home, settings, credits, calibration, studio})
+            foreach (var panel in new[] {home, settings, credits, calibration, studio, warningAudio, warningLight})
                 if (panel) panel.gameObject.SetActive(panel == current);
             if (EventSystem.current) EventSystem.current.SetSelectedGameObject(null);
         }

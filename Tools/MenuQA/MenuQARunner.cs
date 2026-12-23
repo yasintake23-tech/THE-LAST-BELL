@@ -31,6 +31,16 @@ namespace TheLastBell.QA
             yield return new WaitForSecondsRealtime(2.6f);
             Check(GameObject.Find("StudioName")?.GetComponent<TMP_Text>().alpha > .90f == true, "Studio introduction fully visible");
             yield return Capture("01-studio");
+            foreach (var name in new[]{"ContentWarningAudio","ContentWarningLight"})
+            {
+                yield return new WaitUntil(()=>GameObject.Find(name)!=null);
+                yield return new WaitForSecondsRealtime(.6f);
+                yield return Capture(name);
+                var next = GameObject.Find(name).GetComponentInChildren<Button>();
+                Check(!next.interactable,"Warning has protected reading time");
+                yield return new WaitUntil(()=>next.interactable);
+                next.onClick.Invoke();
+            }
             yield return new WaitUntil(() => GameObject.Find("GammaCalibration") != null);
             yield return Capture("02-gamma");
             var slider = GameObject.Find("GammaCalibration").GetComponentInChildren<Slider>();
@@ -44,6 +54,10 @@ namespace TheLastBell.QA
             Check(video && video.isPlaying && video.isLooping, "Original video running and looping");
             yield return new WaitForSecondsRealtime(1);
             yield return Capture("03-main-menu");
+            menu.OpenCredits();
+            yield return new WaitForSecondsRealtime(.6f);
+            Check(GameObject.Find("Producer")?.GetComponent<TMP_Text>().text == "Yapımcı: Yasin","Producer credit");
+            yield return Capture("05-credits");
             long frame = video ? video.frame : -1;
             menu.OpenSettings();
             yield return new WaitForSecondsRealtime(.8f);

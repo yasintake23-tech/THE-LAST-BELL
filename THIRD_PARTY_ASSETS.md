@@ -111,3 +111,13 @@ The supplied 1K color and normal maps are retained. Masks are packed from the do
 The previous generated masks for 28 Metro models were identical flat RGBA files. Repacked 37 Unity masks from their original, individually matched and checksum-verified [Poly Haven CC0 sources](https://polyhaven.com/license). This includes ventilation, practical fixtures, track-side equipment, generators, cabinets used as props, and tools. The blender-imported PA horn also uses its matching original [Megaphone 01](https://polyhaven.com/a/Megaphone_01) surface channels. These are mask repairs on licensed existing geometry. Exact source URLs, creators, resolutions and hashes are recorded in [V23_MATERIAL_REPAIRS.json](Docs/V23_MATERIAL_REPAIRS.json).
 
 The distribution breaker cabinet and white control enclosure are also restored from the corresponding BlenderKit CC0 GLB source masks. The original embedded base-color and metal/roughness hashes and original package SHA-256 values are in [V23_MATERIAL_REPAIRS.json](Docs/V23_MATERIAL_REPAIRS.json). The source provides metal and roughness without a separate occlusion map. The packed 512px texture therefore uses a neutral occlusion channel for both cabinet surfaces.
+
+## Opening V0.2 Blender production candidate (2026-12-23)
+
+No newly downloaded third-party assets or synthesized audio. Production generator reuses the repository's existing LFS assets and preserves their attribution and license terms:
+
+- Protagonist `Assets/Characters/Protagonist/exported-model.fbx` and existing Avatar material maps (established game model, no new character asset redistribution outside the existing project).
+- Graphite four-door sedan (Innerscene, CC0 1.0), existing sedan textures/retouch, wall_clock (PierreB3D, Poly Haven CC0), fern_02 (Rob Tuytel/Rico Cilliers, Poly Haven CC0), and existing first-party Radiator_CastIron: see [environment asset provenance](Assets/Environment/ASSET_PROVENANCE.md) and [interaction assets](CHAPTER1_INTERACTION_ASSETS.md).
+- Existing Asphalt025C PBR maps (ambientCG CC0), Cracked Concrete Wall maps (Dimitrios Savva, Poly Haven CC0), and existing facility steel entrance: see [opening rain asset sources](Docs/OPENING_RAIN_ASSETS.md).
+- Existing renamed MenuSans font subset and its OFL notice: `Assets/Resources/PremiumMenu/Barlow-OFL.txt`. Turkish sign characters are converted to individual 3D mesh objects, not images.
+- New procedural materials, geometry, animation keyframes, cue sheet and render pipeline are project-authored; preview renders derive from these sources. No reference image is used as footage, texture or implementation screenshot.
