@@ -310,6 +310,41 @@ def fingers(rig,side,curl,thumb=.6):
             b.rotation_mode='QUATERNION';b.rotation_quaternion=Quaternion((1,0,0),thumb*factor)
     bpy.context.view_layer.update()
 
+def fit_steering_digits(rig,side,wheel):
+    """Finger-tip CCD against modeled wheel tube; wrist/elbow remain fixed."""
+    result={};inv=wheel.matrix_world.inverted();arm=rig.matrix_world;inv_arm=arm.inverted()
+    def tip(b):return inv@arm@b.tail
+    for digit in ('Index','Middle','Ring','Pinky','Thumb'):
+        bones=[rig.pose.bones[side+'Hand'+digit+str(j)] for j in (1,2,3)]
+        q=tip(bones[-1]);radial=Vector((q.x,0,q.z)).normalized()
+        center=radial*.205
+        if digit=='Thumb':
+            # Thumb opposes the four curled fingers on the viewer-facing side.
+            radial=Vector((1 if q.x>0 else -1,0,.44)).normalized()
+            center=radial*.205;target=center+Vector((0,.025,0))
+        else:
+            delta=q-center
+            target=center+delta.normalized()*.026
+        target=inv_arm@wheel.matrix_world@target
+        initial=[b.rotation_quaternion.copy() for b in bones]
+        # Limited angular corrections: retain the existing curl, solve small
+        # surface error rather than forcing length changes or skin penetration.
+        limits=(1.10,.80,.75) if digit=='Thumb' else (.36,.44,.48)
+        for step in range(10):
+            for j in (2,1,0):
+                b=bones[j];end=bones[-1].tail-b.head;desired=target-b.head
+                if end.length<1e-5 or desired.length<1e-5:continue
+                delta=end.normalized().rotation_difference(desired.normalized())
+                if delta.angle>.23:delta=Quaternion(delta.axis,.23)
+                m=b.matrix.copy();b.matrix=Matrix.Translation(b.head)@delta.to_matrix().to_4x4()@Matrix.Translation(-b.head)@m
+                # Cap each local correction relative to the original pose.
+                current=b.rotation_quaternion.copy();dq=initial[j].rotation_difference(current)
+                if dq.angle>limits[j]:b.rotation_quaternion=initial[j]@Quaternion(dq.axis,limits[j])
+                bpy.context.view_layer.update()
+        for b in bones:result[b.name]=b.rotation_quaternion.copy()
+        # QA can measure the actual baked poses with inspect_motion.py.
+    return result
+
 def marker(name,sec): S.timeline_markers.new(name,frame=round(sec*30)+1)
 
 wood=texture_set('Scanned worn walnut','Wood035',.42,(.65,1.8,1.3),(.72,.53,.40))
@@ -842,6 +877,7 @@ def drive():
         return 290.875
     # End approximately 10 metres before the closed gate so the plaque fits in the windshield.
     def travelled(t):return distance(t)*(265/290.875)
+    steering_digits={}
     for f in range(1,901,3):
         t=(f-1)/30; s=travelled(t); q=path(s,-1.65)
         yaw=math.atan2(tangent(s).x,-tangent(s).y)
@@ -868,6 +904,13 @@ def drive():
             limb(rig,side,'arm',wrist,pole)
             orient_hand(rig,side,palm_contact-wrist,wheel.matrix_world.to_3x3()@Vector((0,-1,0)))
             fingers(rig,side,1.08,.84)
+            # The wrist and wheel move as one rigid grip; solve digit joints
+            # once in wheel space then bake the same contact in each pose.
+            if side not in steering_digits:
+                steering_digits[side]=fit_steering_digits(rig,side,wheel)
+            else:
+                for name,rotation in steering_digits[side].items():
+                    rig.pose.bones[name].rotation_quaternion=rotation
             foot=car.matrix_world@Vector((.38+sgn*.12,-.57,.39)); knee=car.matrix_world@Vector((.38+sgn*.14,-.26,.60))
             limb(rig,side,'leg',foot,knee)
         pose_keys(rig,f)

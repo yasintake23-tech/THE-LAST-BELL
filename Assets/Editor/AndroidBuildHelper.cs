@@ -555,7 +555,7 @@ namespace TheLastBell.Editor
                     if (vp.clip != null) issues.Add($"[{scenePath}] Legacy AI clip must not be bound to the authored opening.");
                     if (available > 0 && available < masters.Length)
                         issues.Add($"[{scenePath}] Incomplete authored cinematic bundle ({available}/3).");
-                    sb.AppendLine($"  Authored opening masters: {available}/3; { (hasStreamingMp4 ? "ready for runtime validation" : "candidate build, opening bypasses missing media; old AI clip disabled") }");
+                    sb.AppendLine($"  Authored opening masters: {available}/3; { (hasStreamingMp4 ? "ready for runtime validation" : "candidate build, opening shows retry/explicit skip if media is missing; old AI clip disabled") }");
                 }
                 if (vp.renderMode != VideoRenderMode.RenderTexture) issues.Add($"[{scenePath}] VideoPlayer.renderMode is {vp.renderMode}, expected RenderTexture.");
                 if (vp.targetTexture == null) issues.Add($"[{scenePath}] VideoPlayer.targetTexture is null.");

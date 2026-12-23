@@ -1,0 +1,214 @@
+{
+  "shot": "drive",
+  "note": "Bone-tip distance to grip centerline. Surface skin contact and exact finger placement are NOT proven. Phone grip radius 0.030m; wheel tube radius 0.023m.",
+  "records": [
+    {
+      "frame": 1,
+      "car_world_m": [
+        -1.65,
+        0.0,
+        18.0
+      ],
+      "wiper_radians": [
+        0.0,
+        0.0
+      ],
+      "left_finger_tip_bone_to_rim_centerline_m": {
+        "Thumb": 0.02295,
+        "Index": 0.026,
+        "Middle": 0.026,
+        "Ring": 0.026,
+        "Pinky": 0.026
+      },
+      "right_finger_tip_bone_to_rim_centerline_m": {
+        "Thumb": 0.02452,
+        "Index": 0.026,
+        "Middle": 0.026,
+        "Ring": 0.026,
+        "Pinky": 0.026
+      }
+    },
+    {
+      "frame": 19,
+      "car_world_m": [
+        -1.51359,
+        -3.76626,
+        17.58645
+      ],
+      "wiper_radians": [
+        -1.01952,
+        -0.96854
+      ],
+      "left_finger_tip_bone_to_rim_centerline_m": {
+        "Thumb": 0.02295,
+        "Index": 0.026,
+        "Middle": 0.026,
+        "Ring": 0.026,
+        "Pinky": 0.026
+      },
+      "right_finger_tip_bone_to_rim_centerline_m": {
+        "Thumb": 0.02452,
+        "Index": 0.026,
+        "Middle": 0.026,
+        "Ring": 0.026,
+        "Pinky": 0.026
+      }
+    },
+    {
+      "frame": 37,
+      "car_world_m": [
+        -1.44925,
+        -7.95888,
+        17.13372
+      ],
+      "wiper_radians": [
+        -0.06279,
+        -0.05965
+      ],
+      "left_finger_tip_bone_to_rim_centerline_m": {
+        "Thumb": 0.02295,
+        "Index": 0.026,
+        "Middle": 0.026,
+        "Ring": 0.026,
+        "Pinky": 0.026
+      },
+      "right_finger_tip_bone_to_rim_centerline_m": {
+        "Thumb": 0.02452,
+        "Index": 0.026,
+        "Middle": 0.026,
+        "Ring": 0.026,
+        "Pinky": 0.026
+      }
+    },
+    {
+      "frame": 67,
+      "car_world_m": [
+        -1.58633,
+        -15.89408,
+        16.27265
+      ],
+      "wiper_radians": [
+        -0.87269,
+        -0.82905
+      ],
+      "left_finger_tip_bone_to_rim_centerline_m": {
+        "Thumb": 0.02295,
+        "Index": 0.026,
+        "Middle": 0.026,
+        "Ring": 0.026,
+        "Pinky": 0.026
+      },
+      "right_finger_tip_bone_to_rim_centerline_m": {
+        "Thumb": 0.02452,
+        "Index": 0.026,
+        "Middle": 0.026,
+        "Ring": 0.026,
+        "Pinky": 0.026
+      }
+    },
+    {
+      "frame": 109,
+      "car_world_m": [
+        -2.5718,
+        -28.99307,
+        14.85838
+      ],
+      "wiper_radians": [
+        -0.0,
+        -0.0
+      ],
+      "left_finger_tip_bone_to_rim_centerline_m": {
+        "Thumb": 0.02295,
+        "Index": 0.026,
+        "Middle": 0.026,
+        "Ring": 0.026,
+        "Pinky": 0.026
+      },
+      "right_finger_tip_bone_to_rim_centerline_m": {
+        "Thumb": 0.02452,
+        "Index": 0.026,
+        "Middle": 0.026,
+        "Ring": 0.026,
+        "Pinky": 0.026
+      }
+    },
+    {
+      "frame": 450,
+      "car_world_m": [
+        -40.97753,
+        -150.05809,
+        3.86931
+      ],
+      "wiper_radians": [
+        -1.01447,
+        -0.96375
+      ],
+      "left_finger_tip_bone_to_rim_centerline_m": {
+        "Thumb": 0.02296,
+        "Index": 0.02599,
+        "Middle": 0.02602,
+        "Ring": 0.02601,
+        "Pinky": 0.02601
+      },
+      "right_finger_tip_bone_to_rim_centerline_m": {
+        "Thumb": 0.02452,
+        "Index": 0.026,
+        "Middle": 0.026,
+        "Ring": 0.02599,
+        "Pinky": 0.02599
+      }
+    },
+    {
+      "frame": 870,
+      "car_world_m": [
+        -48.67793,
+        -265.0,
+        0.3
+      ],
+      "wiper_radians": [
+        -0.43113,
+        -0.40957
+      ],
+      "left_finger_tip_bone_to_rim_centerline_m": {
+        "Thumb": 0.02298,
+        "Index": 0.02597,
+        "Middle": 0.02596,
+        "Ring": 0.02599,
+        "Pinky": 0.026
+      },
+      "right_finger_tip_bone_to_rim_centerline_m": {
+        "Thumb": 0.02454,
+        "Index": 0.02598,
+        "Middle": 0.02597,
+        "Ring": 0.026,
+        "Pinky": 0.026
+      }
+    },
+    {
+      "frame": 900,
+      "car_world_m": [
+        -48.67793,
+        -265.0,
+        0.3
+      ],
+      "wiper_radians": [
+        -0.31918,
+        -0.30322
+      ],
+      "left_finger_tip_bone_to_rim_centerline_m": {
+        "Thumb": 0.02298,
+        "Index": 0.02597,
+        "Middle": 0.02596,
+        "Ring": 0.02599,
+        "Pinky": 0.026
+      },
+      "right_finger_tip_bone_to_rim_centerline_m": {
+        "Thumb": 0.02454,
+        "Index": 0.02598,
+        "Middle": 0.02597,
+        "Ring": 0.026,
+        "Pinky": 0.026
+      }
+    }
+  ]
+}
