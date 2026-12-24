@@ -320,17 +320,19 @@ def fit_steering_digits(rig,side,wheel):
         center=radial*.205
         if digit=='Thumb':
             # Thumb opposes the four curled fingers on the viewer-facing side.
-            radial=Vector((1 if q.x>0 else -1,0,.44)).normalized()
-            center=radial*.205;target=center+Vector((0,.025,0))
+            radial=Vector((1 if q.x>0 else -1,0,.62)).normalized()
+            center=radial*.205;target=center+Vector((0,.030,0))
         else:
-            delta=q-center
-            target=center+delta.normalized()*.026
+            # Target the far-inner quadrant of the tube, not merely the
+            # closest point to the original fist. This makes the joints
+            # visibly wrap over the rim rather than lie flat against it.
+            target=center-radial*.010+Vector((0,-.024,0))
         target=inv_arm@wheel.matrix_world@target
         initial=[b.rotation_quaternion.copy() for b in bones]
         # Limited angular corrections: retain the existing curl, solve small
         # surface error rather than forcing length changes or skin penetration.
-        limits=(1.10,.80,.75) if digit=='Thumb' else (.36,.44,.48)
-        for step in range(10):
+        limits=(1.18,.95,.85) if digit=='Thumb' else (.43,.57,.57)
+        for step in range(12):
             for j in (2,1,0):
                 b=bones[j];end=bones[-1].tail-b.head;desired=target-b.head
                 if end.length<1e-5 or desired.length<1e-5:continue
@@ -344,6 +346,49 @@ def fit_steering_digits(rig,side,wheel):
         for b in bones:result[b.name]=b.rotation_quaternion.copy()
         # QA can measure the actual baked poses with inspect_motion.py.
     return result
+
+def steering_hand_pose(rig,side,sgn,wheel,car,t,cache):
+    """Angled wrist, curled grip, restrained release/regrasp in wheel space."""
+    radial=Vector((sgn*.78,0,.626)).normalized()
+    contact=radial*.205
+    # Move wrists slightly up and outward; rotate the palm in toward the
+    # wheel's centre. The driver sees a three-quarter hand, not a flat slab.
+    wrist=wheel.matrix_world@(contact+Vector((sgn*.059,.060,-.071)))
+    palm_contact=wheel.matrix_world@contact
+    pole=car.matrix_world@Vector((.38+sgn*.27,-.04,.68))
+    limb(rig,side,'arm',wrist,pole)
+    orient_hand(rig,side,palm_contact-wrist,wheel.matrix_world.to_3x3()@Vector((-sgn*.45,-1,.10)))
+    fingers(rig,side,.93,.76)
+    if side not in cache:
+        # Natural stagger/spread of metacarpal joints before the contact solve.
+        for digit,spread in (('Index',-.085),('Middle',-.025),('Ring',.035),('Pinky',.105)):
+            b=rig.pose.bones[side+'Hand'+digit+'1']
+            b.rotation_quaternion=b.rotation_quaternion@Quaternion((0,0,1),sgn*spread)
+        bpy.context.view_layer.update()
+        cache[side]=fit_steering_digits(rig,side,wheel)
+    apply_steering_digits(rig,side,sgn,t,cache[side])
+
+def apply_steering_digits(rig,side,sgn,t,solved,update=True):
+    # The driver starts with slightly loose fingers, closes them over the rim
+    # during the first second, then occasionally relaxes ONE hand while the
+    # other holds the wheel. Thumb remains opposed and wrist stays planted.
+    def ease(v):
+        v=max(0,min(1,v));return v*v*(3-2*v)
+    initial=(1-ease((t-(.10 if side=='Left' else .24))/.94))*.96
+    def pulse(center):return max(0,1-abs(t-center)/.75)**2
+    relax=max(initial,.28*pulse(8.4 if side=='Left' else 17.6))
+    for name,closed in solved.items():
+        b=rig.pose.bones[name];joint=int(name[-1])
+        if 'Thumb' in name:
+            b.rotation_quaternion=closed@Quaternion((1,0,0),-.035*relax)
+        else:
+            # Uncurl the proximal/intermediate portions first, leave fingertips
+            # curved. Mild spread on the pinky/index gives a visible opening.
+            amount=(.40,.47,.22)[joint-1]*relax
+            spread=(.105 if 'Pinky' in name else -.075 if 'Index' in name else .026)
+            b.rotation_quaternion=closed@Quaternion((1,0,0),-amount)
+            if joint==1:b.rotation_quaternion=b.rotation_quaternion@Quaternion((0,0,1),sgn*spread*relax)
+    if update:bpy.context.view_layer.update()
 
 def marker(name,sec): S.timeline_markers.new(name,frame=round(sec*30)+1)
 
@@ -893,24 +938,7 @@ def drive():
         if (f-1)%9: continue
         S.frame_set(f); reset_pose(rig)
         for side,sgn in [('Left',1),('Right',-1)]:
-            # hands grasp actual wheel at 10/2 o'clock, following steering rotation.
-            radial=Vector((sgn*.84,0,.543)).normalized()
-            contact=radial*.205
-            # Wrist sits outside the rim, palm face points into the rear of the
-            # rim; finger flexion wraps across its actual 23mm tube.
-            wrist=wheel.matrix_world@(contact+Vector((sgn*.065,.047,-.073)))
-            palm_contact=wheel.matrix_world@contact
-            pole=car.matrix_world@Vector((.38+sgn*.27,-.04,.68))
-            limb(rig,side,'arm',wrist,pole)
-            orient_hand(rig,side,palm_contact-wrist,wheel.matrix_world.to_3x3()@Vector((0,-1,0)))
-            fingers(rig,side,1.08,.84)
-            # The wrist and wheel move as one rigid grip; solve digit joints
-            # once in wheel space then bake the same contact in each pose.
-            if side not in steering_digits:
-                steering_digits[side]=fit_steering_digits(rig,side,wheel)
-            else:
-                for name,rotation in steering_digits[side].items():
-                    rig.pose.bones[name].rotation_quaternion=rotation
+            steering_hand_pose(rig,side,sgn,wheel,car,t,steering_digits)
             foot=car.matrix_world@Vector((.38+sgn*.12,-.57,.39)); knee=car.matrix_world@Vector((.38+sgn*.14,-.26,.60))
             limb(rig,side,'leg',foot,knee)
         pose_keys(rig,f)

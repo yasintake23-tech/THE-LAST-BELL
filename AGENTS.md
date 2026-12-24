@@ -476,3 +476,9 @@ Partial V2.1 only. Last source SHA 7507894c06334bc7884b8b70d42d8aa171c1a314 conf
 
 ### 2026-12-24 — Unity 6000.6 compile hotfix
 - Both Android 51420030981 and Windows 51420030994 log the same CS0619 at OpeningCinematicManager.cs:161: Object.GetInstanceID() is obsolete as an error in Unity 6000.6.7f1. Replace it with a unique System.Guid for the per-segment temporary extraction directory; no media verification or packaging gates weakened. CI success still pending.
+
+### 2026-12-24 — V0.5 steering release/regrasp
+- User rejected V0.4's static hands. New wheel-relative wrist basis angles palms inward, positions wrists higher/outward, explicitly targets far-inner rim quadrant with bent finger joints, and animates staggered opening, closing over ~1.2 seconds, followed by two small alternating release/regrasp pulses. No other gameplay or audio changes. Real source path and original protagonist retained.
+- Real final baked pose audit includes ten frames and digit joint angles: left index middle joint ~46.93 degrees at frame 1, ~72.62 at frame 37; left middle fingertip moves from ~66 mm to ~26 mm from rim centerline. Closed thumb tips ~30 mm from centerline (23 mm tube). These are bone measurements, not proof of exact skin contact. Final local scene corrected digit curves on the identical V0.5 wrist/arm bake; Python source updated to reproduce it. Low-sample CPU previews only, not approved full films. No full master started.
+- CI hotfix 91c0b703 triggers Android 51547337923 and Windows 51547338006; both in progress at the one status check. V0.5 contains offline art source/evidence only, no runtime changes.
+- Motion evidence decoded 30 unique render frames at 10 fps / 3.0 s; reverse-angle QA view additionally shows finger flex behind the rim without changing the first-person camera. Main view still makes some curling subtle because fingers are occluded by the rim; await owner's visual review.
