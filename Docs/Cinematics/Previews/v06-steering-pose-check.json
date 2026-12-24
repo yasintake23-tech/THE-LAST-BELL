@@ -1,0 +1,1246 @@
+{
+  "shot": "drive",
+  "note": "Bone-tip distance to grip centerline. Surface skin contact and exact finger placement are NOT proven. Phone grip radius 0.030m; wheel tube radius 0.023m.",
+  "records": [
+    {
+      "frame": 1,
+      "car_world_m": [
+        -1.65,
+        0.0,
+        18.0
+      ],
+      "wiper_radians": [
+        -0.0,
+        -0.0
+      ],
+      "left_finger_tip_bone_to_rim_centerline_m": {
+        "Thumb": 0.03201,
+        "Index": 0.0449,
+        "Middle": 0.04359,
+        "Ring": 0.04329,
+        "Pinky": 0.04143
+      },
+      "right_finger_tip_bone_to_rim_centerline_m": {
+        "Thumb": 0.03197,
+        "Index": 0.04436,
+        "Middle": 0.04456,
+        "Ring": 0.04384,
+        "Pinky": 0.04271
+      },
+      "left_phalanx_min_centerline_m": {
+        "Thumb": [
+          0.07178,
+          0.04725,
+          0.03201
+        ],
+        "Index": [
+          0.036,
+          0.03661,
+          0.04076
+        ],
+        "Middle": [
+          0.034,
+          0.03922,
+          0.04033
+        ],
+        "Ring": [
+          0.03354,
+          0.03612,
+          0.03891
+        ],
+        "Pinky": [
+          0.03372,
+          0.03525,
+          0.03763
+        ]
+      },
+      "right_phalanx_min_centerline_m": {
+        "Thumb": [
+          0.07069,
+          0.04511,
+          0.03197
+        ],
+        "Index": [
+          0.03704,
+          0.03616,
+          0.04018
+        ],
+        "Middle": [
+          0.03679,
+          0.03852,
+          0.0414
+        ],
+        "Ring": [
+          0.03729,
+          0.0371,
+          0.03974
+        ],
+        "Pinky": [
+          0.03578,
+          0.03507,
+          0.0374
+        ]
+      },
+      "left_digit_joint_bend_degrees": {
+        "Thumb": [
+          42.58,
+          47.6
+        ],
+        "Index": [
+          30.98,
+          31.12
+        ],
+        "Middle": [
+          64.67,
+          32.41
+        ],
+        "Ring": [
+          46.65,
+          33.44
+        ],
+        "Pinky": [
+          31.58,
+          26.57
+        ]
+      },
+      "right_digit_joint_bend_degrees": {
+        "Thumb": [
+          43.04,
+          45.88
+        ],
+        "Index": [
+          19.47,
+          31.15
+        ],
+        "Middle": [
+          47.45,
+          38.15
+        ],
+        "Ring": [
+          35.18,
+          33.42
+        ],
+        "Pinky": [
+          20.05,
+          20.67
+        ]
+      }
+    },
+    {
+      "frame": 19,
+      "car_world_m": [
+        -1.51359,
+        -3.76626,
+        17.58645
+      ],
+      "wiper_radians": [
+        -1.01952,
+        -0.96854
+      ],
+      "left_finger_tip_bone_to_rim_centerline_m": {
+        "Thumb": 0.03338,
+        "Index": 0.03647,
+        "Middle": 0.03502,
+        "Ring": 0.03552,
+        "Pinky": 0.03402
+      },
+      "right_finger_tip_bone_to_rim_centerline_m": {
+        "Thumb": 0.03281,
+        "Index": 0.039,
+        "Middle": 0.03931,
+        "Ring": 0.03871,
+        "Pinky": 0.03803
+      },
+      "left_phalanx_min_centerline_m": {
+        "Thumb": [
+          0.0716,
+          0.04777,
+          0.03338
+        ],
+        "Index": [
+          0.03426,
+          0.03295,
+          0.03432
+        ],
+        "Middle": [
+          0.03267,
+          0.03498,
+          0.0332
+        ],
+        "Ring": [
+          0.03193,
+          0.03241,
+          0.03277
+        ],
+        "Pinky": [
+          0.03267,
+          0.03266,
+          0.03233
+        ]
+      },
+      "right_phalanx_min_centerline_m": {
+        "Thumb": [
+          0.07055,
+          0.04538,
+          0.03281
+        ],
+        "Index": [
+          0.03577,
+          0.03385,
+          0.03617
+        ],
+        "Middle": [
+          0.03578,
+          0.03603,
+          0.03708
+        ],
+        "Ring": [
+          0.03614,
+          0.03469,
+          0.03573
+        ],
+        "Pinky": [
+          0.0349,
+          0.03336,
+          0.03452
+        ]
+      },
+      "left_digit_joint_bend_degrees": {
+        "Thumb": [
+          43.14,
+          48.1
+        ],
+        "Index": [
+          36.93,
+          39.25
+        ],
+        "Middle": [
+          70.69,
+          40.55
+        ],
+        "Ring": [
+          52.58,
+          41.47
+        ],
+        "Pinky": [
+          37.43,
+          34.33
+        ]
+      },
+      "right_digit_joint_bend_degrees": {
+        "Thumb": [
+          43.4,
+          46.24
+        ],
+        "Index": [
+          23.02,
+          36.01
+        ],
+        "Middle": [
+          51.05,
+          43.01
+        ],
+        "Ring": [
+          38.73,
+          38.23
+        ],
+        "Pinky": [
+          23.57,
+          25.34
+        ]
+      }
+    },
+    {
+      "frame": 37,
+      "car_world_m": [
+        -1.44925,
+        -7.95888,
+        17.13372
+      ],
+      "wiper_radians": [
+        -0.06279,
+        -0.05965
+      ],
+      "left_finger_tip_bone_to_rim_centerline_m": {
+        "Thumb": 0.03448,
+        "Index": 0.02979,
+        "Middle": 0.02847,
+        "Ring": 0.02955,
+        "Pinky": 0.02778
+      },
+      "right_finger_tip_bone_to_rim_centerline_m": {
+        "Thumb": 0.03448,
+        "Index": 0.02849,
+        "Middle": 0.02941,
+        "Ring": 0.02886,
+        "Pinky": 0.02826
+      },
+      "left_phalanx_min_centerline_m": {
+        "Thumb": [
+          0.07146,
+          0.04823,
+          0.03448
+        ],
+        "Index": [
+          0.03276,
+          0.02958,
+          0.02843
+        ],
+        "Middle": [
+          0.03156,
+          0.03131,
+          0.02716
+        ],
+        "Ring": [
+          0.03051,
+          0.02914,
+          0.02744
+        ],
+        "Pinky": [
+          0.03174,
+          0.03013,
+          0.02703
+        ]
+      },
+      "right_phalanx_min_centerline_m": {
+        "Thumb": [
+          0.07027,
+          0.04597,
+          0.03448
+        ],
+        "Index": [
+          0.033,
+          0.02845,
+          0.027
+        ],
+        "Middle": [
+          0.03352,
+          0.03056,
+          0.02803
+        ],
+        "Ring": [
+          0.03364,
+          0.02931,
+          0.02697
+        ],
+        "Pinky": [
+          0.03302,
+          0.0292,
+          0.0269
+        ]
+      },
+      "left_digit_joint_bend_degrees": {
+        "Thumb": [
+          43.61,
+          48.52
+        ],
+        "Index": [
+          41.86,
+          45.95
+        ],
+        "Middle": [
+          75.66,
+          47.26
+        ],
+        "Ring": [
+          57.49,
+          48.12
+        ],
+        "Pinky": [
+          42.3,
+          40.84
+        ]
+      },
+      "right_digit_joint_bend_degrees": {
+        "Thumb": [
+          44.15,
+          46.98
+        ],
+        "Index": [
+          30.35,
+          46.0
+        ],
+        "Middle": [
+          58.44,
+          53.0
+        ],
+        "Ring": [
+          46.03,
+          48.12
+        ],
+        "Pinky": [
+          30.85,
+          35.09
+        ]
+      }
+    },
+    {
+      "frame": 67,
+      "car_world_m": [
+        -1.58633,
+        -15.89408,
+        16.27265
+      ],
+      "wiper_radians": [
+        -0.87269,
+        -0.82905
+      ],
+      "left_finger_tip_bone_to_rim_centerline_m": {
+        "Thumb": 0.03448,
+        "Index": 0.02979,
+        "Middle": 0.02848,
+        "Ring": 0.02956,
+        "Pinky": 0.02779
+      },
+      "right_finger_tip_bone_to_rim_centerline_m": {
+        "Thumb": 0.03448,
+        "Index": 0.02849,
+        "Middle": 0.02941,
+        "Ring": 0.02887,
+        "Pinky": 0.02826
+      },
+      "left_phalanx_min_centerline_m": {
+        "Thumb": [
+          0.07146,
+          0.04823,
+          0.03448
+        ],
+        "Index": [
+          0.03276,
+          0.02957,
+          0.02844
+        ],
+        "Middle": [
+          0.03156,
+          0.03132,
+          0.02716
+        ],
+        "Ring": [
+          0.03051,
+          0.02914,
+          0.02745
+        ],
+        "Pinky": [
+          0.03174,
+          0.03013,
+          0.02703
+        ]
+      },
+      "right_phalanx_min_centerline_m": {
+        "Thumb": [
+          0.07027,
+          0.04597,
+          0.03448
+        ],
+        "Index": [
+          0.033,
+          0.02845,
+          0.027
+        ],
+        "Middle": [
+          0.03352,
+          0.03056,
+          0.02803
+        ],
+        "Ring": [
+          0.03364,
+          0.02931,
+          0.02697
+        ],
+        "Pinky": [
+          0.03302,
+          0.0292,
+          0.0269
+        ]
+      },
+      "left_digit_joint_bend_degrees": {
+        "Thumb": [
+          43.61,
+          48.52
+        ],
+        "Index": [
+          41.86,
+          45.95
+        ],
+        "Middle": [
+          75.66,
+          47.26
+        ],
+        "Ring": [
+          57.49,
+          48.12
+        ],
+        "Pinky": [
+          42.3,
+          40.84
+        ]
+      },
+      "right_digit_joint_bend_degrees": {
+        "Thumb": [
+          44.15,
+          46.98
+        ],
+        "Index": [
+          30.35,
+          46.0
+        ],
+        "Middle": [
+          58.44,
+          53.0
+        ],
+        "Ring": [
+          46.03,
+          48.12
+        ],
+        "Pinky": [
+          30.85,
+          35.09
+        ]
+      }
+    },
+    {
+      "frame": 109,
+      "car_world_m": [
+        -2.5718,
+        -28.99307,
+        14.85838
+      ],
+      "wiper_radians": [
+        -0.0,
+        -0.0
+      ],
+      "left_finger_tip_bone_to_rim_centerline_m": {
+        "Thumb": 0.03448,
+        "Index": 0.02979,
+        "Middle": 0.02848,
+        "Ring": 0.02955,
+        "Pinky": 0.02779
+      },
+      "right_finger_tip_bone_to_rim_centerline_m": {
+        "Thumb": 0.03448,
+        "Index": 0.02849,
+        "Middle": 0.02941,
+        "Ring": 0.02887,
+        "Pinky": 0.02827
+      },
+      "left_phalanx_min_centerline_m": {
+        "Thumb": [
+          0.07145,
+          0.04823,
+          0.03448
+        ],
+        "Index": [
+          0.03276,
+          0.02958,
+          0.02844
+        ],
+        "Middle": [
+          0.03157,
+          0.03132,
+          0.02716
+        ],
+        "Ring": [
+          0.03051,
+          0.02914,
+          0.02744
+        ],
+        "Pinky": [
+          0.03174,
+          0.03013,
+          0.02704
+        ]
+      },
+      "right_phalanx_min_centerline_m": {
+        "Thumb": [
+          0.07027,
+          0.04597,
+          0.03448
+        ],
+        "Index": [
+          0.033,
+          0.02845,
+          0.027
+        ],
+        "Middle": [
+          0.03353,
+          0.03056,
+          0.02803
+        ],
+        "Ring": [
+          0.03364,
+          0.02932,
+          0.02697
+        ],
+        "Pinky": [
+          0.03302,
+          0.0292,
+          0.02691
+        ]
+      },
+      "left_digit_joint_bend_degrees": {
+        "Thumb": [
+          43.61,
+          48.52
+        ],
+        "Index": [
+          41.86,
+          45.95
+        ],
+        "Middle": [
+          75.66,
+          47.26
+        ],
+        "Ring": [
+          57.49,
+          48.12
+        ],
+        "Pinky": [
+          42.3,
+          40.84
+        ]
+      },
+      "right_digit_joint_bend_degrees": {
+        "Thumb": [
+          44.15,
+          46.98
+        ],
+        "Index": [
+          30.35,
+          46.0
+        ],
+        "Middle": [
+          58.44,
+          53.0
+        ],
+        "Ring": [
+          46.03,
+          48.12
+        ],
+        "Pinky": [
+          30.85,
+          35.09
+        ]
+      }
+    },
+    {
+      "frame": 250,
+      "car_world_m": [
+        -14.50418,
+        -78.99665,
+        9.71983
+      ],
+      "wiper_radians": [
+        -0.31918,
+        -0.30322
+      ],
+      "left_finger_tip_bone_to_rim_centerline_m": {
+        "Thumb": 0.03385,
+        "Index": 0.03356,
+        "Middle": 0.03214,
+        "Ring": 0.0329,
+        "Pinky": 0.03136
+      },
+      "right_finger_tip_bone_to_rim_centerline_m": {
+        "Thumb": 0.03448,
+        "Index": 0.02849,
+        "Middle": 0.02941,
+        "Ring": 0.02887,
+        "Pinky": 0.02827
+      },
+      "left_phalanx_min_centerline_m": {
+        "Thumb": [
+          0.07154,
+          0.04797,
+          0.03385
+        ],
+        "Index": [
+          0.03361,
+          0.03153,
+          0.03182
+        ],
+        "Middle": [
+          0.0322,
+          0.03344,
+          0.0306
+        ],
+        "Ring": [
+          0.03132,
+          0.03102,
+          0.03049
+        ],
+        "Pinky": [
+          0.03227,
+          0.03162,
+          0.03015
+        ]
+      },
+      "right_phalanx_min_centerline_m": {
+        "Thumb": [
+          0.07026,
+          0.04597,
+          0.03448
+        ],
+        "Index": [
+          0.033,
+          0.02845,
+          0.02701
+        ],
+        "Middle": [
+          0.03352,
+          0.03057,
+          0.02803
+        ],
+        "Ring": [
+          0.03364,
+          0.02932,
+          0.02697
+        ],
+        "Pinky": [
+          0.03302,
+          0.0292,
+          0.02691
+        ]
+      },
+      "left_digit_joint_bend_degrees": {
+        "Thumb": [
+          43.34,
+          48.28
+        ],
+        "Index": [
+          39.04,
+          42.12
+        ],
+        "Middle": [
+          72.82,
+          43.43
+        ],
+        "Ring": [
+          54.69,
+          44.32
+        ],
+        "Pinky": [
+          39.52,
+          37.12
+        ]
+      },
+      "right_digit_joint_bend_degrees": {
+        "Thumb": [
+          44.15,
+          46.98
+        ],
+        "Index": [
+          30.35,
+          46.0
+        ],
+        "Middle": [
+          58.44,
+          53.0
+        ],
+        "Ring": [
+          46.03,
+          48.12
+        ],
+        "Pinky": [
+          30.85,
+          35.09
+        ]
+      }
+    },
+    {
+      "frame": 450,
+      "car_world_m": [
+        -40.97753,
+        -150.05809,
+        3.86931
+      ],
+      "wiper_radians": [
+        -1.01447,
+        -0.96375
+      ],
+      "left_finger_tip_bone_to_rim_centerline_m": {
+        "Thumb": 0.03446,
+        "Index": 0.02979,
+        "Middle": 0.02847,
+        "Ring": 0.02954,
+        "Pinky": 0.02779
+      },
+      "right_finger_tip_bone_to_rim_centerline_m": {
+        "Thumb": 0.03448,
+        "Index": 0.02849,
+        "Middle": 0.02942,
+        "Ring": 0.02887,
+        "Pinky": 0.02828
+      },
+      "left_phalanx_min_centerline_m": {
+        "Thumb": [
+          0.07145,
+          0.04822,
+          0.03446
+        ],
+        "Index": [
+          0.03277,
+          0.02959,
+          0.02843
+        ],
+        "Middle": [
+          0.03157,
+          0.03132,
+          0.02715
+        ],
+        "Ring": [
+          0.03052,
+          0.02914,
+          0.02743
+        ],
+        "Pinky": [
+          0.03175,
+          0.03014,
+          0.02704
+        ]
+      },
+      "right_phalanx_min_centerline_m": {
+        "Thumb": [
+          0.07026,
+          0.04597,
+          0.03448
+        ],
+        "Index": [
+          0.033,
+          0.02846,
+          0.02701
+        ],
+        "Middle": [
+          0.03352,
+          0.03057,
+          0.02803
+        ],
+        "Ring": [
+          0.03364,
+          0.02933,
+          0.02698
+        ],
+        "Pinky": [
+          0.03302,
+          0.0292,
+          0.02692
+        ]
+      },
+      "left_digit_joint_bend_degrees": {
+        "Thumb": [
+          43.61,
+          48.52
+        ],
+        "Index": [
+          41.86,
+          45.95
+        ],
+        "Middle": [
+          75.66,
+          47.26
+        ],
+        "Ring": [
+          57.49,
+          48.12
+        ],
+        "Pinky": [
+          42.3,
+          40.84
+        ]
+      },
+      "right_digit_joint_bend_degrees": {
+        "Thumb": [
+          44.15,
+          46.98
+        ],
+        "Index": [
+          30.35,
+          46.0
+        ],
+        "Middle": [
+          58.44,
+          53.0
+        ],
+        "Ring": [
+          46.03,
+          48.12
+        ],
+        "Pinky": [
+          30.85,
+          35.09
+        ]
+      }
+    },
+    {
+      "frame": 529,
+      "car_world_m": [
+        -47.94117,
+        -178.12738,
+        2.24911
+      ],
+      "wiper_radians": [
+        0.0,
+        0.0
+      ],
+      "left_finger_tip_bone_to_rim_centerline_m": {
+        "Thumb": 0.03448,
+        "Index": 0.02978,
+        "Middle": 0.02847,
+        "Ring": 0.02955,
+        "Pinky": 0.02777
+      },
+      "right_finger_tip_bone_to_rim_centerline_m": {
+        "Thumb": 0.03398,
+        "Index": 0.03167,
+        "Middle": 0.03236,
+        "Ring": 0.03182,
+        "Pinky": 0.03133
+      },
+      "left_phalanx_min_centerline_m": {
+        "Thumb": [
+          0.07146,
+          0.04822,
+          0.03448
+        ],
+        "Index": [
+          0.03276,
+          0.02958,
+          0.02842
+        ],
+        "Middle": [
+          0.03157,
+          0.03131,
+          0.02715
+        ],
+        "Ring": [
+          0.03052,
+          0.02914,
+          0.02744
+        ],
+        "Pinky": [
+          0.03174,
+          0.03013,
+          0.02702
+        ]
+      },
+      "right_phalanx_min_centerline_m": {
+        "Thumb": [
+          0.07036,
+          0.04579,
+          0.03398
+        ],
+        "Index": [
+          0.03386,
+          0.03023,
+          0.02994
+        ],
+        "Middle": [
+          0.03423,
+          0.03232,
+          0.03083
+        ],
+        "Ring": [
+          0.03442,
+          0.03106,
+          0.02973
+        ],
+        "Pinky": [
+          0.03363,
+          0.03059,
+          0.02947
+        ]
+      },
+      "left_digit_joint_bend_degrees": {
+        "Thumb": [
+          43.61,
+          48.52
+        ],
+        "Index": [
+          41.86,
+          45.95
+        ],
+        "Middle": [
+          75.66,
+          47.26
+        ],
+        "Ring": [
+          57.49,
+          48.12
+        ],
+        "Pinky": [
+          42.3,
+          40.84
+        ]
+      },
+      "right_digit_joint_bend_degrees": {
+        "Thumb": [
+          43.91,
+          46.75
+        ],
+        "Index": [
+          28.04,
+          42.85
+        ],
+        "Middle": [
+          56.11,
+          49.85
+        ],
+        "Ring": [
+          43.73,
+          45.0
+        ],
+        "Pinky": [
+          28.56,
+          32.01
+        ]
+      }
+    },
+    {
+      "frame": 870,
+      "car_world_m": [
+        -48.67793,
+        -265.0,
+        0.3
+      ],
+      "wiper_radians": [
+        -0.43113,
+        -0.40957
+      ],
+      "left_finger_tip_bone_to_rim_centerline_m": {
+        "Thumb": 0.03451,
+        "Index": 0.02978,
+        "Middle": 0.02847,
+        "Ring": 0.02954,
+        "Pinky": 0.02777
+      },
+      "right_finger_tip_bone_to_rim_centerline_m": {
+        "Thumb": 0.03451,
+        "Index": 0.02848,
+        "Middle": 0.0294,
+        "Ring": 0.02885,
+        "Pinky": 0.02825
+      },
+      "left_phalanx_min_centerline_m": {
+        "Thumb": [
+          0.07148,
+          0.04826,
+          0.03451
+        ],
+        "Index": [
+          0.03275,
+          0.02955,
+          0.02842
+        ],
+        "Middle": [
+          0.03156,
+          0.03128,
+          0.02714
+        ],
+        "Ring": [
+          0.03049,
+          0.02912,
+          0.02743
+        ],
+        "Pinky": [
+          0.03174,
+          0.03011,
+          0.02701
+        ]
+      },
+      "right_phalanx_min_centerline_m": {
+        "Thumb": [
+          0.07028,
+          0.04599,
+          0.03451
+        ],
+        "Index": [
+          0.033,
+          0.02843,
+          0.02699
+        ],
+        "Middle": [
+          0.03351,
+          0.03053,
+          0.02801
+        ],
+        "Ring": [
+          0.03362,
+          0.0293,
+          0.02695
+        ],
+        "Pinky": [
+          0.03301,
+          0.02918,
+          0.02687
+        ]
+      },
+      "left_digit_joint_bend_degrees": {
+        "Thumb": [
+          43.61,
+          48.52
+        ],
+        "Index": [
+          41.86,
+          45.95
+        ],
+        "Middle": [
+          75.66,
+          47.26
+        ],
+        "Ring": [
+          57.49,
+          48.12
+        ],
+        "Pinky": [
+          42.3,
+          40.84
+        ]
+      },
+      "right_digit_joint_bend_degrees": {
+        "Thumb": [
+          44.15,
+          46.98
+        ],
+        "Index": [
+          30.35,
+          46.0
+        ],
+        "Middle": [
+          58.44,
+          53.0
+        ],
+        "Ring": [
+          46.03,
+          48.12
+        ],
+        "Pinky": [
+          30.85,
+          35.09
+        ]
+      }
+    },
+    {
+      "frame": 900,
+      "car_world_m": [
+        -48.67793,
+        -265.0,
+        0.3
+      ],
+      "wiper_radians": [
+        -0.31918,
+        -0.30322
+      ],
+      "left_finger_tip_bone_to_rim_centerline_m": {
+        "Thumb": 0.03451,
+        "Index": 0.02978,
+        "Middle": 0.02847,
+        "Ring": 0.02954,
+        "Pinky": 0.02777
+      },
+      "right_finger_tip_bone_to_rim_centerline_m": {
+        "Thumb": 0.03451,
+        "Index": 0.02848,
+        "Middle": 0.0294,
+        "Ring": 0.02885,
+        "Pinky": 0.02825
+      },
+      "left_phalanx_min_centerline_m": {
+        "Thumb": [
+          0.07148,
+          0.04826,
+          0.03451
+        ],
+        "Index": [
+          0.03275,
+          0.02955,
+          0.02842
+        ],
+        "Middle": [
+          0.03156,
+          0.03128,
+          0.02714
+        ],
+        "Ring": [
+          0.03049,
+          0.02912,
+          0.02743
+        ],
+        "Pinky": [
+          0.03174,
+          0.03011,
+          0.02701
+        ]
+      },
+      "right_phalanx_min_centerline_m": {
+        "Thumb": [
+          0.07028,
+          0.04599,
+          0.03451
+        ],
+        "Index": [
+          0.033,
+          0.02843,
+          0.02699
+        ],
+        "Middle": [
+          0.03351,
+          0.03053,
+          0.02801
+        ],
+        "Ring": [
+          0.03362,
+          0.0293,
+          0.02695
+        ],
+        "Pinky": [
+          0.03301,
+          0.02918,
+          0.02687
+        ]
+      },
+      "left_digit_joint_bend_degrees": {
+        "Thumb": [
+          43.61,
+          48.52
+        ],
+        "Index": [
+          41.86,
+          45.95
+        ],
+        "Middle": [
+          75.66,
+          47.26
+        ],
+        "Ring": [
+          57.49,
+          48.12
+        ],
+        "Pinky": [
+          42.3,
+          40.84
+        ]
+      },
+      "right_digit_joint_bend_degrees": {
+        "Thumb": [
+          44.15,
+          46.98
+        ],
+        "Index": [
+          30.35,
+          46.0
+        ],
+        "Middle": [
+          58.44,
+          53.0
+        ],
+        "Ring": [
+          46.03,
+          48.12
+        ],
+        "Pinky": [
+          30.85,
+          35.09
+        ]
+      }
+    }
+  ]
+}

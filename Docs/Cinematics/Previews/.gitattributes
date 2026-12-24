@@ -2,3 +2,4 @@
 /v03-*-motion.mp4 -filter -diff -merge -text
 
 /v05-steering-motion.mp4 -filter -diff -merge -text
+/v06-steering-motion.mp4 -filter -diff -merge -text

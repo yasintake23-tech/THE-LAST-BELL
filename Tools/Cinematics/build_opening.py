@@ -311,61 +311,79 @@ def fingers(rig,side,curl,thumb=.6):
     bpy.context.view_layer.update()
 
 def fit_steering_digits(rig,side,wheel):
-    """Finger-tip CCD against modeled wheel tube; wrist/elbow remain fixed."""
-    result={};inv=wheel.matrix_world.inverted();arm=rig.matrix_world;inv_arm=arm.inverted()
-    def tip(b):return inv@arm@b.tail
-    for digit in ('Index','Middle','Ring','Pinky','Thumb'):
-        bones=[rig.pose.bones[side+'Hand'+digit+str(j)] for j in (1,2,3)]
-        q=tip(bones[-1]);radial=Vector((q.x,0,q.z)).normalized()
+    """Solve the three phalanges around the actual leather torus cross-section.
+    Each segment must clear the tube; fingertips alone are not a valid grip."""
+    inv=wheel.matrix_world.inverted(); arm=rig.matrix_world
+    def point(b): return inv@arm@b.head
+    def target(p):return wheel.matrix_world@p
+    result={}
+    for digit in ('Index','Middle','Ring','Pinky'):
+        names=[side+'Hand'+digit+str(j) for j in (1,2,3)]
+        bones=[rig.pose.bones[n] for n in names]
+        q=point(bones[0]); radial=Vector((q.x,0,q.z)).normalized(); tangent=Vector((-radial.z,0,radial.x))
         center=radial*.205
-        if digit=='Thumb':
-            # Thumb opposes the four curled fingers on the viewer-facing side.
-            radial=Vector((1 if q.x>0 else -1,0,.62)).normalized()
-            center=radial*.205;target=center+Vector((0,.030,0))
-        else:
-            # Target the far-inner quadrant of the tube, not merely the
-            # closest point to the original fist. This makes the joints
-            # visibly wrap over the rim rather than lie flat against it.
-            target=center-radial*.010+Vector((0,-.024,0))
-        target=inv_arm@wheel.matrix_world@target
-        initial=[b.rotation_quaternion.copy() for b in bones]
-        # Limited angular corrections: retain the existing curl, solve small
-        # surface error rather than forcing length changes or skin penetration.
-        limits=(1.18,.95,.85) if digit=='Thumb' else (.43,.57,.57)
-        for step in range(12):
-            for j in (2,1,0):
-                b=bones[j];end=bones[-1].tail-b.head;desired=target-b.head
-                if end.length<1e-5 or desired.length<1e-5:continue
-                delta=end.normalized().rotation_difference(desired.normalized())
-                if delta.angle>.23:delta=Quaternion(delta.axis,.23)
-                m=b.matrix.copy();b.matrix=Matrix.Translation(b.head)@delta.to_matrix().to_4x4()@Matrix.Translation(-b.head)@m
-                # Cap each local correction relative to the original pose.
-                current=b.rotation_quaternion.copy();dq=initial[j].rotation_difference(current)
-                if dq.angle>limits[j]:b.rotation_quaternion=initial[j]@Quaternion(dq.axis,limits[j])
-                bpy.context.view_layer.update()
-        for b in bones:result[b.name]=b.rotation_quaternion.copy()
-        # QA can measure the actual baked poses with inspect_motion.py.
+        start=(q-center).dot(radial),q.y
+        lengths=[(point(bones[j+1])-point(bones[j])).length for j in range(2)]+[(inv@arm@bones[-1].tail-point(bones[-1])).length]
+        # Beam search through three flexion angles, score the complete chain.
+        # Positive U is outside the wheel, positive V faces the driver.
+        # Travel from the outside toward the far side, then curl inwards.
+        def clearance(a,b):
+            return min(math.hypot(a[0]+(b[0]-a[0])*i/8,a[1]+(b[1]-a[1])*i/8) for i in range(9))
+        beam=[(0,start,[],None)]
+        for j,length in enumerate(lengths):
+            nxt=[]
+            for cost,p,path,prev in beam:
+                angles=([-1.05-.10*k for k in range(16)] if prev is None else [prev-.12-.10*k for k in range(15)])
+                for angle in angles:
+                    v=(p[0]+length*math.cos(angle),p[1]+length*math.sin(angle))
+                    d=clearance(p,v); end=math.hypot(*v)
+                    desired=(.032,.030,.029)[j]
+                    # Skin thickness differs along the digit. Clearance is more
+                    # important than endpoint contact. Penalize floating tips.
+                    score=cost+120000*max(0,(.030,.029,.027)[j]-d)**2+1100*(end-desired)**2
+                    if j==0:score+=.045*(angle+1.55)**2
+                    else:score+=.025*(prev-angle-.90)**2
+                    if j==2:score+=.075*max(0,v[0]+.01)**2*100
+                    nxt.append((score,v,path+[v],angle))
+            beam=sorted(nxt,key=lambda a:a[0])[:100]
+        solution=beam[0][2]
+        for j,b in enumerate(bones):
+            u,v=solution[j]
+            aim(rig,b.name,target(center+radial*u+Vector((0,v,0))),names[j+1] if j<2 else None)
+            result[b.name]=b.rotation_quaternion.copy()
+    # The thumb opposes the digits on the near/inner face. Its natural base
+    # points across the palm, so preserve the thumb's existing rest roll.
+    names=[side+'HandThumb'+str(j) for j in (1,2,3)]
+    bones=[rig.pose.bones[n] for n in names]
+    q=point(bones[0]);radial=Vector((q.x,0,q.z)).normalized()
+    # Set the thumb tip slightly inside the hoop, and not underneath it.
+    target_tip=arm.inverted()@wheel.matrix_world@(radial*.188+Vector((0,.030,0)))
+    initial=[b.rotation_quaternion.copy() for b in bones]
+    for step in range(14):
+        for j in (2,1,0):
+            b=bones[j];end=bones[-1].tail-b.head;desired=target_tip-b.head
+            if min(end.length,desired.length)<1e-5:continue
+            dq=end.normalized().rotation_difference(desired.normalized())
+            if dq.angle>.20:dq=Quaternion(dq.axis,.20)
+            b.matrix=Matrix.Translation(b.head)@dq.to_matrix().to_4x4()@Matrix.Translation(-b.head)@b.matrix
+            diff=initial[j].rotation_difference(b.rotation_quaternion)
+            if diff.angle>(1.15,.90,.75)[j]:b.rotation_quaternion=initial[j]@Quaternion(diff.axis,(1.15,.90,.75)[j])
+            bpy.context.view_layer.update()
+    for b in bones:result[b.name]=b.rotation_quaternion.copy()
     return result
 
 def steering_hand_pose(rig,side,sgn,wheel,car,t,cache):
-    """Angled wrist, curled grip, restrained release/regrasp in wheel space."""
-    radial=Vector((sgn*.78,0,.626)).normalized()
-    contact=radial*.205
-    # Move wrists slightly up and outward; rotate the palm in toward the
-    # wheel's centre. The driver sees a three-quarter hand, not a flat slab.
-    wrist=wheel.matrix_world@(contact+Vector((sgn*.059,.060,-.071)))
-    palm_contact=wheel.matrix_world@contact
+    """Knuckles outside the hoop, thumb forwards, no flat palm or hanging hook."""
+    radial=Vector((sgn*.81,0,.586)).normalized();contact=radial*.205
+    tangent=Vector((-radial.z,0,radial.x))*sgn
+    wrist=wheel.matrix_world@(contact+radial*.057-tangent*.038+Vector((0,.085,0)))
+    direction=(-radial*.25+tangent*.42+Vector((0,-.87,0))).normalized()
+    palm=(-radial*.97+Vector((0,.25,0))).normalized()
     pole=car.matrix_world@Vector((.38+sgn*.27,-.04,.68))
     limb(rig,side,'arm',wrist,pole)
-    orient_hand(rig,side,palm_contact-wrist,wheel.matrix_world.to_3x3()@Vector((-sgn*.45,-1,.10)))
-    fingers(rig,side,.93,.76)
-    if side not in cache:
-        # Natural stagger/spread of metacarpal joints before the contact solve.
-        for digit,spread in (('Index',-.085),('Middle',-.025),('Ring',.035),('Pinky',.105)):
-            b=rig.pose.bones[side+'Hand'+digit+'1']
-            b.rotation_quaternion=b.rotation_quaternion@Quaternion((0,0,1),sgn*spread)
-        bpy.context.view_layer.update()
-        cache[side]=fit_steering_digits(rig,side,wheel)
+    orient_hand(rig,side,wheel.matrix_world.to_3x3()@direction,wheel.matrix_world.to_3x3()@palm)
+    fingers(rig,side,0,.45)
+    if side not in cache:cache[side]=fit_steering_digits(rig,side,wheel)
     apply_steering_digits(rig,side,sgn,t,cache[side])
 
 def apply_steering_digits(rig,side,sgn,t,solved,update=True):
@@ -384,8 +402,8 @@ def apply_steering_digits(rig,side,sgn,t,solved,update=True):
         else:
             # Uncurl the proximal/intermediate portions first, leave fingertips
             # curved. Mild spread on the pinky/index gives a visible opening.
-            amount=(.40,.47,.22)[joint-1]*relax
-            spread=(.105 if 'Pinky' in name else -.075 if 'Index' in name else .026)
+            amount=(.10,.20,.27)[joint-1]*relax
+            spread=(.04 if 'Pinky' in name else -.035 if 'Index' in name else .012)
             b.rotation_quaternion=closed@Quaternion((1,0,0),-amount)
             if joint==1:b.rotation_quaternion=b.rotation_quaternion@Quaternion((0,0,1),sgn*spread*relax)
     if update:bpy.context.view_layer.update()
