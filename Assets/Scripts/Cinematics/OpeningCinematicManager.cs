@@ -158,7 +158,7 @@ namespace TheLastBell.Cinematics
             {
                 try
                 {
-                    extractedDirectory=Path.Combine(Application.temporaryCachePath,"TLB_Opening_"+GetInstanceID());
+                    extractedDirectory=Path.Combine(Application.temporaryCachePath,"TLB_Opening_"+System.Guid.NewGuid().ToString("N"));
                     Directory.CreateDirectory(extractedDirectory);
                     localMoviePath=Path.Combine(extractedDirectory,Path.GetFileName(file));
                     if(File.Exists(localMoviePath))File.Delete(localMoviePath);
