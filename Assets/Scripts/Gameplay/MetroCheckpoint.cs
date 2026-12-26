@@ -7,6 +7,10 @@ namespace TheLastBell.Gameplay
 {
     public static class MetroCheckpoint
     {
+        public const string PendingAcademyArrivalPref = "TLB_PendingAcademyArrival";
+        public static bool PendingAcademyArrival => PlayerPrefs.GetInt(PendingAcademyArrivalPref, 0) == 1;
+        public static void MarkAcademyArrivalPending() { PlayerPrefs.SetInt(PendingAcademyArrivalPref, 1); PlayerPrefs.Save(); }
+        public static void ClearAcademyArrivalPending() { PlayerPrefs.SetInt(PendingAcademyArrivalPref, 0); PlayerPrefs.Save(); }
         private static bool resumeRequested;
 
         public static void RequestContinue()

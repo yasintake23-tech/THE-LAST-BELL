@@ -67,7 +67,13 @@ namespace TheLastBell.Cinematics
                 TheLastBell.Gameplay.DeveloperTestLab.Install(playerController);
                 return;
             }
-            FindAnyObjectByType<AcademyArrivalDirector>()?.Begin(playerController);
+            var academy = FindAnyObjectByType<AcademyArrivalDirector>();
+            if (academy != null && TheLastBell.Gameplay.MetroCheckpoint.PendingAcademyArrival)
+            {
+                if (!academy.Begin(playerController))
+                    Debug.LogError("[AcademyArrival] Yeni oyun girişi başlatılamadı. Kablo sekansı atlanmayacak.");
+            }
+            else academy?.Begin(playerController);
         }
 
         private void FinishIntroImmediately()

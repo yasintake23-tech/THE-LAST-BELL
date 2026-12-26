@@ -211,6 +211,7 @@ namespace TheLastBell.UI
             }
             Debug.Log("[THE LAST BELL] Yeni Oyun başlatılıyor...");
             TheLastBell.Gameplay.MetroCheckpoint.StartNewGame();
+            TheLastBell.Gameplay.MetroCheckpoint.MarkAcademyArrivalPending();
             PlayerPrefs.SetInt(PREF_HAS_SAVE, 1);
             PlayerPrefs.Save();
             SceneManager.LoadScene(openingCinematicSceneName);

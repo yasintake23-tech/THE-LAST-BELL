@@ -238,6 +238,8 @@ namespace TheLastBell.Cinematics
             if(subtitle)subtitle.text="";
             yield return FadeBlack(videoFadeOutDuration);
             if(videoPlayer)videoPlayer.Stop();
+            // Keep the New Game handoff explicit so AbandonedSchool cannot skip the arrival interaction.
+            TheLastBell.Gameplay.MetroCheckpoint.MarkAcademyArrivalPending();
             ReleaseShot();
             if(videoCanvasGroup)videoCanvasGroup.alpha=0;
             yield return new WaitForSecondsRealtime(.28f);

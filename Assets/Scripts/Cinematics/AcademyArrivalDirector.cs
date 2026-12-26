@@ -45,6 +45,8 @@ namespace TheLastBell.Cinematics
             Transform[] terminals,Transform[] anchors,LineRenderer[] cables)
         {
             sedan=car; leaves=gates; panel=board; plugs=connectors; sockets=terminals; wireAnchors=anchors; wires=cables;
+            if (closed == null && Valid(leaves,2)) closed=new[]{leaves[0].localPosition,leaves[1].localPosition};
+            if (wires != null) for (int i=0;i<wires.Length;i++) if (wires[i] != null) UpdateWire(i);
         }
 
         private void Awake()
@@ -59,9 +61,10 @@ namespace TheLastBell.Cinematics
         public bool Begin(FirstPersonController actor)
         {
             if(!IsConfigured || actor==null) return false;
+            bool forcedNewGame = MetroCheckpoint.PendingAcademyArrival;
             if(DeveloperTestSession.LabMode || HattesProgress.Has(CompletedFlag) ||
-                HattesProgress.Has(HattesProgress.Tutorial) || HattesProgress.Has(HattesProgress.Started) ||
-                HattesProgress.Has(ClassroomRoute.Revealed))
+                (!forcedNewGame && (HattesProgress.Has(HattesProgress.Tutorial) ||
+                HattesProgress.Has(HattesProgress.Started) || HattesProgress.Has(ClassroomRoute.Revealed))))
             {
                 RestoreCompletedGate();
                 return false;
@@ -345,6 +348,7 @@ namespace TheLastBell.Cinematics
             sedan.SetPositionAndRotation(parkedPosition,parkedRotation); Physics.SyncTransforms();
             yield return ExitCar(true);
             HattesProgress.Commit(CompletedFlag);
+            MetroCheckpoint.ClearAcademyArrivalPending();
             active=busy=waiting=false; objectives?.ClearFinaleObjective();
             UnlockActor();
         }
