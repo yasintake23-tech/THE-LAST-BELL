@@ -24,7 +24,7 @@ namespace TheLastBell.Gameplay
             // New Game starts a fresh story while leaving player settings intact.
             // Otherwise previously cleared sectors could retire during a new run.
             foreach (string flag in new[] { HattesProgress.Tutorial, HattesProgress.Started, HattesProgress.Administration,
-                HattesProgress.Software, "FreightSealed", ClassroomRoute.Revealed, ClassroomRoute.Torch,
+                HattesProgress.Software, TheLastBell.Cinematics.AcademyArrivalDirector.CompletedFlag, "FreightSealed", ClassroomRoute.Revealed, ClassroomRoute.Torch,
                 ClassroomRoute.Card, ClassroomRoute.CardUsed, ClassroomRoute.Finished })
                 HattesProgress.Clear(flag);
             MatenActivation.ClearSavedProgress();

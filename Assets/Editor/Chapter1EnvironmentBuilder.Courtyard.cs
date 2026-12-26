@@ -228,20 +228,19 @@ namespace TheLastBell.Editor
                 }
                 AddWallBlocker(perimeter,"Side_Boundary",new Vector3(side*14.95f,1.65f,-12.47f),
                     new Vector3(.42f,3.40f,25.44f));
+                const float rearStart = 4.25f, rearEnd = 15.20f;
+                float width = (rearEnd - rearStart) / 4f;
                 for (int bay = 0; bay < 4; bay++)
                 {
-                    float x = side*(2.96f+3.05f*(bay+.5f));
+                    float x = side*(rearStart+width*(bay+.5f));
                     FitCourtyardModule(models,"perimeter_panel",perimeter,new Vector3(x,-.025f,-25.05f),
-                        new Vector3(3.07f,PerimeterHeight,.50f));
-                    FitCourtyardModule(models,"perimeter_pier",perimeter,new Vector3(x-1.53f,-.026f,-25.06f),
+                        new Vector3(width+.02f,PerimeterHeight,.50f));
+                    FitCourtyardModule(models,"perimeter_pier",perimeter,new Vector3(side*(rearStart+width*bay),-.026f,-25.06f),
                         new Vector3(.52f,PerimeterHeight+.13f,.62f));
                 }
-                FitCourtyardModule(models,"rollershutter_door",perimeter,new Vector3(side*1.48f,-.026f,-25.03f),
-                    new Vector3(2.98f,PerimeterHeight,.33f),180f);
+                AddWallBlocker(perimeter,"Rear_Boundary",new Vector3(side*(rearStart+rearEnd)*.5f,1.65f,-25.05f),
+                    new Vector3(rearEnd-rearStart,3.40f,.45f));
             }
-            FitCourtyardModule(models,"perimeter_pier",perimeter,new Vector3(0f,-.026f,-24.93f),
-                new Vector3(.34f,PerimeterHeight+.13f,.56f));
-            AddWallBlocker(perimeter,"Rear_Boundary",new Vector3(0f,1.65f,-25.05f),new Vector3(30.54f,3.40f,.45f));
             foreach (var render in perimeter.GetComponentsInChildren<MeshRenderer>())
             {
                 render.gameObject.layer = layer;
@@ -273,7 +272,6 @@ namespace TheLastBell.Editor
                 ("barrel_03",12.67f,0,-1.18f,-33f,.85f,true),
                 ("tool_cart",11.88f,0,-2.44f,162f,1.21f,true),
                 ("metal_jug",12.83f,0,-1.74f,112f,.29f,false),
-                ("gate_latch_01",.59f,1.42f,-24.80f,180f,.19f,false),
                 ("fire_hydrant",13.72f,0,-12.54f,27f,.77f,true),
                 ("plastic_monobloc_chair_01",-12.25f,0,-9.79f,147f,.86f,true),
                 ("outdoor_table_chair_set_01",-13.31f,0,-7.71f,90f,1.79f,true),

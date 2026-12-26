@@ -56,9 +56,18 @@ namespace TheLastBell.Cinematics
             playerController?.SetCrouch(false);
             if (introCanvasGroup != null) introCanvasGroup.alpha = 0f;
             FinishIntroImmediately();
-            if (TheLastBell.Gameplay.MetroCheckpoint.TryResume(playerController)) return;
+            if (TheLastBell.Gameplay.MetroCheckpoint.TryResume(playerController))
+            {
+                FindAnyObjectByType<AcademyArrivalDirector>()?.RestoreCompletedGate();
+                return;
+            }
             if (TheLastBell.Gameplay.DeveloperTestSession.LabMode)
+            {
+                FindAnyObjectByType<AcademyArrivalDirector>()?.RestoreCompletedGate();
                 TheLastBell.Gameplay.DeveloperTestLab.Install(playerController);
+                return;
+            }
+            FindAnyObjectByType<AcademyArrivalDirector>()?.Begin(playerController);
         }
 
         private void FinishIntroImmediately()

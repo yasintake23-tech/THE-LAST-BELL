@@ -3,7 +3,7 @@ Run from the repository: blender -b -t 8 -P Tools/Cinematics/build_opening.py --
 Use --animation for all frames; --reduced-flash produces the alternate room master.
 The shot is a production candidate, not a claim of reference-equivalent art.
 """
-import argparse, math, random, sys
+import argparse, json, math, random, sys
 from pathlib import Path
 import bpy, bmesh
 from mathutils import Vector, Quaternion, Matrix
@@ -938,15 +938,24 @@ def drive():
             u=(t-23)/5.5
             return 258.7+11.7*5.5*(u-.5*u*u)
         return 290.875
-    # End approximately 10 metres before the closed gate so the plaque fits in the windshield.
-    def travelled(t):return distance(t)*(265/290.875)
+    # End at the same 8.8 m stand-off as the playable Unity gate.
+    def travelled(t):return distance(t)*(266.25/290.875)
     steering_digits={}
     for f in range(1,901,3):
         t=(f-1)/30; s=travelled(t); q=path(s,-1.65)
         yaw=math.atan2(tangent(s).x,-tangent(s).y)
         speedm=(travelled(min(30,t+.05))-travelled(max(0,t-.05)))/(.1 if .05<t<29.95 else .05)
         vibration=0.003*sin(t*18)*min(1,speedm/5)
-        key(car,f,q+Vector((0,0,vibration)),(-math.atan2(tangent(s).z,-tangent(s).y),0,yaw))
+        # Two axles cross each grounded glyph at the corresponding wheel track.
+        # Separate left/right suspension, pitch over the front/rear axle and settle between hits.
+        def contact(station,axle):
+            return math.exp(-((s-(station-axle))/.52)**2)
+        uf,ur=contact(258.75,1.40),contact(258.75,-1.40)
+        df,dr=contact(262.25,1.40),contact(262.25,-1.40)
+        vibration+=.13*min(1,uf+ur+df+dr)
+        roll=.046*(uf+ur-df-dr)
+        pitch=.029*(uf+df-ur-dr)
+        key(car,f,q+Vector((0,0,vibration)),(-math.atan2(tangent(s).z,-tangent(s).y)+pitch,roll,yaw))
         wheelturn=-.09*sin(s*.036)-.06*cos(s*.05); key(wheel,f,rot=(0,wheelturn,0))
         key(needle,f,rot=(0,math.radians(135-min(180,speedm*3.6)/180*270),0))
         for j,o in enumerate(wipers):
@@ -1091,6 +1100,11 @@ def drive():
         q=path(s,random.uniform(7.4,10.7));q.z+=.48;tree('Roadside broadleaf left',q,random.uniform(.86,1.27),i+100)
         if i%2==0:
             q=path(s+7,-10);q.z-=1.65;tree('Valley broadleaf right',q,random.uniform(.70,1.12),i+400)
+    # The licensed broadleaf assets frame the academy approach instead of bare triangular terrain.
+    for i,(station,offset,scale) in enumerate([(246,10.5,1.2),(257,12.4,1.32),(267,11.6,1.13),
+                                                (249,-10.8,1.17),(261,-13.6,1.30),(272,-10.5,1.05)]):
+        pos=path(station,offset);pos.z-=.16
+        tree('Academy approach mature broadleaf',pos,scale,1500+i)
     for i,(x,y) in enumerate([(-58,-90),(-73,-125),(-80,-154),(-110,-160),(-120,-190),(-138,-228),(-147,-230),(-165,-256)]):
         tree('Distant trees on slope',(x,y,-1.3),1.2,i+900)
     # Existing authored hillside vegetation, in measured clumps rather than flat green planes.
@@ -1104,7 +1118,7 @@ def drive():
         meshes=[(o.data,g.matrix_world.inverted()@o.matrix_world) for o in go if o.type=='MESH']
         for o in go:bpy.data.objects.remove(o,do_unlink=True)
         bpy.data.objects.remove(g,do_unlink=True)
-        for j,s in enumerate(range(-8,237,3)):
+        for j,s in enumerate(range(-8,276,3)):
             for offset in [6.3,7.1,-6.05,-7.8]:
                 pos=path(s+random.uniform(-.3,.3),offset);pos.z-=.13
                 for mesh,local in meshes:
@@ -1124,66 +1138,85 @@ def drive():
     me=bpy.data.meshes.new('Traffic warning sign'); me.from_pydata(v,[],[(0,1,2)]); o=bpy.data.objects.new('Traffic warning enamel',me); S.collection.objects.link(o); o.parent=sign; me.materials.append(ink); o.modifiers.new('Metal thickness','SOLIDIFY').thickness=.012
     tube('Triangle border',[(-.32,.014,-.25),(.32,.014,-.25),(0,.014,.30)],.023,red,sign,True)
     tube('Curve road pictogram',[(-.06,.021,-.14),(-.06,.021,-.005),(.08,.021,.09),(.08,.021,.18)],.024,black,sign)
-    # Closed Harput entry at end. Reuse real perimeter and entrance modules.
+    # Monumental academy entrance. Match the actual gameplay portal proportions, not a small plaque.
     gatepos=path(275,-1.65); gz=gatepos.z
     gate=empty('Harput closed facility gate',gatepos)
-    for x in [-3.15,3.15]:
-        box('Gate masonry pier',(x,0,1.65),(.68,.75,3.3),plaster,gate)
-        box('Pier stone cap',(x,0,3.34),(.82,.9,.16),stone,gate)
     for side in (-1,1):
-        for z in (.22,1.35,2.43): box('Closed gate horizontal rail',(side*1.47,0,z),(2.88,.085,.075),steel,gate)
-        for i in range(14):
-            x=side*(.12+i*.207)
-            box('Vertical closed gate bars',(x,0,1.38),(.055,.07,2.62),steel,gate,bevel=.006)
-            sphere('Pointed forged finial',(x,0,2.73),(.045,.045,.10),steel,gate)
-    # Actual Unity entrance model behind gate, facade 30m wide, 3 windows each side.
-    facade=Vector((gatepos.x,gatepos.y-12,gz))
-    box('Facility facade',facade+Vector((0,-.8,3)),(30,1.6,6),plaster)
+        for x,w,height in [(side*4.95,1.35,5.2),(side*12.55,1.04,4.96)]:
+            box('Gate masonry pier',(x,0,height*.5),(w,1.25,height),plaster,gate,bevel=.025)
+            box('Pier stone cap',(x,0,height+.12),(w+.37,1.55,.30),stone,gate,bevel=.018)
+            box('Pier rusticated plinth',(x,0,.22),(w+.3,1.55,.44),stone,gate,bevel=.02)
+            for i in range(1,6):box('Masonry pier joint',(x,.64,i*.78),(w,.03,.035),stone,gate)
+        for z in (.21,1.20,2.77): box('Closed gate horizontal rail',(side*2.12,0,z),(4.19,.16,.16),steel,gate)
+        for i in range(19):
+            x=side*(.10+i*.224)
+            box('Vertical closed gate bars',(x,0,1.65),(.065,.10,3.25),steel,gate,bevel=.006)
+            diamond=box('Pointed forged finial',(x,0,3.31),(.15,.11,.15),steel,gate,bevel=.007)
+            diamond.rotation_euler.y=pi/4
+        box('Gate lower armor',(side*2.12,0,.53),(4.19,.11,.50),steel,gate,bevel=.012)
+        box('Facility boundary wall',(side*9.73,0,1.71),(10.95,.50,3.42),plaster,gate)
+    for side in (-1,1):
+        for i in range(6):
+            q=path(252+i*3.9,-1.65+side*15.35)
+            box('Approach retaining masonry',q+Vector((0,0,1.05)),(.65,4.04,2.10),stone,bevel=.018)
+            box('Approach retaining coping',q+Vector((0,0,2.14)),(.88,4.04,.14),stone,bevel=.014)
+            box('Approach retaining buttress',q+Vector((-side*.32,0,.97)),(.45,.60,1.94),plaster,bevel=.015)
+    box('Monumental weathered lintel',(0,0,5.37),(27.4,1.08,1.04),plaster,gate,bevel=.028)
+    box('Letter mounting rail',(0,.62,5.85),(26.3,.18,.18),steel,gate,bevel=.012)
+    signmetal=mat('Oxidized raised academy lettering',(.53,.47,.34),.43,.74,23)
+    # Every glyph uses the very same actual beveled mesh and scale as Unity's interactive gate.
+    catalog=json.loads((Path(__file__).resolve().parent/'academy_glyphs.json').read_text())
+    glyphs={g['letter']:g for g in catalog['glyphs']}
+    def academy_letter(ch,label,loc,rot,parent=None):
+        g=glyphs[ch]
+        vs=[(v['x']*1.86,v['y']*1.86,-v['z']*1.86) for v in g['vertices']]
+        fs=[(g['triangles'][i],g['triangles'][i+2],g['triangles'][i+1]) for i in range(0,len(g['triangles']),3)]
+        me=bpy.data.meshes.new(label);me.from_pydata(vs,[],fs);me.update()
+        o=bpy.data.objects.new(label,me);S.collection.objects.link(o);o.parent=parent;o.location=loc;o.rotation_euler=rot;me.materials.append(signmetal)
+        return o
+    title='HARPUT AKADEMİ'
+    for i,ch in enumerate(title):
+        if ch==' ':continue
+        xx=-(i-(len(title)-1)*.5)*1.96
+        if i==4 or i==len(title)-1:
+            box('Broken letter attachment',(xx,.8,5.94),(.30,.18,.20),steel,gate,bevel=.01)
+            box('Sheared mounting bolt',(xx,.83,6.1),(.075,.14,.075),brass,gate)
+        else:
+            academy_letter(ch,'Mounted glyph '+str(i)+'_'+ch,(xx,.75,5.86),(pi/2,0,pi),gate)
+    for ch,station,tire,spin in [('U',258.75,.96,.27),('İ',262.25,-.96,-.40)]:
+        p=path(station,-1.65+tire)
+        o=academy_letter(ch,'Fallen '+ch,p,(0,0,spin))
+        bpy.context.view_layer.update()
+        coords=[o.matrix_world@v.co for v in o.data.vertices]
+        center_x=(min(v.x for v in coords)+max(v.x for v in coords))*.5
+        center_y=(min(v.y for v in coords)+max(v.y for v in coords))*.5
+        bottom=min(v.z for v in coords)
+        o.location+=Vector((p.x-center_x,p.y-center_y,p.z+.013-bottom))
+    # Wider detailed facade, actual existing steel entrance and deep window surrounds.
+    facade=Vector((gatepos.x,gatepos.y-25,gz))
+    box('Facility facade',facade+Vector((0,-.8,3.4)),(30,1.6,6.8),plaster)
+    box('Facility stone plinth',facade+Vector((0,.10,.39)),(30,.26,.78),stone,bevel=.016)
+    box('Facility upper cornice',facade+Vector((0,.02,6.66)),(30.6,.75,.28),stone,bevel=.02)
+    box('Facility rain-darkened parapet',facade+Vector((0,-.40,7.12)),(30.45,.55,.66),plaster,bevel=.015)
+    box('Facility entrance projecting lintel',facade+Vector((0,.48,2.77)),(4.7,1.20,.30),stone,bevel=.02)
     fit(OPEN/'Facility/school_steel_entry/school_steel_entry.fbx','Existing facility steel entrance',facade+Vector((0,.13,0)),(2.04,.30,2.32),pi,steel)
     for x in [-12,-8,-4,4,8,12]:
-        for z in [1.8,4.4]:
+        for z in [1.85,4.65]:
             box('Facility window stone surround',facade+Vector((x,.06,z)),(2.12,.22,1.62),stone)
             box('Facility dark glass',facade+Vector((x,.19,z)),(1.90,.03,1.40),window)
+            box('Facility weathered sill',facade+Vector((x,.29,z-.86)),(2.30,.47,.13),stone,bevel=.012)
             for dx in [-.6,0,.6]: box('Facility glazing muntin',facade+Vector((x+dx,.22,z)),(.04,.08,1.4),woodDark,bevel=.004)
-    for side in (-1,1):
-        q=gatepos+Vector((side*5,0,0)); box('Facility boundary wall',q+Vector((0,0,1.5)),(3.4,.65,3),plaster)
-    # Sign is on the gate's right support; each glyph becomes its own mesh.
-    board=(-3.92,.47,2.18)
-    box('Weathered sign backplate',board,(3.04,.095,1.02),steel,gate,bevel=.025)
-    box('Sign sandstone support',(board[0],.03,1.67),(3.15,.74,3.06),room_plaster,gate,bevel=.025)
-    signmetal=mat('Oxidized raised sign lettering',(.53,.47,.34),.38,.74,18)
-    for xx in (-1.39,1.39):
-        for zz in (-.40,.40): cylinder('Original sign bracket bolt',(board[0]+xx,board[1]+.063,board[2]+zz),.032,.037,brass,gate,rot=(pi/2,0,0))
-    # Uneven waterlogged ground beneath sign: real non-planar triangles,
-    # with depressed small puddles and independent fallen metal letters.
-    vs=[];fs=[];nx=31;ny=17
-    def mud_h(x,y):return .045+.008*sin(x*18+y*12)+.005*cos(y*32-x*14)
-    for j in range(ny):
-        for i in range(nx):
-            x=board[0]-1.5+i*3/(nx-1);y=.42+j*1.7/(ny-1);vs.append((x,y,mud_h(x,y)))
-            if i and j:k=j*nx+i;fs.append((k-nx-1,k-nx,k,k-1))
-    me=bpy.data.meshes.new('Waterlogged ground depression mesh');me.from_pydata(vs,[],fs);me.update();ob=bpy.data.objects.new('Localized wet mud',me);S.collection.objects.link(ob);ob.parent=gate;me.materials.append(mud)
-    wetmud=mat('Local water puddles',(.095,.072,.050),.08,0,20);wp=wetmud.node_tree.nodes.get('Principled BSDF');wp.inputs['Coat Weight'].default_value=.72
-    for x,y,r in [(board[0]-.65,1.04,.22),(board[0]+.56,1.20,.28),(board[0]+.16,1.68,.16)]:
-        sphere('Muddy depression shallow puddle',(x,y,.046),(r,r*.55,.004),wetmud,gate)
-    def letter_mesh(char,label,loc,rot,size=.35):
-        o=text(label,char,loc,size,signmetal,gate,rot,.018)
-        bpy.ops.object.select_all(action='DESELECT'); bpy.context.view_layer.objects.active=o; o.select_set(True); bpy.ops.object.convert(target='MESH'); o.select_set(False)
-        return o
-    for row,letters in enumerate(['HARPUT EĞİTİM','TESİSİ']):
-        step=.202 if row==0 else .25; n=len(letters)
-        for i,ch in enumerate(letters):
-            if ch==' ':continue
-            xx=board[0]-((i-(n-1)/2)*step); zz=board[2]+(.21 if row==0 else -.21)
-            gone=(row==0 and i==7) or (row==1 and i==len(letters)-1)
-            if gone:
-                box('Broken letter attachment',(xx,board[1]+.058,zz),(.055,.033,.055),brass,gate)
-                offset=-.36 if row==0 else -.90
-                letter_mesh(ch,'Fallen E' if row==0 else 'Fallen dotted İ',(board[0]+offset,1.04+row*.15,.065),(.012,-.012,.38 if row==0 else -.65),.36)
-            else:letter_mesh(ch,'Mounted glyph '+str(row)+'_'+str(i)+'_'+ch,(xx,board[1]+.062,zz),(pi/2,0,pi),.34)
+            box('Facility horizontal window rail',facade+Vector((x,.23,z-.19)),(1.90,.06,.055),woodDark)
+    for x in [-14,-10,-6,-2.2,2.2,6,10,14]:
+        box('Facade projecting vertical pilaster',facade+Vector((x,.17,3.45)),(.30,.30,5.75),stone,bevel=.014)
+    roof=box('Facility shallow flat roof',facade+Vector((0,-6.0,6.84)),(30.5,12,.28),stone,bevel=.014)
+    # The wall electrical box is visible from the car and operates in the Unity scene.
+    box('Gate electrical enclosure',(-6.24,.77,1.42),(.83,.22,.88),steel,gate,bevel=.025)
+    box('Gate wall conduit',(-6.24,.69,2.63),(.12,.12,1.6),steel,gate,bevel=.012)
     cinematic_camera=S.camera
-    detail=camera('QA sign close-up only',gatepos+Vector((board[0]+.25,3.3,2.50)),gatepos+Vector((board[0],.49,2.18)),28)
-    detail2=camera('QA fallen letters only',gatepos+Vector((board[0]-.60,2.55,1.42)),gatepos+Vector((board[0]-.61,1.10,.05)),41)
+    detail=camera('QA sign close-up only',gatepos+Vector((0,24,5.1)),gatepos+Vector((0,0,4.5)),27)
+    fallen_center=path(260.5,-1.65)
+    detail2=camera('QA fallen letters only',fallen_center+Vector((.0,1.5,11.4)),fallen_center,29)
     S.camera=cinematic_camera
     # Real photographic overcast evening sky, verified CC0 source HDRI.
     world=S.world.node_tree;tc=world.nodes.new('ShaderNodeTexCoord');mapping=world.nodes.new('ShaderNodeMapping')

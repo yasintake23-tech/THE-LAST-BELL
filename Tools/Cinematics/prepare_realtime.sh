@@ -7,7 +7,7 @@ temp="$(mktemp -d)"
 trap 'rm -rf "$temp"' EXIT
 mkdir -p "$output"
 # Stamp includes the exact versioned inputs (including LFS object pointers).
-stamp="$({ git ls-files -s -- Assets/Environment/External Assets/Characters/Protagonist Tools/Cinematics/assets_v03.json; sha256sum Tools/Cinematics/build_opening.py Tools/Cinematics/export_realtime.py Tools/Cinematics/prepare_assets.py Tools/Cinematics/prepare_realtime.sh; } | sha256sum | cut -d' ' -f1)"
+stamp="$({ git ls-files -s -- Assets/Environment/External Assets/Characters/Protagonist Tools/Cinematics/assets_v03.json; sha256sum Tools/Cinematics/academy_glyphs.json Tools/Cinematics/build_opening.py Tools/Cinematics/export_realtime.py Tools/Cinematics/prepare_assets.py Tools/Cinematics/prepare_realtime.sh; } | sha256sum | cut -d' ' -f1)"
 if [[ -s "$output/source.sha" && "$(cat "$output/source.sha")" = "$stamp" ]]; then
   if python3 Tools/Cinematics/validate_realtime.py "$output"; then exit 0; fi
 fi

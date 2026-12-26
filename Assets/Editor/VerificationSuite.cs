@@ -1125,6 +1125,17 @@ namespace TheLastBell.Editor
                 shotCam.transform.position = new Vector3(-8.1f,1.75f,-5.8f);
                 shotCam.transform.LookAt(new Vector3(-14.9f,1.65f,-17.5f));
                 RenderAndSave(shotCam,1280,720,"Logs/Screenshots/Chapter1_Opening_Perimeter.png",sb);
+                shotCam.fieldOfView=70f;
+                shotCam.transform.position=new Vector3(0,2.6f,-46.5f);
+                shotCam.transform.LookAt(new Vector3(0,4.3f,-25.05f));
+                RenderAndSave(shotCam,1920,1080,"Logs/Screenshots/Academy_Closed_Gate.png",sb);
+                shotCam.fieldOfView=58f;
+                shotCam.transform.position=new Vector3(-.22f,3.2f,-43.8f);
+                shotCam.transform.LookAt(new Vector3(0,.08f,-39.0f));
+                RenderAndSave(shotCam,1280,720,"Logs/Screenshots/Academy_Fallen_Letters.png",sb);
+                shotCam.transform.position=new Vector3(6.24f,1.65f,-27.05f);
+                shotCam.transform.LookAt(new Vector3(6.24f,1.42f,-25.82f));
+                RenderAndSave(shotCam,1280,720,"Logs/Screenshots/Academy_Cable_Panel.png",sb);
 
                 // Shot 3: Interior Classroom 101 (Desks, B1 Whiteboard Lesson, Bookshelf, Notebook)
                 var c101Fill = new GameObject("_Temp_C101_ShotLight").AddComponent<Light>();
@@ -2819,9 +2830,9 @@ namespace TheLastBell.Editor
         private static void VerifyCourtyardBoundary(Transform exterior, List<string> failures)
         {
             var perimeter = exterior.Find("Opening_Opaque_Perimeter");
-            if (perimeter == null || perimeter.GetComponentsInChildren<BoxCollider>().Length != 3)
+            if (perimeter == null || perimeter.GetComponentsInChildren<BoxCollider>().Length != 6)
             {
-                failures.Add("The courtyard needs two side boundaries and one closed rear boundary.");
+                failures.Add("The courtyard needs two side boundaries, two split rear boundaries, and two moving gate colliders.");
                 return;
             }
             int layer = LayerMask.GetMask(OpeningWetReflection.ReflectableLayer);
@@ -2839,6 +2850,42 @@ namespace TheLastBell.Editor
                 if (!Physics.RaycastAll(new Vector3(x,2.65f,-23f),Vector3.back,3f)
                     .Any(hit => hit.collider.transform.IsChildOf(perimeter)))
                     failures.Add($"Missing courtyard rear collision at {x}.");
+            var arrival=exterior.Find("Academy_Arrival");
+            var director=arrival!=null?arrival.GetComponent<AcademyArrivalDirector>():null;
+            if(director==null || !director.IsConfigured)
+            {
+                failures.Add("Missing playable academy arrival or cable bindings.");
+                return;
+            }
+            var glyphs=arrival.Cast<Transform>().Where(t=>t.name.StartsWith("Mounted_Glyph_",StringComparison.Ordinal)).ToArray();
+            if(glyphs.Length!=11 || glyphs.Any(t=>t.GetComponent<MeshFilter>()?.sharedMesh==null ||
+                t.GetComponent<MeshRenderer>().bounds.size.y<1.70f))
+                failures.Add("Academy portal needs eleven visible, human-height independent beveled letters.");
+            foreach(string letter in new[]{"U","İ"})
+            {
+                var fallen=arrival.Find("Fallen_"+letter);
+                if(fallen==null || fallen.GetComponent<MeshFilter>()?.sharedMesh==null ||
+                    Mathf.Abs(fallen.GetComponent<MeshRenderer>().bounds.min.y-.013f)>.03f)
+                    failures.Add("Fallen "+letter+" is absent or not grounded on the approach.");
+            }
+            var road=arrival.Find("Academy_Approach_Road")?.GetComponent<BoxCollider>();
+            foreach(float z in new[]{-26f,-34f,-41f,-47f})
+                if(road==null || !Physics.RaycastAll(new Vector3(0,1,z),Vector3.down,2).Any(hit=>hit.collider==road))
+                    failures.Add("Missing solid academy approach floor at "+z);
+            var left=perimeter.Find("Academy_Gate_Leaf_L"); var right=perimeter.Find("Academy_Gate_Leaf_R");
+            if(left==null || right==null) { failures.Add("Academy sliding leaves are missing."); return; }
+            var l=left.localPosition; var r=right.localPosition;
+            try
+            {
+                left.localPosition=l-Vector3.right*4.4f; right.localPosition=r+Vector3.right*4.4f;
+                Physics.SyncTransforms();
+                foreach(float x in new[]{-3.4f,0f,3.4f})
+                    if(Physics.RaycastAll(new Vector3(x,1.25f,-27f),Vector3.forward,4f)
+                        .Any(hit=>hit.collider.transform.IsChildOf(perimeter)))
+                        failures.Add("Academy open gate has an invisible blocker at "+x);
+            }
+            finally { left.localPosition=l; right.localPosition=r; Physics.SyncTransforms(); }
+
         }
 
         private static void VerifyEntranceAndPresentation(GameObject player, ChapterObjectiveManager objective,

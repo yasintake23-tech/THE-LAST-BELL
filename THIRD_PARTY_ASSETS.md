@@ -133,3 +133,6 @@ These newly acquired [Poly Haven CC0 1.0](https://polyhaven.com/license) assets 
 | [Evening Road 01 Pure Sky](https://polyhaven.com/a/evening_road_01_puresky) | Sergej Majboroda (original), Jarod Guest (sky edits) | Real HDR sky and indirect illumination, not a background motion plate. |
 
 Reused existing licensed project assets including the worn wooden bookshelf, encyclopedia set, scanned Wood035, Plaster007, Bricks097 and PavingStones141 surfaces, sedan, protagonist and facility models. Existing provenance remains authoritative. The owner-provided reference images are reproduced solely in clearly labeled comparison evidence; none is applied to scene geometry, used as a video, or distributed as a third-party model. No audio assets added. Bespoke interior, architecture and prop meshes are still project-authored, not newly acquired detailed commercial car or Turkish building scans.
+
+### Academy gate V1
+- Independent extruded glyph geometry generated from the project's existing renamed MenuSans (Barlow, SIL OFL) font; see `Assets/Resources/PremiumMenu/Barlow-OFL.txt`. Reproducible script: `Tools/Cinematics/generate_academy_glyphs.py`. Existing ambientCG masonry/road/metal surfaces and already documented courtyard shrubs/foliage and Poly Haven Tree Small 02 are reused. No additional proprietary or third-party downloads were added for this gate update.

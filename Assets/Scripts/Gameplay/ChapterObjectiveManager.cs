@@ -233,6 +233,14 @@ namespace TheLastBell.Gameplay
             if (text == null && objectiveHudGroup != null) objectiveHudGroup.alpha = 0f;
         }
 
+        public void ClearFinaleObjective()
+        {
+            finaleObjectiveActive = false;
+            finaleObjective = null;
+            pendingObjective = GetObjectiveDescription(currentState);
+            objectiveFadeStarted = Time.unscaledTime;
+        }
+
         public void StepPresentation(float now, bool controlsReady)
         {
             if (introGroup == null) InitializePresentation();

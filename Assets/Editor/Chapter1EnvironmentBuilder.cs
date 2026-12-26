@@ -726,6 +726,7 @@ namespace TheLastBell.Editor
             DressAbandonedFacility(extGroup.transform,courtyardModels);
             BuildLightCourtyardRain(extGroup.transform);
             FitOpeningGround(extGroup.transform);
+            BuildAcademyArrival(mats, extGroup.transform, courtyardModels);
             var openingActor = GameObject.Find("Player_Protagonist");
             if (openingActor != null)
                 openingActor.transform.SetPositionAndRotation(OpeningSpawn,Quaternion.identity);
@@ -949,10 +950,17 @@ namespace TheLastBell.Editor
 
             const string sedanPath = "Assets/Environment/External/Models/graphite_sedan/";
             var sedan = InstantiateFbx(sedanPath + "GraphiteSedan.fbx", "Protagonist_ArrivedSedan",
-                parent, OpeningSedan, Quaternion.Euler(0f,-15f,0f), Vector3.one, true);
+                parent, OpeningSedan, Quaternion.Euler(0f,90f,0f), Vector3.one, true);
             RepairSedanMaterials(sedan, sedanPath, mats);
             var carBounds = BoundsIn(sedan.transform);
             var sedanModel = sedan.transform.GetChild(0);
+            // The car is no longer static scenery. Normalize its forward axis using the actual rear lamps.
+            var rearLamps = sedan.GetComponentsInChildren<MeshRenderer>().FirstOrDefault(r=>r.name=="Sedan_redlens");
+            if (rearLamps != null && sedan.transform.InverseTransformPoint(rearLamps.bounds.center).z > .5f)
+            {
+                sedanModel.localRotation = Quaternion.Euler(0,180f,0) * sedanModel.localRotation;
+                carBounds = BoundsIn(sedan.transform);
+            }
             sedanModel.localPosition -= new Vector3(carBounds.center.x, carBounds.min.y, carBounds.center.z);
             carBounds = BoundsIn(sedan.transform);
             var carCollider = sedan.AddComponent<BoxCollider>();
