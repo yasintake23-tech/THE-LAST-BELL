@@ -755,8 +755,8 @@ def drive():
         vertices=[]; faces=[]
         for i,s in enumerate(range(-35,301,step)):
             for x in (a,b): vertices.append((cx(s)+x,-s,h(s)+delta))
-            if i: k=i*2; faces.append((k-2,k-1,k+1,k))
-        mesh=bpy.data.meshes.new(name); mesh.from_pydata(vertices,[],faces); mesh.update(); ob=bpy.data.objects.new(name,mesh); S.collection.objects.link(ob); mesh.materials.append(matr); return ob
+            if i: k=i*2; faces.append((k,k+1,k-1,k-2))
+        mesh=bpy.data.meshes.new(name); mesh.from_pydata(vertices,[],faces); mesh.update(); assert all(p.normal.z>0 for p in mesh.polygons),name; ob=bpy.data.objects.new(name,mesh); S.collection.objects.link(ob); mesh.materials.append(matr); return ob
     red=mat('Weathered road red',(.58,.065,.035),.5)
     # Actual existing car with original material maps. Add detailed dashboard inside.
     car=empty('Automated car path')
@@ -970,7 +970,7 @@ def drive():
     for s in range(-28,295,9):
         # Physically attached dashed strip follows slope and road tangent.
         pts=[path(s)+Vector((-.055,0,.014)),path(s)+Vector((.055,0,.014)),path(s+4.3)+Vector((.055,0,.014)),path(s+4.3)+Vector((-.055,0,.014))]
-        mesh=bpy.data.meshes.new('Paint stripe'); mesh.from_pydata(pts,[],[(0,1,2,3)]); o=bpy.data.objects.new('Centerline weathered marking',mesh); S.collection.objects.link(o); mesh.materials.append(marking)
+        mesh=bpy.data.meshes.new('Paint stripe'); mesh.from_pydata(pts,[],[(3,2,1,0)]); mesh.update(); o=bpy.data.objects.new('Centerline weathered marking',mesh); S.collection.objects.link(o); mesh.materials.append(marking)
     # Individual sidewalk slabs with joints and balustrade overlooking city valley.
     for s in range(-18,240,3):
         q=path(s,-5.1)
@@ -1000,8 +1000,8 @@ def drive():
             else:
                 blend=min(1,(abs(dist)-19)/42); z=(h(s)-.48)*(1-blend)+(-4+ridge+(16 if dist>0 else 0))*blend
             verts.append((x,y,z))
-            if i and j: k=j*nx+i; faces.append((k-nx-1,k-nx,k,k-1))
-    mesh=bpy.data.meshes.new('Sculpted valley terrain'); mesh.from_pydata(verts,[],faces); o=bpy.data.objects.new('City valley and wooded hills',mesh); S.collection.objects.link(o); mesh.materials.append(ground)
+            if i and j: k=j*nx+i; faces.append((k-1,k,k-nx,k-nx-1))
+    mesh=bpy.data.meshes.new('Sculpted valley terrain'); mesh.from_pydata(verts,[],faces); mesh.update(); assert all(p.normal.z>0 for p in mesh.polygons); o=bpy.data.objects.new('City valley and wooded hills',mesh); S.collection.objects.link(o); mesh.materials.append(ground)
     for p in mesh.polygons:p.use_smooth=True
     # Purposeful building types: masonry base, facade fields, cornice, real window frames, ledges and balconies.
     def house(n,loc,w,d,floors,style,detail=True):

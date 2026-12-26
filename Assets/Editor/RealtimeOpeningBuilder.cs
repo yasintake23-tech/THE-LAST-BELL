@@ -213,7 +213,7 @@ namespace TheLastBell.Editor
             if(!shot||!shot.clip||!shot.motion||!shot.cameraOrigin||!shot.cameraForward||!shot.cameraUp||
                 shot.GetComponentsInChildren<SkinnedMeshRenderer>(true).Length==0)
                 throw new BuildFailedException("Opening skin/clip/camera missing: "+name);
-            shot.clip.SampleAnimation(shot.motion,0);
+            shot.SampleAuthoredPose(0);
             Vector3 start=shot.cameraOrigin.position;
             var finger=shot.motion.GetComponentsInChildren<Transform>(true).FirstOrDefault(t=>t.name.EndsWith("RightHandMiddle2",StringComparison.Ordinal));
             if(!finger)throw new BuildFailedException("Original character finger skeleton missing: "+name);
@@ -222,17 +222,17 @@ namespace TheLastBell.Editor
             Vector3 initialReceiver=shot.cordEnd?shot.cordEnd.position:Vector3.zero;
             float receiverMovement=0;
             foreach(float t in new[]{.6f,1.2f,3f,6f,12f,18f,25f,shot.duration-.1f}){
-                shot.clip.SampleAnimation(shot.motion,t);
+                shot.SampleAuthoredPose(t);
                 movement=Mathf.Max(movement,Vector3.Distance(start,shot.cameraOrigin.position));
                 delta=Mathf.Max(delta,Quaternion.Angle(grip,finger.localRotation));
                 if(shot.cordEnd)receiverMovement=Mathf.Max(receiverMovement,Vector3.Distance(initialReceiver,shot.cordEnd.position));
                 if((shot.cameraForward.position-shot.cameraOrigin.position).sqrMagnitude<.0001f)
                     throw new BuildFailedException("Collapsed camera basis "+name);
             }
-            shot.clip.SampleAnimation(shot.motion,0);
-            if(delta<1 || (name=="room"&&(movement>.03f||receiverMovement<.1f)) || (name=="drive"&&(movement<30||shot.rain.Length==0)))
+            shot.SampleAuthoredPose(0);
+            if(delta<1 || (name=="room"&&(movement>.03f||receiverMovement<.1f)) || (name=="drive"&&(movement<250||shot.rain.Length==0)))
                 throw new BuildFailedException($"Opening motion invalid: {name}; travel={movement:F3}, finger={delta:F3}, receiver={receiverMovement:F3}, rain={shot.rain.Length}");
-            Debug.Log($"[RealtimeOpening] {name}: clip {shot.clip.length:F2}s, camera travel {movement:F2}m, finger rotation {delta:F1}deg, receiver travel {receiverMovement:F2}m, rain bindings {shot.rain.Length}");
+            Debug.Log($"[RealtimeOpening] {name}: clip {shot.clip.length:F2}s / authored {shot.duration:F2}s, camera travel {movement:F2}m, finger rotation {delta:F1}deg, receiver travel {receiverMovement:F2}m, rain bindings {shot.rain.Length}");
         }
 
         // Actual Unity frames, if a graphics-enabled editor is available. A

@@ -213,6 +213,11 @@ jobs:
           restore-keys: |
             Bee-Android-6000.6.7f1-
 
+      - name: Clear previous validation attestations
+        run: |
+          mkdir -p Logs
+          rm -f Logs/ci-validation-report.txt Logs/ci-validation-success.txt
+
       - name: Validate Unity project (compile, mobile setup, realtime opening & scene check)
         id: unity-validate
         continue-on-error: true
@@ -231,14 +236,19 @@ jobs:
           dockerShmSize: 4g
           buildMethod: TheLastBell.Editor.AndroidBuildHelper.ValidateProjectBatch
           manualExit: true
+          customParameters: -tlbValidationToken ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           allowDirtyBuild: true
           unityLicensingServer: ${{ secrets.UNITY_LICENSING_SERVER }}
 
       - name: Publish & enforce validation report
         if: always()
         run: |
-          if [[ "${{ steps.unity-validate.outcome }}" != "success" ]]; then
-            echo "::error::Unity validation command failed."
+          # GameCI validates APK output even for a validation-only method. The
+          # actual Unity success is proven by two PASS results and a fresh token
+          # emitted only upon completion by this exact invocation.
+          expected="${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}"
+          if [[ ! -f Logs/ci-validation-success.txt || "$(cat Logs/ci-validation-success.txt)" != "$expected" ]]; then
+            echo "::error::Unity did not attest successful validation for this invocation."
             exit 1
           fi
           if [[ ! -f Logs/ci-validation-report.txt ]]; then
@@ -251,9 +261,12 @@ jobs:
             cat Logs/ci-validation-report.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-          if grep -qE "Validation FAILED|VerificationSuite FAILED" Logs/ci-validation-report.txt; then
+          if ! grep -qF "Validation PASSED with 0 issues." Logs/ci-validation-report.txt || ! grep -qF "VerificationSuite PASSED with 0 failures." Logs/ci-validation-report.txt || grep -qE "Validation FAILED|VerificationSuite FAILED" Logs/ci-validation-report.txt; then
             echo "::error::Unity validation or functional verification failed (see Logs/ci-validation-report.txt)."
             exit 1
+          fi
+          if [[ "${{ steps.unity-validate.outcome }}" != "success" ]]; then
+            echo "::notice::Validation-only wrapper expected an APK; fresh Unity attestation and both PASS results are present."
           fi
 
       - name: Build Android APK (Unity 6000.6.7f1 + IL2CPP + ARM64)

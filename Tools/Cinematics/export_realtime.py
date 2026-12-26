@@ -111,6 +111,7 @@ for i,m in enumerate(list(bpy.data.materials)):
         if 'leaves' in old.lower():tint=[.80,.80,.67,1]
     mode='opaque';alpha=1.;band=-1
     if 'automotive laminated' in old:mode='transparent';alpha=.09
+    elif 'Clock protective glass' in old:mode='transparent';alpha=.055
     elif 'Clear beaded rainwater' in old:mode='transparent';alpha=.49;tint=[.30,.50,.72,1]
     elif 'Windshield water sweep sector' in old:
         mode='transparent';alpha=.55;band=int(old.split()[-1])

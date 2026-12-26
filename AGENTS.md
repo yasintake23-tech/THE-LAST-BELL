@@ -534,3 +534,8 @@ Partial V2.1 only. Last source SHA 7507894c06334bc7884b8b70d42d8aa171c1a314 conf
   No owner audio supplied; no new audio generated. Reassess actual in-game
   grip/lighting/framing and performance rather than assuming prior Blender
   previews guarantee Unity visual quality.
+
+## 2026-12-26 — Android validation wrapper and real-time visual regression
+- Run 51943622063: Unity imported both clips, captured six real Unity 1080p frames, reported **Validation PASSED with 0 issues** and **VerificationSuite PASSED with 0 failures**, exited successfully. GameCI's validation-only wrapper returned 1 at validateBuild because this invocation intentionally does not produce an APK; the workflow incorrectly rejected it. Android now requires a fresh invocation-specific success token written by Unity only after both suites succeed, plus both explicit PASS reports and no FAIL marker. Stale reports are removed. Real APK build and artifact verification remain mandatory.
+- Inspected actual frames from artifact 17911222499. Road, sidewalk and terrain were invisible due to downward-facing open surface polygons that Cycles rendered double-sided but Unity Standard culled. Corrected winding at scene source and asserted upward normals; repaired clock cover transparency. Existing geometry, assets and story preserved.
+- Imported clip lengths differed from authored 36s/30s (43.08s/37.38s), causing premature driving handoff. Unified editor and runtime sampling against normalized authored timeline, including the last pose, and strengthened drive camera travel gate to 250m. Both source geometry revisions and corrected Unity pictures require a fresh CI run. Original screenshots are genuine but not visually approved; no quality or device FPS claim.

@@ -71,9 +71,17 @@ namespace TheLastBell.Cinematics
             Sample(0);
         }
 
+        // FBX importer can report a different clip duration from the source
+        // shot (CI observed 43.08/37.38s for 36/30s). Normalize to the authored
+        // timeline so the last frame, including the gate stop, is reached.
+        public void SampleAuthoredPose(float time)
+        {
+            clip.SampleAnimation(motion, Mathf.Clamp01(time / Mathf.Max(.001f,duration)) * clip.length);
+        }
+
         public void Sample(float time)
         {
-            clip.SampleAnimation(motion, Mathf.Clamp(time,0,clip.length));
+            SampleAuthoredPose(time);
             Vector3 origin=cameraOrigin.position;
             Vector3 dir=cameraForward.position-origin, up=cameraUp.position-origin;
             if(dir.sqrMagnitude>.00001f && up.sqrMagnitude>.00001f)

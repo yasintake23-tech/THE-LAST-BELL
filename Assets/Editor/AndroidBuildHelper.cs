@@ -96,6 +96,12 @@ namespace TheLastBell.Editor
                 bool testsOk = VerificationSuite.RunAll(out string testReport);
                 WriteReportFile("Logs/ci-validation-report.txt", report + "\n" + testReport);
                 allOk = ok && testsOk;
+                // GameCI's build wrapper otherwise considers a validation-only
+                // execution with no APK an unsuccessful build. We require a
+                // fresh, run-specific attestation written only after both tests.
+                string validationToken = GetCommandLineArg("-tlbValidationToken");
+                if (allOk && !string.IsNullOrEmpty(validationToken))
+                    File.WriteAllText("Logs/ci-validation-success.txt", validationToken);
                 Debug.Log($"[AndroidBuildHelper] Batchmode proje doğrulama sonucu: valid={ok}, tests={testsOk}");
             }
             catch (Exception exception)
