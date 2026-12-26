@@ -1,0 +1,53 @@
+name: Prepare realtime 3D opening
+description: Export animated Blender geometry and PBR textures (no frame or video render)
+runs:
+  using: composite
+  steps:
+    - name: Compute exact cinematic source cache key
+      id: source
+      shell: bash
+      run: |
+        set -euo pipefail
+        key=$({ git ls-files -s -- Assets/Environment/External Assets/Characters/Protagonist Tools/Cinematics; sha256sum Tools/Cinematics/prepare_realtime.sh; } | sha256sum | cut -d' ' -f1)
+        echo "key=$key" >> "$GITHUB_OUTPUT"
+    - name: Cache generated 3D geometry and textures
+      id: cache
+      uses: actions/cache/restore@v4
+      with:
+        path: OpeningRuntimeInput
+        key: opening-realtime-v1-${{ steps.source.outputs.key }}
+    - name: Verify cached opening bundle
+      id: check
+      shell: bash
+      run: |
+        if [ -s OpeningRuntimeInput/source.sha ] && python3 Tools/Cinematics/validate_realtime.py OpeningRuntimeInput; then
+          echo 'ready=true' >> "$GITHUB_OUTPUT"
+        else
+          echo 'ready=false' >> "$GITHUB_OUTPUT"
+        fi
+    - name: Install Blender 4.3.2 for model export only
+      if: steps.check.outputs.ready != 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        sudo apt-get update
+        sudo apt-get install -y libgl1 libxi6 libxrender1 libxfixes3 libsm6 libxxf86vm1
+        curl --fail --location --retry 3 -o "$RUNNER_TEMP/blender.tar.xz" https://download.blender.org/release/Blender4.3/blender-4.3.2-linux-x64.tar.xz
+        tar -xJf "$RUNNER_TEMP/blender.tar.xz" -C "$RUNNER_TEMP"
+        echo "$RUNNER_TEMP/blender-4.3.2-linux-x64" >> "$GITHUB_PATH"
+    - name: Export and verify genuine animated 3D models
+      if: steps.check.outputs.ready != 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        mkdir -p Logs
+        bash Tools/Cinematics/prepare_realtime.sh 2>&1 | tee Logs/realtime-opening-export.log
+    - name: Require both complete opening scenes
+      shell: bash
+      run: python3 Tools/Cinematics/validate_realtime.py OpeningRuntimeInput
+    - name: Save verified geometry cache
+      if: steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: OpeningRuntimeInput
+        key: opening-realtime-v1-${{ steps.source.outputs.key }}

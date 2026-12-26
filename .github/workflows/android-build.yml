@@ -11,11 +11,6 @@ on:
         options:
           - build
           - validate-only
-      render_opening:
-        description: 'Render the full current authored opening (long cinematic APK build)'
-        required: false
-        default: false
-        type: boolean
       clean_library_cache:
         description: 'Skip restoring Unity Library cache (force clean re-import)'
         required: false
@@ -40,6 +35,8 @@ on:
       - 'ProjectSettings/**'
       - '.gitattributes'
       - '.github/workflows/android-build.yml'
+      - 'Tools/Cinematics/**'
+      - '.github/actions/prepare-opening-runtime/**'
   pull_request:
     branches:
       - main
@@ -48,163 +45,21 @@ on:
       - 'Packages/**'
       - 'ProjectSettings/**'
       - '.github/workflows/android-build.yml'
+      - 'Tools/Cinematics/**'
+      - '.github/actions/prepare-opening-runtime/**'
 
 concurrency:
-  group: android-build-${{ github.ref }}${{ (inputs.render_opening == true || contains(github.event.head_commit.message || '', '[render-opening]')) && '-cinematic' || '' }}
+  group: android-build-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
-  plan-opening:
-    runs-on: ubuntu-latest
-    outputs:
-      render: ${{ steps.plan.outputs.render }}
-    steps:
-      - id: plan
-        env:
-          RENDER: ${{ inputs.render_opening == true || (github.event_name == 'push' && contains(github.event.head_commit.message || '', '[render-opening]')) }}
-          MODE: ${{ inputs.build_mode || 'build' }}
-        run: |
-          if [[ "$RENDER" == true && "$MODE" == build ]]; then
-            echo "render=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "render=false" >> "$GITHUB_OUTPUT"
-          fi
-
-  prepare-opening-scenes:
-    needs: plan-opening
-    if: needs.plan-opening.outputs.render == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        variant: [room, room_reduced, drive]
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          lfs: true
-      - name: Install Blender 4.3.2
-        run: |
-          set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y libgl1 libxi6 libxrender1 libxfixes3 libsm6 libxxf86vm1
-          curl --fail --location --retry 3 -o "$RUNNER_TEMP/blender.tar.xz" https://download.blender.org/release/Blender4.3/blender-4.3.2-linux-x64.tar.xz
-          tar -xJf "$RUNNER_TEMP/blender.tar.xz" -C "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP/blender-4.3.2-linux-x64" >> "$GITHUB_PATH"
-      - name: Bake exact source scene and animation
-        env:
-          VARIANT: ${{ matrix.variant }}
-        run: |
-          set -euo pipefail
-          python3 Tools/Cinematics/prepare_assets.py
-          shot=room
-          args=()
-          if [[ "$VARIANT" == drive ]]; then shot=drive; fi
-          if [[ "$VARIANT" == room_reduced ]]; then args+=(--reduced-flash); fi
-          mkdir -p opening-scene
-          blender -b -t "$(nproc)" --python-exit-code 1 -P Tools/Cinematics/build_opening.py -- --shot "$shot" --out opening-scene --resolution 1920 --samples 24 --pack "${args[@]}" 2>&1 | tee opening-scene/bake.log
-          test -s "opening-scene/$VARIANT.blend"
-          printf '%s\n' "$GITHUB_SHA" > opening-scene/source.sha
-      - uses: actions/upload-artifact@v4
-        with:
-          name: tlb-opening-scene-${{ matrix.variant }}
-          path: opening-scene/
-          retention-days: 7
-          if-no-files-found: error
-
-  render-opening:
-    needs: prepare-opening-scenes
-    runs-on: ubuntu-latest
-    timeout-minutes: 330
-    strategy:
-      fail-fast: false
-      max-parallel: 12
-      matrix:
-        variant: [room, room_reduced, drive]
-        part: [0, 1, 2, 3, 4, 5]
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          lfs: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: tlb-opening-scene-${{ matrix.variant }}
-          path: opening-scene
-      - name: Install Blender 4.3.2 and FFmpeg
-        run: |
-          set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y libgl1 libxi6 libxrender1 libxfixes3 libsm6 libxxf86vm1 ffmpeg
-          curl --fail --location --retry 3 -o "$RUNNER_TEMP/blender.tar.xz" https://download.blender.org/release/Blender4.3/blender-4.3.2-linux-x64.tar.xz
-          tar -xJf "$RUNNER_TEMP/blender.tar.xz" -C "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP/blender-4.3.2-linux-x64" >> "$GITHUB_PATH"
-      - name: Render all assigned 1080p frames and encode segment
-        env:
-          VARIANT: ${{ matrix.variant }}
-          PART: ${{ matrix.part }}
-        run: |
-          set -euo pipefail
-          test "$(cat opening-scene/source.sha)" = "$GITHUB_SHA"
-          length=180
-          if [[ "$VARIANT" == drive ]]; then length=150; fi
-          start=$((PART * length + 1))
-          end=$((start + length - 1))
-          mkdir -p frames opening-part
-          blender -b "opening-scene/$VARIANT.blend" -t "$(nproc)" --python-exit-code 1 --python-expr "import bpy; bpy.context.scene.render.use_persistent_data=True" -o "$PWD/frames/frame_####" -s "$start" -e "$end" -a 2>&1 | tee opening-part/render.log
-          python3 Tools/CI/ci_opening_media.py segment "$VARIANT" "$PART" frames opening-part/part.mp4
-          printf '%s\n' "$GITHUB_SHA" > opening-part/source.sha
-      - uses: actions/upload-artifact@v4
-        with:
-          name: tlb-opening-part-${{ matrix.variant }}-${{ matrix.part }}
-          path: |
-            opening-part/part.mp4
-            opening-part/source.sha
-          retention-days: 7
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: tlb-opening-render-log-${{ matrix.variant }}-${{ matrix.part }}
-          path: opening-part/render.log
-          retention-days: 7
-          if-no-files-found: ignore
-
-  assemble-opening:
-    needs: render-opening
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          lfs: false
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: tlb-opening-part-*
-          path: opening-parts
-      - name: Assemble and validate the three complete movies
-        run: |
-          set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg
-          python3 Tools/CI/ci_opening_media.py assemble opening-parts opening-media "$GITHUB_SHA"
-          python3 Tools/Cinematics/validate_masters.py opening-media
-          python3 Tools/CI/ci_opening_media.py verify opening-media "$GITHUB_SHA"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: tlb-opening-complete-media
-          path: opening-media/
-          retention-days: 30
-          if-no-files-found: error
-
   build-android:
-    needs: [plan-opening, assemble-opening]
-    if: ${{ always() && !cancelled() && needs.plan-opening.result == 'success' && (needs.plan-opening.outputs.render == 'false' || needs.assemble-opening.result == 'success') }}
     name: Build Android APK (Unity 6000.6.7f1)
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 100
 
     steps:
       - name: Checkout repository with Git LFS
@@ -212,22 +67,6 @@ jobs:
         with:
           fetch-depth: 0
           lfs: true
-
-      - name: Download complete opening rendered from this commit
-        if: needs.plan-opening.outputs.render == 'true'
-        uses: actions/download-artifact@v4
-        with:
-          name: tlb-opening-complete-media
-          path: opening-media
-
-      - name: Install all three validated movies into StreamingAssets
-        if: needs.plan-opening.outputs.render == 'true'
-        run: |
-          set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg
-          python3 Tools/CI/ci_opening_media.py verify opening-media "$GITHUB_SHA"
-          python3 Tools/Cinematics/validate_masters.py opening-media --install
 
       - name: Preflight integrity & credentials check
         id: preflight
@@ -351,6 +190,9 @@ jobs:
         if: steps.disk-capacity.outputs.needs_cleanup == 'true'
         uses: jlumbroso/free-disk-space@v1.3.1
 
+      - name: Prepare realtime 3D cinematic assets (no video render)
+        uses: ./.github/actions/prepare-opening-runtime
+
       - name: Cache Unity Library
         if: ${{ inputs.clean_library_cache != true && inputs.build_mode != 'validate-only' }}
         uses: actions/cache@v4
@@ -371,7 +213,7 @@ jobs:
           restore-keys: |
             Bee-Android-6000.6.7f1-
 
-      - name: Validate Unity project (compile, mobile setup, video & scene check)
+      - name: Validate Unity project (compile, mobile setup, realtime opening & scene check)
         id: unity-validate
         continue-on-error: true
         uses: game-ci/unity-builder@v6
@@ -386,6 +228,7 @@ jobs:
           cliVersion: v0.1.79
           targetPlatform: Android
           containerRegistryImageVersion: '4'
+          dockerShmSize: 4g
           buildMethod: TheLastBell.Editor.AndroidBuildHelper.ValidateProjectBatch
           manualExit: true
           allowDirtyBuild: true
@@ -394,6 +237,10 @@ jobs:
       - name: Publish & enforce validation report
         if: always()
         run: |
+          if [[ "${{ steps.unity-validate.outcome }}" != "success" ]]; then
+            echo "::error::Unity validation command failed."
+            exit 1
+          fi
           if [[ ! -f Logs/ci-validation-report.txt ]]; then
             echo "::error::Unity validation did not produce Logs/ci-validation-report.txt."
             exit 1
@@ -425,6 +272,7 @@ jobs:
           cliVersion: v0.1.79
           targetPlatform: Android
           containerRegistryImageVersion: '4'
+          dockerShmSize: 4g
           androidExportType: androidPackage
           buildName: TheLastBell
           buildsPath: build
@@ -458,6 +306,7 @@ jobs:
           cliVersion: v0.1.79
           targetPlatform: Android
           containerRegistryImageVersion: '4'
+          dockerShmSize: 4g
           androidExportType: androidPackage
           buildName: TheLastBell
           buildsPath: build
@@ -508,14 +357,6 @@ jobs:
             cat Logs/ci-build-report.txt >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
           fi
-
-      - name: Verify the three rendered movies are actually packaged in APK
-        if: needs.plan-opening.outputs.render == 'true'
-        run: |
-          set -euo pipefail
-          APK_FILE=$(find build/Android -maxdepth 1 -type f -name "*.apk" -print -quit)
-          test -n "$APK_FILE"
-          python3 Tools/CI/ci_opening_media.py verify opening-media "$GITHUB_SHA" --apk "$APK_FILE" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Upload Android APK artifact
         if: ${{ inputs.build_mode != 'validate-only' }}

@@ -116,3 +116,8 @@ InitTestScene*.unity*
 # Downloaded offline cinematic assets (reconstructed from the pinned manifest).
 Tools/Cinematics/.asset-cache/
 Tools/Cinematics/__pycache__/
+
+# Reproducible real-time opening model bundle and Unity importer output.
+/OpeningRuntimeInput/
+/Assets/GeneratedOpening/
+/Assets/GeneratedOpening.meta

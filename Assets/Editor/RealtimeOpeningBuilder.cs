@@ -1,0 +1,297 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.Build.Reporting;
+using UnityEngine;
+using UnityEngine.Rendering;
+using TheLastBell.Cinematics;
+
+namespace TheLastBell.Editor
+{
+    public static class RealtimeOpeningBuilder
+    {
+        private const string Input="OpeningRuntimeInput";
+        private const string Destination="Assets/GeneratedOpening";
+        private const string ResourceDir=Destination+"/Resources/GeneratedOpening";
+        private static readonly string[] Shots={"room","drive"};
+
+        [Serializable] private class Manifest {
+            public int version,staticRenderers,dynamicRenderers,bones;
+            public string shot,sky;
+            public float duration,fov;
+            public Surface[] materialList;
+            public Lamp[] lightList;
+        }
+        [Serializable] private class Surface {
+            public string id,label, @base,normal,packed,mode;
+            public float[] color,emission;
+            public float metallic,smoothness,emissionStrength,alpha;
+            public int rainBand;
+        }
+        [Serializable] private class Lamp {
+            public string prefix,name;
+            public bool directional,shadow,flash,street;
+            public float[] color;
+            public float intensity,range;
+        }
+
+        [MenuItem("The Last Bell/Cinematics/Import Realtime Opening")]
+        public static void EnsureGenerated()
+        {
+            // Input is a deterministic generated asset bundle outside Assets,
+            // so first cold Unity import never races with missing/partial FBXs.
+            foreach(string shot in Shots){
+                string dir=Input+"/"+shot;
+                if(!File.Exists(dir+"/manifest.json")||!File.Exists(dir+"/motion.fbx")||!File.Exists(dir+"/environment.fbx"))
+                    throw new BuildFailedException("Realtime opening source missing. Run Tools/Cinematics/prepare_realtime.sh first: "+dir);
+            }
+            string stamp=File.Exists(Input+"/source.sha")?File.ReadAllText(Input+"/source.sha").Trim():"";
+            string stampPath=Destination+"/input.stamp";
+            if(stamp.Length>0&&File.Exists(stampPath)&&File.ReadAllText(stampPath)==stamp&&Shots.All(s=>Load(s)!=null)){
+                ValidateGenerated();return;
+            }
+            if(Directory.Exists(Destination))AssetDatabase.DeleteAsset(Destination);
+            Directory.CreateDirectory(ResourceDir);
+            foreach(string shot in Shots){
+                string src=Input+"/"+shot,dst=Destination+"/"+shot;
+                Directory.CreateDirectory(dst+"/textures");Directory.CreateDirectory(dst+"/materials");
+                foreach(string file in Directory.GetFiles(src+"/textures"))File.Copy(file,dst+"/textures/"+Path.GetFileName(file),true);
+                File.Copy(src+"/environment.fbx",dst+"/environment.fbx",true);
+                File.Copy(src+"/motion.fbx",dst+"/motion.fbx",true);
+            }
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            foreach(string shot in Shots)BuildShot(shot);
+            File.WriteAllText(stampPath,stamp);
+            AssetDatabase.SaveAssets();AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            ValidateGenerated();
+        }
+
+        private static string ShotName(string s)=>s=="room"?"Room":"Drive";
+        private static GameObject Load(string s)=>AssetDatabase.LoadAssetAtPath<GameObject>(ResourceDir+"/"+ShotName(s)+".prefab");
+        private static Color C(float[] a,float alpha=1)=>new Color(a[0],a[1],a[2],alpha);
+        private static Texture2D Texture(string root,string file,bool normal=false,bool packed=false)
+        {
+            if(string.IsNullOrEmpty(file))return null;
+            string path=root+"/"+file;
+            var imp=AssetImporter.GetAtPath(path) as TextureImporter;
+            if(imp==null)throw new BuildFailedException("Missing cinematic texture "+path);
+            var type=normal?TextureImporterType.NormalMap:TextureImporterType.Default;
+            var android=imp.GetPlatformTextureSettings("Android");
+            bool needs=imp.textureType!=type||imp.sRGBTexture!=(!packed&&!normal)||imp.maxTextureSize!=2048||
+                !android.overridden||android.maxTextureSize!=1024;
+            if(needs){
+                imp.textureType=type;
+                imp.sRGBTexture=!packed&&!normal;
+                imp.maxTextureSize=2048;imp.mipmapEnabled=true;imp.anisoLevel=4;
+                android.overridden=true;android.maxTextureSize=1024;android.format=TextureImporterFormat.Automatic;
+                imp.SetPlatformTextureSettings(android);
+                imp.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+        private static Material MakeMaterial(string dir,Surface s)
+        {
+            bool foliage=s.mode=="cutout"&&(s.label.Contains("leaves")||s.label.Contains("grass blade"));
+            Shader shader=Shader.Find(foliage?"TheLastBell/Opening Courtyard Foliage":"Standard");
+            if(!shader)throw new BuildFailedException("Built-in Standard shader unavailable.");
+            var m=new Material(shader){name=s.id};
+            m.color=C(s.color,s.alpha);
+            if(!foliage)m.SetFloat("_Metallic",s.metallic);m.SetFloat("_Glossiness",s.smoothness);
+            if(foliage){m.SetFloat("_UsePacked",0);m.SetFloat("_Cutoff",.42f);}
+            var tex=Texture(dir,s.@base);if(tex)m.mainTexture=tex;
+            tex=Texture(dir,s.normal,true);if(tex){m.SetTexture("_BumpMap",tex);m.EnableKeyword("_NORMALMAP");}
+            tex=Texture(dir,s.packed,false,true);if(tex){m.SetTexture("_MetallicGlossMap",tex);if(!foliage){m.SetFloat("_GlossMapScale",1);m.EnableKeyword("_METALLICGLOSSMAP");}}
+            if(s.emissionStrength>.001f){m.SetColor("_EmissionColor",C(s.emission)*s.emissionStrength);m.EnableKeyword("_EMISSION");}
+            if(s.mode=="transparent"){
+                m.SetOverrideTag("RenderType","Transparent");m.SetFloat("_Mode",2);
+                m.SetInt("_SrcBlend",(int)BlendMode.SrcAlpha);m.SetInt("_DstBlend",(int)BlendMode.OneMinusSrcAlpha);
+                m.SetInt("_ZWrite",0);m.EnableKeyword("_ALPHABLEND_ON");m.renderQueue=3000;
+            }else if(s.mode=="cutout"&&!foliage){
+                m.SetOverrideTag("RenderType","TransparentCutout");m.SetFloat("_Mode",1);
+                m.SetFloat("_Cutoff",.42f);m.SetInt("_SrcBlend",(int)BlendMode.One);m.SetInt("_DstBlend",(int)BlendMode.Zero);
+                m.SetInt("_ZWrite",1);m.EnableKeyword("_ALPHATEST_ON");m.renderQueue=2450;
+            }
+            AssetDatabase.CreateAsset(m,dir+"/materials/"+s.id+".mat");
+            return m;
+        }
+        private static GameObject ImportModel(string path,bool motion,Dictionary<string,Material> materials)
+        {
+            var imp=AssetImporter.GetAtPath(path) as ModelImporter;
+            if(imp==null)throw new BuildFailedException("No FBX importer for "+path);
+            imp.animationType=motion?ModelImporterAnimationType.Legacy:ModelImporterAnimationType.None;
+            imp.importAnimation=motion;imp.importCameras=false;imp.importLights=false;imp.preserveHierarchy=true;
+            imp.optimizeGameObjects=false;imp.isReadable=false;
+            imp.meshCompression=motion?ModelImporterMeshCompression.Off:ModelImporterMeshCompression.Low;
+            imp.importNormals=ModelImporterNormals.Import;imp.importTangents=ModelImporterTangents.CalculateMikk;
+            imp.materialImportMode=ModelImporterMaterialImportMode.ImportStandard;
+            foreach(var pair in materials)imp.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material),pair.Key),pair.Value);
+            imp.SaveAndReimport();
+            var model=AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if(!model)throw new BuildFailedException("Invalid 3D model "+path);
+            return model;
+        }
+        private static Transform Marker(GameObject root,string name)=>root.GetComponentsInChildren<Transform>(true).FirstOrDefault(t=>t.name==name)
+            ?? throw new BuildFailedException("Missing motion marker "+name);
+
+        private static void BuildShot(string name)
+        {
+            string dir=Destination+"/"+name;
+            var data=JsonUtility.FromJson<Manifest>(File.ReadAllText(Input+"/"+name+"/manifest.json"));
+            if(data==null||data.version!=1||data.bones<60||data.staticRenderers<1||data.dynamicRenderers<1)
+                throw new BuildFailedException("Invalid opening manifest "+name);
+            var mats=data.materialList.ToDictionary(s=>s.id,s=>MakeMaterial(dir,s));
+            var surfaces=data.materialList.ToDictionary(s=>s.id);
+            var env=ImportModel(dir+"/environment.fbx",false,mats);
+            var model=ImportModel(dir+"/motion.fbx",true,mats);
+            var clip=AssetDatabase.LoadAllAssetsAtPath(dir+"/motion.fbx").OfType<AnimationClip>()
+                .Where(c=>!c.name.StartsWith("__preview__",StringComparison.Ordinal)).OrderByDescending(c=>c.length).FirstOrDefault();
+            if(!clip||!clip.legacy||clip.length<data.duration-.25f)
+                throw new BuildFailedException("Missing/truncated legacy motion clip: "+name+" "+(clip?clip.length:0));
+            GameObject root=new GameObject("Opening_"+ShotName(name));
+            try{
+                var environment=UnityEngine.Object.Instantiate(env,root.transform,false);environment.name="Environment";
+                var motion=UnityEngine.Object.Instantiate(model,root.transform,false);motion.name="Motion";
+                foreach(var a in motion.GetComponentsInChildren<Animation>(true)){a.playAutomatically=false;a.enabled=false;}
+                foreach(var a in motion.GetComponentsInChildren<Animator>(true))a.enabled=false;
+                var shot=root.AddComponent<RealtimeOpeningShot>();
+                shot.clip=clip;shot.motion=motion;shot.duration=data.duration;shot.verticalFov=data.fov;shot.driving=name=="drive";
+                shot.cameraOrigin=Marker(motion,"TLB_CAM_O");shot.cameraForward=Marker(motion,"TLB_CAM_F");shot.cameraUp=Marker(motion,"TLB_CAM_U");
+                var rain=new List<RealtimeOpeningShot.RainBinding>();
+                foreach(var renderer in root.GetComponentsInChildren<Renderer>(true)){
+                    var slots=renderer.sharedMaterials;
+                    for(int i=0;i<slots.Length;i++){
+                        if(!slots[i] || !mats.TryGetValue(slots[i].name,out var material))
+                            throw new BuildFailedException("Unmapped opening material on "+renderer.name+": "+(slots[i]?slots[i].name:"null"));
+                        slots[i]=material;
+                        var surface=surfaces[material.name];
+                        if(surface.mode=="transparent")renderer.shadowCastingMode=ShadowCastingMode.Off;
+                        if(surface.rainBand>=0)rain.Add(new RealtimeOpeningShot.RainBinding{renderer=renderer,slot=i,band=surface.rainBand,color=material.color});
+                    }
+                    renderer.sharedMaterials=slots;
+                    if(renderer is SkinnedMeshRenderer skin)skin.updateWhenOffscreen=true;
+                }
+                shot.rain=rain.ToArray();
+                shot.vegetation=environment.GetComponentsInChildren<Renderer>(true).Where(r=>r.name.Contains("broadleaf")||r.name.Contains("Distant trees")||r.name.Contains("grass clump")).ToArray();
+                var lights=new List<RealtimeOpeningShot.LightBinding>();
+                foreach(var l in data.lightList){
+                    var obj=new GameObject(l.name);obj.transform.SetParent(root.transform,false);
+                    var light=obj.AddComponent<Light>();
+                    light.type=l.directional?LightType.Directional:LightType.Point;light.color=C(l.color);
+                    light.intensity=l.intensity;light.range=l.range;light.shadows=l.shadow?LightShadows.Soft:LightShadows.None;
+                    light.shadowBias=.035f;light.shadowNormalBias=.25f;
+                    light.renderMode=l.shadow?LightRenderMode.ForcePixel:LightRenderMode.Auto;
+                    lights.Add(new RealtimeOpeningShot.LightBinding{light=light,origin=Marker(motion,l.prefix+"_O"),
+                        forward=Marker(motion,l.prefix+"_F"),up=Marker(motion,l.prefix+"_U"),intensity=l.intensity,flash=l.flash,street=l.street});
+                }
+                shot.lights=lights.ToArray();
+                if(!string.IsNullOrEmpty(data.sky)){
+                    var shader=Shader.Find("Skybox/Panoramic");
+                    if(!shader)throw new BuildFailedException("Missing sky shader");
+                    var sky=new Material(shader){name="OpeningSky"};
+                    sky.SetTexture("_MainTex",Texture(dir,data.sky));sky.SetFloat("_Exposure",.8f);
+                    AssetDatabase.CreateAsset(sky,dir+"/materials/Sky.mat");shot.sky=sky;
+                }
+                if(name=="room"){
+                    shot.cordStart=Marker(motion,"TLB_CORD_START");shot.cordEnd=Marker(motion,"TLB_CORD_END");
+                    var cordObj=new GameObject("LiveTelephoneCord");cordObj.transform.SetParent(root.transform,false);
+                    shot.cord=cordObj.AddComponent<LineRenderer>();shot.cord.useWorldSpace=true;
+                    shot.cord.widthMultiplier=.008f;shot.cord.numCapVertices=2;shot.cord.numCornerVertices=1;
+                    var cordMat=new Material(Shader.Find("Standard")){name="TelephoneCord",color=new Color(.025f,.022f,.021f)};
+                    AssetDatabase.CreateAsset(cordMat,dir+"/materials/TelephoneCord.mat");shot.cord.sharedMaterial=cordMat;
+                }
+                ValidateShot(shot,name);
+                if(!PrefabUtility.SaveAsPrefabAsset(root,ResourceDir+"/"+ShotName(name)+".prefab"))
+                    throw new BuildFailedException("Opening prefab save failed: "+name);
+            }finally{UnityEngine.Object.DestroyImmediate(root);}
+        }
+
+        private static void ValidateShot(RealtimeOpeningShot shot,string name)
+        {
+            if(!shot||!shot.clip||!shot.motion||!shot.cameraOrigin||!shot.cameraForward||!shot.cameraUp||
+                shot.GetComponentsInChildren<SkinnedMeshRenderer>(true).Length==0)
+                throw new BuildFailedException("Opening skin/clip/camera missing: "+name);
+            shot.clip.SampleAnimation(shot.motion,0);
+            Vector3 start=shot.cameraOrigin.position;
+            var finger=shot.motion.GetComponentsInChildren<Transform>(true).FirstOrDefault(t=>t.name.EndsWith("RightHandMiddle2",StringComparison.Ordinal));
+            if(!finger)throw new BuildFailedException("Original character finger skeleton missing: "+name);
+            Quaternion grip=finger.localRotation;
+            float delta=0, movement=0;
+            Vector3 initialReceiver=shot.cordEnd?shot.cordEnd.position:Vector3.zero;
+            float receiverMovement=0;
+            foreach(float t in new[]{.6f,1.2f,3f,6f,12f,18f,25f,shot.duration-.1f}){
+                shot.clip.SampleAnimation(shot.motion,t);
+                movement=Mathf.Max(movement,Vector3.Distance(start,shot.cameraOrigin.position));
+                delta=Mathf.Max(delta,Quaternion.Angle(grip,finger.localRotation));
+                if(shot.cordEnd)receiverMovement=Mathf.Max(receiverMovement,Vector3.Distance(initialReceiver,shot.cordEnd.position));
+                if((shot.cameraForward.position-shot.cameraOrigin.position).sqrMagnitude<.0001f)
+                    throw new BuildFailedException("Collapsed camera basis "+name);
+            }
+            shot.clip.SampleAnimation(shot.motion,0);
+            if(delta<1 || (name=="room"&&(movement>.03f||receiverMovement<.1f)) || (name=="drive"&&(movement<30||shot.rain.Length==0)))
+                throw new BuildFailedException($"Opening motion invalid: {name}; travel={movement:F3}, finger={delta:F3}, receiver={receiverMovement:F3}, rain={shot.rain.Length}");
+            Debug.Log($"[RealtimeOpening] {name}: clip {shot.clip.length:F2}s, camera travel {movement:F2}m, finger rotation {delta:F1}deg, receiver travel {receiverMovement:F2}m, rain bindings {shot.rain.Length}");
+        }
+
+        // Actual Unity frames, if a graphics-enabled editor is available. A
+        // headless Unity import validates motion but must not claim images.
+        public static void CaptureFrames(Camera camera,System.Text.StringBuilder log)
+        {
+            if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null||!camera){
+                log.AppendLine("  Realtime opening screenshots skipped: no graphics device/camera.");return;
+            }
+            Directory.CreateDirectory("Logs/Screenshots");
+            Vector3 originalPosition=camera.transform.position;
+            Quaternion originalRotation=camera.transform.rotation;
+            var originalTarget=camera.targetTexture;
+            var previousActive=RenderTexture.active;
+            var rt=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);
+            var tex=new Texture2D(1920,1080,TextureFormat.RGB24,false);
+            try{
+                camera.targetTexture=rt;
+                foreach(string name in Shots){
+                    GameObject instance=UnityEngine.Object.Instantiate(Load(name));
+                    var shot=instance.GetComponent<RealtimeOpeningShot>();
+                    try{
+                        shot.Begin(camera,false,false);
+                        float[] times=name=="room"?new[]{1f,6f,21.8f}:new[]{1f,15f,28.5f};
+                        foreach(float time in times){
+                            shot.Sample(time);camera.Render();RenderTexture.active=rt;
+                            tex.ReadPixels(new Rect(0,0,1920,1080),0,0);tex.Apply();
+                            string path=$"Logs/Screenshots/RealtimeOpening_{name}_{Mathf.RoundToInt(time*30):D4}.png";
+                            File.WriteAllBytes(path,tex.EncodeToPNG());log.AppendLine("  Unity opening frame: "+path);
+                        }
+                    }finally{shot.End();UnityEngine.Object.DestroyImmediate(instance);}
+                }
+            }finally{
+                camera.targetTexture=originalTarget;camera.transform.SetPositionAndRotation(originalPosition,originalRotation);
+                RenderTexture.active=previousActive;UnityEngine.Object.DestroyImmediate(rt);UnityEngine.Object.DestroyImmediate(tex);
+            }
+        }
+
+        public static void ValidateGenerated()
+        {
+            foreach(string name in Shots){
+                var prefab=Load(name);
+                if(!prefab)throw new BuildFailedException("Mandatory realtime opening prefab not generated: "+name);
+                var instance=UnityEngine.Object.Instantiate(prefab);
+                try{ValidateShot(instance.GetComponent<RealtimeOpeningShot>(),name);}
+                finally{UnityEngine.Object.DestroyImmediate(instance);}
+            }
+        }
+    }
+
+    internal sealed class RealtimeOpeningBuildGate : IPreprocessBuildWithReport
+    {
+        public int callbackOrder=>-100;
+        public void OnPreprocessBuild(BuildReport report)
+        {
+            // The menu/courtyard-only Linux QA players do not include this scene.
+            if((report.summary.platform==BuildTarget.Android||report.summary.platform==BuildTarget.StandaloneWindows64)&&
+                EditorBuildSettings.scenes.Any(s=>s.enabled&&s.path.EndsWith("/OpeningCinematic.unity",StringComparison.Ordinal)))
+                RealtimeOpeningBuilder.ValidateGenerated();
+        }
+    }
+}

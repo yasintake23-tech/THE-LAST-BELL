@@ -494,3 +494,43 @@ Partial V2.1 only. Last source SHA 7507894c06334bc7884b8b70d42d8aa171c1a314 conf
 - In the cinematic path, three packed Blender scene artifacts from the exact build SHA are produced, then six disjoint ranges per variant render every authored frame at 1920x1080/30 fps, Cycles 24 samples with denoising. Three full-length silent H.264 movies are assembled from checked segments and validated; the build installs them before Unity validation and APK compilation. The APK is not published in this mode unless all three exact movie byte hashes match the rendered manifest inside the APK. No reference images, old AI movie or short previews are substituted. This is a complete test candidate render, not a claim of final artistic approval.
 - Full cinematic render is expensive and runs on Actions, not the local assistant session; no repeated polling. The rendered media is retained as a separate artifact for owner review and later approved LFS installation; ordinary subsequent builds without that artifact/installation will not automatically include it. Device playback, the new CI pipeline and final visual quality remain unverified until the corresponding workflow completes.
 - Local validation: parsed workflow YAML, Python syntax and Git diff check passed. A synthetic test-only 1080p H.264 fixture was assembled into 1080/1080/900 frames at 36/36/30 seconds, passed the existing movie validator and exact APK ZIP media-hash verification; an incorrect source SHA was rejected. These fixtures are not game media and were not committed. Actual Blender CI rendering and Unity packaging are not yet tested.
+
+## 2026-12-26 — Realtime opening replaces rendered video build dependency
+- Owner explicitly changed direction after slow Blender/Colab frame renders:
+  New Game must use real 3D in-engine cinematics. Original **main-menu** MP4,
+  warnings/gamma, existing gameplay/checkpoints, dialogue and approved audio
+  are unchanged. Preserve the V0.6 exact authored protagonist/hand animation.
+- `Tools/Cinematics/prepare_realtime.sh` regenerates the room and drive from
+  `build_opening.py`, using pinned licensed sources, and exports only FBX
+  geometry, original 73-bone skin/animation, camera/light markers and material
+  maps via `export_realtime.py`; no per-frame raster rendering. Static geometry
+  is spatially batched, shared broadleaf mesh reduced from 2,062,487 to 42,883
+  polygons (same source, not copied per tree), and character skin kept intact.
+- `Assets/Editor/RealtimeOpeningBuilder.cs` creates two required Unity Resources
+  prefabs from ignored `OpeningRuntimeInput` into ignored `Assets/GeneratedOpening`.
+  The build gate verifies both 3D clips, weighted mesh, camera motion/stationary
+  room, finger motion and phone travel; no missing-media APK is accepted.
+  `RealtimeOpeningShot` samples skeletal/rigid animation in Unity, updates
+  live cord, lights, raindrop clearance, and camera transforms. Manager preserves
+  36s/30s timeline, subtitles, reduced flashes, skip and explicit retry/skip
+  failure behavior; releases room assets before loading drive.
+- Shared composite action caches exact-source geometry on Android and Windows.
+  Normal builds no longer have the 18 offline raster-render jobs or MP4
+  assembling/packaging dependency. Offline Blender preview is manual-only.
+  Windows' existing shared-memory fix and Android validation gates are retained.
+- Actual local test (Blender 4.3.2): both source .blend scenes were generated,
+  both environment/motion FBXs exported and re-imported. 73 bones per shot;
+  10 room and 4 drive skinned renderers; room camera stays at
+  (-0.66,-2.55,1.54), 1m camera basis; receiver end moves >0.5m; right middle
+  finger quaternion changes in both clips; drive camera traverses ~269m.
+  Bundle integrity validation passed for 36s/30s, 5/425 static renderers
+  and 39/22 motion renderers. Unity editor runtime/compilation, device FPS,
+  UI/cursor behavior, final look and APK/Windows output remain CI/device tests,
+  not locally verified. Graphic-enabled validation captures six genuine 1080p
+  Unity frames; headless CI records the skipped screenshot honestly.
+- Limitations: Unity Built-in PBR translation approximates Cycles glass,
+  procedural textures, mirror and bounce optics. Android limits texture
+  sizes, vegetation distance/shadows, far plane and active street lighting.
+  No owner audio supplied; no new audio generated. Reassess actual in-game
+  grip/lighting/framing and performance rather than assuming prior Blender
+  previews guarantee Unity visual quality.

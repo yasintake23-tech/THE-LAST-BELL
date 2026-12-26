@@ -18,6 +18,8 @@ on:
       - 'ProjectSettings/**'
       - '.gitattributes'
       - '.github/workflows/windows-build.yml'
+      - 'Tools/Cinematics/**'
+      - '.github/actions/prepare-opening-runtime/**'
   pull_request:
     branches:
       - main
@@ -26,6 +28,8 @@ on:
       - 'Packages/**'
       - 'ProjectSettings/**'
       - '.github/workflows/windows-build.yml'
+      - 'Tools/Cinematics/**'
+      - '.github/actions/prepare-opening-runtime/**'
 
 concurrency:
   group: windows-build-${{ github.ref }}
@@ -41,7 +45,7 @@ jobs:
   build-windows:
     name: Native Windows x64 Build & Validation
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 110
     steps:
       - name: Checkout repository with Git LFS objects
         uses: actions/checkout@v4
@@ -70,6 +74,8 @@ jobs:
               raise SystemExit('Unresolved LFS pointers: '+', '.join(bad[:10]))
           print('All checked Assets are real files, not LFS pointers.')
           PY
+      - name: Prepare realtime 3D cinematic assets (no video render)
+        uses: ./.github/actions/prepare-opening-runtime
       - name: Restore Unity Library cache
         if: ${{ inputs.clean_library_cache != true }}
         uses: actions/cache@v4

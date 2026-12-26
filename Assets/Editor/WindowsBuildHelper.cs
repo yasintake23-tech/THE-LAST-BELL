@@ -84,6 +84,7 @@ namespace TheLastBell.Editor
             MobileSetupHelper.ApplyMobileFixes();
             ProtagonistAnimationSetup.SetupAll();
             Chapter1EnvironmentBuilder.SetupChapter1();
+            RealtimeOpeningBuilder.EnsureGenerated();
             EditorSceneManager.SaveOpenScenes();
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();

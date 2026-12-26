@@ -89,3 +89,33 @@ Windows repair [run 51412237366](https://github.com/yasintake23-tech/THE-LAST-BE
 
 ### Full cinematic Android test APK
 On the authorized branch, Android APK Build & Validation has an explicit `render_opening` manual option (or push marker `[render-opening]`). This renders the entire current 36s normal room, 36s reduced-flash room and 30s driving shot at 1080p/30fps using 24-sample denoised Cycles, divided into six non-overlapping frame ranges per variant. It builds the APK after the full movies pass frame/duration checks, then compares the bytes of all three packaged movies to the same-commit render manifest. The render media artifact is separate from Git LFS until the owner reviews and installs it. This is a test candidate, not the approved master-quality release.
+
+## Realtime opening (supersedes the offline master requirement)
+
+New Game now plays the 36-second phone conversation and 30-second automatic
+drive as animated Unity 3D geometry, not MP4s. The original **main-menu** MP4
+still loops unchanged. The old Blender master/preview commands remain optional
+art-review tools, not dependencies of an APK or Windows build.
+
+From a hydrated checkout (Blender 4.3.2 available on PATH):
+
+    bash Tools/Cinematics/prepare_realtime.sh
+    python3 Tools/Cinematics/validate_realtime.py OpeningRuntimeInput
+
+Open Unity 6000.6.7f1, select **The Last Bell > Cinematics > Import Realtime
+Opening**, then enter through New Game. Both build workflows generate the input
+on a cache miss and reuse the exact-source geometry cache on subsequent builds.
+The Unity importer creates the mandatory Resources prefabs with a baked
+skeletal/rigid Legacy animation clip, miniature camera basis transforms,
+translated PBR textures/materials, light bindings and live phone cord. No
+rendered images or cinematic MP4s are required. A build fails closed if either
+scene or required motion is missing. There is no fallback to the old AI clip.
+
+Android uses capped textures, distance-limited vegetation and street lights,
+no per-vegetation shadows and a shorter far plane. PC retains the full scene
+distance, desktop texture limit and normal quality settings. Both load only one
+shot at a time. There is no generated voice or soundtrack. Subtitles retain
+the approved timings; owner recordings remain outstanding. Cycles glass,
+indirect light and material nodes are approximated in built-in Unity rendering;
+the result needs actual Unity visual and device performance review. No claim
+of reference-equivalent look is made.

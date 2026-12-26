@@ -73,6 +73,7 @@ namespace TheLastBell.Editor
         [MenuItem("The Last Bell/4. Projeyi Doğrula (CI Validation)", false, 4)]
         public static void ValidateProjectMenu()
         {
+            RealtimeOpeningBuilder.EnsureGenerated();
             bool ok = ValidateProject(checkScenesDeep: true, out string report);
             EditorUtility.DisplayDialog(
                 ok ? "Proje Doğrulaması Başarılı" : "Proje Doğrulaması Başarısız",
@@ -89,6 +90,7 @@ namespace TheLastBell.Editor
                 MobileSetupHelper.ApplyMobileFixes();
                 ProtagonistAnimationSetup.SetupAll();
                 Chapter1EnvironmentBuilder.SetupChapter1();
+                RealtimeOpeningBuilder.EnsureGenerated();
                 ConfigureAndroidSettings();
                 bool ok = ValidateProject(checkScenesDeep: true, out string report);
                 bool testsOk = VerificationSuite.RunAll(out string testReport);
@@ -115,6 +117,7 @@ namespace TheLastBell.Editor
             MobileSetupHelper.ApplyMobileFixes();
             ProtagonistAnimationSetup.SetupAll();
             Chapter1EnvironmentBuilder.SetupChapter1();
+            RealtimeOpeningBuilder.EnsureGenerated();
             ConfigureAndroidSettings();
 
             bool valid = ValidateProject(checkScenesDeep: true, out string report);
@@ -150,6 +153,7 @@ namespace TheLastBell.Editor
                     EditorUtility.DisplayProgressBar("THE LAST BELL - Android APK Derleme", "Android platform ayarları yapılandırılıyor...", 0.2f);
                 }
 
+                RealtimeOpeningBuilder.EnsureGenerated();
                 // 1. Android Platform Ayarlarını Yapılandır
                 ConfigureAndroidSettings();
 
@@ -509,7 +513,8 @@ namespace TheLastBell.Editor
                     }
 
                     ValidateSceneSpecifics(scenePath, opened, issues, sb);
-                    TryCaptureSceneScreenshot(opened, $"Logs/Screenshots/{Path.GetFileNameWithoutExtension(scenePath)}.png", sb);
+                    if(!scenePath.EndsWith("OpeningCinematic.unity",StringComparison.OrdinalIgnoreCase))
+                        TryCaptureSceneScreenshot(opened, $"Logs/Screenshots/{Path.GetFileNameWithoutExtension(scenePath)}.png", sb);
                 }
             }
 
@@ -533,8 +538,17 @@ namespace TheLastBell.Editor
 
         private static void ValidateSceneSpecifics(string scenePath, Scene scene, List<string> issues, StringBuilder sb)
         {
-            if (scenePath.EndsWith("MainMenu.unity", StringComparison.OrdinalIgnoreCase) ||
-                scenePath.EndsWith("OpeningCinematic.unity", StringComparison.OrdinalIgnoreCase))
+            if (scenePath.EndsWith("OpeningCinematic.unity", StringComparison.OrdinalIgnoreCase))
+            {
+                var manager = UnityEngine.Object.FindAnyObjectByType<TheLastBell.Cinematics.OpeningCinematicManager>(FindObjectsInactive.Include);
+                var camera = UnityEngine.Object.FindAnyObjectByType<Camera>(FindObjectsInactive.Include);
+                if (!manager || !camera) issues.Add($"[{scenePath}] Missing realtime opening manager or camera.");
+                try { RealtimeOpeningBuilder.ValidateGenerated(); sb.AppendLine("  Realtime opening: mandatory room and drive, skinned motion, camera and material bindings validated."); RealtimeOpeningBuilder.CaptureFrames(camera,sb); }
+                catch (Exception ex) { issues.Add($"[{scenePath}] Realtime opening failed: {ex.Message}"); }
+                var legacy = UnityEngine.Object.FindAnyObjectByType<VideoPlayer>(FindObjectsInactive.Include);
+                if(legacy && (legacy.clip != null || legacy.playOnAwake)) issues.Add($"[{scenePath}] Old opening movie must not play.");
+            }
+            else if (scenePath.EndsWith("MainMenu.unity", StringComparison.OrdinalIgnoreCase))
             {
                 var vp = UnityEngine.Object.FindAnyObjectByType<VideoPlayer>(FindObjectsInactive.Include);
                 if (vp == null)
@@ -542,21 +556,10 @@ namespace TheLastBell.Editor
                     issues.Add($"[{scenePath}] Missing VideoPlayer component.");
                     return;
                 }
-                bool mainMenu = scenePath.EndsWith("MainMenu.unity", StringComparison.OrdinalIgnoreCase);
                 string expectedStreamingFile = "Assets/StreamingAssets/MainMenuBackground.mp4";
                 bool hasStreamingMp4 = File.Exists(expectedStreamingFile) && new FileInfo(expectedStreamingFile).Length > 1024;
-                if (mainMenu && vp.clip == null && !hasStreamingMp4)
+                if (vp.clip == null && !hasStreamingMp4)
                     issues.Add($"[{scenePath}] VideoPlayer.clip is null and fallback {expectedStreamingFile} is missing.");
-                if (!mainMenu)
-                {
-                    string[] masters = {"Cinematics/OpeningRoom.mp4","Cinematics/OpeningRoomReduced.mp4","Cinematics/OpeningDrive.mp4"};
-                    int available = masters.Count(file => File.Exists("Assets/StreamingAssets/"+file) && new FileInfo("Assets/StreamingAssets/"+file).Length > 1024);
-                    hasStreamingMp4 = available == masters.Length;
-                    if (vp.clip != null) issues.Add($"[{scenePath}] Legacy AI clip must not be bound to the authored opening.");
-                    if (available > 0 && available < masters.Length)
-                        issues.Add($"[{scenePath}] Incomplete authored cinematic bundle ({available}/3).");
-                    sb.AppendLine($"  Authored opening masters: {available}/3; { (hasStreamingMp4 ? "ready for runtime validation" : "candidate build, opening shows retry/explicit skip if media is missing; old AI clip disabled") }");
-                }
                 if (vp.renderMode != VideoRenderMode.RenderTexture) issues.Add($"[{scenePath}] VideoPlayer.renderMode is {vp.renderMode}, expected RenderTexture.");
                 if (vp.targetTexture == null) issues.Add($"[{scenePath}] VideoPlayer.targetTexture is null.");
                 if (vp.playOnAwake) issues.Add($"[{scenePath}] VideoPlayer.playOnAwake should be false to avoid prepareCompleted race.");
@@ -566,14 +569,6 @@ namespace TheLastBell.Editor
                 if (!hasMatchingRawImage)
                 {
                     issues.Add($"[{scenePath}] No RawImage found displaying VideoPlayer.targetTexture.");
-                }
-
-                if (scenePath.EndsWith("OpeningCinematic.unity", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (vp.audioOutputMode != VideoAudioOutputMode.AudioSource || vp.GetTargetAudioSource(0) == null)
-                    {
-                        issues.Add($"[{scenePath}] OpeningCinematic VideoPlayer missing AudioSource target on track 0.");
-                    }
                 }
 
                 sb.AppendLine($"  VideoPlayer [{scene.name}]: clip={(vp.clip != null ? vp.clip.name : "NULL")}, streamingFallback={hasStreamingMp4}, RT={(vp.targetTexture != null ? $"{vp.targetTexture.width}x{vp.targetTexture.height}" : "NULL")}, playOnAwake={vp.playOnAwake}, RawImageMatch={hasMatchingRawImage}");

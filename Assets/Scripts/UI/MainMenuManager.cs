@@ -202,25 +202,18 @@ namespace TheLastBell.UI
 
         public void OnNewGameClicked()
         {
+            // The opening is required for New Game. A mispackaged scene must
+            // not silently skip directly into gameplay or reset a save.
+            if(!Application.CanStreamedLevelBeLoaded(openingCinematicSceneName))
+            {
+                Debug.LogError("[THE LAST BELL] Zorunlu açılış sahnesi bulunamadı.");
+                return;
+            }
             Debug.Log("[THE LAST BELL] Yeni Oyun başlatılıyor...");
             TheLastBell.Gameplay.MetroCheckpoint.StartNewGame();
-            // Yeni oyunda kayıt bayrağını oluştur
             PlayerPrefs.SetInt(PREF_HAS_SAVE, 1);
             PlayerPrefs.Save();
-
-            // Yeni oyunda açılış sinematiği varsa başlat, yoksa doğrudan oyuna geç
-            if (Application.CanStreamedLevelBeLoaded(openingCinematicSceneName))
-            {
-                SceneManager.LoadScene(openingCinematicSceneName);
-            }
-            else if (Application.CanStreamedLevelBeLoaded(gameplaySceneName))
-            {
-                SceneManager.LoadScene(gameplaySceneName);
-            }
-            else
-            {
-                Debug.LogWarning($"[THE LAST BELL] Sahne bulunamadı. Ana menü aktif kalıyor.");
-            }
+            SceneManager.LoadScene(openingCinematicSceneName);
         }
 
         public void OnContinueClicked()

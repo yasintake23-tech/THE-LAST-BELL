@@ -1,9 +1,7 @@
 using System.Collections;
-using System.IO;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
-using UnityEngine.Networking;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using UnityEngine.Video;
@@ -11,16 +9,11 @@ using TheLastBell.UI;
 
 namespace TheLastBell.Cinematics
 {
-    /// <summary>Plays the authored offline phone and driving masters in order. The old AI clip is
-    /// never used as a fallback. The gameplay scene remains sole owner of the arrival actor/camera.
-    /// Missing or unreadable media requires an explicit retry or skip, never an automatic handoff.</summary>
+    /// <summary>Plays the authored 3D room and drive in Unity, with one loaded shot
+    /// at a time. Missing assets require an explicit retry or skip. No movie decoder.</summary>
     public class OpeningCinematicManager : MonoBehaviour
     {
-        public const string RoomMovie = "Cinematics/OpeningRoom.mp4";
-        public const string ReducedRoomMovie = "Cinematics/OpeningRoomReduced.mp4";
-        public const string DriveMovie = "Cinematics/OpeningDrive.mp4";
         public const string ReducedFlashKey = "TLB_ReducedOpeningFlash";
-
         [SerializeField] private VideoPlayer videoPlayer;
         [SerializeField] private RawImage videoDisplay;
         [SerializeField] private CanvasGroup videoCanvasGroup;
@@ -38,59 +31,30 @@ namespace TheLastBell.Cinematics
         [SerializeField] private AudioClip horrorJingleClip;
         [SerializeField] private string nextSceneName = "AbandonedSchool";
         [SerializeField] private float videoFadeOutDuration = .8f;
-        [SerializeField] private float prepareTimeoutSeconds = 15f;
         private GameObject tapSkipOverlay;
         private RectTransform tapSkipRect;
-        private bool tapSkipPressed, prepared, ended, failed, finishing, paused;
+        private bool tapSkipPressed, failed, finishing, paused, unfocused;
         private float holdTimer;
-        private RenderTexture runtimeRT;
         private TextMeshProUGUI subtitle;
         private TMP_FontAsset subtitleFont;
         private GameObject failurePanel;
         private Text failureMessage;
         private bool retryRequested;
-        private string localMoviePath;
+        private RealtimeOpeningShot shot;
         private string playbackError;
-        private UnityWebRequest extractionRequest;
-        private string extractedDirectory;
 
         private void Awake()
         {
-            if (!videoPlayer) videoPlayer = GetComponent<VideoPlayer>();
             if (blackFadeOverlay) blackFadeOverlay.alpha = 1;
-            if (titleCanvasGroup) titleCanvasGroup.alpha = 0;
-            if (videoCanvasGroup) videoCanvasGroup.alpha = 0;
+            if (titleCanvasGroup) titleCanvasGroup.gameObject.SetActive(false);
+            if (videoCanvasGroup) videoCanvasGroup.gameObject.SetActive(false);
             if (skipCanvasGroup) skipCanvasGroup.alpha = 0;
             if (skipRadialFillImage) skipRadialFillImage.fillAmount = 0;
             if (horrorAudioSource) horrorAudioSource.Stop();
-            if (!videoPlayer) return;
-            videoPlayer.Stop();
-            videoPlayer.playOnAwake = false;
-            videoPlayer.clip = null;
-            videoPlayer.source = VideoSource.Url;
-            videoPlayer.url = "";
-            videoPlayer.isLooping = false;
-            videoPlayer.waitForFirstFrame = true;
-            videoPlayer.skipOnDrop = true;
-            var audio = GetComponent<AudioSource>();
-            if (audio)
-            {
-                videoPlayer.audioOutputMode = VideoAudioOutputMode.AudioSource;
-                videoPlayer.controlledAudioTrackCount = 1;
-                videoPlayer.SetTargetAudioSource(0,audio);
-            }
-            else videoPlayer.audioOutputMode = VideoAudioOutputMode.None;
-            // Single bounded render texture reused through the two videos; avoid a second 1080p buffer.
-            runtimeRT = new RenderTexture(1920,1080,0,RenderTextureFormat.ARGB32) {
-                name="TLB_AuthoredOpening_RT", useMipMap=false, autoGenerateMips=false, filterMode=FilterMode.Bilinear, wrapMode=TextureWrapMode.Clamp
-            };
-            runtimeRT.Create();
-            videoPlayer.renderMode = VideoRenderMode.RenderTexture;
-            videoPlayer.targetTexture = runtimeRT;
-            if (videoDisplay) { videoDisplay.texture=runtimeRT;videoDisplay.color=Color.white; }
-            videoPlayer.prepareCompleted += Prepared;
-            videoPlayer.loopPointReached += Ended;
-            videoPlayer.errorReceived += Error;
+            if (!videoPlayer) videoPlayer=GetComponent<VideoPlayer>();
+            if (videoPlayer) { videoPlayer.Stop(); videoPlayer.playOnAwake=false; videoPlayer.clip=null; videoPlayer.targetTexture=null; videoPlayer.enabled=false; }
+            var background=GameObject.Find("Background_SolidBlack");
+            if(background)background.SetActive(false);
         }
 
         private void Start()
@@ -104,9 +68,9 @@ namespace TheLastBell.Cinematics
 
         private void BuildSubtitle()
         {
-            if (!videoDisplay) return;
+            if (!tapSkipOverlay) return;
             var rect=new GameObject("AuthoredOpeningSubtitle",typeof(RectTransform)).GetComponent<RectTransform>();
-            rect.SetParent(videoDisplay.rectTransform,false);
+            rect.SetParent(tapSkipOverlay.transform,false);
             rect.anchorMin=new Vector2(.06f,.045f);rect.anchorMax=new Vector2(.94f,.16f);
             rect.offsetMin=rect.offsetMax=Vector2.zero;
             subtitle=rect.gameObject.AddComponent<TextMeshProUGUI>();
@@ -123,84 +87,26 @@ namespace TheLastBell.Cinematics
 
         private IEnumerator PlayOpening()
         {
-            string room=PlayerPrefs.GetInt(ReducedFlashKey,1)!=0?ReducedRoomMovie:RoomMovie;
-            // Retry the failed segment, not the already completed conversation.
-            foreach (string file in new[] { room, DriveMovie })
+            foreach(string name in new[]{"Room","Drive"})
             {
-                while (!finishing)
+                while(!finishing)
                 {
-                    failed=false;
-                    playbackError="";
-                    if (!videoPlayer) { failed=true; playbackError="Video oynatıcı bulunamadı."; }
-                    else yield return PlaySegment(file, file==room);
-                    if (finishing) yield break;
-                    if (!failed) break;
-                    if (videoPlayer) videoPlayer.Stop();
-                    ReleaseExtractedMovie();
+                    yield return PlaySegment(name);
+                    if(finishing)yield break;
+                    if(!failed)break;
                     ShowFailure(playbackError);
                     retryRequested=false;
-                    while (!retryRequested&&!finishing) yield return null;
-                    if (finishing) yield break;
-                    if (failurePanel) failurePanel.SetActive(false);
+                    while(!retryRequested&&!finishing)yield return null;
+                    if(failurePanel)failurePanel.SetActive(false);
                 }
-                if (finishing) yield break;
+                if(finishing)yield break;
             }
             yield return Finish();
         }
 
-        private IEnumerator ResolveMovie(string file)
+        private void ReleaseShot()
         {
-            localMoviePath=null;
-            string source=Application.streamingAssetsPath.TrimEnd('/')+"/"+file;
-            // Android StreamingAssets are inside the APK (jar:file://...). The
-            // hardware decoder needs a seekable file; stream it to disk, not RAM.
-            if (Application.platform == RuntimePlatform.Android)
-            {
-                try
-                {
-                    extractedDirectory=Path.Combine(Application.temporaryCachePath,"TLB_Opening_"+System.Guid.NewGuid().ToString("N"));
-                    Directory.CreateDirectory(extractedDirectory);
-                    localMoviePath=Path.Combine(extractedDirectory,Path.GetFileName(file));
-                    if(File.Exists(localMoviePath))File.Delete(localMoviePath);
-                    extractionRequest=UnityWebRequest.Get(source);
-                    extractionRequest.downloadHandler=new DownloadHandlerFile(localMoviePath){removeFileOnAbort=true};
-                    extractionRequest.timeout=45;
-                }
-                catch (System.Exception ex)
-                {
-                    failed=true;playbackError="Sinematik dosyası açılamadı: "+ex.Message;
-                }
-                if(failed)yield break;
-                UnityWebRequestAsyncOperation operation=extractionRequest.SendWebRequest();
-                while(!operation.isDone&&!finishing)yield return null;
-                if(finishing){extractionRequest?.Abort();yield break;}
-                if(extractionRequest.result!=UnityWebRequest.Result.Success)
-                {
-                    failed=true;playbackError="Sinematik APK içinde bulunamadı veya okunamadı: "+extractionRequest.error;
-                }
-                extractionRequest.Dispose();extractionRequest=null;
-                if(failed)yield break;
-                if(!File.Exists(localMoviePath)||new FileInfo(localMoviePath).Length<1024)
-                {failed=true;playbackError="Sinematik dosyası boş veya eksik.";yield break;}
-                localMoviePath=new System.Uri(localMoviePath).AbsoluteUri;
-                yield break;
-            }
-            string path=Path.Combine(Application.streamingAssetsPath,file);
-            if (!File.Exists(path)||new FileInfo(path).Length<1024)
-            {failed=true;playbackError="Sinematik dosyası bu sürümde bulunamadı.";yield break;}
-            localMoviePath=new System.Uri(path).AbsoluteUri;
-        }
-
-        private void ReleaseExtractedMovie()
-        {
-            if(extractionRequest!=null){extractionRequest.Abort();extractionRequest.Dispose();extractionRequest=null;}
-            if(!string.IsNullOrEmpty(extractedDirectory))
-            {
-                try{if(Directory.Exists(extractedDirectory))Directory.Delete(extractedDirectory,true);}
-                catch(System.Exception ex){Debug.LogWarning("[Opening] Cache cleanup: "+ex.Message);}
-                extractedDirectory=null;
-            }
-            localMoviePath=null;
+            if(shot){ shot.End(); shot.gameObject.SetActive(false); Destroy(shot.gameObject); shot=null; }
         }
 
         private void ShowFailure(string message)
@@ -211,7 +117,7 @@ namespace TheLastBell.Cinematics
             if(subtitle)subtitle.text="";
             if(!failurePanel)
             {
-                var rect=new GameObject("OpeningMediaError",typeof(RectTransform),typeof(Image)).GetComponent<RectTransform>();
+                var rect=new GameObject("OpeningSceneError",typeof(RectTransform),typeof(Image)).GetComponent<RectTransform>();
                 rect.SetParent(tapSkipOverlay.transform,false);
                 rect.anchorMin=new Vector2(.12f,.21f);rect.anchorMax=new Vector2(.88f,.79f);rect.offsetMin=rect.offsetMax=Vector2.zero;
                 rect.GetComponent<Image>().color=new Color(.035f,.035f,.04f,.98f);
@@ -244,55 +150,48 @@ namespace TheLastBell.Cinematics
             ErrorLabel(rect,Vector2.zero,Vector2.one,26).text=text;
         }
 
-        private IEnumerator PlaySegment(string file,bool phone)
+        private IEnumerator PlaySegment(string name)
         {
-            prepared=ended=failed=false;
-            if (blackFadeOverlay) blackFadeOverlay.alpha=1;
-            if (videoCanvasGroup) videoCanvasGroup.alpha=0;
-            if (subtitle) subtitle.text="";
-            videoPlayer.Stop();
-            yield return ResolveMovie(file);
-            if(finishing||failed)yield break;
-            videoPlayer.url=localMoviePath;
-            videoPlayer.Prepare();
-            float wait=0;
-            while(!prepared&&!failed&&!finishing&&wait<prepareTimeoutSeconds)
-            { if(!paused)wait+=Time.unscaledDeltaTime;yield return null; }
-            if(finishing) yield break;
-            if(!prepared || failed) { failed=true; playbackError="Sinematik hazırlanamadı: "+file; Debug.LogWarning("[Opening] Could not prepare "+file);yield break; }
-            if(videoPlayer.audioTrackCount>0 && videoPlayer.audioOutputMode==VideoAudioOutputMode.AudioSource)
-                videoPlayer.EnableAudioTrack(0,true);
-            videoPlayer.Play();
-            while(paused&&!finishing)yield return null;
-            // Wait for the first decoded frame with a bounded watchdog.
-            float first=0;
-            while(videoPlayer.frame<0&&!failed&&!finishing&&first<prepareTimeoutSeconds)
-            { if(!paused)first+=Time.unscaledDeltaTime;yield return null; }
+            failed=false;
+            if(blackFadeOverlay)blackFadeOverlay.alpha=1;
+            if(subtitle)subtitle.text="";
+            ResourceRequest request=Resources.LoadAsync<GameObject>("GeneratedOpening/"+name);
+            while(!request.isDone&&!finishing)yield return null;
             if(finishing)yield break;
-            if(failed||videoPlayer.frame<0){failed=true;playbackError="Sinematik ilk kareyi çözemedi: "+file; Debug.LogWarning("[Opening] No first frame for "+file);yield break;}
-            if(videoCanvasGroup)videoCanvasGroup.alpha=1;
-            for(float t=0;t<.45f&&!finishing&&!failed;t+=paused?0:Time.unscaledDeltaTime)
-            { if(blackFadeOverlay)blackFadeOverlay.alpha=1-Mathf.SmoothStep(0,1,t/.45f);yield return null; }
-            if(finishing)yield break;
-            if(blackFadeOverlay)blackFadeOverlay.alpha=0;
-            double last=videoPlayer.time; float stalled=0;
-            while(!ended&&!failed&&!finishing)
+            var prefab=request.asset as GameObject;
+            if(!prefab){failed=true;playbackError="3B sahne bulunamadı: "+name;yield break;}
+            GameObject instance=null;
+            try{
+                instance=Instantiate(prefab);
+                shot=instance.GetComponent<RealtimeOpeningShot>();
+                if(!shot)throw new System.InvalidOperationException("Sahne animasyonu eksik.");
+                var camera=Camera.main;
+                if(!camera)camera=FindAnyObjectByType<Camera>();
+                shot.Begin(camera,PlayerPrefs.GetInt(ReducedFlashKey,1)!=0,Application.isMobilePlatform);
+            }
+            catch(System.Exception ex){ if(instance&&!shot)Destroy(instance);ReleaseShot();failed=true;playbackError=ex.Message; }
+            if(failed)yield break;
+            string previous="";
+            float time=0;
+            while(!finishing&&time<shot.duration)
             {
-                double time=videoPlayer.time;
-                if (subtitle) subtitle.text=phone&&PlayerPrefs.GetInt("DialogueSubtitles",1)!=0?Caption(time):"";
-                if (!paused)
-                {
-                    stalled=Mathf.Abs((float)(time-last))>.001f?0:stalled+Time.unscaledDeltaTime;
-                    if(videoPlayer.frameCount>2&&videoPlayer.frame>=(long)videoPlayer.frameCount-2)ended=true;
-                    if(stalled>12){failed=true;playbackError="Sinematik oynatımı durdu: "+file;Debug.LogWarning("[Opening] Playback stalled: "+file);}
-                }
-                last=time;yield return null;
+                shot.Sample(time);
+                float startFade=1-Mathf.SmoothStep(0,1,time/.65f);
+                float endFade=Mathf.SmoothStep(0,1,(time-(shot.duration-(name=="Room"?2f:.75f)))/(name=="Room"?2f:.75f));
+                if(blackFadeOverlay)blackFadeOverlay.alpha=Mathf.Max(startFade,endFade);
+                string current=name=="Room"&&PlayerPrefs.GetInt("DialogueSubtitles",1)!=0?Caption(time):"";
+                if(subtitle&&current!=previous)subtitle.text=current;
+                previous=current;
+                yield return null;
+                if(!paused&&!unfocused)time+=Mathf.Min(Time.unscaledDeltaTime,.15f);
             }
             if(finishing)yield break;
+            if(blackFadeOverlay)blackFadeOverlay.alpha=1;
             if(subtitle)subtitle.text="";
-            yield return FadeBlack(.55f);
-            videoPlayer.Stop();
-            ReleaseExtractedMovie();
+            ReleaseShot();
+            prefab=null;request=null;
+            yield return null;
+            yield return Resources.UnloadUnusedAssets();
         }
 
         // Dialog cues match the Blender timeline and separate cue sheet; replace durations only
@@ -305,19 +204,12 @@ namespace TheLastBell.Cinematics
             return "";
         }
 
-        private void Prepared(VideoPlayer p)=>prepared=true;
-        private void Ended(VideoPlayer p)=>ended=true;
-        private void Error(VideoPlayer p,string message){failed=true;playbackError="Video hatası: "+message;Debug.LogWarning("[Opening] "+message);}
-        private void OnApplicationPause(bool state)
-        {
-            paused=state;
-            if(!videoPlayer||!videoPlayer.isPrepared||finishing)return;
-            if(state)videoPlayer.Pause();else if(!ended&&!failed)videoPlayer.Play();
-        }
+        private void OnApplicationPause(bool state){paused=state;holdTimer=0;}
+        private void OnApplicationFocus(bool focus){unfocused=!focus;holdTimer=0;}
 
         private void Update()
         {
-            if(finishing)return;
+            if(finishing||paused||unfocused)return;
             if(tapSkipRect)tapSkipRect.localScale=Vector3.Lerp(tapSkipRect.localScale,Vector3.one*(tapSkipPressed ? .95f : 1f),1-Mathf.Exp(-19f*Time.unscaledDeltaTime));
             if(Application.isMobilePlatform)return;
             bool holding=Input.GetKey(KeyCode.Space);
@@ -346,7 +238,7 @@ namespace TheLastBell.Cinematics
             if(subtitle)subtitle.text="";
             yield return FadeBlack(videoFadeOutDuration);
             if(videoPlayer)videoPlayer.Stop();
-            ReleaseExtractedMovie();
+            ReleaseShot();
             if(videoCanvasGroup)videoCanvasGroup.alpha=0;
             yield return new WaitForSecondsRealtime(.28f);
             if (Application.CanStreamedLevelBeLoaded(nextSceneName)) SceneManager.LoadScene(nextSceneName);
@@ -354,9 +246,7 @@ namespace TheLastBell.Cinematics
         }
         private void OnDestroy()
         {
-            if(videoPlayer){videoPlayer.prepareCompleted-=Prepared;videoPlayer.loopPointReached-=Ended;videoPlayer.errorReceived-=Error;videoPlayer.targetTexture=null;}
-            ReleaseExtractedMovie();
-            if(runtimeRT){runtimeRT.Release();Destroy(runtimeRT);}
+            ReleaseShot();
             if(subtitleFont)Destroy(subtitleFont);
         }
 

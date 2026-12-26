@@ -1,11 +1,6 @@
 name: Opening Cinematic Blender Preview
 on:
   workflow_dispatch:
-  push:
-    branches: [codex/chapter1-android-polish]
-    paths:
-      - 'Tools/Cinematics/**'
-      - '.github/workflows/opening-cinematic-preview.yml'
 permissions:
   contents: read
 jobs:
