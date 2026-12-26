@@ -553,3 +553,8 @@ Partial V2.1 only. Last source SHA 7507894c06334bc7884b8b70d42d8aa171c1a314 conf
 - New Game now writes `TLB_PendingAcademyArrival` before loading `OpeningCinematic`. The opening manager preserves the marker through its fade and scene transition. `SeamlessIntroManager` starts `AcademyArrivalDirector` before normal gameplay control whenever this marker is present, even if an old local objective flag exists.
 - The director now initializes its gate references after runtime scene configuration, clears the pending marker only after the cable connection, gate opening, return-to-car, parking and final handoff complete, and keeps the skip/failure path visible in logs instead of silently entering the chapter.
 - Continue and Test Lab bypass the new arrival as intended. This fixes the reported path where New Game showed the opening but entered gameplay without the cable panel.
+
+## 2026-12-26 — Cinematic atmosphere pass
+- Added an authored 30-second rain and distant-thunder ambience clip at `Assets/Resources/Academy_Rain_Ambience_30s.wav`. `OpeningCinematicManager` loads and loops it only during the opening, then stops it during the gameplay handoff. Existing music and dialogue bindings are unchanged.
+- Updated `Tools/Cinematics/build_opening.py` with independent exterior rain streaks behind the room window, irregular speed and wind drift, additional restrained lightning responses, and packed ambience in Blender scene outputs.
+- This pass improves authored rain variation and sound atmosphere. It does not claim hardware ray tracing. Built-in Unity lighting remains the runtime renderer, with PC and Android profiles responsible for their respective quality budgets.

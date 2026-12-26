@@ -51,6 +51,14 @@ namespace TheLastBell.Cinematics
             if (skipCanvasGroup) skipCanvasGroup.alpha = 0;
             if (skipRadialFillImage) skipRadialFillImage.fillAmount = 0;
             if (horrorAudioSource) horrorAudioSource.Stop();
+            var ambience=Resources.Load<AudioClip>("Academy_Rain_Ambience_30s");
+            if (ambience != null)
+            {
+                academyAmbienceSource=gameObject.AddComponent<AudioSource>();
+                academyAmbienceSource.clip=ambience; academyAmbienceSource.loop=true;
+                academyAmbienceSource.volume=.42f; academyAmbienceSource.spatialBlend=0f;
+                academyAmbienceSource.Play();
+            }
             if (!videoPlayer) videoPlayer=GetComponent<VideoPlayer>();
             if (videoPlayer) { videoPlayer.Stop(); videoPlayer.playOnAwake=false; videoPlayer.clip=null; videoPlayer.targetTexture=null; videoPlayer.enabled=false; }
             var background=GameObject.Find("Background_SolidBlack");
@@ -238,6 +246,7 @@ namespace TheLastBell.Cinematics
             if(subtitle)subtitle.text="";
             yield return FadeBlack(videoFadeOutDuration);
             if(videoPlayer)videoPlayer.Stop();
+            if(academyAmbienceSource) academyAmbienceSource.Stop();
             // Keep the New Game handoff explicit so AbandonedSchool cannot skip the arrival interaction.
             TheLastBell.Gameplay.MetroCheckpoint.MarkAcademyArrivalPending();
             ReleaseShot();

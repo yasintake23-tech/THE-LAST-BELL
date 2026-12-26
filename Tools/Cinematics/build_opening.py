@@ -560,9 +560,20 @@ def desk_room():
             if a>b:continue
             key(q,round(a*30)+1,(x,2.836,hi-(hi-lo)*(a-t)/period))
             key(q,round(b*30)+1,(x,2.836,hi-(hi-lo)*(b-t)/period))
+    # Volumetric exterior rain is made of independent streak meshes with irregular speed,
+    # wind drift and staggered birth times. It keeps moving behind the window rather than reading as a static texture.
+    rainmat=mat('Exterior rain silver streaks',(.42,.55,.72),.18,0,emit=.12)
+    rain_world=[]; rr=random.Random(441)
+    for i in range(420):
+        x=rr.uniform(-1.1,3.2); y=rr.uniform(2.98,4.05); z=rr.uniform(.74,2.94)
+        length=rr.uniform(.035,.18); drift=rr.uniform(-.035,.035); period=rr.uniform(.8,2.8); phase=rr.uniform(0,period)
+        q=tube('Exterior rain streak',[(x,y,z),(x+drift,y-.012,z-length)],rr.uniform(.0008,.0022),rainmat)
+        for frame in range(1,1081,9):
+            t=frame/30; u=(t+phase)%period/period
+            key(q,frame,(x+drift*u,y-.012,z-length*u))
     windowLight=light('Cool storm bounce','AREA',(1.20,2.65,1.95),155,(.40,.62,1),(-.15,-.4,.75),2.4)
     light('Soft exterior light','AREA',(1.5,3.34,2.3),85,(.42,.61,1),(1.1,2.6,1.5),2.2)
-    for t,e in [(0,155),(21,155),(21.8,225 if not A.reduced_flash else 155),(22.7,155),(36,155)]:
+    for t,e in [(0,155),(8.35,155),(8.55,235 if not A.reduced_flash else 175),(8.72,165),(21,155),(21.8,225 if not A.reduced_flash else 155),(22.7,155),(29.15,155),(29.35,205 if not A.reduced_flash else 165),(29.52,155),(36,155)]:
         windowLight.data.energy=e;windowLight.data.keyframe_insert('energy',frame=round(t*30)+1)
     assetpath=AS/'Environment/Original/Props/Radiator_CastIron.fbx'
     fit(assetpath,'Cast iron radiator under window',(1.15,2.61,.06),(1.55,.26,.64),0,steel)
@@ -705,6 +716,12 @@ def desk_room():
     S.world.node_tree.nodes.get('Background').inputs[1].default_value=.10
 
 def finish():
+    audio_path=ROOT/'Assets/Audio/Chapter1/Cinematic/Academy_Rain_Ambience_30s.wav'
+    if audio_path.exists():
+        seq=S.sequence_editor_create()
+        snd=bpy.data.sounds.load(real(audio_path),check_existing=True)
+        strip=seq.strips.new_sound('Academy rain ambience',snd,1,1)
+        strip.volume=0.42; strip.frame_final_duration=900 if A.shot=='drive' else 1080
     S.frame_set(1)
     S.render.filepath=str(A.out/(A.shot+'_'))
     if A.pack:

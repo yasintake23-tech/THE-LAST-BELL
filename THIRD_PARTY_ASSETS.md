@@ -136,3 +136,6 @@ Reused existing licensed project assets including the worn wooden bookshelf, enc
 
 ### Academy gate V1
 - Independent extruded glyph geometry generated from the project's existing renamed MenuSans (Barlow, SIL OFL) font; see `Assets/Resources/PremiumMenu/Barlow-OFL.txt`. Reproducible script: `Tools/Cinematics/generate_academy_glyphs.py`. Existing ambientCG masonry/road/metal surfaces and already documented courtyard shrubs/foliage and Poly Haven Tree Small 02 are reused. No additional proprietary or third-party downloads were added for this gate update.
+
+### Generated cinematic ambience
+- `Assets/Resources/Academy_Rain_Ambience_30s.wav` and its source latent were generated through the connected ChatGPT Sound tool for this project. The clip contains rain, room tone and distant thunder only. No voice or music was generated.
