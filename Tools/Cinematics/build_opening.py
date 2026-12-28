@@ -497,15 +497,15 @@ def desk_room():
     # Clock intentionally uses existing actual mesh.
     clock=(-1.57,2.745,2.56)
     cylinder('Clock dark timber case',clock,.205,.065,woodDark,rot=(pi/2,0,0),verts=64)
-    cylinder('Clock aged ivory dial',(-1.57,2.704,2.56),.181,.012,paper,rot=(pi/2,0,0),verts=64)
-    ring('Clock rounded brass bezel',(-1.57,2.69,2.56),.19,.009,steel,axis='Y')
+    cylinder('Clock aged ivory dial',(-1.57,2.682,2.56),.181,.012,paper,rot=(pi/2,0,0),verts=64)
+    ring('Clock rounded brass bezel',(-1.57,2.666,2.56),.19,.009,steel,axis='Y')
     for i in range(12):
         a=i*2*pi/12
-        text('Clock printed hour',str(i or 12),(-1.57+.144*sin(a),2.695,2.56+.144*cos(a)),.033,black,extr=.0001)
-        line('Clock minute tick',(-1.57+.161*sin(a),2.694,2.56+.161*cos(a)),(-1.57+.172*sin(a),2.694,2.56+.172*cos(a)),.0018,black)
-    line('Clock hour hand',(-1.57,2.685,2.56),(-1.60,2.685,2.66),.0045,black)
-    line('Clock minute hand',(-1.57,2.682,2.56),(-1.58,2.682,2.71),.003,black)
-    sphere('Clock spindle',(-1.57,2.68,2.56),(.009,.006,.009),brass)
+        text('Clock printed hour',str(i or 12),(-1.57+.144*sin(a),2.668,2.56+.144*cos(a)),.033,black,extr=.0001)
+        line('Clock minute tick',(-1.57+.161*sin(a),2.667,2.56+.161*cos(a)),(-1.57+.172*sin(a),2.667,2.56+.172*cos(a)),.0018,black)
+    line('Clock hour hand',(-1.57,2.657,2.56),(-1.60,2.657,2.66),.0045,black)
+    line('Clock minute hand',(-1.57,2.653,2.56),(-1.58,2.653,2.71),.003,black)
+    sphere('Clock spindle',(-1.57,2.649,2.56),(.009,.006,.009),brass)
     # Four drawer filing cabinet plus independent handles and label plates.
     cabinet=(-.72,2.37); box('Filing enclosure',(cabinet[0],cabinet[1],.89),(.57,.61,1.78),steel)
     for i in range(4):
@@ -747,7 +747,7 @@ def desk_room():
             u=i/240; v=start.lerp(end,u); v.z-=.12*sin(pi*u); v.x+=.014*cos(u*34*2*pi); v.y+=.014*sin(u*34*2*pi); p.co=(*v,1); p.keyframe_insert('co',frame=frame)
     for name,t in [('ROOM_START',0),('PHONE_REACH',2),('LINE_1_IN',8),('LINE_1_OUT',11),('LINE_2_IN',14),('LINE_2_OUT',18),('LINE_3_IN',22),('LINE_3_OUT',25),('RECEIVER_DOWN',30),('FADE_OUT',34)]: marker(name,t)
     # Source character performance is visible in an unmoving, diagonal rear camera.
-    camera('Locked room camera',(-.66,-2.55,1.54),(.38,1.95,1.42),25.5)
+    camera('Locked room camera',(-.87,-2.50,1.62),(.38,1.95,1.40),25.5)
     S.world.node_tree.nodes.get('Background').inputs[1].default_value=.10
 
 def finish():
@@ -1050,15 +1050,16 @@ def drive():
             for j in range(4):
                 box('Stone course',(q.x-.26,q.y-1.52+j*1.02+(z%0.4)*.2,q.z+z),(.035,.98,.24),random.choice([stone,concrete]),bevel=.009)
     # Terrain mesh under the complete road and distant city; actual hills, not backdrop scrolling.
+    def terrain_height(x,y):
+        st=-y; dist=x-cx(st)
+        ridge=9*sin(x*.034)+5*cos(y*.023)+6*sin((x+y)*.016)+.45*sin(x*.41)*cos(y*.29)
+        blend=min(1,max(0,(abs(dist)-19)/42))
+        return (h(st)-.48)*(1-blend)+(-4+ridge+(16 if dist>0 else 0))*blend
     verts=[]; faces=[]; nx=161; ny=191
     for j in range(ny):
         y=30-j*4
         for i in range(nx):
-            x=-320+i*4; s=-y; dist=x-cx(s)
-            ridge=9*sin(x*.034)+5*cos(y*.023)+6*sin((x+y)*.016)+.45*sin(x*.41)*cos(y*.29)
-            if abs(dist)<19: z=h(s)-.48
-            else:
-                blend=min(1,(abs(dist)-19)/42); z=(h(s)-.48)*(1-blend)+(-4+ridge+(16 if dist>0 else 0))*blend
+            x=-320+i*4; z=terrain_height(x,y)
             verts.append((x,y,z))
             if i and j: k=j*nx+i; faces.append((k-1,k,k-nx,k-nx-1))
     mesh=bpy.data.meshes.new('Sculpted valley terrain'); mesh.from_pydata(verts,[],faces); mesh.update(); assert all(p.normal.z>0 for p in mesh.polygons); o=bpy.data.objects.new('City valley and wooded hills',mesh); S.collection.objects.link(o); mesh.materials.append(ground)
@@ -1081,6 +1082,8 @@ def drive():
             ob.location=(x,y,z);ob.rotation_euler.z=yaw;ob.scale=(width/3,1,2.8/3)
     def house(n,loc,w,d,floors,style,detail=True):
         root=empty(n,loc); height=floors*2.8
+        embed=max(1.0,loc[2]-min(terrain_height(loc[0]+dx,loc[1]+dy) for dx in (-w/2,w/2) for dy in (-d/2,d/2))+.5)
+        box('Embedded masonry foundation',(0,0,-embed/2),(w,d,embed),stone,root,bevel=.02)
         wm=walls[style%len(walls)]
         box('Masonry plinth',(0,0,.27),(w+.14,d+.14,.54),stone,root)
         box('Residential masonry core',(0,0,height/2+.45),(w-(.50 if detail else 0),d-(.50 if detail else 0),height),wm,root,bevel=.025)
@@ -1141,19 +1144,26 @@ def drive():
         return root
     # Near road inhabited buildings on left, further downslope on right, then city blocks behind.
     for i,(s,xoff,w,d,f,st) in enumerate([(24,14.5,8.8,7.2,3,0),(47,13,7.4,6.2,2,2),(83,14,11,8,3,1),(115,11.4,8.5,6.5,3,4),(155,13,10,8,4,0),(196,14,8,7,2,2),(75,-29,10,8,2,3),(121,-31,11,8,3,1),(155,-33,8,6,2,4),(199,-29,12,8,3,0)]):
-        q=path(s,xoff); q.z+=1.05 if xoff>0 else -5.5
+        q=path(s,xoff); q.z=terrain_height(q.x,q.y)+.10
         ob=house('Street address '+str(i+1),q,w,d,f,st); ob.rotation_euler.z=pi/2 if xoff>0 else -pi/2
     for j in range(5):
         for i in range(8):
-            x=-66-i*13+(j%2)*4; y=-88-j*29; z=-2.5+2*sin(x*.06)+1.8*cos(y*.05)
+            x=-66-i*13+(j%2)*4; y=-88-j*29; z=terrain_height(x,y)+.10
             house('Distant valley block',(x,y,z),random.uniform(6,10),random.uniform(6,9),2+(i+j)%3,(i+j)%5,False)
     rockroot,rockobjs=downloaded_model('rock_moss_set_01','Scanned moss rock template',(0,0,0),None)
     rockmeshes=[o.data for o in rockobjs if o.type=='MESH']
     for o in rockobjs:bpy.data.objects.remove(o,do_unlink=True)
     bpy.data.objects.remove(rockroot,do_unlink=True)
     for i,station in enumerate(range(-4,238,8)):
-        q=path(station,random.uniform(7.4,9.2));q.z-=.36
-        ob=bpy.data.objects.new('Scanned moss rock roadside',rockmeshes[i%len(rockmeshes)]);S.collection.objects.link(ob);ob.location=q;ob.rotation_euler.z=random.uniform(0,2*pi);ob.scale=(.65,.75,.62)
+        q=path(station,random.uniform(8.4,10.8));q.z=terrain_height(q.x,q.y)
+        mesh=rockmeshes[i%len(rockmeshes)].copy()
+        low=Vector(tuple(min(v.co[k] for v in mesh.vertices) for k in range(3)))
+        high=Vector(tuple(max(v.co[k] for v in mesh.vertices) for k in range(3)))
+        center=(low+high)/2;center.z=low.z
+        size=random.uniform(.65,1.48)/max(high-low)
+        mesh.transform(Matrix.Scale(size,4)@Matrix.Translation(-center))
+        ob=bpy.data.objects.new('Scanned moss rock roadside',mesh);S.collection.objects.link(ob);ob.location=q;ob.rotation_euler.z=random.uniform(0,2*pi)
+        assert q.x-cx(-q.y)>6.5, 'Rock intersects road corridor'
     # Commercially licensed detailed broadleaf mesh, shared (not per-tree copies).
     tree_root,tree_objs=downloaded_model('tree_small_02','Roadside broadleaf source',(0,0,0),(3.3,4.2,5.3))
     bpy.context.view_layer.update();tree_meshes=[o for o in tree_objs if o.type=='MESH']
@@ -1169,7 +1179,7 @@ def drive():
     for o in tree_objs:bpy.data.objects.remove(o,do_unlink=True)
     bpy.data.objects.remove(tree_root,do_unlink=True)
     def tree(n,loc,scale,seed):
-        rng=random.Random(seed);root=empty(n,loc);root.rotation_euler.z=rng.uniform(0,2*pi);root.scale=(scale*rng.uniform(.82,1.16),scale*rng.uniform(.80,1.15),scale)
+        rng=random.Random(seed);loc=Vector(loc);loc.z=terrain_height(loc.x,loc.y)-.10;root=empty(n,loc);root.rotation_euler.z=rng.uniform(0,2*pi);root.scale=(scale*rng.uniform(.82,1.16),scale*rng.uniform(.80,1.15),scale)
         for mesh,local in template:
             ob=bpy.data.objects.new(n+' linked mesh',mesh);S.collection.objects.link(ob);ob.parent=root
             # Restore actual source dimensions after mesh data instancing.

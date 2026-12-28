@@ -21,10 +21,12 @@ namespace TheLastBell.Editor
         [Serializable] private class Manifest {
             public int version,staticRenderers,dynamicRenderers,bones;
             public string shot,sky;
-            public float duration,fov;
+            public float duration,fov,geometryMaxError;
+            public StaticCheck[] staticChecks;
             public Surface[] materialList;
             public Lamp[] lightList;
         }
+        [Serializable] private class StaticCheck { public string name; public float[] lo,hi; public int triangles; }
         [Serializable] private class Surface {
             public string id,label, @base,normal,packed,mode,height;
             public float[] color,emission;
@@ -72,7 +74,8 @@ namespace TheLastBell.Editor
         private static string ShotName(string s)=>s=="room"?"Room":"Drive";
         private static GameObject Load(string s)=>AssetDatabase.LoadAssetAtPath<GameObject>(ResourceDir+"/"+ShotName(s)+".prefab");
         private static Color C(float[] a,float alpha=1)=>new Color(a[0],a[1],a[2],alpha);
-        private static Texture2D Texture(string root,string file,bool normal=false,bool packed=false)
+        private static Color SurfaceColor(float[] a,float alpha=1){var c=C(a,alpha);if(QualitySettings.activeColorSpace==ColorSpace.Gamma){c=c.gamma;c.a=alpha;}return c;}
+        private static Texture2D Texture(string root,string file,bool normal=false,bool packed=false,bool cutout=false)
         {
             if(string.IsNullOrEmpty(file))return null;
             string path=root+"/"+file;
@@ -81,11 +84,12 @@ namespace TheLastBell.Editor
             var type=normal?TextureImporterType.NormalMap:TextureImporterType.Default;
             var android=imp.GetPlatformTextureSettings("Android");
             bool needs=imp.textureType!=type||imp.sRGBTexture!=(!packed&&!normal)||imp.maxTextureSize!=2048||
-                !android.overridden||android.maxTextureSize!=1024;
+                !android.overridden||android.maxTextureSize!=1024||(cutout&& !imp.mipMapsPreserveCoverage);
             if(needs){
                 imp.textureType=type;
                 imp.sRGBTexture=!packed&&!normal;
-                imp.maxTextureSize=2048;imp.mipmapEnabled=true;imp.anisoLevel=4;
+                imp.maxTextureSize=2048;imp.mipmapEnabled=true;imp.anisoLevel=8;
+                if(cutout){imp.mipMapsPreserveCoverage=true;imp.alphaTestReferenceValue=.42f;imp.alphaIsTransparency=true;}
                 android.overridden=true;android.maxTextureSize=1024;android.format=TextureImporterFormat.Automatic;
                 imp.SetPlatformTextureSettings(android);
                 imp.SaveAndReimport();
@@ -95,20 +99,20 @@ namespace TheLastBell.Editor
         private static Material MakeMaterial(string dir,Surface s)
         {
             bool foliage=s.mode=="cutout"&&(s.label.Contains("leaves")||s.label.Contains("grass blade"));
-            bool window=s.mode=="window", wet=s.label=="Wet asphalt scan";
-            Shader shader=Shader.Find(window?"TheLastBell/Cinematic Rain Glass":wet?"TheLastBell/Cinematic Wet Road":foliage?"TheLastBell/Opening Courtyard Foliage":"Standard");
+            bool mirror=s.mode=="mirror", window=s.mode=="window", wet=s.label=="Wet asphalt scan";
+            Shader shader=mirror?Resources.Load<Shader>("OpeningMirror"):Shader.Find(window?"TheLastBell/Cinematic Rain Glass":wet?"TheLastBell/Cinematic Wet Road":foliage?"TheLastBell/Opening Courtyard Foliage":"Standard");
             if(!shader)throw new BuildFailedException("Built-in Standard shader unavailable.");
             var m=new Material(shader){name=s.id};
-            m.color=C(s.color,s.alpha);
-            if(!window&&!wet){if(!foliage)m.SetFloat("_Metallic",s.metallic);m.SetFloat("_Glossiness",s.smoothness);}
+            m.color=SurfaceColor(s.color,s.alpha);
+            if(!window&&!wet&&!mirror){if(!foliage)m.SetFloat("_Metallic",s.metallic);m.SetFloat("_Glossiness",s.smoothness);}
             if(foliage){m.SetFloat("_UsePacked",0);m.SetFloat("_Cutoff",.42f);}
-            var tex=Texture(dir,s.@base);if(tex)m.mainTexture=tex;
+            var tex=Texture(dir,s.@base,false,false,s.mode=="cutout");if(tex)m.mainTexture=tex;
             tex=Texture(dir,s.normal,true);if(tex){m.SetTexture("_BumpMap",tex);m.EnableKeyword("_NORMALMAP");}
             tex=Texture(dir,s.packed,false,true);if(tex){m.SetTexture("_MetallicGlossMap",tex);if(foliage)m.SetFloat("_UsePacked",1);else if(!wet&&!window){m.SetFloat("_GlossMapScale",1);m.EnableKeyword("_METALLICGLOSSMAP");m.SetTexture("_OcclusionMap",tex);m.SetFloat("_OcclusionStrength",.85f);}}
-            if(!window&&!wet&&!foliage&&!string.IsNullOrEmpty(s.height)){
+            if(!window&&!wet&&!mirror&&!foliage&&!string.IsNullOrEmpty(s.height)){
                 var height=Texture(dir,s.height,false,true);m.SetTexture("_ParallaxMap",height);m.SetFloat("_Parallax",.018f);m.EnableKeyword("_PARALLAXMAP");
             }
-            if(!window&&!wet&&s.emissionStrength>.001f){m.SetColor("_EmissionColor",C(s.emission)*s.emissionStrength);m.EnableKeyword("_EMISSION");}
+            if(!window&&!wet&&!mirror&&s.emissionStrength>.001f){m.SetColor("_EmissionColor",SurfaceColor(s.emission)*s.emissionStrength);m.EnableKeyword("_EMISSION");}
             if(s.mode=="transparent"){
                 m.SetOverrideTag("RenderType","Transparent");m.SetFloat("_Mode",2);
                 m.SetInt("_SrcBlend",(int)BlendMode.SrcAlpha);m.SetInt("_DstBlend",(int)BlendMode.OneMinusSrcAlpha);
@@ -128,7 +132,7 @@ namespace TheLastBell.Editor
             imp.animationType=motion?ModelImporterAnimationType.Legacy:ModelImporterAnimationType.None;
             imp.importAnimation=motion;imp.importCameras=false;imp.importLights=false;imp.preserveHierarchy=true;
             imp.optimizeGameObjects=false;imp.isReadable=false;
-            imp.meshCompression=motion?ModelImporterMeshCompression.Off:ModelImporterMeshCompression.Low;
+            imp.meshCompression=ModelImporterMeshCompression.Off;
             imp.importNormals=ModelImporterNormals.Import;imp.importTangents=ModelImporterTangents.CalculateMikk;
             imp.materialImportMode=ModelImporterMaterialImportMode.ImportStandard;
             foreach(var pair in materials)imp.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material),pair.Key),pair.Value);
@@ -144,7 +148,7 @@ namespace TheLastBell.Editor
         {
             string dir=Destination+"/"+name;
             var data=JsonUtility.FromJson<Manifest>(File.ReadAllText(Input+"/"+name+"/manifest.json"));
-            if(data==null||data.version!=1||data.bones<60||data.staticRenderers<1||data.dynamicRenderers<1)
+            if(data==null||data.version!=2||data.bones<60||data.staticRenderers<1||data.dynamicRenderers<1)
                 throw new BuildFailedException("Invalid opening manifest "+name);
             var mats=data.materialList.ToDictionary(s=>s.id,s=>MakeMaterial(dir,s));
             var surfaces=data.materialList.ToDictionary(s=>s.id);
@@ -157,6 +161,7 @@ namespace TheLastBell.Editor
             GameObject root=new GameObject("Opening_"+ShotName(name));
             try{
                 var environment=UnityEngine.Object.Instantiate(env,root.transform,false);environment.name="Environment";
+                ValidateEnvironment(environment,data);
                 var motion=UnityEngine.Object.Instantiate(model,root.transform,false);motion.name="Motion";
                 foreach(var a in motion.GetComponentsInChildren<Animation>(true)){a.playAutomatically=false;a.enabled=false;}
                 foreach(var a in motion.GetComponentsInChildren<Animator>(true))a.enabled=false;
@@ -165,6 +170,7 @@ namespace TheLastBell.Editor
                 shot.cameraOrigin=Marker(motion,"TLB_CAM_O");shot.cameraForward=Marker(motion,"TLB_CAM_F");shot.cameraUp=Marker(motion,"TLB_CAM_U");
                 var rain=new List<RealtimeOpeningShot.RainBinding>();
                 var weatherMaterials=new HashSet<Material>();
+                var mirrors=new HashSet<Material>();
                 foreach(var renderer in root.GetComponentsInChildren<Renderer>(true)){
                     var slots=renderer.sharedMaterials;
                     for(int i=0;i<slots.Length;i++){
@@ -172,6 +178,7 @@ namespace TheLastBell.Editor
                             throw new BuildFailedException("Unmapped opening material on "+renderer.name+": "+(slots[i]?slots[i].name:"null"));
                         slots[i]=material;
                         var surface=surfaces[material.name];
+                        if(surface.mode=="mirror")mirrors.Add(material);
                         if(surface.mode=="window"||surface.label=="Wet asphalt scan")weatherMaterials.Add(material);
                         if(surface.rainBand>=0)rain.Add(new RealtimeOpeningShot.RainBinding{renderer=renderer,slot=i,band=surface.rainBand,color=material.color});
                     }
@@ -179,6 +186,10 @@ namespace TheLastBell.Editor
                     if(slots.All(m=>surfaces[m.name].mode=="transparent"||surfaces[m.name].mode=="window"))renderer.shadowCastingMode=ShadowCastingMode.Off;
                     if(renderer is SkinnedMeshRenderer skin)skin.updateWhenOffscreen=true;
                 }
+                shot.mirrorMaterials=mirrors.ToArray();
+                int reflectionLayer=LayerMask.NameToLayer("OpeningReflection");
+                if(name=="drive"&&(reflectionLayer<0||mirrors.Count==0))throw new BuildFailedException("Missing live mirror material/layer");
+                if(name=="drive")foreach(var r in environment.GetComponentsInChildren<Renderer>(true))r.gameObject.layer=reflectionLayer;
                 shot.rain=rain.ToArray();shot.weatherMaterials=weatherMaterials.ToArray();
                 shot.vegetation=environment.GetComponentsInChildren<Renderer>(true).Where(r=>r.name.Contains("broadleaf")||r.name.Contains("Distant trees")||r.name.Contains("grass clump")).ToArray();
                 var lights=new List<RealtimeOpeningShot.LightBinding>();
@@ -198,7 +209,7 @@ namespace TheLastBell.Editor
                     var shader=Shader.Find("Skybox/Panoramic");
                     if(!shader)throw new BuildFailedException("Missing sky shader");
                     var sky=new Material(shader){name="OpeningSky"};
-                    sky.SetTexture("_MainTex",Texture(dir,data.sky));sky.SetFloat("_Exposure",.8f);
+                    sky.SetTexture("_MainTex",Texture(dir,data.sky));sky.SetFloat("_Exposure",.65f);
                     AssetDatabase.CreateAsset(sky,dir+"/materials/Sky.mat");shot.sky=sky;
                     string reflectionPath=dir+"/textures/Reflection"+Path.GetExtension(data.sky);
                     File.Copy(dir+"/"+data.sky,reflectionPath,true);
@@ -223,6 +234,34 @@ namespace TheLastBell.Editor
                 if(!PrefabUtility.SaveAsPrefabAsset(root,ResourceDir+"/"+ShotName(name)+".prefab"))
                     throw new BuildFailedException("Opening prefab save failed: "+name);
             }finally{UnityEngine.Object.DestroyImmediate(root);}
+        }
+
+        private static void ValidateEnvironment(GameObject environment,Manifest data)
+        {
+            if(data.version!=2||data.staticChecks==null||data.staticChecks.Length!=data.staticRenderers||data.geometryMaxError>.0121f)
+                throw new BuildFailedException("Missing source geometry parity checks: "+data.shot);
+            Vector3 o=Marker(environment,"TLB_STATIC_O").position;
+            Vector3 x=Marker(environment,"TLB_STATIC_X").position-o,y=Marker(environment,"TLB_STATIC_Y").position-o,z=Marker(environment,"TLB_STATIC_Z").position-o;
+            if(Mathf.Abs(x.magnitude-1)>.005f||Mathf.Abs(y.magnitude-1)>.005f||Mathf.Abs(z.magnitude-1)>.005f||
+                Mathf.Abs(Vector3.Dot(x,y))>.005f||Mathf.Abs(Vector3.Dot(x,z))>.005f||Mathf.Abs(Vector3.Dot(y,z))>.005f)
+                throw new BuildFailedException("Invalid environment FBX metre/axis basis "+data.shot);
+            var renderers=environment.GetComponentsInChildren<MeshRenderer>(true);
+            if(renderers.Length!=data.staticChecks.Length)throw new BuildFailedException("Static FBX renderer count mismatch "+data.shot);
+            var byName=renderers.ToDictionary(r=>r.name);
+            float worst=0;
+            foreach(var c in data.staticChecks){
+                if(!byName.TryGetValue(c.name,out var renderer))throw new BuildFailedException("Missing static FBX mesh "+c.name);
+                var mesh=renderer.GetComponent<MeshFilter>().sharedMesh;
+                long indices=0;for(int i=0;i<mesh.subMeshCount;i++)indices+=mesh.GetIndexCount(i);
+                // Unity may discard a few degenerate source triangles; never permit added topology.
+                if(indices%3!=0||indices>3L*c.triangles||c.triangles-indices/3>Math.Max(2,c.triangles/200))throw new BuildFailedException($"FBX topology mismatch: {c.name}: {indices/3} vs {c.triangles}");
+                var expected=new Bounds(o+x*c.lo[0]+y*c.lo[1]+z*c.lo[2],Vector3.zero);
+                for(int i=0;i<8;i++)expected.Encapsulate(o+x*((i&1)!=0?c.hi[0]:c.lo[0])+y*((i&2)!=0?c.hi[1]:c.lo[1])+z*((i&4)!=0?c.hi[2]:c.lo[2]));
+                float d=Mathf.Max(Vector3.Distance(expected.min,renderer.bounds.min),Vector3.Distance(expected.max,renderer.bounds.max));
+                worst=Mathf.Max(worst,d);
+                if(d>.04f+expected.center.magnitude*.0002f)throw new BuildFailedException($"Static FBX bounds mismatch {c.name}: {d:F3}m");
+            }
+            Debug.Log($"[RealtimeOpening] {data.shot}: {renderers.Length} static mesh bounds/topology checks passed; worst {worst:F4}m.");
         }
 
         private static void ValidateShot(RealtimeOpeningShot shot,string name)
@@ -303,7 +342,7 @@ namespace TheLastBell.Editor
                 var prefab=Load(name);
                 if(!prefab)throw new BuildFailedException("Mandatory realtime opening prefab not generated: "+name);
                 var instance=UnityEngine.Object.Instantiate(prefab);
-                try{ValidateShot(instance.GetComponent<RealtimeOpeningShot>(),name);}
+                try{ValidateEnvironment(instance.transform.Find("Environment").gameObject,JsonUtility.FromJson<Manifest>(File.ReadAllText(Input+"/"+name+"/manifest.json")));ValidateShot(instance.GetComponent<RealtimeOpeningShot>(),name);}
                 finally{UnityEngine.Object.DestroyImmediate(instance);}
             }
         }

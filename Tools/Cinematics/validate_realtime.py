@@ -6,7 +6,10 @@ root = Path(sys.argv[1])
 for shot, duration in [('room', 36), ('drive', 30)]:
     path = root / shot
     data = json.loads((path / 'manifest.json').read_text())
-    assert data['version'] == 1 and data['shot'] == shot and data['duration'] == duration
+    assert data['version'] == 2 and data['shot'] == shot and data['duration'] == duration
+    assert len(data['staticChecks']) == data['staticRenderers'] and data['geometryMaxError'] <= .0121
+    assert len({x['name'] for x in data['staticChecks']})==data['staticRenderers']
+    assert all(0<x['triangles']<=350000 and all(a<=b for a,b in zip(x['lo'],x['hi'])) for x in data['staticChecks'])
     assert data['bones'] >= 60 and data['staticRenderers'] and data['dynamicRenderers']
     assert 25 < data['fov'] < 110
     for name in ('environment.fbx', 'motion.fbx'):

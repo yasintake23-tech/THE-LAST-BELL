@@ -25,7 +25,7 @@ namespace TheLastBell.Cinematics
         public LightBinding[] lights;
         public RainBinding[] rain;
         public Material sky;
-        public Material[] weatherMaterials;
+        public Material[] weatherMaterials, mirrorMaterials;
         public Cubemap reflection;
         public Renderer[] vegetation;
         public Transform cordStart, cordEnd;
@@ -51,7 +51,50 @@ namespace TheLastBell.Cinematics
         private Color previousBackground;
         private MaterialPropertyBlock rainBlock;
         private Vector3[] cordPositions;
-        private float lastRain = -1, lastVegetation = -1;
+        private float lastRain = -1, lastVegetation = -1, lastMirror=-1;
+        private Camera mirrorCamera;
+        private RenderTexture mirrorTexture;
+        private int previousMask;
+        private DepthTextureMode previousDepthMode;
+        private OpeningGrade grade;
+        private GameObject rainField;
+        private Material rainMaterial;
+        private Mesh rainMesh;
+        private static void Release(UnityEngine.Object obj){if(!obj)return;if(Application.isPlaying)Destroy(obj);else DestroyImmediate(obj);}
+        private void CreateWeather()
+        {
+            if(!driving)return;
+            int layer=LayerMask.NameToLayer("OpeningReflection");
+            if(layer>=0&&mirrorMaterials!=null&&mirrorMaterials.Length>0&&SystemInfo.graphicsDeviceType!=GraphicsDeviceType.Null){
+                cameraTarget.cullingMask|=1<<layer;
+                var go=new GameObject("Opening live rear reflection");go.transform.SetParent(transform,false);
+                mirrorCamera=go.AddComponent<Camera>();mirrorCamera.enabled=false;
+                mirrorCamera.cullingMask=1<<layer;mirrorCamera.clearFlags=CameraClearFlags.Skybox;
+                mirrorCamera.nearClipPlane=.15f;mirrorCamera.farClipPlane=mobile?100:180;mirrorCamera.fieldOfView=55;
+                mirrorTexture=new RenderTexture(mobile?256:512,mobile?128:256,16,RenderTextureFormat.ARGB32);
+                mirrorCamera.targetTexture=mirrorTexture;
+                foreach(var m in mirrorMaterials)if(m)m.mainTexture=mirrorTexture;
+            }
+            var shader=Resources.Load<Shader>("OpeningRainField");if(!shader||!shader.isSupported)return;
+            rainField=new GameObject("Moving three-dimensional rain");rainField.transform.SetParent(transform,false);
+            rainMesh=new Mesh{name="Opening rainfall ribbons"};
+            int count=mobile?160:360;
+            var verts=new Vector3[count*4];var uv=new Vector2[count*4];var indices=new int[count*6];
+            var rng=new System.Random(28473);
+            for(int i=0;i<count;i++){
+                float x=(float)rng.NextDouble()*18-9,y=2.9f,z=2.5f+(float)rng.NextDouble()*24;
+                float len=.14f+(float)rng.NextDouble()*.30f,w=.004f+(float)rng.NextDouble()*.009f,seed=(float)rng.NextDouble();
+                int k=i*4,t=i*6;verts[k]=new Vector3(x,y,z);verts[k+1]=new Vector3(x+w,y,z);
+                verts[k+2]=new Vector3(x+.018f,y-len,z);verts[k+3]=new Vector3(x+w+.018f,y-len,z);
+                uv[k]=uv[k+1]=new Vector2(seed,.22f);uv[k+2]=uv[k+3]=new Vector2(seed,1);
+                indices[t]=k;indices[t+1]=k+1;indices[t+2]=k+2;indices[t+3]=k+1;indices[t+4]=k+3;indices[t+5]=k+2;
+            }
+            rainMesh.vertices=verts;rainMesh.uv=uv;rainMesh.triangles=indices;rainMesh.bounds=new Bounds(new Vector3(0,0,14),new Vector3(24,14,30));
+            rainField.AddComponent<MeshFilter>().sharedMesh=rainMesh;
+            rainMaterial=new Material(shader){hideFlags=HideFlags.HideAndDontSave};
+            var renderer=rainField.AddComponent<MeshRenderer>();renderer.sharedMaterial=rainMaterial;
+            renderer.shadowCastingMode=ShadowCastingMode.Off;renderer.receiveShadows=false;
+        }
 
         public void Begin(Camera target, bool reducedFlash, bool isMobile)
         {
@@ -67,10 +110,11 @@ namespace TheLastBell.Cinematics
             previousFogColor=RenderSettings.fogColor; previousFogDensity=RenderSettings.fogDensity;previousFogMode=RenderSettings.fogMode;
             previousClear=target.clearFlags; previousNear=target.nearClipPlane; previousFar=target.farClipPlane;
             previousFov=target.fieldOfView; previousBackground=target.backgroundColor;
+            previousMask=target.cullingMask;previousDepthMode=target.depthTextureMode;
             active=true;
             RenderSettings.ambientMode=AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor=driving?new Color(.31f,.34f,.38f):new Color(.14f,.17f,.22f);
-            RenderSettings.ambientEquatorColor=driving?new Color(.19f,.20f,.19f):new Color(.095f,.10f,.12f);
+            RenderSettings.ambientSkyColor=driving?new Color(.25f,.29f,.34f):new Color(.20f,.23f,.28f);
+            RenderSettings.ambientEquatorColor=driving?new Color(.16f,.17f,.18f):new Color(.12f,.13f,.15f);
             RenderSettings.ambientGroundColor=driving?new Color(.105f,.11f,.10f):new Color(.065f,.052f,.041f);
             QualitySettings.pixelLightCount=Mathf.Max(previousPixelLights,mobile?2:4);
             QualitySettings.shadows=ShadowQuality.All;
@@ -87,7 +131,9 @@ namespace TheLastBell.Cinematics
             if (cord) { cordPositions=new Vector3[mobile?121:241];cord.positionCount=cordPositions.Length; }
             foreach(var binding in lights)
                 if(binding.light && mobile && binding.street) binding.light.shadows=LightShadows.None;
-            Sample(0);
+            target.depthTextureMode|=DepthTextureMode.DepthNormals;
+            grade=target.GetComponent<OpeningGrade>();if(!grade)grade=target.gameObject.AddComponent<OpeningGrade>();grade.driving=driving;grade.mobile=mobile;grade.enabled=true;
+            CreateWeather();Sample(0);
         }
 
         // FBX importer can report a different clip duration from the source
@@ -116,6 +162,11 @@ namespace TheLastBell.Cinematics
                 b.light.enabled=!b.street || (b.light.transform.position-origin).sqrMagnitude<(mobile?25f*25f:42f*42f);
                 float pulse=!reduced && b.flash?Triangle(time,21.8f,.9f):0;
                 b.light.intensity=b.intensity*(1+.45f*pulse);
+            }
+            if(rainField){rainField.transform.SetPositionAndRotation(origin,cameraTarget.transform.rotation);rainMaterial.SetFloat("_RainTime",time);}
+            if(mirrorCamera&&(lastMirror<0||Mathf.Abs(time-lastMirror)>(mobile?.22f:.13f))){
+                lastMirror=time;mirrorCamera.transform.SetPositionAndRotation(origin-dir.normalized*2.2f,Quaternion.LookRotation(-dir,up));
+                mirrorCamera.Render();
             }
             if(cord && cordStart && cordEnd)
             {
@@ -162,7 +213,12 @@ namespace TheLastBell.Cinematics
             QualitySettings.shadowDistance=previousShadowDistance;QualitySettings.shadowResolution=previousShadowResolution;
             RenderSettings.skybox=previousSky;RenderSettings.fog=previousFog;RenderSettings.fogColor=previousFogColor;
             RenderSettings.fogDensity=previousFogDensity;RenderSettings.fogMode=previousFogMode;
-            if(cameraTarget){cameraTarget.clearFlags=previousClear;cameraTarget.nearClipPlane=previousNear;
+            if(mirrorMaterials!=null)foreach(var m in mirrorMaterials)if(m)m.mainTexture=null;
+            if(mirrorCamera){mirrorCamera.targetTexture=null;Release(mirrorCamera.gameObject);}
+            if(mirrorTexture){mirrorTexture.Release();Release(mirrorTexture);}
+            if(grade)grade.enabled=false;
+            Release(rainField);Release(rainMaterial);Release(rainMesh);
+            if(cameraTarget){cameraTarget.cullingMask=previousMask;cameraTarget.depthTextureMode=previousDepthMode;cameraTarget.clearFlags=previousClear;cameraTarget.nearClipPlane=previousNear;
                 cameraTarget.farClipPlane=previousFar;cameraTarget.fieldOfView=previousFov;cameraTarget.backgroundColor=previousBackground;}
         }
         private void OnDestroy()=>End();

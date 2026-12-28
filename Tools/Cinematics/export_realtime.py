@@ -8,6 +8,7 @@ import argparse, hashlib, json, math, sys
 from collections import defaultdict
 from pathlib import Path
 import bpy
+import numpy as np
 from mathutils import Matrix, Vector
 
 p=argparse.ArgumentParser()
@@ -48,10 +49,12 @@ for i,o in enumerate([x for x in s.objects if x.type=='LIGHT' and not x.hide_ren
     # Built-in Unity light units differ from Cycles watts. Bounded artist
     # translation, deliberately no shadow on every street fixture.
     sun=l.type=='SUN'
-    intensity=.72 if sun else min(2.6,max(.12,l.energy/80))
-    if 'Desk lamp amber pool' in name:intensity=3.1
-    if 'Cool storm bounce' in name:intensity=1.45
-    spot=l.type=='AREA' and ('Desk lamp' in name or 'Cool storm' in name or 'Street practical' in name)
+    intensity=.46 if sun else min(2.2,max(.12,l.energy/95))
+    if 'Desk lamp amber pool' in name:intensity=2.05
+    if 'Cool storm bounce' in name:intensity=2.0
+    if 'Warm desk bounce' in name:intensity=.65
+    if 'Subtle room bounce' in name:intensity=.34
+    spot=l.type=='AREA' and ('Desk lamp' in name or 'Cool storm' in name or 'Street practical' in name or 'Warm desk bounce' in name or 'Subtle room bounce' in name)
     rng=1000 if sun else (13 if 'Street' in name else 6 if a.shot=='room' else 2.4)
     lights.append(dict(prefix=prefix,name=name,directional=sun,
         color=list(l.color),intensity=intensity,range=rng,spot=spot,spotAngle=115 if 'Cool storm' in name else 100 if 'Desk lamp' in name else 78,
@@ -115,7 +118,8 @@ for i,m in enumerate(list(bpy.data.materials)):
         if 'leaves' in old.lower():tint=[.80,.80,.67,1]
     mode='opaque';alpha=1.;band=-1
     if 'automotive laminated' in old:mode='transparent';alpha=.09
-    elif 'Condensation /' in old:mode='window';alpha=.40
+    elif 'Condensation /' in old:mode='window';alpha=.28
+    elif 'Reflective mirror glass' in old:mode='mirror';alpha=1
     elif 'Clock protective glass' in old:mode='transparent';alpha=.055
     elif 'Clear beaded rainwater' in old:mode='transparent';alpha=.49;tint=[.30,.50,.72,1]
     elif 'Windshield water sweep sector' in old:
@@ -127,6 +131,7 @@ for i,m in enumerate(list(bpy.data.materials)):
         tint=[.23,.34,.43,1];emission=[0,0,0,1];strength=0
     if 'Clear beaded rainwater' in old:emission=[.08,.19,.38,1];strength=.3
     if mode=='window':projection[m]=(1,1,1)
+    if mode=='mirror':projection[m]=(1,1,1)
     if base and base.projection=='BOX':
         scale=(1,1,1)
         if base.inputs['Vector'].is_linked:
@@ -169,7 +174,8 @@ for i,m in enumerate(list(bpy.data.materials)):
                     if tuple(im.size)!=(w,h):im.scale(w,h)
                     px=np.empty(w*h*4,dtype=np.float32);im.pixels.foreach_get(px);arr[:,1]=px.reshape(-1,4)[:,0]
                     bpy.data.images.remove(im)
-                if 'outfit' in old.lower() or 'jacket' in old.lower():arr[:,3]=np.minimum(arr[:,3],.35)
+                if 'original skin/cloth' in old.lower():
+                    arr[:,0]=0;arr[:,3]=np.clip(arr[:,3],.12,.37)
                 key=hashlib.sha256(arr.tobytes()).hexdigest()[:24]+'.png'
                 path=texdir/key
                 if not path.exists():
@@ -297,7 +303,7 @@ def source_tree_lod(o):
 
 shared={}
 for o in geometry:
-    if o.type=='MESH' and o.data.users>5 and len(o.data.polygons)>50000:
+    if o.type=='MESH' and (o.data in shared or (o.data.users>5 and len(o.data.polygons)>50000)):
         key=o.data
         if key not in shared:
             if 'broadleaf' in o.name.lower():reduced=source_tree_lod(o)
@@ -330,6 +336,7 @@ print('Converted geometry',len(geometry),flush=True)
 # Translate Blender object/box projection to per-face UVs before batching.
 # Existing authored UVs (including scanned props, character and foliage) remain.
 done=set()
+mirror_ids={x['id'] for x in materials if x['mode']=='mirror'}
 for o in geometry:
     m=o.data
     if m in done:continue
@@ -346,36 +353,92 @@ for o in geometry:
         pair=((1,2),(0,2),(0,1))[axis]
         for li in poly.loop_indices:
             v=m.vertices[m.loops[li].vertex_index].co
-            uv.data[li].uv=(v[pair[0]]*scale[pair[0]],v[pair[1]]*scale[pair[1]])
+            if m.materials[poly.material_index].name in mirror_ids:
+                # The optical plane is local XZ; normalize the actual modeled glass.
+                bb=o.bound_box
+                xmin,xmax=min(vv[0] for vv in bb),max(vv[0] for vv in bb)
+                zmin,zmax=min(vv[2] for vv in bb),max(vv[2] for vv in bb)
+                uv.data[li].uv=((v.x-xmin)/max(.001,xmax-xmin),(v.z-zmin)/max(.001,zmax-zmin))
+            else:uv.data[li].uv=(v[pair[0]]*scale[pair[0]],v[pair[1]]*scale[pair[1]])
 
 # Preserve animation nodes and original skin, material-specific rain sectors,
 # shared vegetation instances, and individually modeled entrance letters.
 def preserved(o):
     return skin(o) or animated(o) or (o.data.users>5 and not o.name.startswith('Licensed facade')) or o.name.startswith(('Wiper sector rain','Mounted glyph','Fallen '))
-def reparent(o,parent):
-    w=o.matrix_world.copy();o.parent=parent;o.matrix_world=w
+# Snapshot evaluated matrices *before* changing hierarchy. A linked mesh may
+# be referenced by hundreds of facade panels. Blender object.join mutates the
+# active mesh datablock, even when unselected objects still reference it.
+# Never operate destructively on shared data.
+def bounds_for(o,world=None):
+    v=np.empty(len(o.data.vertices)*3,dtype=np.float32)
+    o.data.vertices.foreach_get('co',v)
+    v=v.reshape(-1,3)
+    mat=np.asarray(world if world is not None else o.matrix_world,dtype=np.float64)
+    points=v@mat[:3,:3].T+mat[:3,3]
+    return np.min(points,axis=0),np.max(points,axis=0)
 
-static=[];dynamic=[];batches=defaultdict(list)
+def triangles(o):
+    return sum(max(0,len(f.vertices)-2) for f in o.data.polygons)
+
+def snapshot(o):
+    lo,hi=bounds_for(o)
+    return {'lo':lo.tolist(),'hi':hi.tolist(),'triangles':triangles(o)}
+
+def assert_bounds(o,expected,context):
+    lo,hi=bounds_for(o)
+    err=max(np.max(np.abs(lo-expected['lo'])),np.max(np.abs(hi-expected['hi'])))
+    if err>.012 or triangles(o)!=expected['triangles']:
+        raise RuntimeError(f'{context}: {o.name} displaced {err:.4f}m or changed triangles {triangles(o)}/{expected["triangles"]}')
+    return float(err)
+
+print('UV translation complete',flush=True)
+worlds={o:o.matrix_world.copy() for o in geometry}
+anchors={o:anchor(o) for o in geometry}
+before={o:snapshot(o) for o in geometry if not anchors[o] and not skin(o)}
+print('Source bounds recorded',len(before),flush=True)
+static=[];dynamic=[];batches=defaultdict(list);expected={}
 transparent={m['id'] for m in materials if m['mode'] in ('transparent','window')}
 def optical_group(o):return 'optical' if all(m.name in transparent for m in o.data.materials) else 'solid'
+def detach_static(o,bake):
+    w=worlds[o]
+    o.parent=None;o.matrix_parent_inverse=Matrix.Identity(4)
+    if bake:
+        if o.data.users>1:o.data=o.data.copy()
+        # World-space mesh; no scaled/rotated parent or lossy TRS conversion,
+        # and Unity's bounding box exactly matches actual baked vertices.
+        o.data.transform(w);o.data.update();o.matrix_basis=Matrix.Identity(4)
+    else:o.matrix_basis=w
+
 for o in geometry:
-    parent=anchor(o)
+    parent=anchors[o]
     if preserved(o):
         (dynamic if parent or skin(o) else static).append(o)
-        if not parent and not skin(o):reparent(o,None)
+        if not parent and not skin(o):detach_static(o,False);expected[o]=before[o]
         continue
     if parent==o:
         dynamic.append(o);continue
     if parent:
-        reparent(o,parent);batches[('motion',parent.name,optical_group(o))].append(o)
+        w=worlds[o]
+        o.parent=parent;o.matrix_parent_inverse=Matrix.Identity(4);o.matrix_basis=parent.matrix_world.inverted()@w
+        batches[('motion',parent.name,optical_group(o))].append(o)
     else:
-        pos=o.matrix_world.translation
-        reparent(o,None)
+        pos=worlds[o].translation
+        detach_static(o,True)
         cell=(math.floor(pos.x/28),math.floor(pos.y/28)) if a.shot=='drive' else (0,0)
         batches[('static',*cell,optical_group(o))].append(o)
+
 bpy.context.view_layer.update()
+# Detect a shear from the original non-uniformly scaled parent. Retain the
+# linked instance when decomposable; bake only exceptional transforms.
+for o in static:
+    if o not in before:continue
+    lo,hi=bounds_for(o);e=before[o]
+    if max(np.max(np.abs(lo-e['lo'])),np.max(np.abs(hi-e['hi'])))>.012:
+        detach_static(o,True)
+bpy.context.view_layer.update()
+for o in before:assert_bounds(o,before[o],'Pre-batch transform')
+print('World-transform checks passed',len(before),flush=True)
 for i,(group,objects) in enumerate(batches.items()):
-    # Limit single combined mesh sizes for upload and import memory.
     pieces=[];piece=[];verts=0
     for o in objects:
         n=len(o.data.vertices)
@@ -384,11 +447,32 @@ for i,(group,objects) in enumerate(batches.items()):
     if piece:pieces.append(piece)
     for j,piece in enumerate(pieces):
         active=piece[0]
+        if group[0]=='static':
+            e={'lo':np.min([before[o]['lo'] for o in piece],axis=0).tolist(),
+               'hi':np.max([before[o]['hi'] for o in piece],axis=0).tolist(),
+               'triangles':sum(before[o]['triangles'] for o in piece)}
         if len(piece)>1:
+            if active.data.users>1:active.data=active.data.copy()
             select(piece);bpy.ops.object.join();active=bpy.context.view_layer.objects.active
         active.name=f'TLB_{"M" if group[0]=="motion" else "S"}_{i:03d}_{j:02d}'
         (dynamic if group[0]=='motion' else static).append(active)
-print('Batched geometry',len(static),len(dynamic),flush=True)
+        if group[0]=='static':expected[active]=e
+bpy.context.view_layer.update()
+max_error=0.
+for o,e in expected.items():max_error=max(max_error,assert_bounds(o,e,'Post-batch geometry'))
+# Compare exact per-mesh actual vertices and triangles before sending FBX.
+# Unity compares imported renderer-local bounds using these calibrated axes.
+def bounds_box(o):
+    vv=[o.matrix_world@Vector(v) for v in o.bound_box]
+    return ([min(v[i] for v in vv) for i in range(3)],[max(v[i] for v in vv) for i in range(3)])
+static_checks=[]
+for o in static:
+    lo,hi=bounds_box(o)
+    count=triangles(o)
+    if count>350000:raise RuntimeError(f'Unbounded static runtime mesh {o.name}: {count} triangles')
+    static_checks.append(dict(name=o.name,lo=lo,hi=hi,triangles=count))
+basis=[marker('TLB_STATIC_'+n,Vector(v)) for n,v in [('O',(0,0,0)),('X',(1,0,0)),('Y',(0,1,0)),('Z',(0,0,1))]]
+print('Batched geometry',len(static),len(dynamic),'max world bounds delta',max_error,flush=True)
 
 # Animation FBX must include only real motion hierarchy, never the full static
 # geometry; the three camera basis markers remain under the physical car root.
@@ -410,14 +494,14 @@ def export(name,objects,anim):
         bake_anim_use_all_actions=False,bake_anim_force_startend_keying=True,
         bake_anim_step=3.0,bake_anim_simplify_factor=.1,
         path_mode='STRIP',embed_textures=False)
-export('environment.fbx',static,False)
+export('environment.fbx',static+basis,False)
 # Remove static geometry from depsgraph during animation sampling, preserving
 # only the authored moving hierarchy and motion markers.
 for o in list(s.objects):
     if o not in animset:bpy.data.objects.remove(o,do_unlink=True)
 export('motion.fbx',animset,True)
-result=dict(version=1,shot=a.shot,duration=duration,fov=camera_fov,
-    materialList=materials,lightList=lights,sky=sky,
+result=dict(version=2,shot=a.shot,duration=duration,fov=camera_fov,
+    materialList=materials,lightList=lights,sky=sky,staticChecks=static_checks,geometryMaxError=max_error,
     staticRenderers=len(static),dynamicRenderers=len(dynamic),bones=len(rig.pose.bones))
 (out/'manifest.json').write_text(json.dumps(result,ensure_ascii=False,indent=2)+'\n')
 print('Realtime export succeeded:',a.shot, 'static',len(static),'motion',len(dynamic),flush=True)

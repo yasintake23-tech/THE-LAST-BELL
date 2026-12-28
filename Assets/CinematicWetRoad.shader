@@ -20,7 +20,7 @@ Shader "TheLastBell/Cinematic Wet Road"
         void surf(Input i,inout SurfaceOutputStandard o) {
             half4 arm=tex2D(_MetallicGlossMap,i.uv_MainTex);
             half patch=tex2D(_MetallicGlossMap,i.worldPos.xz*.095).a;
-            half pool=smoothstep(.66,.86,patch+.06*sin(i.worldPos.x*.8)*sin(i.worldPos.z*.34));
+            half pool=smoothstep(.50,.76,patch+.13*sin(i.worldPos.x*.8)*sin(i.worldPos.z*.34));
             float2 p=i.worldPos.xz*2.3;
             float seed=hash(floor(p));
             float2 delta=frac(p)-(.25+.5*frac(float2(seed,seed*7.13)));
@@ -28,9 +28,9 @@ Shader "TheLastBell/Cinematic Wet Road"
             half ripple=(1-smoothstep(.008,.035,abs(length(delta)-age*.31)))*(1-age);
             half3 n=UnpackNormal(tex2D(_BumpMap,i.uv_MainTex));
             o.Normal=normalize(lerp(n,half3(0,0,1),pool*.80)+half3(delta*ripple*pool*.17,0));
-            o.Albedo=tex2D(_MainTex,i.uv_MainTex).rgb*_Color.rgb*lerp(1,.61,pool);
+            o.Albedo=tex2D(_MainTex,i.uv_MainTex).rgb*_Color.rgb*lerp(.73,.39,pool);
             o.Occlusion=lerp(.72,1,arm.g);
-            o.Smoothness=lerp(saturate(arm.a*.83),.95,pool);
+            o.Smoothness=lerp(saturate(arm.a*.90),.96,pool);
             o.Metallic=0;
             o.Alpha=1;
         }

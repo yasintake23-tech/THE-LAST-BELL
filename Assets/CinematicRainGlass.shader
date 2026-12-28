@@ -37,9 +37,9 @@ Shader "TheLastBell/Cinematic Rain Glass"
             fixed4 frag(v2f i):SV_Target {
                 float r=runoff(i.uv,48)+runoff(i.uv+float2(.17,.31),83)*.52;
                 float frost=hash(floor(i.uv*180));
-                float fog=.30+.10*frost;
-                fixed3 c=lerp(_Color.rgb*.66,float3(.55,.70,.79),saturate(r)*.58);
-                return fixed4(c,saturate(_Color.a*fog/.4+r*.32));
+                float fog=.17+.08*frost+.055*sin(i.uv.x*5+i.uv.y*3);
+                fixed3 c=lerp(_Color.rgb*.66,float3(.55,.70,.79),saturate(r)*.73);
+                return fixed4(c,saturate(_Color.a*fog/.4+r*.38));
             }
             ENDCG
         }
