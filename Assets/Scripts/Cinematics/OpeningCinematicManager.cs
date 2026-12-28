@@ -41,6 +41,7 @@ namespace TheLastBell.Cinematics
         private Text failureMessage;
         private bool retryRequested;
         private RealtimeOpeningShot shot;
+        private AudioSource academyAmbienceSource;
         private string playbackError;
 
         private void Awake()

@@ -138,4 +138,4 @@ Reused existing licensed project assets including the worn wooden bookshelf, enc
 - Independent extruded glyph geometry generated from the project's existing renamed MenuSans (Barlow, SIL OFL) font; see `Assets/Resources/PremiumMenu/Barlow-OFL.txt`. Reproducible script: `Tools/Cinematics/generate_academy_glyphs.py`. Existing ambientCG masonry/road/metal surfaces and already documented courtyard shrubs/foliage and Poly Haven Tree Small 02 are reused. No additional proprietary or third-party downloads were added for this gate update.
 
 ### Generated cinematic ambience
-- `Assets/Resources/Academy_Rain_Ambience_30s.wav` and its source latent were generated through the connected ChatGPT Sound tool for this project. The clip contains rain, room tone and distant thunder only. No voice or music was generated.
+- The original generated source latent is retained in `Assets/Audio/Chapter1/Cinematic/`. Commit 7410cac replaced the unavailable generated WAV with a valid 30-second procedural rain-only PCM fallback (8 kHz mono), mirrored in Resources. No voice or music was generated. The higher-quality Sound output is not included in that commit.
