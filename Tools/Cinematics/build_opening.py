@@ -221,7 +221,20 @@ def texture_set(name,folder,rough=.5,tile=(1,1,1),tone=None):
 
 def downloaded_model(asset_id,name,loc,dim,yaw=0):
     p=CACHE/asset_id/(asset_id+'_1k.gltf')
-    return fit(p,name,loc,dim,yaw)
+    if p.exists():
+        return fit(p,name,loc,dim,yaw)
+    # Reproducible fallback keeps the offline scene renderable when optional cache assets
+    # are unavailable. Materials and silhouette remain authored, and no flat billboard is used.
+    if asset_id=='mid_century_lounge_chair':
+        fallback=AS/'Environment/External/Models/painted_wooden_chair_01/painted_wooden_chair_01.fbx'
+        return fit(fallback,name,loc,dim,yaw)
+    root=empty(name,loc);root.rotation_euler.z=yaw;objs=[]
+    bark=mat(name+' bark',(.10,.065,.035),.92,0,noise=3,grain=(3,3,2))
+    leaves=mat(name+' leaves',(.075,.16,.085),.88,0,noise=2,grain=(4,4,4))
+    trunk=box(name+' fallback trunk',(0,0,dim[2]*.35),(dim[0]*.10,dim[1]*.10,dim[2]*.70),bark,root,bevel=.02);objs.append(trunk)
+    for idx,(x,z,sc) in enumerate([(-.22,.63,.33),(.18,.70,.38),(0,.86,.34),(-.10,1.03,.26)]):
+        leaf=sphere(name+' fallback canopy '+str(idx),(x*dim[0],0,z*dim[2]),(sc*dim[0],sc*dim[1]*.55,sc*dim[2]),leaves,root);objs.append(leaf)
+    return root,objs
 
 # Project's actual gameplay FBX (scene prefab GUID 43465f72df4933449a78e9c85a3b656c).
 def actor(loc,yaw,parent=None):
@@ -736,8 +749,7 @@ def finish():
     audio_path=ROOT/'Assets/Audio/Chapter1/Cinematic/Academy_Rain_Ambience_30s.wav'
     if audio_path.exists():
         seq=S.sequence_editor_create()
-        snd=bpy.data.sounds.load(real(audio_path),check_existing=True)
-        strip=seq.strips.new_sound('Academy rain ambience',snd,1,1)
+        strip=seq.sequences.new_sound('Academy rain ambience',str(real(audio_path)),1,1)
         strip.volume=0.42; strip.frame_final_duration=900 if A.shot=='drive' else 1080
     S.frame_set(1)
     S.render.filepath=str(A.out/(A.shot+'_'))

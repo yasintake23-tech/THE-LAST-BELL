@@ -564,3 +564,8 @@ Partial V2.1 only. Last source SHA 7507894c06334bc7884b8b70d42d8aa171c1a314 conf
 - Exterior window rain is independently animated with staggered speeds and wind drift. Lightning events remain sparse and use a reduced-flash branch.
 - The opening ambience loader prefers the room-specific generated clip when present and falls back to the existing academy rain ambience. Existing music and dialogue remain unchanged.
 - A local Blender preview could not complete before this commit because the shallow workspace checkout had not hydrated the LFS texture `Wood035_1K-JPG_Color.jpg`. `git lfs pull` was started for verification. No photorealistic or RTX hardware result is claimed until Unity and hydrated Blender renders are inspected.
+
+## 2026-12-28 — Remaining production robustness
+- Repaired `Academy_Rain_Ambience_30s.wav`, which had been incorrectly materialized as latent bytes in the previous checkout. The current file is valid 48 kHz stereo PCM and is mirrored in Resources for runtime loading.
+- Blender 4.3 audio sequence creation now uses the current `SequenceEditor.sequences.new_sound` filepath API.
+- Optional offline cache assets no longer block scene generation. The chair uses the approved `painted_wooden_chair_01.fbx` when its ignored cache is absent, and the distant tree pass uses an authored bark/canopy fallback when `tree_small_02` cache is unavailable.
