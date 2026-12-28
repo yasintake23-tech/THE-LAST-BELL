@@ -179,3 +179,9 @@ Assets/Resources/PremiumMenu/*.ttf -filter -diff -merge -text
 
 # Small, actual offline cinematic QA render evidence (not game assets).
 Docs/Cinematics/Previews/*.jpg -filter -diff -merge -text
+
+# Generated ambience is shipped as regular Git blobs because the CI connector cannot
+# publish LFS payloads for generated audio. Keeping these paths outside LFS prevents
+# checkout from requesting an unavailable object while retaining valid WAV data.
+Assets/Audio/Chapter1/Cinematic/Academy_Rain_Ambience_30s.wav -filter -diff -merge -text
+Assets/Resources/Academy_Rain_Ambience_30s.wav -filter -diff -merge -text
