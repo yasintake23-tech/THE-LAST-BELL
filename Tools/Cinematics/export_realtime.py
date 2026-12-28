@@ -48,10 +48,13 @@ for i,o in enumerate([x for x in s.objects if x.type=='LIGHT' and not x.hide_ren
     # Built-in Unity light units differ from Cycles watts. Bounded artist
     # translation, deliberately no shadow on every street fixture.
     sun=l.type=='SUN'
-    intensity=.95 if sun else min(3.0,max(.18,l.energy/65))
+    intensity=.72 if sun else min(2.6,max(.12,l.energy/80))
+    if 'Desk lamp amber pool' in name:intensity=3.1
+    if 'Cool storm bounce' in name:intensity=1.45
+    spot=l.type=='AREA' and ('Desk lamp' in name or 'Cool storm' in name or 'Street practical' in name)
     rng=1000 if sun else (13 if 'Street' in name else 6 if a.shot=='room' else 2.4)
     lights.append(dict(prefix=prefix,name=name,directional=sun,
-        color=list(l.color),intensity=intensity,range=rng,
+        color=list(l.color),intensity=intensity,range=rng,spot=spot,spotAngle=115 if 'Cool storm' in name else 100 if 'Desk lamp' in name else 78,
         shadow=sun or 'Desk lamp amber pool' in name or 'Cool storm bounce' in name,
         flash='Cool storm bounce' in name,street='Street practical' in name))
 if a.shot=='room':
@@ -90,6 +93,7 @@ def texture(img):
 
 # Record material mapping prior to replacing names so FBX material remapping
 # cannot be confused by punctuation, duplicated names, Turkish glyph names etc.
+used_materials={m for o in initial for m in o.data.materials if m}
 fallback=bpy.data.materials.new('Runtime neutral surface')
 fallback.diffuse_color=(.24,.24,.24,1)
 materials=[];projection={}
@@ -111,6 +115,7 @@ for i,m in enumerate(list(bpy.data.materials)):
         if 'leaves' in old.lower():tint=[.80,.80,.67,1]
     mode='opaque';alpha=1.;band=-1
     if 'automotive laminated' in old:mode='transparent';alpha=.09
+    elif 'Condensation /' in old:mode='window';alpha=.40
     elif 'Clock protective glass' in old:mode='transparent';alpha=.055
     elif 'Clear beaded rainwater' in old:mode='transparent';alpha=.49;tint=[.30,.50,.72,1]
     elif 'Windshield water sweep sector' in old:
@@ -119,8 +124,9 @@ for i,m in enumerate(list(bpy.data.materials)):
     elif 'leaves' in old.lower() or 'grass blade' in old.lower() or 'eyelashes' in old.lower():mode='cutout'
     emission=list(value('Emission Color',(0,0,0,1)));strength=float(value('Emission Strength',0))
     if 'Condensation /' in old:
-        tint=[.12,.22,.34,1];emission=[.14,.31,.58,1];strength=.5
+        tint=[.23,.34,.43,1];emission=[0,0,0,1];strength=0
     if 'Clear beaded rainwater' in old:emission=[.08,.19,.38,1];strength=.3
+    if mode=='window':projection[m]=(1,1,1)
     if base and base.projection=='BOX':
         scale=(1,1,1)
         if base.inputs['Vector'].is_linked:
@@ -139,10 +145,16 @@ for i,m in enumerate(list(bpy.data.materials)):
                 if tuple(im.size)!=(w,h):im.scale(w,h)
                 pixels=np.empty(w*h*4,dtype=np.float32);im.pixels.foreach_get(pixels)
                 channel=0
-                if bs.inputs[socket_name].is_linked:
-                    link=bs.inputs[socket_name].links[0]
-                    channel={'Red':0,'Green':1,'Blue':2,'R':0,'G':1,'B':2}.get(link.from_socket.name,0)
-                result=pixels.reshape(-1,4)[:,channel].copy()
+                factor=1.
+                sock=bs.inputs[socket_name]
+                while sock.is_linked:
+                    link=sock.links[0];src=link.from_node
+                    if src.type in ('SEPARATE_COLOR','SEPRGB'):
+                        channel={'Red':0,'Green':1,'Blue':2,'R':0,'G':1,'B':2}.get(link.from_socket.name,0);break
+                    if src.type=='MATH' and src.operation=='MULTIPLY':
+                        factor*=float(src.inputs[1].default_value);sock=src.inputs[0];continue
+                    break
+                result=pixels.reshape(-1,4)[:,channel].copy()*factor
                 bpy.data.images.remove(im)
                 return result
             ori=(rough or metal).image
@@ -150,7 +162,14 @@ for i,m in enumerate(list(bpy.data.materials)):
             if w and h:
                 arr=np.zeros((w*h,4),dtype=np.float32)
                 arr[:,0]=read_channel(metal,'Metallic',float(value('Metallic',0)),w,h)
-                arr[:,3]=1-read_channel(rough,'Roughness',float(value('Roughness',.5)),w,h)
+                arr[:,3]=1-np.clip(read_channel(rough,'Roughness',float(value('Roughness',.5)),w,h),0,1)
+                arr[:,1]=1.
+                if rough and ('_arm_' in rough.image.name.lower() or '_arm_' in rough.image.filepath.lower()):
+                    im=rough.image.copy()
+                    if tuple(im.size)!=(w,h):im.scale(w,h)
+                    px=np.empty(w*h*4,dtype=np.float32);im.pixels.foreach_get(px);arr[:,1]=px.reshape(-1,4)[:,0]
+                    bpy.data.images.remove(im)
+                if 'outfit' in old.lower() or 'jacket' in old.lower():arr[:,3]=np.minimum(arr[:,3],.35)
                 key=hashlib.sha256(arr.tobytes()).hexdigest()[:24]+'.png'
                 path=texdir/key
                 if not path.exists():
@@ -179,8 +198,9 @@ for i,m in enumerate(list(bpy.data.materials)):
             im.colorspace_settings.name='sRGB';im.pixels.foreach_set(rgba.ravel())
             im.filepath_raw=str(texdir/key);im.file_format='PNG';im.save();bpy.data.images.remove(im)
         base_path='textures/'+key
-    materials.append(dict(id=ident,label=old,base=base_path,
+    materials.append(dict(id=ident,label=old,used=m in used_materials,base=base_path,
         normal=texture(normal.image) if normal else '',packed=packed,
+        height=texture(m.node_tree.nodes['TLB Height'].image) if m.use_nodes and 'TLB Height' in m.node_tree.nodes else '',
         color=tint,metallic=float(value('Metallic',0)),smoothness=1-float(value('Roughness',.5)),
         emission=emission,emissionStrength=strength,mode=mode,alpha=alpha,rainBand=band))
     m.name=ident
@@ -212,19 +232,84 @@ def anchor(o):
 geometry=[o for o in initial if not o.name.startswith('Coiled flexible telephone cord')]
 # One shared detailed source tree has 2M polygons; never duplicate it 34x.
 # Apply one LOD reduction and retain the resulting genuine leaf/trunk mesh.
+def source_tree_lod(o):
+    # Select complete connected leaf islands, not arbitrary collapsed leaf
+    # triangles. Retain original UVs and distribute larger intact leaves over
+    # the original canopy. Decimate only the woody branch/trunk mesh.
+    import numpy as np
+    mesh=o.data
+    n=len(mesh.polygons)
+    material=np.empty(n,np.int32);mesh.polygons.foreach_get('material_index',material)
+    start=np.empty(n,np.int32);mesh.polygons.foreach_get('loop_start',start)
+    count=np.empty(n,np.int32);mesh.polygons.foreach_get('loop_total',count)
+    if not np.all(count==3):raise RuntimeError('Expected triangulated source tree')
+    loop=np.empty(len(mesh.loops),np.int32);mesh.loops.foreach_get('vertex_index',loop)
+    coords=np.empty(len(mesh.vertices)*3,np.float32);mesh.vertices.foreach_get('co',coords);coords=coords.reshape(-1,3)
+    leaf=np.flatnonzero(np.array([any(x['id']==m.name and 'leaves' in x['label'].lower() for x in materials) for m in mesh.materials])[material])
+    triangles=loop[start[leaf,None]+np.arange(3)]
+    labels=np.arange(len(coords),dtype=np.int32)
+    for _ in range(30):
+        old=labels.copy()
+        for a,b in ((0,1),(1,2),(2,0)):
+            np.minimum.at(labels,triangles[:,a],labels[triangles[:,b]])
+            np.minimum.at(labels,triangles[:,b],labels[triangles[:,a]])
+        labels=labels[labels]
+        if np.array_equal(old,labels):break
+    roots,sizes=np.unique(labels[triangles[:,0]],return_counts=True)
+    rng=np.random.default_rng(706)
+    small=roots[sizes<40];large=roots[sizes>=40]
+    chosen=np.concatenate([rng.choice(small,min(2600,len(small)),replace=False),rng.choice(large,min(280,len(large)),replace=False)])
+    leaf_faces=leaf[np.isin(labels[triangles[:,0]],chosen)]
+    def subset(name,indices,enlarge=False):
+        corners=start[indices,None]+np.arange(3)
+        vertices,inv=np.unique(loop[corners].reshape(-1),return_inverse=True)
+        points=coords[vertices].copy()
+        if enlarge:
+            _,groups=np.unique(labels[vertices],return_inverse=True)
+            center=np.zeros((groups.max()+1,3),np.float32);np.add.at(center,groups,points)
+            center/=np.bincount(groups)[:,None]
+            points=center[groups]+(points-center[groups])*2.25
+        result=bpy.data.meshes.new(name)
+        result.from_pydata(points.tolist(),[],inv.reshape(-1,3).tolist())
+        for m in mesh.materials:result.materials.append(m)
+        result.polygons.foreach_set('material_index',material[indices].astype(np.int32))
+        for src in mesh.uv_layers:
+            uv=result.uv_layers.new(name=src.name)
+            values=np.empty(len(mesh.loops)*2,np.float32);src.data.foreach_get('uv',values)
+            uv.data.foreach_set('uv',values.reshape(-1,2)[corners.reshape(-1)].reshape(-1))
+        result.polygons.foreach_set('use_smooth',np.ones(len(indices),dtype=np.bool_))
+        result.update();return result
+    leaves=subset('Intact source canopy islands',leaf_faces,True)
+    woody=subset('Source branches and trunk',np.flatnonzero(~np.isin(material,np.unique(material[leaf]))))
+    trunk=bpy.data.objects.new('Tree LOD woody core',woody);s.collection.objects.link(trunk)
+    mod=trunk.modifiers.new('Woody core LOD','DECIMATE');mod.ratio=.15
+    dg=bpy.context.evaluated_depsgraph_get()
+    reduced=bpy.data.meshes.new_from_object(trunk.evaluated_get(dg),preserve_all_data_layers=True,depsgraph=dg)
+    trunk.modifiers.clear();trunk.data=reduced
+    foliage=bpy.data.objects.new('Tree LOD intact leaves',leaves);s.collection.objects.link(foliage)
+    for obj in list(bpy.context.selected_objects):obj.select_set(False)
+    trunk.select_set(True);foliage.select_set(True);bpy.context.view_layer.objects.active=trunk
+    bpy.ops.object.join()
+    result=trunk.data;bpy.data.objects.remove(trunk,do_unlink=True)
+    if len(result.polygons)>140000:raise RuntimeError('Tree LOD exceeded budget')
+    print('Source leaf islands retained:',len(chosen),'triangles:',len(result.polygons),flush=True)
+    return result
+
 shared={}
 for o in geometry:
     if o.type=='MESH' and o.data.users>5 and len(o.data.polygons)>50000:
         key=o.data
         if key not in shared:
-            mod=o.modifiers.new('Realtime source LOD','DECIMATE')
-            mod.ratio=min(1.,22000/max(1,len(key.polygons)))
-            dg=bpy.context.evaluated_depsgraph_get()
-            reduced=bpy.data.meshes.new_from_object(o.evaluated_get(dg),preserve_all_data_layers=True,depsgraph=dg)
-            o.modifiers.remove(mod)
+            if 'broadleaf' in o.name.lower():reduced=source_tree_lod(o)
+            else:
+                mod=o.modifiers.new('Realtime source LOD','DECIMATE')
+                mod.ratio=min(1.,30000/max(1,len(key.polygons)))
+                dg=bpy.context.evaluated_depsgraph_get()
+                reduced=bpy.data.meshes.new_from_object(o.evaluated_get(dg),preserve_all_data_layers=True,depsgraph=dg)
+                o.modifiers.remove(mod)
             shared[key]=reduced
             print('Shared LOD',key.name,len(key.polygons),'->',len(reduced.polygons),flush=True)
-            if len(reduced.polygons)>100000:raise RuntimeError('Source tree LOD exceeds 100k faces')
+            if len(reduced.polygons)>140000:raise RuntimeError('Source tree LOD exceeds 100k faces')
         o.data=shared[key]
 
 # Convert actual bevelled static geometry, engraved text and rigid curves to
@@ -266,11 +351,13 @@ for o in geometry:
 # Preserve animation nodes and original skin, material-specific rain sectors,
 # shared vegetation instances, and individually modeled entrance letters.
 def preserved(o):
-    return skin(o) or animated(o) or o.data.users>5 or o.name.startswith(('Wiper sector rain','Mounted glyph','Fallen '))
+    return skin(o) or animated(o) or (o.data.users>5 and not o.name.startswith('Licensed facade')) or o.name.startswith(('Wiper sector rain','Mounted glyph','Fallen '))
 def reparent(o,parent):
     w=o.matrix_world.copy();o.parent=parent;o.matrix_world=w
 
 static=[];dynamic=[];batches=defaultdict(list)
+transparent={m['id'] for m in materials if m['mode'] in ('transparent','window')}
+def optical_group(o):return 'optical' if all(m.name in transparent for m in o.data.materials) else 'solid'
 for o in geometry:
     parent=anchor(o)
     if preserved(o):
@@ -280,12 +367,12 @@ for o in geometry:
     if parent==o:
         dynamic.append(o);continue
     if parent:
-        reparent(o,parent);batches[('motion',parent.name)].append(o)
+        reparent(o,parent);batches[('motion',parent.name,optical_group(o))].append(o)
     else:
         pos=o.matrix_world.translation
         reparent(o,None)
         cell=(math.floor(pos.x/28),math.floor(pos.y/28)) if a.shot=='drive' else (0,0)
-        batches[('static',*cell)].append(o)
+        batches[('static',*cell,optical_group(o))].append(o)
 bpy.context.view_layer.update()
 for i,(group,objects) in enumerate(batches.items()):
     # Limit single combined mesh sizes for upload and import memory.

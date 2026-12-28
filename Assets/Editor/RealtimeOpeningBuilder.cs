@@ -26,16 +26,16 @@ namespace TheLastBell.Editor
             public Lamp[] lightList;
         }
         [Serializable] private class Surface {
-            public string id,label, @base,normal,packed,mode;
+            public string id,label, @base,normal,packed,mode,height;
             public float[] color,emission;
             public float metallic,smoothness,emissionStrength,alpha;
             public int rainBand;
         }
         [Serializable] private class Lamp {
             public string prefix,name;
-            public bool directional,shadow,flash,street;
+            public bool directional,shadow,flash,street,spot;
             public float[] color;
-            public float intensity,range;
+            public float intensity,range,spotAngle;
         }
 
         [MenuItem("The Last Bell/Cinematics/Import Realtime Opening")]
@@ -95,16 +95,20 @@ namespace TheLastBell.Editor
         private static Material MakeMaterial(string dir,Surface s)
         {
             bool foliage=s.mode=="cutout"&&(s.label.Contains("leaves")||s.label.Contains("grass blade"));
-            Shader shader=Shader.Find(foliage?"TheLastBell/Opening Courtyard Foliage":"Standard");
+            bool window=s.mode=="window", wet=s.label=="Wet asphalt scan";
+            Shader shader=Shader.Find(window?"TheLastBell/Cinematic Rain Glass":wet?"TheLastBell/Cinematic Wet Road":foliage?"TheLastBell/Opening Courtyard Foliage":"Standard");
             if(!shader)throw new BuildFailedException("Built-in Standard shader unavailable.");
             var m=new Material(shader){name=s.id};
             m.color=C(s.color,s.alpha);
-            if(!foliage)m.SetFloat("_Metallic",s.metallic);m.SetFloat("_Glossiness",s.smoothness);
+            if(!window&&!wet){if(!foliage)m.SetFloat("_Metallic",s.metallic);m.SetFloat("_Glossiness",s.smoothness);}
             if(foliage){m.SetFloat("_UsePacked",0);m.SetFloat("_Cutoff",.42f);}
             var tex=Texture(dir,s.@base);if(tex)m.mainTexture=tex;
             tex=Texture(dir,s.normal,true);if(tex){m.SetTexture("_BumpMap",tex);m.EnableKeyword("_NORMALMAP");}
-            tex=Texture(dir,s.packed,false,true);if(tex){m.SetTexture("_MetallicGlossMap",tex);if(!foliage){m.SetFloat("_GlossMapScale",1);m.EnableKeyword("_METALLICGLOSSMAP");}}
-            if(s.emissionStrength>.001f){m.SetColor("_EmissionColor",C(s.emission)*s.emissionStrength);m.EnableKeyword("_EMISSION");}
+            tex=Texture(dir,s.packed,false,true);if(tex){m.SetTexture("_MetallicGlossMap",tex);if(foliage)m.SetFloat("_UsePacked",1);else if(!wet&&!window){m.SetFloat("_GlossMapScale",1);m.EnableKeyword("_METALLICGLOSSMAP");m.SetTexture("_OcclusionMap",tex);m.SetFloat("_OcclusionStrength",.85f);}}
+            if(!window&&!wet&&!foliage&&!string.IsNullOrEmpty(s.height)){
+                var height=Texture(dir,s.height,false,true);m.SetTexture("_ParallaxMap",height);m.SetFloat("_Parallax",.018f);m.EnableKeyword("_PARALLAXMAP");
+            }
+            if(!window&&!wet&&s.emissionStrength>.001f){m.SetColor("_EmissionColor",C(s.emission)*s.emissionStrength);m.EnableKeyword("_EMISSION");}
             if(s.mode=="transparent"){
                 m.SetOverrideTag("RenderType","Transparent");m.SetFloat("_Mode",2);
                 m.SetInt("_SrcBlend",(int)BlendMode.SrcAlpha);m.SetInt("_DstBlend",(int)BlendMode.OneMinusSrcAlpha);
@@ -160,6 +164,7 @@ namespace TheLastBell.Editor
                 shot.clip=clip;shot.motion=motion;shot.duration=data.duration;shot.verticalFov=data.fov;shot.driving=name=="drive";
                 shot.cameraOrigin=Marker(motion,"TLB_CAM_O");shot.cameraForward=Marker(motion,"TLB_CAM_F");shot.cameraUp=Marker(motion,"TLB_CAM_U");
                 var rain=new List<RealtimeOpeningShot.RainBinding>();
+                var weatherMaterials=new HashSet<Material>();
                 foreach(var renderer in root.GetComponentsInChildren<Renderer>(true)){
                     var slots=renderer.sharedMaterials;
                     for(int i=0;i<slots.Length;i++){
@@ -167,21 +172,23 @@ namespace TheLastBell.Editor
                             throw new BuildFailedException("Unmapped opening material on "+renderer.name+": "+(slots[i]?slots[i].name:"null"));
                         slots[i]=material;
                         var surface=surfaces[material.name];
-                        if(surface.mode=="transparent")renderer.shadowCastingMode=ShadowCastingMode.Off;
+                        if(surface.mode=="window"||surface.label=="Wet asphalt scan")weatherMaterials.Add(material);
                         if(surface.rainBand>=0)rain.Add(new RealtimeOpeningShot.RainBinding{renderer=renderer,slot=i,band=surface.rainBand,color=material.color});
                     }
                     renderer.sharedMaterials=slots;
+                    if(slots.All(m=>surfaces[m.name].mode=="transparent"||surfaces[m.name].mode=="window"))renderer.shadowCastingMode=ShadowCastingMode.Off;
                     if(renderer is SkinnedMeshRenderer skin)skin.updateWhenOffscreen=true;
                 }
-                shot.rain=rain.ToArray();
+                shot.rain=rain.ToArray();shot.weatherMaterials=weatherMaterials.ToArray();
                 shot.vegetation=environment.GetComponentsInChildren<Renderer>(true).Where(r=>r.name.Contains("broadleaf")||r.name.Contains("Distant trees")||r.name.Contains("grass clump")).ToArray();
                 var lights=new List<RealtimeOpeningShot.LightBinding>();
                 foreach(var l in data.lightList){
                     var obj=new GameObject(l.name);obj.transform.SetParent(root.transform,false);
                     var light=obj.AddComponent<Light>();
-                    light.type=l.directional?LightType.Directional:LightType.Point;light.color=C(l.color);
+                    light.type=l.directional?LightType.Directional:l.spot?LightType.Spot:LightType.Point;light.color=C(l.color);
+                    if(l.spot){light.spotAngle=l.spotAngle;light.innerSpotAngle=l.spotAngle*.68f;}
                     light.intensity=l.intensity;light.range=l.range;light.shadows=l.shadow?LightShadows.Soft:LightShadows.None;
-                    light.shadowBias=.035f;light.shadowNormalBias=.25f;
+                    light.shadowBias=.025f;light.shadowNormalBias=.13f;
                     light.renderMode=l.shadow?LightRenderMode.ForcePixel:LightRenderMode.Auto;
                     lights.Add(new RealtimeOpeningShot.LightBinding{light=light,origin=Marker(motion,l.prefix+"_O"),
                         forward=Marker(motion,l.prefix+"_F"),up=Marker(motion,l.prefix+"_U"),intensity=l.intensity,flash=l.flash,street=l.street});
@@ -193,6 +200,16 @@ namespace TheLastBell.Editor
                     var sky=new Material(shader){name="OpeningSky"};
                     sky.SetTexture("_MainTex",Texture(dir,data.sky));sky.SetFloat("_Exposure",.8f);
                     AssetDatabase.CreateAsset(sky,dir+"/materials/Sky.mat");shot.sky=sky;
+                    string reflectionPath=dir+"/textures/Reflection"+Path.GetExtension(data.sky);
+                    File.Copy(dir+"/"+data.sky,reflectionPath,true);
+                    AssetDatabase.ImportAsset(reflectionPath,ImportAssetOptions.ForceSynchronousImport);
+                    var reflectionImporter=(TextureImporter)AssetImporter.GetAtPath(reflectionPath);
+                    reflectionImporter.textureShape=TextureImporterShape.TextureCube;
+                    reflectionImporter.generateCubemap=TextureImporterGenerateCubemap.AutoCubemap;
+                    reflectionImporter.mipmapEnabled=true;reflectionImporter.maxTextureSize=512;
+                    reflectionImporter.SaveAndReimport();
+                    shot.reflection=AssetDatabase.LoadAssetAtPath<Cubemap>(reflectionPath);
+                    if(!shot.reflection)throw new BuildFailedException("Cinematic reflection cubemap import failed");
                 }
                 if(name=="room"){
                     shot.cordStart=Marker(motion,"TLB_CORD_START");shot.cordEnd=Marker(motion,"TLB_CORD_END");
@@ -211,7 +228,7 @@ namespace TheLastBell.Editor
         private static void ValidateShot(RealtimeOpeningShot shot,string name)
         {
             if(!shot||!shot.clip||!shot.motion||!shot.cameraOrigin||!shot.cameraForward||!shot.cameraUp||
-                shot.GetComponentsInChildren<SkinnedMeshRenderer>(true).Length==0)
+                shot.GetComponentsInChildren<SkinnedMeshRenderer>(true).Length==0||shot.weatherMaterials==null||shot.weatherMaterials.Length==0||(name=="drive"&&!shot.reflection))
                 throw new BuildFailedException("Opening skin/clip/camera missing: "+name);
             shot.SampleAuthoredPose(0);
             Vector3 start=shot.cameraOrigin.position;
@@ -263,6 +280,15 @@ namespace TheLastBell.Editor
                             string path=$"Logs/Screenshots/RealtimeOpening_{name}_{Mathf.RoundToInt(time*30):D4}.png";
                             File.WriteAllBytes(path,tex.EncodeToPNG());log.AppendLine("  Unity opening frame: "+path);
                         }
+                    }finally{shot.End();UnityEngine.Object.DestroyImmediate(instance);}
+                    // Also capture the real mobile-scoped lighting/vegetation path.
+                    instance=UnityEngine.Object.Instantiate(Load(name));
+                    shot=instance.GetComponent<RealtimeOpeningShot>();
+                    try{
+                        shot.Begin(camera,false,true);shot.Sample(name=="room"?13f:1f);
+                        camera.Render();RenderTexture.active=rt;tex.ReadPixels(new Rect(0,0,1920,1080),0,0);tex.Apply();
+                        string path=$"Logs/Screenshots/RealtimeOpening_{name}_mobile.png";
+                        File.WriteAllBytes(path,tex.EncodeToPNG());log.AppendLine("  Unity mobile-profile opening frame: "+path);
                     }finally{shot.End();UnityEngine.Object.DestroyImmediate(instance);}
                 }
             }finally{

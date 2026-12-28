@@ -219,10 +219,24 @@ def texture_set(name,folder,rough=.5,tile=(1,1,1),tone=None):
         nt.links.new(src,tint.inputs[1]);nt.links.new(tint.outputs[0],p.inputs['Base Color'])
     return m
 
+def poly_scan(name,asset_id,tile=(1,1,1),tone=None):
+    folder=CACHE/asset_id
+    def f(channel): return folder/(asset_id+'_'+channel+'_1k.jpg')
+    m=scanned(name,f('diff') if f('diff').exists() else f('albedo'),f('nor_gl'),arm=f('arm'),tile=tile)
+    if f('disp').exists():
+        node=m.node_tree.nodes.new('ShaderNodeTexImage');node.name='TLB Height';node.image=bpy.data.images.load(real(f('disp')),check_existing=True);node.image.colorspace_settings.name='Non-Color'
+    if tone:
+        nt=m.node_tree; p=nt.nodes.get('Principled BSDF')
+        src=p.inputs['Base Color'].links[0].from_socket
+        tint=nt.nodes.new('ShaderNodeMixRGB');tint.blend_type='MULTIPLY';tint.inputs[0].default_value=1;tint.inputs[2].default_value=(*tone,1)
+        nt.links.new(src,tint.inputs[1]);nt.links.new(tint.outputs[0],p.inputs['Base Color'])
+    return m
+
 def downloaded_model(asset_id,name,loc,dim,yaw=0):
     p=CACHE/asset_id/(asset_id+'_1k.gltf')
     if p.exists():
         return fit(p,name,loc,dim,yaw)
+    if asset_id not in ('mid_century_lounge_chair','tree_small_02'):raise RuntimeError('Required production asset missing: '+asset_id)
     # Reproducible fallback keeps the offline scene renderable when optional cache assets
     # are unavailable. Materials and silhouette remain authored, and no flat billboard is used.
     if asset_id=='mid_century_lounge_chair':
@@ -428,32 +442,22 @@ woodDark=texture_set('Scanned dark wood varnish','Wood035',.36,(.65,1.8,1.3),(.2
 steel=mat('Oxidized dark steel',(.11,.13,.13),.48,.68,10)
 brass=mat('Oxidized brass',(.36,.20,.065),.31,.83,14)
 black=mat('Bakelite',(.022,.021,.018),.28,0,38)
-leather=mat('Worn leather',(.046,.036,.029),.39,0,48)
+leather=poly_scan('Scanned worn leather','brown_leather',(3,3,3),(.45,.36,.30))
 paper=mat('Yellowed paper',(.62,.51,.34),.8,0,30)
 ink=mat('Ivory lettering',(.76,.69,.52),.55)
 cloth=mat('Coarse wool',(.052,.045,.038),.88,0,55)
 plaster=scanned('Aged cracked plaster',OPEN/'Cracked_Wall_2k_Color.jpg',OPEN/'Cracked_Wall_2k_nor_gl.jpg',tile=(.65,.65,.65),roughness=.81)
 lower=texture_set('Weathered blue-green painted plaster','Plaster007',.84,(.75,.75,.75),(.16,.26,.26))
 floor_mats=[texture_set('Scanned oak parquet '+str(i),'Wood035',.38,(1.15,3.6,1.6),(.41+i*.035,.35+i*.025,.31+i*.018)) for i in range(5)]
-room_plaster=texture_set('Aged plaster scan','Plaster007',.89,(.65,.65,.65),(.43,.43,.40))
+room_plaster=poly_scan('Scanned damaged aged plaster','damaged_plaster',(.72,.72,.72),(.62,.60,.57))
 glass=mat('Wet glass transmission',(.9,.95,1),.08)
 gp=glass.node_tree.nodes.get('Principled BSDF'); gp.inputs['Transmission Weight'].default_value=1; gp.inputs['IOR'].default_value=1.45
 
 def desk_room():
     # Reference coordinates: foreground desk at left, rear wall window at right, door to left, archive right.
     box('Floor structural slab',(0,0,-.112),(5.9,5.9,.20),woodDark,bevel=0)
-    # True herringbone tessellation: grid cells alternate a run of four long boards
-    # horizontally then vertically. A diagonal rotation gives the reference chevron.
-    w=.13; n=4
-    for j in range(-40,40):
-        for i in range(-40,40):
-            k=(i+j)%(2*n)
-            if k not in (0,n): continue
-            u=(i+(n/2 if k==0 else .5))*w; v=(j+(.5 if k==0 else n/2))*w
-            x=(u-v)/math.sqrt(2); y=(u+v)/math.sqrt(2)
-            if abs(x)>2.85 or abs(y)>2.85: continue
-            ang=pi/4 if k==0 else 3*pi/4
-            box('Parquet stave',(x,y,-.016),(n*w-.004,w-.004,.032),random.choice(floor_mats),bevel=.002,rot=(0,0,ang))
+    floor=poly_scan('Scanned herringbone parquet','herringbone_parquet',(.55,.55,.55),(.53,.45,.39))
+    box('Continuous scanned herringbone oak',(0,0,-.018),(5.89,5.89,.036),floor,bevel=0)
     box('Ceiling',(0,0,3.15),(6,6,.18),mat('Darker aged ceiling plaster',(.12,.12,.11),.86,0,6),bevel=0)
     for x in (-2.95,2.95):
         box('Side plaster wall',(x,0,1.55),(.18,6,3.1),room_plaster,bevel=0)
@@ -491,15 +495,24 @@ def desk_room():
     coat.modifiers.new('Cloth thickness','SOLIDIFY').thickness=.012
     for p in me.polygons:p.use_smooth=True
     # Clock intentionally uses existing actual mesh.
-    asset(MODELS,'wall_clock','Analog wall clock',(-1.57,2.76,2.34),(.41,.07,.41))
+    clock=(-1.57,2.745,2.56)
+    cylinder('Clock dark timber case',clock,.205,.065,woodDark,rot=(pi/2,0,0),verts=64)
+    cylinder('Clock aged ivory dial',(-1.57,2.704,2.56),.181,.012,paper,rot=(pi/2,0,0),verts=64)
+    ring('Clock rounded brass bezel',(-1.57,2.69,2.56),.19,.009,steel,axis='Y')
+    for i in range(12):
+        a=i*2*pi/12
+        text('Clock printed hour',str(i or 12),(-1.57+.144*sin(a),2.695,2.56+.144*cos(a)),.033,black,extr=.0001)
+        line('Clock minute tick',(-1.57+.161*sin(a),2.694,2.56+.161*cos(a)),(-1.57+.172*sin(a),2.694,2.56+.172*cos(a)),.0018,black)
+    line('Clock hour hand',(-1.57,2.685,2.56),(-1.60,2.685,2.66),.0045,black)
+    line('Clock minute hand',(-1.57,2.682,2.56),(-1.58,2.682,2.71),.003,black)
+    sphere('Clock spindle',(-1.57,2.68,2.56),(.009,.006,.009),brass)
     # Four drawer filing cabinet plus independent handles and label plates.
     cabinet=(-.72,2.37); box('Filing enclosure',(cabinet[0],cabinet[1],.89),(.57,.61,1.78),steel)
     for i in range(4):
         z=.24+i*.43; box('Individual filing drawer',(cabinet[0],2.04,z),(.53,.055,.405),steel)
         box('Brass label frame',(cabinet[0],2.001,z+.10),(.115,.02,.058),brass); box('Paper label',(cabinet[0],1.989,z+.10),(.092,.014,.038),paper)
         tube('Drawer pull',[(cabinet[0]-.09,2.006,z),(cabinet[0]-.08,1.96,z),(cabinet[0]+.08,1.96,z),(cabinet[0]+.09,2.006,z)],.014,steel)
-    cylinder('Plant pot',(-.73,2.37,1.92),.18,.26,mat('Wet terracotta',(.19,.09,.054),.72,0,15))
-    asset(MODELS,'fern_02','Existing foliage',(-.73,2.37,2.04),(.61,.60,.52))
+    downloaded_model('potted_plant_02','Scanned archive potted plant',(-.73,2.37,1.78),(.62,.56,.69))
     # Wooden window frame, twelve distinct panes. Actual wet glass and modeled droplets.
     fr=woodDark; x0=-.37; x1=2.73; z0=.92; z1=2.81
     box('Deep stone sill',((x0+x1)/2,2.77,z0-.02),(x1-x0+.16,.36,.11),plaster)
@@ -507,48 +520,32 @@ def desk_room():
         box('Window mullion',(x,2.80,(z0+z1)/2),(.075,.17,z1-z0+.12),fr)
     for z in [z0,z0+.65,z0+1.3,z1]:
         box('Window transom',((x0+x1)/2,2.80,z),(x1-x0+.1,.17,.071),fr)
-    # The original huge area-light reflection was rejected. Frost is rough diffuse
-    # glass over a soft illuminated backing, with physically rounded clear water
-    # beads: no triangular specular lobe or flat azure overlay.
-    frost=mat('Condensation / translucent rough ice',(.10,.19,.27),.78)
+    frost=mat('Condensation / translucent rain glass',(.14,.20,.25),.52)
     nt=frost.node_tree; fp=nt.nodes.get('Principled BSDF')
-    fp.inputs['Specular IOR Level'].default_value=.08;fp.inputs['Coat Weight'].default_value=0
-    fp.inputs['Transmission Weight'].default_value=.12;fp.inputs['Emission Strength'].default_value=.08
-    geo=nt.nodes.new('ShaderNodeNewGeometry');dist=nt.nodes.new('ShaderNodeVectorMath');dist.operation='DISTANCE';dist.inputs[1].default_value=(1.62,2.855,2.20)
-    nt.links.new(geo.outputs['Position'],dist.inputs[0])
-    ramp=nt.nodes.new('ShaderNodeValToRGB');ramp.color_ramp.elements[0].position=.05;ramp.color_ramp.elements[0].color=(.39,.65,1,1);ramp.color_ramp.elements[1].position=1;ramp.color_ramp.elements[1].color=(.025,.09,.18,1)
-    nt.links.new(dist.outputs['Value'],ramp.inputs[0])
-    mapn=nt.nodes.new('ShaderNodeVectorMath');mapn.operation='MULTIPLY';mapn.inputs[1].default_value=(5,5,1.3);nt.links.new(geo.outputs['Position'],mapn.inputs[0])
-    micro=nt.nodes.new('ShaderNodeTexNoise');micro.inputs['Scale'].default_value=38;micro.inputs['Detail'].default_value=4;nt.links.new(mapn.outputs[0],micro.inputs['Vector'])
-    mottled=nt.nodes.new('ShaderNodeMixRGB');mottled.blend_type='MULTIPLY';mottled.inputs[0].default_value=.45
-    nt.links.new(ramp.outputs[0],mottled.inputs[1]);nt.links.new(micro.outputs['Fac'],mottled.inputs[2]);nt.links.new(mottled.outputs[0],fp.inputs['Emission Color'])
-    bump=nt.nodes.new('ShaderNodeBump');bump.inputs['Strength'].default_value=.28;bump.inputs['Distance'].default_value=.008;nt.links.new(micro.outputs['Fac'],bump.inputs['Height']);nt.links.new(bump.outputs[0],fp.inputs['Normal'])
-    # Visible frosted diffusion is deliberately reflection-free: the physical
-    # beads carry the specular response separately. The old triangular reflection
-    # is not acceptable, so no area-light highlight reaches the frost layer.
-    streak=nt.nodes.new('ShaderNodeVectorMath');streak.operation='MULTIPLY';streak.inputs[1].default_value=(28,2,1.35);nt.links.new(geo.outputs['Position'],streak.inputs[0])
-    runoff=nt.nodes.new('ShaderNodeTexNoise');runoff.inputs['Scale'].default_value=18;runoff.inputs['Detail'].default_value=2;nt.links.new(streak.outputs[0],runoff.inputs['Vector'])
-    palette=nt.nodes.new('ShaderNodeValToRGB');palette.color_ramp.elements[0].position=.32;palette.color_ramp.elements[0].color=(.27,.31,.38,1);palette.color_ramp.elements[1].position=.72;palette.color_ramp.elements[1].color=(1.0,1.0,1.0,1)
-    nt.links.new(runoff.outputs['Fac'],palette.inputs[0]);diffusion=nt.nodes.new('ShaderNodeMixRGB');diffusion.blend_type='MULTIPLY';diffusion.inputs[0].default_value=.8
-    nt.links.new(mottled.outputs[0],diffusion.inputs[1]);nt.links.new(palette.outputs[0],diffusion.inputs[2])
-    em=nt.nodes.new('ShaderNodeEmission');em.inputs['Strength'].default_value=.78;nt.links.new(diffusion.outputs[0],em.inputs['Color']);nt.links.new(em.outputs[0],nt.nodes.get('Material Output').inputs['Surface'])
+    fp.inputs['Transmission Weight'].default_value=0
+    fp.inputs['Specular IOR Level'].default_value=0
+    fp.inputs['IOR'].default_value=1.45
+    tr=nt.nodes.new('ShaderNodeBsdfTransparent'); mix=nt.nodes.new('ShaderNodeMixShader');mix.inputs[0].default_value=.58
+    diff=nt.nodes.new('ShaderNodeBsdfDiffuse');diff.inputs['Color'].default_value=(.14,.20,.25,1);diff.inputs['Roughness'].default_value=.8
+    nt.links.new(diff.outputs[0],mix.inputs[1]);nt.links.new(tr.outputs[0],mix.inputs[2]);nt.links.new(mix.outputs[0],nt.nodes.get('Material Output').inputs['Surface'])
     for i in range(3):
         for j in range(3):
             xa=x0+i*(x1-x0)/3;xb=x0+(i+1)*(x1-x0)/3;za=[z0,z0+.65,z0+1.3,z1][j];zb=[z0,z0+.65,z0+1.3,z1][j+1]
-            box('Opaque condensation-coated pane',((xa+xb)/2,2.855,(za+zb)/2),(xb-xa-.07,.012,zb-za-.067),frost,bevel=0)
+            box('Translucent condensation-coated pane',((xa+xb)/2,2.855,(za+zb)/2),(xb-xa-.07,.012,zb-za-.067),frost,bevel=0)
     outdoors=mat('Distant overcast exterior',(.075,.105,.135),.94,0,emit=.02)
-    box('Exterior occlusion backdrop',(1.18,3.53,1.92),(4.4,.14,3.2),outdoors,bevel=0)
+    box('Distant night sky backing',(1.18,12,3.2),(17,.14,8),outdoors,bevel=0)
+    box('Wet exterior courtyard',(1.0,6.5,.02),(12,8,.12),poly_scan('Wet exterior courtyard loam','brown_mud_leaves_01'),bevel=0)
     distant_wall=mat('Distant wet masonry',(.12,.145,.16),.88,0,noise=2.4,grain=(5,5,4))
     distant_roof=mat('Distant roof slate',(.055,.07,.078),.76,0,noise=3.1,grain=(4,4,7))
     distant_window=mat('Distant warm window',(.44,.24,.10),.46,0,emit=.65)
     # Enclosed exterior world visible only as softened silhouettes through the rain glass.
     for bi,(bx,bz,bw,bh) in enumerate([(-.15,.55,.75,.95),(.72,.30,.62,.62),(1.48,.72,.88,1.26),(2.34,.42,.66,.82)]):
-        box('Distant building mass '+str(bi),(bx,3.60,bz+bh*.5),(bw,.32,bh),distant_wall,bevel=.012)
-        box('Distant roof '+str(bi),(bx,3.58,bz+bh+.035),(bw+.12,.36,.08),distant_roof,bevel=.01)
+        box('Distant building mass '+str(bi),(bx*2,6.60,bz+bh*.8),(bw*1.8,1.4,bh*1.6),distant_wall,bevel=.012)
+        box('Distant roof '+str(bi),(bx*2,6.58,bz+bh*1.6+.035),(bw*1.8+.12,1.5,.08),distant_roof,bevel=.01)
         for wi in range(max(1,int(bw*2))):
             wx=bx-bw*.32+wi*.29
             for wz in [bz+.22,bz+.53,bz+.84]:
-                if wz<bz+bh-.08: box('Distant warm window',(wx,3.395,wz),(.085,.018,.13),distant_window,bevel=.006)
+                if wz<bz+bh-.08: box('Distant warm window',(wx*2,5.89,wz*1.55),(.17,.018,.25),distant_window,bevel=.006)
     for ti,tx in enumerate([-.55,.15,1.12,2.62]):
         trunk=mat('Wet distant tree bark',(.055,.045,.035),.95,0)
         box('Distant tree trunk '+str(ti),(tx,3.47,.88),(.055,.05,1.42),trunk,bevel=.01)
@@ -594,14 +591,15 @@ def desk_room():
     # wind drift and staggered birth times. It keeps moving behind the window rather than reading as a static texture.
     rainmat=mat('Exterior rain silver streaks',(.42,.55,.72),.18,0,emit=.12)
     rain_world=[]; rr=random.Random(441)
-    for i in range(420):
+    for i in range(96):
         x=rr.uniform(-1.1,3.2); y=rr.uniform(2.98,4.05); z=rr.uniform(.74,2.94)
         length=rr.uniform(.035,.18); drift=rr.uniform(-.035,.035); period=rr.uniform(.8,2.8); phase=rr.uniform(0,period)
-        q=tube('Exterior rain streak',[(x,y,z),(x+drift,y-.012,z-length)],rr.uniform(.0008,.0022),rainmat)
-        for frame in range(1,1081,9):
+        q=tube('Exterior rain streak',[(0,0,0),(drift,-.012,-length)],rr.uniform(.0008,.0018),rainmat)
+        for frame in range(1,1081,3):
             t=frame/30; u=(t+phase)%period/period
-            key(q,frame,(x+drift*u,y-.012,z-length*u))
+            key(q,frame,(x+drift*u,y,z+1.1-2.6*u))
     windowLight=light('Cool storm bounce','AREA',(1.20,2.65,1.95),92,(.46,.58,.72),(-.15,-.4,.75),2.8)
+    windowLight.visible_glossy=False
     light('Soft exterior light','AREA',(1.5,3.34,2.3),48,(.50,.58,.66),(1.1,2.6,1.5),2.8)
     for t,e in [(0,155),(8.35,155),(8.55,235 if not A.reduced_flash else 175),(8.72,165),(21,155),(21.8,225 if not A.reduced_flash else 155),(22.7,155),(29.15,155),(29.35,205 if not A.reduced_flash else 165),(29.52,155),(36,155)]:
         windowLight.data.energy=e;windowLight.data.keyframe_insert('energy',frame=round(t*30)+1)
@@ -614,9 +612,17 @@ def desk_room():
     covers=[mat('Archive book cover '+str(i),c,.70,0,24) for i,c in enumerate([(.08,.09,.07),(.12,.045,.03),(.19,.15,.1),(.05,.09,.14),(.19,.18,.15)])]
     for i,z0s in enumerate([.39,.67,.96,1.28,1.66]):
         z=z0s*2.78/2.063
-        for j in range(2 if i%2==0 else 1):
-            ys=.86+j*.64+.18*(i%2)
-            asset(MODELS,'book_encyclopedia_set_01','Textured archival book group %d-%d'%(i,j),(2.39,ys,z+.008),(.53+.04*(i%3),.24,.28+.025*(i%2)),-pi/2)
+        rngb=random.Random(711+i)
+        yy=.71
+        for j in range(10-i%3):
+            thick=rngb.uniform(.045,.095); tall=rngb.uniform(.20,.29); depth=rngb.uniform(.19,.27)
+            bmat=covers[(i+j*2)%len(covers)]
+            box('Individual archival book pages',(2.40,yy,z+tall/2),(depth-.012,thick,tall-.012),paper,bevel=.002)
+            box('Individual worn book spine',(2.40-depth/2,yy,z+tall/2),(.015,thick+.005,tall),bmat,bevel=.004)
+            for zz in (.035,tall-.04):
+                box('Gilt spine stripe',(2.39-depth/2,yy,z+zz),(.004,thick*.83,.006),brass,bevel=0)
+            if j%3==0:box('Archive catalog label',(2.389-depth/2,yy,z+tall*.58),(.004,thick*.64,.034),paper,bevel=0)
+            yy+=thick+.009
         # Individual dark catalog binders with fabric spines and metal eyelets.
         for j in range(3 if i%2 else 2):
             ys=1.78+j*.115
@@ -629,8 +635,7 @@ def desk_room():
         box('Recessed lower archive cabinet door',(2.322,y,.29),(.055,.84,.49),woodDark,bevel=.012)
         tube('Cupboard forged handle',[(2.29,y,.31),(2.25,y,.31),(2.25,y,.37),(2.29,y,.37)],.012,brass)
     desk=empty('Heavy desk',(-.88,.18,0))
-    box('Solid walnut desktop',(0,0,.79),(2.46,1.20,.105),wood,desk,bevel=.024)
-    box('Desk lower routed edge',(0,0,.733),(2.41,1.155,.035),woodDark,desk,bevel=.010)
+    downloaded_model('wooden_table_02','Photogrammetry walnut tabletop and legs',(-.88,.18,0),(2.46,1.20,.8425))
     box('Desk apron',(0,.44,.65),(2.03,.10,.20),woodDark,desk)
     for x in [-.93,.93]:
         box('Desk panel',(x,0,.37),(.13,1.05,.70),woodDark,desk)
@@ -667,7 +672,7 @@ def desk_room():
     mesh=bpy.data.meshes.new('Spun brass shade'); mesh.from_pydata(verts,[],faces); shade=bpy.data.objects.new('Curved brass desk shade',mesh); S.collection.objects.link(shade); mesh.materials.append(brass); shade.modifiers.new('Metal shell','SOLIDIFY').thickness=.003
     for f in mesh.polygons:f.use_smooth=True
     sphere('Lamp filament bulb',(shadecenter[0],shadecenter[1],1.41),(.045,.045,.055),mat('Warm bulb',(.95,.58,.16),.2,emit=4))
-    light('Desk lamp amber pool','AREA',(shadecenter[0],shadecenter[1],1.39),76,(1,.62,.26),(-1.0,.20,.83),.16)
+    light('Desk lamp amber pool','AREA',(shadecenter[0],shadecenter[1],1.39),44,(1,.70,.40),(-1.0,.20,.83),.16)
     light('Warm desk bounce','AREA',(-1.30,-.25,1.05),34,(1,.64,.39),(-.4,.1,1.25),.58)
     light('Subtle room bounce','AREA',(-2,-1.9,2.55),16,(.60,.67,.80),(0,1,1),2.1)
     # Bakelite rotary phone, 10 individual dial holes and number plate.
@@ -774,17 +779,17 @@ def finish():
 
 # Drive: physical path, descending road mesh, civic architecture, real sedan, camera on driver rig.
 def drive():
-    asphalt=scanned('Wet asphalt scan',OPEN/'Asphalt025C_1K-JPG_Color.jpg',OPEN/'Asphalt025C_1K-JPG_NormalGL.jpg',OPEN/'Asphalt025C_1K-JPG_Roughness.jpg',tile=(.65,.65,.65))
+    asphalt=poly_scan('Wet asphalt scan','asphalt_02',(.65,.65,.65),(.52,.50,.48))
     nt=asphalt.node_tree
     p=nt.nodes.get('Principled BSDF'); p.inputs['Coat Weight'].default_value=.78; p.inputs['Coat Roughness'].default_value=.09
     # Patchy wetness uses scanned base normal + spatial mask, not uniform shiny road.
     rough=p.inputs['Roughness'].links[0].from_socket;nt.links.remove(p.inputs['Roughness'].links[0]);wet=nt.nodes.new('ShaderNodeMath');wet.operation='MULTIPLY';wet.inputs[1].default_value=.39;nt.links.new(rough,wet.inputs[0]);nt.links.new(wet.outputs[0],p.inputs['Roughness'])
-    ground=mat('Wet grass and loam',(.12,.145,.077),.83,0,8)
-    mud=mat('Waterlogged irregular mud',(.078,.052,.036),.24,0,12)
-    stone=texture_set('Weathered stone masonry scan','Bricks097',.73,(.55,.55,.65),(.51,.50,.48))
+    ground=poly_scan('Scanned wet grass and loam','grass_ground',(.42,.42,.42),(.65,.66,.54))
+    mud=poly_scan('Scanned waterlogged leaves and mud','brown_mud_leaves_01',(.8,.8,.8),(.62,.56,.48))
+    stone=poly_scan('Scanned irregular old stone wall','old_stone_wall_02',(.65,.65,.65),(.73,.70,.67))
     concrete=texture_set('Wet sidewalk paving scan','PavingStones141',.50,(.75,.75,.75),(.64,.61,.55))
     marking=mat('Worn road paint',(.67,.66,.56),.58,0,30)
-    roofs=[mat('Roof tiles '+str(i),c,.75,0,15,(9,1,2)) for i,c in enumerate([(.20,.08,.053),(.14,.15,.15),(.27,.14,.10)])]
+    roofs=[poly_scan('Scanned clay roof tiles '+str(i),'clay_roof_tiles_02',(.65,.65,.65),c) for i,c in enumerate([(.65,.49,.42),(.44,.48,.50),(.81,.66,.53)])]
     walls=[texture_set('Weathered residential plaster '+str(i),'Plaster007',.78,(.40,.45,.40),c) for i,c in enumerate([(.51,.47,.39),(.65,.58,.49),(.46,.49,.46),(.62,.55,.43),(.48,.39,.31)])]
     window=mat('Smoky residential glass',(.07,.10,.12),.20,.34)
     lit=mat('Warm residential window',(.72,.40,.14),.4,0,emit=1.4)
@@ -850,8 +855,8 @@ def drive():
         bm.free(); raise RuntimeError(f'Expected two steering and sixteen static wiper islands; found {count}/{original_wipers}; inspect revised sedan asset')
     bmesh.ops.delete(bm,geom=remove,context='VERTS'); bm.to_mesh(old_wheel.data); bm.free()
     old_wheel.data.update()
-    dash=mat('Grained desaturated aged dashboard vinyl',(.035,.031,.026),.47,0,125)
-    dash2=mat('Textured scuffed charcoal fascia',(.055,.048,.04),.50,0,72)
+    dash=poly_scan('Scanned dashboard vinyl grain','fabric_leather_01',(8,8,8),(.24,.23,.22))
+    dash2=poly_scan('Scanned scuffed charcoal fascia','fabric_leather_01',(8,8,8),(.36,.33,.30))
     rubber=mat('Worn steering rubber and gasket',(.027,.025,.023),.53,0,155)
     # Continuous molded dashboard cross-section, curved top without blocky silhouette.
     # Profile runs along rear-to-front; curved brow, stepped fascia, rounded lower trim.
@@ -914,7 +919,7 @@ def drive():
     box('Glove compartment seam',(-.565,-.67,.75),(.31,.014,.09),rubber,car,bevel=.012)
     box('Glove compartment latch',(-.565,-.655,.75),(.08,.013,.023),dash2,car,bevel=.006)
     wheel=empty('Steering wheel pivot',(.38,-.45,.895),car)
-    wheelmat=mat('Steering worn leather-grain',(.025,.022,.018),.46,0,178)
+    wheelmat=poly_scan('Scanned steering worn leather grain','brown_leather',(12,12,12),(.25,.22,.19))
     ring('Leather steering wheel rim',(0,0,0),.205,.023,wheelmat,wheel,'Y')
     # Fine hand-sewn seam around inner circumference.
     for i in range(48):
@@ -1039,18 +1044,18 @@ def drive():
             x=path(s+j*3/7,-5.76); line('Railing baluster',x+Vector((0,0,.28)),x+Vector((0,0,1.02)),.012,steel)
     # Left terraced retaining wall assembled from courses with coping.
     for s in range(-20,180,4):
-        q=path(s,6.5); box('Stone retaining wall',(q.x,q.y,q.z+.48),(.50,4.04,1.15),stone,bevel=.02)
-        box('Retaining wall cap',(q.x,q.y,q.z+1.10),(.68,4.04,.12),stone)
+        q=path(s,6.5); yaw=math.atan2(tangent(s).x,-tangent(s).y); box('Stone retaining wall',(q.x,q.y,q.z+.48),(.50,4.28,1.15),stone,bevel=.02,rot=(0,0,yaw))
+        box('Retaining wall cap',(q.x,q.y,q.z+1.10),(.68,4.28,.12),stone,rot=(0,0,yaw))
         for z in [.19,.48,.77]:
             for j in range(4):
                 box('Stone course',(q.x-.26,q.y-1.52+j*1.02+(z%0.4)*.2,q.z+z),(.035,.98,.24),random.choice([stone,concrete]),bevel=.009)
     # Terrain mesh under the complete road and distant city; actual hills, not backdrop scrolling.
-    verts=[]; faces=[]; nx=65; ny=76
+    verts=[]; faces=[]; nx=161; ny=191
     for j in range(ny):
-        y=30-j*10
+        y=30-j*4
         for i in range(nx):
-            x=-320+i*10; s=-y; dist=x-cx(s)
-            ridge=9*sin(x*.034)+5*cos(y*.023)+6*sin((x+y)*.016)
+            x=-320+i*4; s=-y; dist=x-cx(s)
+            ridge=9*sin(x*.034)+5*cos(y*.023)+6*sin((x+y)*.016)+.45*sin(x*.41)*cos(y*.29)
             if abs(dist)<19: z=h(s)-.48
             else:
                 blend=min(1,(abs(dist)-19)/42); z=(h(s)-.48)*(1-blend)+(-4+ridge+(16 if dist>0 else 0))*blend
@@ -1059,11 +1064,26 @@ def drive():
     mesh=bpy.data.meshes.new('Sculpted valley terrain'); mesh.from_pydata(verts,[],faces); mesh.update(); assert all(p.normal.z>0 for p in mesh.polygons); o=bpy.data.objects.new('City valley and wooded hills',mesh); S.collection.objects.link(o); mesh.materials.append(ground)
     for p in mesh.polygons:p.use_smooth=True
     # Purposeful building types: masonry base, facade fields, cornice, real window frames, ledges and balconies.
+    facade_src=import_fbx(CACHE/'modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf')
+    facade={o.name:o.data for o in facade_src if o.type=='MESH'}
+    for m in {m for mesh in facade.values() for m in mesh.materials}:
+        if 'glass' in m.name.lower():
+            bs=next(n for n in m.node_tree.nodes if n.type=='BSDF_PRINCIPLED')
+            for k in ('Alpha','Base Color'):
+                for link in list(bs.inputs[k].links):m.node_tree.links.remove(link)
+            bs.inputs['Alpha'].default_value=1;bs.inputs['Base Color'].default_value=(.055,.075,.081,1)
+            bs.inputs['Roughness'].default_value=.23
+    for o in facade_src:bpy.data.objects.remove(o,do_unlink=True)
+    def face_module(root,kind,x,y,z,yaw,width):
+        for name in ('wall_'+kind,kind):
+            if name not in facade:raise RuntimeError('Missing licensed facade part '+name)
+            ob=bpy.data.objects.new('Licensed facade '+name,facade[name]);S.collection.objects.link(ob);ob.parent=root
+            ob.location=(x,y,z);ob.rotation_euler.z=yaw;ob.scale=(width/3,1,2.8/3)
     def house(n,loc,w,d,floors,style,detail=True):
         root=empty(n,loc); height=floors*2.8
         wm=walls[style%len(walls)]
         box('Masonry plinth',(0,0,.27),(w+.14,d+.14,.54),stone,root)
-        box('Residential masonry',(0,0,height/2+.45),(w,d,height),wm,root,bevel=.025)
+        box('Residential masonry core',(0,0,height/2+.45),(w-(.50 if detail else 0),d-(.50 if detail else 0),height),wm,root,bevel=.025)
         # Inter-storey plaster bands and stone base detail, exposed eaves.
         for f in range(1,floors):box('Storey shadow course',(0,0,f*2.8+.42),(w+.13,d+.13,.105),trim,root,bevel=.006)
         for z in [.46, height+.45]:
@@ -1077,30 +1097,34 @@ def drive():
                 length=math.sqrt((d/2+.24)**2+ridge**2)
                 box('Sloping tiled roof',(0,sign*(d/4+.08),height+.53+ridge/2),(w+.4,length,.13),roofs[style%3],root,rot=(sign*-math.atan2(ridge,d/2+.24),0,0))
         nwin=max(2,round(w/2.45))
+        if detail:
+            for yaw,spanw,depth in ((0,w,d),(pi,w,d),(pi/2,d,w),(-pi/2,d,w)):
+                rot=Matrix.Rotation(yaw,3,'Z'); count=max(2,round(spanw/3))
+                for f in range(floors):
+                    for j in range(count):
+                        kind=('window_centered_double_03','window_centered_large_03','window_centered_small_03')[(style+f+j)%3]
+                        if f==0 and j==count//2 and yaw==0:kind='door_centered_small_01'
+                        pos=rot@Vector((-spanw/2+(j+1)*spanw/count,-depth/2,.45+f*2.8))
+                        face_module(root,kind,pos.x,pos.y,pos.z,yaw,spanw/count)
         for f in range(floors):
             z=1.65+f*2.8
             for i in range(nwin):
                 x=(i+.5)*w/nwin-w/2; front=-d/2-.024
-                box('Recessed window surround',(x,front,z),(1.05,.055,1.53),trim,root,bevel=.012)
-                box('Window glass',(x,front-.034,z),(.86,.025,1.34),lit if (i+style+f)%7==0 else window,root,bevel=.004)
-                box('Window mullion',(x,front-.056,z),(.035,.032,1.34),trim,root,bevel=0)
-                box('Weathered window sill',(x,front-.083,z-.74),(1.13,.17,.085),concrete,root)
-                back=d/2+.024
-                box('Rear window surround',(x,back,z),(1.05,.055,1.53),trim,root,bevel=.012)
-                box('Rear window glass',(x,back+.034,z),(.86,.025,1.34),lit if (i+style+f)%9==0 else window,root,bevel=.004)
-                box('Rear window mullion',(x,back+.056,z),(.035,.032,1.34),trim,root,bevel=0)
+                if not detail:
+                    box('Recessed window surround',(x,front,z),(1.05,.055,1.53),trim,root,bevel=.012)
+                    box('Window glass',(x,front-.034,z),(.86,.025,1.34),lit if (i+style+f)%7==0 else window,root,bevel=.004)
+                    box('Window mullion',(x,front-.056,z),(.035,.032,1.34),trim,root,bevel=0)
+                    box('Weathered window sill',(x,front-.083,z-.74),(1.13,.17,.085),concrete,root)
+                    back=d/2+.024
+                    box('Rear window surround',(x,back,z),(1.05,.055,1.53),trim,root,bevel=.012)
+                    box('Rear window glass',(x,back+.034,z),(.86,.025,1.34),lit if (i+style+f)%9==0 else window,root,bevel=.004)
+                    box('Rear window mullion',(x,back+.056,z),(.035,.032,1.34),trim,root,bevel=0)
                 if detail and f>0 and (i+f+style)%3==0:
                     box('Balcony slab',(x,front-.42,z-.87),(1.55,.86,.13),concrete,root)
                     for dx in (-.75,-.49,-.24,0,.24,.49,.75):
                         line('Balcony railing',(x+dx,front-.83,z-.79),(x+dx,front-.83,z+.04),.018,steel,root)
                     line('Balcony handrail',(x-.76,front-.83,z+.05),(x+.76,front-.83,z+.05),.027,steel,root)
-            if detail:
-                for side in (-1,1):
-                    for i in range(max(2,int(d/3))):
-                        yy=(i+.5)*d/max(2,int(d/3))-d/2
-                        box('Side window frame',(side*(w/2+.02),yy,z),(.05,1.02,1.40),trim,root)
-                        box('Side dark glazing',(side*(w/2+.05),yy,z),(.025,.86,1.23),window,root)
-        box('Entry door',(0,-d/2-.04,1.14),(1.12,.07,2.05),woodDark,root)
+        if not detail:box('Entry door',(0,-d/2-.04,1.14),(1.12,.07,2.05),woodDark,root)
         if detail:
             for dx in (-w*.42,w*.42):
                 tube('Rainwater drainpipe',[(dx,-d/2-.12,.18),(dx,-d/2-.12,height+.40),(dx,-d/2-.20,height+.48)],.032,steel,root)
@@ -1116,17 +1140,25 @@ def drive():
                     for j in range(5):box('AC vent',(w*.32,-d/2-.304,zz-.10+j*.045),(.45,.012,.009),black,root,bevel=0)
         return root
     # Near road inhabited buildings on left, further downslope on right, then city blocks behind.
-    for i,(s,xoff,w,d,f,st) in enumerate([(11,11.8,8.8,7.2,3,0),(47,13,7.4,6.2,2,2),(83,14,11,8,3,1),(115,11.4,8.5,6.5,3,4),(155,13,10,8,4,0),(196,14,8,7,2,2),(75,-29,10,8,2,3),(121,-31,11,8,3,1),(155,-33,8,6,2,4),(199,-29,12,8,3,0)]):
+    for i,(s,xoff,w,d,f,st) in enumerate([(24,14.5,8.8,7.2,3,0),(47,13,7.4,6.2,2,2),(83,14,11,8,3,1),(115,11.4,8.5,6.5,3,4),(155,13,10,8,4,0),(196,14,8,7,2,2),(75,-29,10,8,2,3),(121,-31,11,8,3,1),(155,-33,8,6,2,4),(199,-29,12,8,3,0)]):
         q=path(s,xoff); q.z+=1.05 if xoff>0 else -5.5
         ob=house('Street address '+str(i+1),q,w,d,f,st); ob.rotation_euler.z=pi/2 if xoff>0 else -pi/2
     for j in range(5):
         for i in range(8):
             x=-66-i*13+(j%2)*4; y=-88-j*29; z=-2.5+2*sin(x*.06)+1.8*cos(y*.05)
             house('Distant valley block',(x,y,z),random.uniform(6,10),random.uniform(6,9),2+(i+j)%3,(i+j)%5,False)
+    rockroot,rockobjs=downloaded_model('rock_moss_set_01','Scanned moss rock template',(0,0,0),None)
+    rockmeshes=[o.data for o in rockobjs if o.type=='MESH']
+    for o in rockobjs:bpy.data.objects.remove(o,do_unlink=True)
+    bpy.data.objects.remove(rockroot,do_unlink=True)
+    for i,station in enumerate(range(-4,238,8)):
+        q=path(station,random.uniform(7.4,9.2));q.z-=.36
+        ob=bpy.data.objects.new('Scanned moss rock roadside',rockmeshes[i%len(rockmeshes)]);S.collection.objects.link(ob);ob.location=q;ob.rotation_euler.z=random.uniform(0,2*pi);ob.scale=(.65,.75,.62)
     # Commercially licensed detailed broadleaf mesh, shared (not per-tree copies).
     tree_root,tree_objs=downloaded_model('tree_small_02','Roadside broadleaf source',(0,0,0),(3.3,4.2,5.3))
     bpy.context.view_layer.update();tree_meshes=[o for o in tree_objs if o.type=='MESH']
     template=[(o.data,tree_root.matrix_world.inverted()@o.matrix_world) for o in tree_meshes]
+    source_scale=tree_root.scale.copy()
     for matl in set(m for o in tree_meshes for m in o.data.materials):
         if 'leaves' in matl.name.lower() and matl.use_nodes:
             nt=matl.node_tree;bs=next((n for n in nt.nodes if n.type=='BSDF_PRINCIPLED'),None)
@@ -1141,11 +1173,14 @@ def drive():
         for mesh,local in template:
             ob=bpy.data.objects.new(n+' linked mesh',mesh);S.collection.objects.link(ob);ob.parent=root
             # Restore actual source dimensions after mesh data instancing.
-            ob.matrix_basis=Matrix.Diagonal((3.3/2.917,4.2/4.293,5.3/4.557,1))@local
+            ob.matrix_basis=Matrix.Diagonal((*source_scale,1))@local
     for i,s in enumerate(range(-3,240,15)):
         q=path(s,random.uniform(7.4,10.7));q.z+=.48;tree('Roadside broadleaf left',q,random.uniform(.86,1.27),i+100)
         if i%2==0:
             q=path(s+7,-10);q.z-=1.65;tree('Valley broadleaf right',q,random.uniform(.70,1.12),i+400)
+    for i,(station,offset,scale) in enumerate([(5,6.7,1.35),(17,9.3,1.12),(28,-8.8,1.03)]):
+        pos=path(station,offset);pos.z-=.20
+        tree('Roadside broadleaf foreground',pos,scale,2400+i)
     # The licensed broadleaf assets frame the academy approach instead of bare triangular terrain.
     for i,(station,offset,scale) in enumerate([(246,10.5,1.2),(257,12.4,1.32),(267,11.6,1.13),
                                                 (249,-10.8,1.17),(261,-13.6,1.30),(272,-10.5,1.05)]):
@@ -1166,13 +1201,17 @@ def drive():
         bpy.data.objects.remove(g,do_unlink=True)
         for j,s in enumerate(range(-8,276,3)):
             for offset in [6.3,7.1,-6.05,-7.8]:
-                pos=path(s+random.uniform(-.3,.3),offset);pos.z-=.13
+                pos=path(s+random.uniform(-.3,.3),offset);pos.z-=.12
                 for mesh,local in meshes:
                     ob=bpy.data.objects.new('Roadside grass clump linked',mesh);S.collection.objects.link(ob);ob.matrix_basis=Matrix.Translation(pos)@Matrix.Rotation(random.uniform(0,6.28),4,'Z')@Matrix.Scale(random.uniform(.7,1.08),4)@local
     # Curved public street lamps and warning sign.
     bulb=mat('Sodium street lamp',(.95,.69,.35),.25,0,emit=4)
     for i,s in enumerate(range(-6,251,22)):
         q=path(s,-4.77); z=q.z
+        if i%3==1:
+            downloaded_model('street_lamp_01','Licensed weathered street lantern',q,(.90,.55,5.4),pi/2)
+            light('Street practical','AREA',(q.x,q.y,z+5.0),110,(1,.73,.40),(q.x,q.y,z),.5)
+            continue
         tube('Street lamp curved post',[(q.x,q.y,z),(q.x,q.y,z+4.7),(q.x+.14,q.y,z+5.15),(q.x+.65,q.y,z+5.42),(q.x+1.05,q.y,z+5.45)],.052,steel)
         box('Luminaire body',(q.x+1.08,q.y,z+5.44),(.62,.20,.12),steel)
         box('Luminaire diffuser',(q.x+1.08,q.y,z+5.35),(.50,.16,.055),bulb)

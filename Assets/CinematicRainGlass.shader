@@ -1,0 +1,48 @@
+Shader "TheLastBell/Cinematic Rain Glass"
+{
+    Properties {
+        _Color ("Frost tint", Color) = (.23,.34,.43,.40)
+        _RainTime ("Authored timeline", Float) = 0
+    }
+    SubShader {
+        Tags { "Queue"="Transparent+5" "RenderType"="Transparent" }
+        ZWrite Off
+        Cull Back
+        Blend SrcAlpha OneMinusSrcAlpha
+        Pass {
+            CGPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma target 3.0
+            #include "UnityCG.cginc"
+            fixed4 _Color;
+            float _RainTime;
+            struct appdata { float4 vertex:POSITION; float2 uv:TEXCOORD0; };
+            struct v2f { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; };
+            v2f vert(appdata v) { v2f o; o.pos=UnityObjectToClipPos(v.vertex);o.uv=v.uv;return o; }
+            float hash(float2 p) { return frac(sin(dot(p,float2(127.1,311.7)))*43758.5453); }
+            float runoff(float2 uv, float scale) {
+                float2 grid=uv*float2(scale,scale*.19);
+                float column=floor(grid.x);
+                float seed=hash(float2(column,scale));
+                grid.y+=_RainTime*(.48+seed*.85);
+                float2 cell=floor(grid);
+                float2 local=frac(grid);
+                float r=hash(cell+scale);
+                float dx=abs(local.x-.22-.56*r-.048*sin(local.y*8+seed*13));
+                float trail=(1-smoothstep(.025,.11,dx))*smoothstep(.05,.22,local.y)*(1-smoothstep(.7,.97,local.y));
+                float bead=1-smoothstep(.07,.19,length(float2(dx,(local.y-.21)*1.5)));
+                return max(trail*.48,bead)*step(.28,r);
+            }
+            fixed4 frag(v2f i):SV_Target {
+                float r=runoff(i.uv,48)+runoff(i.uv+float2(.17,.31),83)*.52;
+                float frost=hash(floor(i.uv*180));
+                float fog=.30+.10*frost;
+                fixed3 c=lerp(_Color.rgb*.66,float3(.55,.70,.79),saturate(r)*.58);
+                return fixed4(c,saturate(_Color.a*fog/.4+r*.32));
+            }
+            ENDCG
+        }
+    }
+    Fallback Off
+}

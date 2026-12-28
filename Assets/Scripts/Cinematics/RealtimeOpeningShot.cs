@@ -25,6 +25,8 @@ namespace TheLastBell.Cinematics
         public LightBinding[] lights;
         public RainBinding[] rain;
         public Material sky;
+        public Material[] weatherMaterials;
+        public Cubemap reflection;
         public Renderer[] vegetation;
         public Transform cordStart, cordEnd;
         public LineRenderer cord;
@@ -33,7 +35,13 @@ namespace TheLastBell.Cinematics
         private Camera cameraTarget;
         private bool active, mobile, reduced;
         private AmbientMode previousAmbientMode;
-        private Color previousAmbient, previousFogColor;
+        private Color previousAmbient, previousFogColor, previousSkyColor,previousEquator,previousGround;
+        private DefaultReflectionMode previousReflectionMode;
+        private Texture previousReflection;
+        private float previousReflectionIntensity,previousShadowDistance;
+        private int previousPixelLights;
+        private ShadowQuality previousShadows;
+        private ShadowResolution previousShadowResolution;
         private Material previousSky;
         private bool previousFog;
         private float previousFogDensity;
@@ -52,12 +60,23 @@ namespace TheLastBell.Cinematics
             cameraTarget = target; mobile = isMobile; reduced = reducedFlash;
             previousAmbientMode=RenderSettings.ambientMode; previousAmbient=RenderSettings.ambientLight;
             previousSky=RenderSettings.skybox; previousFog=RenderSettings.fog;
+            previousSkyColor=RenderSettings.ambientSkyColor;previousEquator=RenderSettings.ambientEquatorColor;previousGround=RenderSettings.ambientGroundColor;
+            previousReflectionMode=RenderSettings.defaultReflectionMode;previousReflection=RenderSettings.customReflectionTexture;previousReflectionIntensity=RenderSettings.reflectionIntensity;
+            previousPixelLights=QualitySettings.pixelLightCount;previousShadows=QualitySettings.shadows;
+            previousShadowDistance=QualitySettings.shadowDistance;previousShadowResolution=QualitySettings.shadowResolution;
             previousFogColor=RenderSettings.fogColor; previousFogDensity=RenderSettings.fogDensity;previousFogMode=RenderSettings.fogMode;
             previousClear=target.clearFlags; previousNear=target.nearClipPlane; previousFar=target.farClipPlane;
             previousFov=target.fieldOfView; previousBackground=target.backgroundColor;
             active=true;
-            RenderSettings.ambientMode=AmbientMode.Flat;
-            RenderSettings.ambientLight=driving?new Color(.35f,.39f,.45f):new Color(.19f,.23f,.30f);
+            RenderSettings.ambientMode=AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor=driving?new Color(.31f,.34f,.38f):new Color(.14f,.17f,.22f);
+            RenderSettings.ambientEquatorColor=driving?new Color(.19f,.20f,.19f):new Color(.095f,.10f,.12f);
+            RenderSettings.ambientGroundColor=driving?new Color(.105f,.11f,.10f):new Color(.065f,.052f,.041f);
+            QualitySettings.pixelLightCount=Mathf.Max(previousPixelLights,mobile?2:4);
+            QualitySettings.shadows=ShadowQuality.All;
+            QualitySettings.shadowResolution=mobile?ShadowResolution.Medium:ShadowResolution.High;
+            QualitySettings.shadowDistance=driving?(mobile?28:70):15;
+            if(reflection){RenderSettings.defaultReflectionMode=DefaultReflectionMode.Custom;RenderSettings.customReflectionTexture=reflection;RenderSettings.reflectionIntensity=.8f;}
             RenderSettings.skybox=sky;
             RenderSettings.fog=driving; RenderSettings.fogMode=FogMode.ExponentialSquared;
             RenderSettings.fogColor=new Color(.39f,.43f,.48f); RenderSettings.fogDensity=mobile?.0045f:.0032f;
@@ -67,7 +86,7 @@ namespace TheLastBell.Cinematics
             rainBlock=new MaterialPropertyBlock();
             if (cord) { cordPositions=new Vector3[mobile?121:241];cord.positionCount=cordPositions.Length; }
             foreach(var binding in lights)
-                if(binding.light && mobile && (binding.street || binding.flash)) binding.light.shadows=LightShadows.None;
+                if(binding.light && mobile && binding.street) binding.light.shadows=LightShadows.None;
             Sample(0);
         }
 
@@ -82,6 +101,7 @@ namespace TheLastBell.Cinematics
         public void Sample(float time)
         {
             SampleAuthoredPose(time);
+            if(weatherMaterials!=null)foreach(var m in weatherMaterials)if(m)m.SetFloat("_RainTime",time);
             Vector3 origin=cameraOrigin.position;
             Vector3 dir=cameraForward.position-origin, up=cameraUp.position-origin;
             if(dir.sqrMagnitude>.00001f && up.sqrMagnitude>.00001f)
@@ -114,7 +134,7 @@ namespace TheLastBell.Cinematics
                     float range=r.name.Contains("grass")?36:105;
                     float dist=(r.bounds.center-origin).sqrMagnitude;
                     r.enabled=dist<range*range;
-                    r.shadowCastingMode=ShadowCastingMode.Off;
+                    r.shadowCastingMode=r.name.Contains("grass")?ShadowCastingMode.Off:ShadowCastingMode.On;
                 }
             }
             if(driving && (lastRain<0 || Mathf.Abs(time-lastRain)>.065f)){
@@ -136,6 +156,10 @@ namespace TheLastBell.Cinematics
         {
             if(!active)return;active=false;
             RenderSettings.ambientMode=previousAmbientMode;RenderSettings.ambientLight=previousAmbient;
+            RenderSettings.ambientSkyColor=previousSkyColor;RenderSettings.ambientEquatorColor=previousEquator;RenderSettings.ambientGroundColor=previousGround;
+            RenderSettings.defaultReflectionMode=previousReflectionMode;RenderSettings.customReflectionTexture=previousReflection;RenderSettings.reflectionIntensity=previousReflectionIntensity;
+            QualitySettings.pixelLightCount=previousPixelLights;QualitySettings.shadows=previousShadows;
+            QualitySettings.shadowDistance=previousShadowDistance;QualitySettings.shadowResolution=previousShadowResolution;
             RenderSettings.skybox=previousSky;RenderSettings.fog=previousFog;RenderSettings.fogColor=previousFogColor;
             RenderSettings.fogDensity=previousFogDensity;RenderSettings.fogMode=previousFogMode;
             if(cameraTarget){cameraTarget.clearFlags=previousClear;cameraTarget.nearClipPlane=previousNear;

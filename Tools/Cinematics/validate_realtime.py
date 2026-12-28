@@ -15,11 +15,21 @@ for shot, duration in [('room', 36), ('drive', 30)]:
         with f.open('rb') as stream:
             assert stream.read(21) == b'Kaydara FBX Binary  \x00', f
     for material in data['materialList']:
-        for key in ('base', 'normal', 'packed'):
+        for key in ('base', 'normal', 'packed', 'height'):
             if material[key]:
                 f = path / material[key]
                 assert f.is_file() and f.stat().st_size > 64, f
+    used = [m for m in data['materialList'] if m.get('used')]
+    required = ['Scanned damaged aged plaster','Scanned herringbone parquet'] if shot == 'room' else [
+        'Wet asphalt scan','Scanned wet grass and loam','Scanned irregular old stone wall','Scanned dashboard vinyl grain','Scanned steering worn leather grain']
+    for label in required:
+        assert any(m['label']==label and all(m[k] for k in ('base','normal','packed')) for m in used), f'{shot}: missing used PBR material {label}'
+    if shot == 'room':
+        assert any(m['mode']=='window' for m in used), 'Room requires translucent animated condensation'
+        assert any('wooden_table_02' in m['label'] and m['base'] and m['normal'] for m in used), 'Missing actual scanned table'
     if shot == 'drive':
+        assert any('modular_urban_apartments_facade' in m['label'] and m['base'] and m['normal'] for m in used), 'Missing actual licensed modular facade'
+        assert any('rock_moss_set' in m['label'] and m['base'] and m['normal'] for m in used), 'Missing actual moss rock scan'
         assert any(m['rainBand'] >= 0 for m in data['materialList'])
         assert (path / data['sky']).is_file() if data['sky'] else False
     print(f"{shot}: {duration}s, {data['bones']} bones, "

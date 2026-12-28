@@ -139,3 +139,24 @@ Reused existing licensed project assets including the worn wooden bookshelf, enc
 
 ### Generated cinematic ambience
 - The original generated source latent is retained in `Assets/Audio/Chapter1/Cinematic/`. Commit 7410cac replaced the unavailable generated WAV with a valid 30-second procedural rain-only PCM fallback (8 kHz mono), mirrored in Resources. No voice or music was generated. The higher-quality Sound output is not included in that commit.
+
+### Realtime opening — scanned environment revision (2026-12-28)
+
+Additional commercial-use and redistribution-permitted [Poly Haven CC0](https://polyhaven.com/license) sources, downloaded and verified against the publisher MD5 and file size manifest. No copyrighted game assets or owner reference images are used as textures. The exact URLs, original source creators and pinned file hashes are in [assets_v03.json](Tools/Cinematics/assets_v03.json).
+
+| Source | Author | Use |
+| --- | --- | --- |
+| [modular_urban_apartments_facade](https://polyhaven.com/a/modular_urban_apartments_facade) | James Ray Cock | Actual paired masonry/window/door assemblies on all four faces of nearby houses |
+| [street_lamp_01](https://polyhaven.com/a/street_lamp_01) | Josh Dean | Modeled weathered street fixtures |
+| [rock_moss_set_01](https://polyhaven.com/a/rock_moss_set_01) | Kless Gyzen | Scanned moss-covered roadside rocks |
+| [wooden_table_02](https://polyhaven.com/a/wooden_table_02) | Serhii Khromov | Actual textured table mesh |
+| [potted_plant_02](https://polyhaven.com/a/potted_plant_02) | Rico Cilliers | Room plant |
+| [grass_ground](https://polyhaven.com/a/grass_ground) | Charlotte Baglioni | Terrain color/normal/ARM/height |
+| [brown_mud_leaves_01](https://polyhaven.com/a/brown_mud_leaves_01) | Rob Tuytel | Wet soil |
+| [clay_roof_tiles_02](https://polyhaven.com/a/clay_roof_tiles_02) | Amal Kumar | Roof surface |
+| [brown_leather](https://polyhaven.com/a/brown_leather) | Rob Tuytel | Steering rim and worn leather |
+| [herringbone_parquet](https://polyhaven.com/a/herringbone_parquet) | Jenelle van Heerden, Sergej Majboroda | Room floor |
+| [old_stone_wall_02](https://polyhaven.com/a/old_stone_wall_02) | Charlotte Baglioni | Retaining masonry |
+| [asphalt_02](https://polyhaven.com/a/asphalt_02) | Rob Tuytel | Wet asphalt |
+| [fabric_leather_01](https://polyhaven.com/a/fabric_leather_01) | Rob Tuytel | Dashboard grain |
+| [damaged_plaster](https://polyhaven.com/a/damaged_plaster) | Amal Kumar | Wall plaster |

@@ -111,5 +111,497 @@
         "md5": "a33ff15f2c60d2554d0f72f4563256ac"
       }
     }
+  },
+  "modular_urban_apartments_facade": {
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/modular_urban_apartments_facade",
+    "authors": {
+      "James Ray Cock": "All"
+    },
+    "files": {
+      "modular_urban_apartments_facade_1k.gltf": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf",
+        "md5": "81f4252c7816d0e93149c1ca814134ff",
+        "size": 270799
+      },
+      "textures/modular_urban_apartments_facade_plaster_arm_1k.jpg": {
+        "size": 533411,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_urban_apartments_facade/modular_urban_apartments_facade_plaster_arm_1k.jpg",
+        "md5": "4c5089bcf37a8dffce54b08dbbd18277"
+      },
+      "textures/modular_urban_apartments_facade_plaster_nor_gl_1k.jpg": {
+        "size": 1003277,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_urban_apartments_facade/modular_urban_apartments_facade_plaster_nor_gl_1k.jpg",
+        "md5": "17cd57b1af85612484e1d5c04f3ae98c"
+      },
+      "textures/modular_urban_apartments_facade_objects_nor_gl_1k.jpg": {
+        "size": 544638,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_urban_apartments_facade/modular_urban_apartments_facade_objects_nor_gl_1k.jpg",
+        "md5": "e946b86448a627db9d7672a6d2cd3430"
+      },
+      "textures/modular_urban_apartments_facade_objects_diff_1k.jpg": {
+        "size": 576336,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_urban_apartments_facade/modular_urban_apartments_facade_objects_diff_1k.jpg",
+        "md5": "f37a2e4d64b5d31e35c95b96f1346472"
+      },
+      "textures/modular_urban_apartments_facade_trim_01_diff_1k.jpg": {
+        "size": 553769,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_urban_apartments_facade/modular_urban_apartments_facade_trim_01_diff_1k.jpg",
+        "md5": "065bcc1f7e4e9bb0cd79573f7cd6b5f3"
+      },
+      "textures/modular_urban_apartments_facade_trim_01_arm_1k.jpg": {
+        "size": 651756,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_urban_apartments_facade/modular_urban_apartments_facade_trim_01_arm_1k.jpg",
+        "md5": "4275d3cc004e0475c2ab0b8fcdac88d6"
+      },
+      "textures/modular_urban_apartments_facade_trim_02_nor_gl_1k.jpg": {
+        "size": 820776,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_urban_apartments_facade/modular_urban_apartments_facade_trim_02_nor_gl_1k.jpg",
+        "md5": "613735836878414de4b3b1a8d07d53b9"
+      },
+      "textures/modular_urban_apartments_facade_trim_01_nor_gl_1k.jpg": {
+        "size": 850037,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_urban_apartments_facade/modular_urban_apartments_facade_trim_01_nor_gl_1k.jpg",
+        "md5": "a9b1ec2e41fa1b3e2c857109ced93963"
+      },
+      "textures/modular_urban_apartments_facade_objects_arm_1k.jpg": {
+        "size": 790231,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_urban_apartments_facade/modular_urban_apartments_facade_objects_arm_1k.jpg",
+        "md5": "0e4c15b0cea8d5ffec1fef80f3398736"
+      },
+      "textures/modular_urban_apartments_facade_trim_02_diff_1k.jpg": {
+        "size": 499399,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_urban_apartments_facade/modular_urban_apartments_facade_trim_02_diff_1k.jpg",
+        "md5": "6541ee4a6a9877338a54e70834ee620e"
+      },
+      "modular_urban_apartments_facade.bin": {
+        "size": 8168772,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/modular_urban_apartments_facade/modular_urban_apartments_facade.bin",
+        "md5": "e54b1de59041da0f44db64efb8bda8f6"
+      },
+      "textures/modular_urban_apartments_facade_trim_02_arm_1k.jpg": {
+        "size": 706292,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_urban_apartments_facade/modular_urban_apartments_facade_trim_02_arm_1k.jpg",
+        "md5": "b99d29cde37713e4cc19d65c7a13cf63"
+      },
+      "textures/modular_urban_apartments_facade_plaster_diff_1k.jpg": {
+        "size": 519200,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_urban_apartments_facade/modular_urban_apartments_facade_plaster_diff_1k.jpg",
+        "md5": "04dc48f9569357117f07dcd811dffe99"
+      }
+    }
+  },
+  "street_lamp_01": {
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/street_lamp_01",
+    "authors": {
+      "Josh Dean": "All"
+    },
+    "files": {
+      "street_lamp_01_1k.gltf": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/street_lamp_01/street_lamp_01_1k.gltf",
+        "md5": "d29d1fc30bbdad99a58371754f144e65",
+        "size": 6419
+      },
+      "textures/street_lamp_01_arm_1k.jpg": {
+        "size": 664324,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/street_lamp_01/street_lamp_01_arm_1k.jpg",
+        "md5": "63d980174db10cf22a1b175743c465c9"
+      },
+      "textures/street_lamp_01_diff_1k.jpg": {
+        "size": 307889,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/street_lamp_01/street_lamp_01_diff_1k.jpg",
+        "md5": "82efb7531a25cda3ef8af2aff8ecccf7"
+      },
+      "textures/street_lamp_01_nor_gl_1k.jpg": {
+        "size": 438623,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/street_lamp_01/street_lamp_01_nor_gl_1k.jpg",
+        "md5": "c27d8102c7e851a8f0f654bb959b9d67"
+      },
+      "street_lamp_01.bin": {
+        "size": 748908,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/street_lamp_01/street_lamp_01.bin",
+        "md5": "324bc6295e3962322514ddcfc7037b23"
+      }
+    }
+  },
+  "rock_moss_set_01": {
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/rock_moss_set_01",
+    "authors": {
+      "Kless Gyzen": "All"
+    },
+    "files": {
+      "rock_moss_set_01_1k.gltf": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/rock_moss_set_01/rock_moss_set_01_1k.gltf",
+        "md5": "75113cc1c21806cca5d8badad4737af7",
+        "size": 9987
+      },
+      "textures/rock_moss_set_01_nor_gl_1k.jpg": {
+        "size": 209975,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_moss_set_01/rock_moss_set_01_nor_gl_1k.jpg",
+        "md5": "eb7ebd31ad08e78d0497900652ff1568"
+      },
+      "rock_moss_set_01.bin": {
+        "size": 1466380,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/rock_moss_set_01/rock_moss_set_01.bin",
+        "md5": "207a51c9f56d34732e9814bbf9cc07b1"
+      },
+      "textures/rock_moss_set_01_rough_1k.jpg": {
+        "size": 82624,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_moss_set_01/rock_moss_set_01_rough_1k.jpg",
+        "md5": "ed9d8a2c863262f76f881346e8047c6a"
+      },
+      "textures/rock_moss_set_01_diff_1k.jpg": {
+        "size": 168099,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_moss_set_01/rock_moss_set_01_diff_1k.jpg",
+        "md5": "b8742301e6b4bc5683d2de712e83f772"
+      }
+    }
+  },
+  "wooden_table_02": {
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/wooden_table_02",
+    "authors": {
+      "Serhii Khromov": "All"
+    },
+    "files": {
+      "wooden_table_02_1k.gltf": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/wooden_table_02/wooden_table_02_1k.gltf",
+        "md5": "957c5d94784eed976cb4c6f0256a85e7",
+        "size": 2687
+      },
+      "textures/wooden_table_02_diff_1k.jpg": {
+        "size": 178379,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_table_02/wooden_table_02_diff_1k.jpg",
+        "md5": "07075a87918208594260c86c727e4396"
+      },
+      "textures/wooden_table_02_nor_gl_1k.jpg": {
+        "size": 122129,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_table_02/wooden_table_02_nor_gl_1k.jpg",
+        "md5": "63ac7819b624149e77ae9459472ded6d"
+      },
+      "wooden_table_02.bin": {
+        "size": 7576,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/wooden_table_02/wooden_table_02.bin",
+        "md5": "a17c24e5366a0f7ad5522b88a4a9ea85"
+      },
+      "textures/wooden_table_02_arm_1k.jpg": {
+        "size": 174545,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_table_02/wooden_table_02_arm_1k.jpg",
+        "md5": "8ee06c71a226e7f53b2ba53da79a55be"
+      }
+    }
+  },
+  "potted_plant_02": {
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/potted_plant_02",
+    "authors": {
+      "Rico Cilliers": "All"
+    },
+    "files": {
+      "potted_plant_02_1k.gltf": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/potted_plant_02/potted_plant_02_1k.gltf",
+        "md5": "9999d7e6c51018a85551840e1bdae656",
+        "size": 6653
+      },
+      "textures/potted_plant_02_leaves_diff_1k.jpg": {
+        "size": 167700,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/potted_plant_02/potted_plant_02_leaves_diff_1k.jpg",
+        "md5": "e8a026bd7bfa6497729d855c59da03ce"
+      },
+      "potted_plant_02.bin": {
+        "size": 1852244,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/potted_plant_02/potted_plant_02.bin",
+        "md5": "cdbd4619b2596c9c469ad34676085fa8"
+      },
+      "textures/potted_plant_02_pot_rough_1k.jpg": {
+        "size": 114886,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/potted_plant_02/potted_plant_02_pot_rough_1k.jpg",
+        "md5": "68ed80fa32791fb0e81df61a75de40b4"
+      },
+      "textures/potted_plant_02_leaves_rough_1k.jpg": {
+        "size": 102396,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/potted_plant_02/potted_plant_02_leaves_rough_1k.jpg",
+        "md5": "ba934a78cc6496d934c014eb8a33af37"
+      },
+      "textures/potted_plant_02_pot_diff_1k.jpg": {
+        "size": 155244,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/potted_plant_02/potted_plant_02_pot_diff_1k.jpg",
+        "md5": "97e149c93eb0d962e491d4c82d3ce477"
+      },
+      "textures/potted_plant_02_leaves_nor_gl_1k.jpg": {
+        "size": 127232,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/potted_plant_02/potted_plant_02_leaves_nor_gl_1k.jpg",
+        "md5": "2420d5c0ab87426f5318a5e91d1ea3bb"
+      },
+      "textures/potted_plant_02_pot_nor_gl_1k.jpg": {
+        "size": 108343,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/potted_plant_02/potted_plant_02_pot_nor_gl_1k.jpg",
+        "md5": "fbb44ccc1c6564b2837b79a11ed45d58"
+      }
+    }
+  },
+  "grass_ground": {
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/grass_ground",
+    "authors": {
+      "Charlotte Baglioni": "All"
+    },
+    "files": {
+      "grass_ground_diff_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grass_ground/grass_ground_diff_1k.jpg",
+        "md5": "299047258586c762735b7284d3c662c3",
+        "size": 876584
+      },
+      "grass_ground_nor_gl_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grass_ground/grass_ground_nor_gl_1k.jpg",
+        "md5": "d518c5b2af6f2c0297bc807b351f511f",
+        "size": 1310516
+      },
+      "grass_ground_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grass_ground/grass_ground_arm_1k.jpg",
+        "md5": "e0499d084eaddc110671ebfee26bd941",
+        "size": 896135
+      },
+      "grass_ground_disp_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grass_ground/grass_ground_disp_1k.jpg",
+        "md5": "589346708685113d6b3be91ed444c3dc",
+        "size": 732755
+      }
+    }
+  },
+  "brown_mud_leaves_01": {
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/brown_mud_leaves_01",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "files": {
+      "brown_mud_leaves_01_diff_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud_leaves_01/brown_mud_leaves_01_diff_1k.jpg",
+        "md5": "5340848384f9bb19bfa6e7ac459683d7",
+        "size": 1206953
+      },
+      "brown_mud_leaves_01_nor_gl_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud_leaves_01/brown_mud_leaves_01_nor_gl_1k.jpg",
+        "md5": "3698df51ef8262ddf2248ffca1e73196",
+        "size": 1486072
+      },
+      "brown_mud_leaves_01_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud_leaves_01/brown_mud_leaves_01_arm_1k.jpg",
+        "md5": "9d2a6f3c244c177503c5e441fad91a6e",
+        "size": 953367
+      },
+      "brown_mud_leaves_01_disp_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud_leaves_01/brown_mud_leaves_01_disp_1k.jpg",
+        "md5": "ce1ebb8969b0c705fc997f8a62707160",
+        "size": 582098
+      }
+    }
+  },
+  "clay_roof_tiles_02": {
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/clay_roof_tiles_02",
+    "authors": {
+      "Amal Kumar": "All"
+    },
+    "files": {
+      "clay_roof_tiles_02_diff_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_roof_tiles_02/clay_roof_tiles_02_diff_1k.jpg",
+        "md5": "43c45fa3ac4c68ffb28aa813cec32608",
+        "size": 903929
+      },
+      "clay_roof_tiles_02_nor_gl_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_roof_tiles_02/clay_roof_tiles_02_nor_gl_1k.jpg",
+        "md5": "9e24ddc6fbf048291f8e24bfb1f16e6d",
+        "size": 990101
+      },
+      "clay_roof_tiles_02_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_roof_tiles_02/clay_roof_tiles_02_arm_1k.jpg",
+        "md5": "b3ecf39f9c8eb803131f84fbfe20e865",
+        "size": 564611
+      },
+      "clay_roof_tiles_02_disp_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_roof_tiles_02/clay_roof_tiles_02_disp_1k.jpg",
+        "md5": "bbec827c788a4652f11e8f59122dd567",
+        "size": 343139
+      }
+    }
+  },
+  "brown_leather": {
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/brown_leather",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "files": {
+      "brown_leather_albedo_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_leather/brown_leather_albedo_1k.jpg",
+        "md5": "080b3bf1372766ff2c7ff121ed07b5e8",
+        "size": 503348
+      },
+      "brown_leather_nor_gl_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_leather/brown_leather_nor_gl_1k.jpg",
+        "md5": "b63ae0121a415c23d74eed0b07fc6065",
+        "size": 863280
+      },
+      "brown_leather_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_leather/brown_leather_arm_1k.jpg",
+        "md5": "40778465932d0a0816a9fbdab00e2a5d",
+        "size": 436931
+      },
+      "brown_leather_disp_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_leather/brown_leather_disp_1k.jpg",
+        "md5": "fff4890194163eca49dd3e88f2b73b81",
+        "size": 359644
+      }
+    }
+  },
+  "herringbone_parquet": {
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/herringbone_parquet",
+    "authors": {
+      "Jenelle van Heerden": "Processing",
+      "Sergej Majboroda": "Photography"
+    },
+    "files": {
+      "herringbone_parquet_diff_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/herringbone_parquet/herringbone_parquet_diff_1k.jpg",
+        "md5": "dae9d3dd6d8a2c2e387da22fd8228265",
+        "size": 829046
+      },
+      "herringbone_parquet_nor_gl_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/herringbone_parquet/herringbone_parquet_nor_gl_1k.jpg",
+        "md5": "c0a64eb61ea44add715c6fe29b958adf",
+        "size": 373438
+      },
+      "herringbone_parquet_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/herringbone_parquet/herringbone_parquet_arm_1k.jpg",
+        "md5": "0c5a18f599282509ae37e2f0bcc4e492",
+        "size": 554910
+      },
+      "herringbone_parquet_disp_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/herringbone_parquet/herringbone_parquet_disp_1k.jpg",
+        "md5": "dc7dd8d07a2dd990696d79b296893c95",
+        "size": 349176
+      }
+    }
+  },
+  "old_stone_wall_02": {
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/old_stone_wall_02",
+    "authors": {
+      "Charlotte Baglioni": "All"
+    },
+    "files": {
+      "old_stone_wall_02_diff_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/old_stone_wall_02/old_stone_wall_02_diff_1k.jpg",
+        "md5": "fdcda49a46624dc1e0dba52a8f006c7f",
+        "size": 822548
+      },
+      "old_stone_wall_02_nor_gl_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/old_stone_wall_02/old_stone_wall_02_nor_gl_1k.jpg",
+        "md5": "b0b550041aca006d8d971c21bb96c11b",
+        "size": 1164077
+      },
+      "old_stone_wall_02_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/old_stone_wall_02/old_stone_wall_02_arm_1k.jpg",
+        "md5": "049343a88c7a41ad496c77ed8e201010",
+        "size": 532329
+      },
+      "old_stone_wall_02_disp_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/old_stone_wall_02/old_stone_wall_02_disp_1k.jpg",
+        "md5": "c04ae549b22eeea36671a835c6a4e079",
+        "size": 253391
+      }
+    }
+  },
+  "asphalt_02": {
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/asphalt_02",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "files": {
+      "asphalt_02_diff_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_02/asphalt_02_diff_1k.jpg",
+        "md5": "fa19772d4817754c3efab708c651f5a8",
+        "size": 731707
+      },
+      "asphalt_02_nor_gl_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_02/asphalt_02_nor_gl_1k.jpg",
+        "md5": "338da8de636ea36133170578cac82e8e",
+        "size": 1240122
+      },
+      "asphalt_02_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_02/asphalt_02_arm_1k.jpg",
+        "md5": "33820445f43af5e5ee484674b6939271",
+        "size": 296770
+      },
+      "asphalt_02_disp_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_02/asphalt_02_disp_1k.jpg",
+        "md5": "2699b93c9eacfcf2e10582bccf849287",
+        "size": 354943
+      }
+    }
+  },
+  "fabric_leather_01": {
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/fabric_leather_01",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "files": {
+      "fabric_leather_01_diff_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/fabric_leather_01/fabric_leather_01_diff_1k.jpg",
+        "md5": "54ef2a19a00d35a9cd374e419fb75912",
+        "size": 510537
+      },
+      "fabric_leather_01_nor_gl_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/fabric_leather_01/fabric_leather_01_nor_gl_1k.jpg",
+        "md5": "1846424108d23c79a3e46a3e5fd3c6bc",
+        "size": 679548
+      },
+      "fabric_leather_01_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/fabric_leather_01/fabric_leather_01_arm_1k.jpg",
+        "md5": "825db6e0f22ea689172ae918a00b8a51",
+        "size": 309975
+      },
+      "fabric_leather_01_disp_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/fabric_leather_01/fabric_leather_01_disp_1k.jpg",
+        "md5": "8fe3cd40d4cd0474d6ddd526cb035b10",
+        "size": 132269
+      }
+    }
+  },
+  "damaged_plaster": {
+    "license": "CC0-1.0",
+    "source": "https://polyhaven.com/a/damaged_plaster",
+    "authors": {
+      "Amal Kumar": "All"
+    },
+    "files": {
+      "damaged_plaster_diff_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/damaged_plaster/damaged_plaster_diff_1k.jpg",
+        "md5": "a8df39b93ebece3c1c84290e3e916ec1",
+        "size": 850524
+      },
+      "damaged_plaster_nor_gl_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/damaged_plaster/damaged_plaster_nor_gl_1k.jpg",
+        "md5": "f51f2fb57309e9d1974b9841f9b605ea",
+        "size": 959148
+      },
+      "damaged_plaster_arm_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/damaged_plaster/damaged_plaster_arm_1k.jpg",
+        "md5": "b87917884ffc658b904d9982b3559467",
+        "size": 575588
+      },
+      "damaged_plaster_disp_1k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/damaged_plaster/damaged_plaster_disp_1k.jpg",
+        "md5": "36aa502cbc44eb0f176c8c950660e5b0",
+        "size": 245010
+      }
+    }
   }
 }
