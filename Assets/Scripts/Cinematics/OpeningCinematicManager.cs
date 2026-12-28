@@ -51,7 +51,7 @@ namespace TheLastBell.Cinematics
             if (skipCanvasGroup) skipCanvasGroup.alpha = 0;
             if (skipRadialFillImage) skipRadialFillImage.fillAmount = 0;
             if (horrorAudioSource) horrorAudioSource.Stop();
-            var ambience=Resources.Load<AudioClip>("Academy_Rain_Ambience_30s");
+            var ambience=Resources.Load<AudioClip>("Room_Rain_Telephone_36s") ?? Resources.Load<AudioClip>("Academy_Rain_Ambience_30s");
             if (ambience != null)
             {
                 academyAmbienceSource=gameObject.AddComponent<AudioSource>();

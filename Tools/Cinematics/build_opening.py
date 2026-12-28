@@ -500,7 +500,7 @@ def desk_room():
     frost=mat('Condensation / translucent rough ice',(.10,.19,.27),.78)
     nt=frost.node_tree; fp=nt.nodes.get('Principled BSDF')
     fp.inputs['Specular IOR Level'].default_value=.08;fp.inputs['Coat Weight'].default_value=0
-    fp.inputs['Transmission Weight'].default_value=.12;fp.inputs['Emission Strength'].default_value=.46
+    fp.inputs['Transmission Weight'].default_value=.12;fp.inputs['Emission Strength'].default_value=.08
     geo=nt.nodes.new('ShaderNodeNewGeometry');dist=nt.nodes.new('ShaderNodeVectorMath');dist.operation='DISTANCE';dist.inputs[1].default_value=(1.62,2.855,2.20)
     nt.links.new(geo.outputs['Position'],dist.inputs[0])
     ramp=nt.nodes.new('ShaderNodeValToRGB');ramp.color_ramp.elements[0].position=.05;ramp.color_ramp.elements[0].color=(.39,.65,1,1);ramp.color_ramp.elements[1].position=1;ramp.color_ramp.elements[1].color=(.025,.09,.18,1)
@@ -523,8 +523,25 @@ def desk_room():
         for j in range(3):
             xa=x0+i*(x1-x0)/3;xb=x0+(i+1)*(x1-x0)/3;za=[z0,z0+.65,z0+1.3,z1][j];zb=[z0,z0+.65,z0+1.3,z1][j+1]
             box('Opaque condensation-coated pane',((xa+xb)/2,2.855,(za+zb)/2),(xb-xa-.07,.012,zb-za-.067),frost,bevel=0)
-    outdoors=mat('Defocused featureless rainy outdoor illumination',(.05,.12,.27),.85,0,emit=.35)
+    outdoors=mat('Distant overcast exterior',(.075,.105,.135),.94,0,emit=.02)
     box('Exterior occlusion backdrop',(1.18,3.53,1.92),(4.4,.14,3.2),outdoors,bevel=0)
+    distant_wall=mat('Distant wet masonry',(.12,.145,.16),.88,0,noise=2.4,grain=(5,5,4))
+    distant_roof=mat('Distant roof slate',(.055,.07,.078),.76,0,noise=3.1,grain=(4,4,7))
+    distant_window=mat('Distant warm window',(.44,.24,.10),.46,0,emit=.65)
+    # Enclosed exterior world visible only as softened silhouettes through the rain glass.
+    for bi,(bx,bz,bw,bh) in enumerate([(-.15,.55,.75,.95),(.72,.30,.62,.62),(1.48,.72,.88,1.26),(2.34,.42,.66,.82)]):
+        box('Distant building mass '+str(bi),(bx,3.60,bz+bh*.5),(bw,.32,bh),distant_wall,bevel=.012)
+        box('Distant roof '+str(bi),(bx,3.58,bz+bh+.035),(bw+.12,.36,.08),distant_roof,bevel=.01)
+        for wi in range(max(1,int(bw*2))):
+            wx=bx-bw*.32+wi*.29
+            for wz in [bz+.22,bz+.53,bz+.84]:
+                if wz<bz+bh-.08: box('Distant warm window',(wx,3.395,wz),(.085,.018,.13),distant_window,bevel=.006)
+    for ti,tx in enumerate([-.55,.15,1.12,2.62]):
+        trunk=mat('Wet distant tree bark',(.055,.045,.035),.95,0)
+        box('Distant tree trunk '+str(ti),(tx,3.47,.88),(.055,.05,1.42),trunk,bevel=.01)
+        leaf=mat('Distant rain foliage '+str(ti),(.055,.105,.09),.92,0,noise=2.2,grain=(4,4,4))
+        sphere('Distant tree canopy '+str(ti),(tx,3.48,1.72),(.30,.14,.48),leaf)
+        sphere('Distant tree canopy upper '+str(ti),(tx+.11,3.47,2.02),(.22,.12,.35),leaf)
     droplet=mat('Clear beaded rainwater',(.65,.72,.84),.1,0)
     dp=droplet.node_tree.nodes.get('Principled BSDF');dp.inputs['Transmission Weight'].default_value=.42;dp.inputs['IOR'].default_value=1.333;dp.inputs['Coat Weight'].default_value=0;dp.inputs['Specular IOR Level'].default_value=.04;dp.inputs['Emission Color'].default_value=(.12,.26,.51,1);dp.inputs['Emission Strength'].default_value=.20
     # Isolate broad light rectangles from the drop layer as well. Rounded droplet
@@ -571,8 +588,8 @@ def desk_room():
         for frame in range(1,1081,9):
             t=frame/30; u=(t+phase)%period/period
             key(q,frame,(x+drift*u,y-.012,z-length*u))
-    windowLight=light('Cool storm bounce','AREA',(1.20,2.65,1.95),155,(.40,.62,1),(-.15,-.4,.75),2.4)
-    light('Soft exterior light','AREA',(1.5,3.34,2.3),85,(.42,.61,1),(1.1,2.6,1.5),2.2)
+    windowLight=light('Cool storm bounce','AREA',(1.20,2.65,1.95),92,(.46,.58,.72),(-.15,-.4,.75),2.8)
+    light('Soft exterior light','AREA',(1.5,3.34,2.3),48,(.50,.58,.66),(1.1,2.6,1.5),2.8)
     for t,e in [(0,155),(8.35,155),(8.55,235 if not A.reduced_flash else 175),(8.72,165),(21,155),(21.8,225 if not A.reduced_flash else 155),(22.7,155),(29.15,155),(29.35,205 if not A.reduced_flash else 165),(29.52,155),(36,155)]:
         windowLight.data.energy=e;windowLight.data.keyframe_insert('energy',frame=round(t*30)+1)
     assetpath=AS/'Environment/Original/Props/Radiator_CastIron.fbx'
@@ -637,8 +654,8 @@ def desk_room():
     mesh=bpy.data.meshes.new('Spun brass shade'); mesh.from_pydata(verts,[],faces); shade=bpy.data.objects.new('Curved brass desk shade',mesh); S.collection.objects.link(shade); mesh.materials.append(brass); shade.modifiers.new('Metal shell','SOLIDIFY').thickness=.003
     for f in mesh.polygons:f.use_smooth=True
     sphere('Lamp filament bulb',(shadecenter[0],shadecenter[1],1.41),(.045,.045,.055),mat('Warm bulb',(.95,.58,.16),.2,emit=4))
-    light('Desk lamp amber pool','AREA',(shadecenter[0],shadecenter[1],1.39),100,(1,.62,.26),(-1.0,.20,.83),.16)
-    light('Warm desk bounce','AREA',(-1.30,-.25,1.05),23,(1,.64,.39),(-.4,.1,1.25),.58)
+    light('Desk lamp amber pool','AREA',(shadecenter[0],shadecenter[1],1.39),76,(1,.62,.26),(-1.0,.20,.83),.16)
+    light('Warm desk bounce','AREA',(-1.30,-.25,1.05),34,(1,.64,.39),(-.4,.1,1.25),.58)
     light('Subtle room bounce','AREA',(-2,-1.9,2.55),16,(.60,.67,.80),(0,1,1),2.1)
     # Bakelite rotary phone, 10 individual dial holes and number plate.
     phone=(-.10,-.28,.85)

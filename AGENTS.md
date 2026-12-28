@@ -558,3 +558,9 @@ Partial V2.1 only. Last source SHA 7507894c06334bc7884b8b70d42d8aa171c1a314 conf
 - Added an authored 30-second rain and distant-thunder ambience clip at `Assets/Resources/Academy_Rain_Ambience_30s.wav`. `OpeningCinematicManager` loads and loops it only during the opening, then stops it during the gameplay handoff. Existing music and dialogue bindings are unchanged.
 - Updated `Tools/Cinematics/build_opening.py` with independent exterior rain streaks behind the room window, irregular speed and wind drift, additional restrained lightning responses, and packed ambience in Blender scene outputs.
 - This pass improves authored rain variation and sound atmosphere. It does not claim hardware ray tracing. Built-in Unity lighting remains the runtime renderer, with PC and Android profiles responsible for their respective quality budgets.
+
+## 2026-12-28 — Room realism and exterior world pass
+- The first room shot now uses a subdued physical window bounce, warm practical desk illumination, real distant building silhouettes, roof masses, warm distant windows and rain trees behind the condensation glass. The previous blue emissive window treatment was reduced to preserve material detail and natural exposure.
+- Exterior window rain is independently animated with staggered speeds and wind drift. Lightning events remain sparse and use a reduced-flash branch.
+- The opening ambience loader prefers the room-specific generated clip when present and falls back to the existing academy rain ambience. Existing music and dialogue remain unchanged.
+- A local Blender preview could not complete before this commit because the shallow workspace checkout had not hydrated the LFS texture `Wood035_1K-JPG_Color.jpg`. `git lfs pull` was started for verification. No photorealistic or RTX hardware result is claimed until Unity and hydrated Blender renders are inspected.
