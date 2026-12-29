@@ -470,7 +470,7 @@ def bounds_box(o):
 # bevels clamped to half a very thin box). Triangulate static exports in
 # Blender, remove only measured sub-micrometre-altitude faces, and keep the
 # exact remaining topology in the manifest. Do not relax the Unity gate.
-def sliver_triangles(mesh):
+def sliver_triangle_vertices(mesh):
     mesh.calc_loop_triangles()
     v=np.empty((len(mesh.vertices),3),np.float32);mesh.vertices.foreach_get('co',v.ravel())
     t=np.empty((len(mesh.loop_triangles),3),np.int32);mesh.loop_triangles.foreach_get('vertices',t.ravel())
@@ -478,7 +478,9 @@ def sliver_triangles(mesh):
     a=p[:,1]-p[:,0];b=p[:,2]-p[:,0];c=p[:,2]-p[:,1]
     longest=np.maximum.reduce([np.linalg.norm(a,axis=1),np.linalg.norm(b,axis=1),np.linalg.norm(c,axis=1)])
     altitude=np.linalg.norm(np.cross(a,b),axis=1)/np.maximum(longest,1e-30)
-    return int(np.count_nonzero(altitude<=1e-6))
+    return t[altitude<=1e-6]
+
+def sliver_triangles(mesh):return len(sliver_triangle_vertices(mesh))
 
 groups=defaultdict(list)
 for o in static:groups[o.data].append(o)
@@ -500,12 +502,21 @@ for mesh,objects in groups.items():
         clean=bpy.data.meshes.new_from_object(proxy.evaluated_get(dg),preserve_all_data_layers=True,depsgraph=dg)
         bpy.data.objects.remove(proxy,do_unlink=True)
     count=0
-    if sliver_triangles(clean):
-        bm=bmesh.new();bm.from_mesh(clean)
-        faces=[f for f in bm.faces if 2*f.calc_area()<=1e-6*max((e.calc_length() for e in f.edges),default=0)]
-        count=len(faces)
+    invalid=sliver_triangle_vertices(clean)
+    if len(invalid):
+        # Use exactly the same double-precision predicate for detection and
+        # deletion. BMesh.calc_area() uses float arithmetic and can disagree
+        # on near-collinear triangles in world-baked geometry.
+        assert all(len(f.vertices)==3 for f in clean.polygons)
+        bad_keys={tuple(sorted(row)) for row in invalid.tolist()}
+        expected_valid=len(clean.polygons)-len(invalid)
+        bm=bmesh.new();bm.from_mesh(clean);bm.verts.index_update()
+        faces=[f for f in bm.faces if tuple(sorted(v.index for v in f.verts)) in bad_keys]
         if faces:bmesh.ops.delete(bm,geom=faces,context='FACES')
         bm.to_mesh(clean);bm.free();clean.update()
+        if len(clean.polygons)!=expected_valid:
+            raise RuntimeError(f'Static cleanup changed valid face count: {mesh.name}: {len(clean.polygons)} vs {expected_valid}')
+        count=len(invalid)
     if sliver_triangles(clean):raise RuntimeError('Degenerate runtime geometry remains: '+mesh.name)
     if not clean.polygons:raise RuntimeError('Cleanup removed an entire static mesh: '+mesh.name)
     for o in objects:
