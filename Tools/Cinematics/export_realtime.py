@@ -8,6 +8,7 @@ import argparse, hashlib, json, math, sys
 from collections import defaultdict
 from pathlib import Path
 import bpy
+import bmesh
 import numpy as np
 from mathutils import Matrix, Vector
 
@@ -465,12 +466,65 @@ for o,e in expected.items():max_error=max(max_error,assert_bounds(o,e,'Post-batc
 def bounds_box(o):
     vv=[o.matrix_world@Vector(v) for v in o.bound_box]
     return ([min(v[i] for v in vv) for i in range(3)],[max(v[i] for v in vv) for i in range(3)])
+# Unity's FBX importer may drop zero-area/sliver polygons (in particular
+# bevels clamped to half a very thin box). Triangulate static exports in
+# Blender, remove only measured sub-micrometre-altitude faces, and keep the
+# exact remaining topology in the manifest. Do not relax the Unity gate.
+def sliver_triangles(mesh):
+    mesh.calc_loop_triangles()
+    v=np.empty((len(mesh.vertices),3),np.float32);mesh.vertices.foreach_get('co',v.ravel())
+    t=np.empty((len(mesh.loop_triangles),3),np.int32);mesh.loop_triangles.foreach_get('vertices',t.ravel())
+    p=v[t].astype(np.float64)
+    a=p[:,1]-p[:,0];b=p[:,2]-p[:,0];c=p[:,2]-p[:,1]
+    longest=np.maximum.reduce([np.linalg.norm(a,axis=1),np.linalg.norm(b,axis=1),np.linalg.norm(c,axis=1)])
+    altitude=np.linalg.norm(np.cross(a,b),axis=1)/np.maximum(longest,1e-30)
+    return int(np.count_nonzero(altitude<=1e-6))
+
+groups=defaultdict(list)
+for o in static:groups[o.data].append(o)
+removed=0
+for mesh,objects in groups.items():
+    bad=sliver_triangles(mesh)
+    # Preserve shared meshes: FBX use_triangles would copy each instance.
+    # Triangulate once per unique static mesh and keep existing triangle-only geometry.
+    if not bad and all(len(f.vertices)==3 for f in mesh.polygons):continue
+    # Operate on a separate datablock; keep any animated users untouched.
+    if all(len(f.vertices)==3 for f in mesh.polygons):
+        clean=mesh.copy()
+    else:
+        # Preserve authored split normal/UV data when triangulating valid faces.
+        proxy=bpy.data.objects.new('Static triangulation temporary',mesh);s.collection.objects.link(proxy)
+        modifier=proxy.modifiers.new('Explicit FBX triangles','TRIANGULATE')
+        modifier.keep_custom_normals=True;modifier.quad_method='BEAUTY';modifier.ngon_method='BEAUTY'
+        dg=bpy.context.evaluated_depsgraph_get()
+        clean=bpy.data.meshes.new_from_object(proxy.evaluated_get(dg),preserve_all_data_layers=True,depsgraph=dg)
+        bpy.data.objects.remove(proxy,do_unlink=True)
+    count=0
+    if sliver_triangles(clean):
+        bm=bmesh.new();bm.from_mesh(clean)
+        faces=[f for f in bm.faces if 2*f.calc_area()<=1e-6*max((e.calc_length() for e in f.edges),default=0)]
+        count=len(faces)
+        if faces:bmesh.ops.delete(bm,geom=faces,context='FACES')
+        bm.to_mesh(clean);bm.free();clean.update()
+    if sliver_triangles(clean):raise RuntimeError('Degenerate runtime geometry remains: '+mesh.name)
+    if not clean.polygons:raise RuntimeError('Cleanup removed an entire static mesh: '+mesh.name)
+    for o in objects:
+        old_lo,old_hi=bounds_for(o)
+        o.data=clean
+        new_lo,new_hi=bounds_for(o)
+        if max(np.max(np.abs(old_lo-new_lo)),np.max(np.abs(old_hi-new_hi)))>.012:
+            raise RuntimeError('Degenerate cleanup changed visible bounds: '+o.name)
+    removed+=count
+    if count:print('Cleaned static slivers',objects[0].name,count,'faces,',len(objects),'instances',flush=True)
+bpy.context.view_layer.update()
 static_checks=[]
 for o in static:
     lo,hi=bounds_box(o)
-    count=triangles(o)
-    if count>350000:raise RuntimeError(f'Unbounded static runtime mesh {o.name}: {count} triangles')
+    o.data.calc_loop_triangles()
+    count=len(o.data.loop_triangles)
+    if not 0<count<=350000:raise RuntimeError(f'Invalid static runtime mesh {o.name}: {count} triangles')
     static_checks.append(dict(name=o.name,lo=lo,hi=hi,triangles=count))
+print('Removed only sub-micrometre static triangle slivers:',removed,flush=True)
 basis=[marker('TLB_STATIC_'+n,Vector(v)) for n,v in [('O',(0,0,0)),('X',(1,0,0)),('Y',(0,1,0)),('Z',(0,0,1))]]
 print('Batched geometry',len(static),len(dynamic),'max world bounds delta',max_error,flush=True)
 

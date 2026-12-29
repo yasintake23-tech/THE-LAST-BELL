@@ -107,7 +107,7 @@ def box(n,loc,dim,m,parent=None,bevel=.018,rot=None):
     if rot: o.rotation_euler=rot
     if m: mesh.materials.append(m)
     if bevel:
-        b=o.modifiers.new('Worn edge radius','BEVEL'); b.width=bevel; b.segments=2; b.limit_method='ANGLE'
+        b=o.modifiers.new('Worn edge radius','BEVEL'); b.width=min(bevel,min(dim)*.45); b.segments=2; b.limit_method='ANGLE'
         o.modifiers.new('Weighted normals','WEIGHTED_NORMAL')
     return o
 
