@@ -51,32 +51,45 @@ namespace TheLastBell.Cinematics
             }
         }
 
-        private void Start()
+        private IEnumerator Start()
         {
             playerController?.SetCrouch(false);
             if (introCanvasGroup != null) introCanvasGroup.alpha = 0f;
-            FinishIntroImmediately();
-            if (TheLastBell.Gameplay.MetroCheckpoint.TryResume(playerController))
+            PrepareFirstPerson();
+            var academy = FindAnyObjectByType<AcademyArrivalDirector>();
+            if (!TheLastBell.Gameplay.MetroCheckpoint.PendingAcademyArrival &&
+                TheLastBell.Gameplay.MetroCheckpoint.TryResume(playerController))
             {
-                FindAnyObjectByType<AcademyArrivalDirector>()?.RestoreCompletedGate();
-                return;
+                academy?.RestoreCompletedGate();
+                PublishCompletion();
+                yield break;
             }
             if (TheLastBell.Gameplay.DeveloperTestSession.LabMode)
             {
                 FindAnyObjectByType<AcademyArrivalDirector>()?.RestoreCompletedGate();
+                PublishCompletion();
                 TheLastBell.Gameplay.DeveloperTestLab.Install(playerController);
-                return;
+                yield break;
             }
-            var academy = FindAnyObjectByType<AcademyArrivalDirector>();
-            if (academy != null && TheLastBell.Gameplay.MetroCheckpoint.PendingAcademyArrival)
+            if (academy && academy.Begin(playerController))
             {
-                if (!academy.Begin(playerController))
-                    Debug.LogError("[AcademyArrival] Yeni oyun girişi başlatılamadı. Kablo sekansı atlanmayacak.");
+                while (academy && academy.InProgress) yield return null;
             }
-            else academy?.Begin(playerController);
+            if (TheLastBell.Gameplay.MetroCheckpoint.PendingAcademyArrival)
+            {
+                // Never publish a courtyard spawn when the mandatory entry failed.
+                Debug.LogError("[AcademyArrival] Giriş sırası tamamlanamadı. Kayıt korunuyor.");
+                if (playerController) playerController.AllowMovement = false;
+                if (playerInteractor) playerInteractor.enabled = false;
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+                UnityEngine.SceneManagement.SceneManager.LoadScene("MainMenu");
+                yield break;
+            }
+            PublishCompletion();
         }
 
-        private void FinishIntroImmediately()
+        private void PrepareFirstPerson()
         {
             if (isIntroFinished) return;
             var mode = playerController != null ? playerController.GetComponent<CameraModeController>() : null;
@@ -145,9 +158,14 @@ namespace TheLastBell.Cinematics
                 Cursor.visible = false;
             }
 
+        }
+
+        private void PublishCompletion()
+        {
+            if (isIntroFinished) return;
             isIntroFinished = true;
             Completed?.Invoke();
-            Debug.Log($"[THE LAST BELL] Seamless Intro tamamlandı! True First Person aktif (isMobile={isMobile}).");
+            Debug.Log($"[THE LAST BELL] Seamless Intro tamamlandı! True First Person aktif (isMobile={Application.isMobilePlatform}).");
         }
 
         private void GetEyePose(out Vector3 position, out Quaternion rotation)

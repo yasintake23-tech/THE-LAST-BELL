@@ -24,15 +24,57 @@ namespace TheLastBell.Cinematics
         public Transform cameraOrigin, cameraForward, cameraUp;
         public LightBinding[] lights;
         public RainBinding[] rain;
-        public Material sky;
+        public Material sky, arrivalSky;
         public Material[] weatherMaterials, mirrorMaterials;
         public Cubemap reflection;
-        public Renderer[] vegetation;
+        public Renderer[] vegetation, district;
         public Transform cordStart, cordEnd;
         public LineRenderer cord;
         public bool driving;
         public float duration, verticalFov;
         private Camera cameraTarget;
+        private bool adaptive, oldDynamic;
+        private float savedWidth, savedHeight, scale=1, elapsed, peak;
+        private int frames, windowFrames, overBudget;
+        private double total;
+        private Vector3 DrivingEye()
+        {
+            // A slightly more forward eye clears the upper edge of the headliner.
+            return cameraOrigin.position+(cameraForward.position-cameraOrigin.position).normalized*.075f;
+        }
+        private void ObserveFrame()
+        {
+            if(!Application.isPlaying || !Application.isFocused || Time.timeScale<=0)return;
+            float dt=Time.unscaledDeltaTime;
+            frames++; total+=dt; peak=Mathf.Max(peak,dt);
+            if(dt>1f/60f)overBudget++;
+            if(!adaptive || frames<30)return;
+            elapsed+=dt;windowFrames++;
+            if(elapsed<1.2f)return;
+            float average=elapsed/windowFrames;
+            float next=Mathf.Clamp(scale+(average>.019f?-.05f:average<.0172f?.025f:0),.80f,1f);
+            if(!Mathf.Approximately(scale,next)){
+                scale=next;
+                ScalableBufferManager.ResizeBuffers(savedWidth*scale,savedHeight*scale);
+            }
+            elapsed=0;windowFrames=0;
+        }
+        private GameObject approach;
+        private void BindApproach()
+        {
+            var prefab=Resources.Load<GameObject>("AcademyExterior");
+            if(!prefab) throw new InvalidOperationException("Missing gameplay academy exterior.");
+            // Station 266.25 is the authored stop. Register from the actual final
+            // driver eye, independent of FBX axis conversion and import scale.
+            SampleAuthoredPose(duration);
+            var forward=Vector3.ProjectOnPlane(cameraForward.position-cameraOrigin.position,Vector3.up).normalized;
+            if(forward.sqrMagnitude < .99f) throw new InvalidOperationException("Invalid arrival orientation.");
+            Quaternion orientation=Quaternion.LookRotation(forward,Vector3.up);
+            approach=Instantiate(prefab,transform,false);
+            approach.transform.SetPositionAndRotation(DrivingEye()-orientation*AcademyArrivalDirector.StopEye,orientation);
+            int layer=LayerMask.NameToLayer("OpeningReflection");
+            if(layer>=0) foreach(var r in approach.GetComponentsInChildren<MeshRenderer>())r.gameObject.layer=layer;
+        }
         private bool active, mobile, reduced;
         private AmbientMode previousAmbientMode;
         private Color previousAmbient, previousFogColor, previousSkyColor,previousEquator,previousGround;
@@ -70,7 +112,7 @@ namespace TheLastBell.Cinematics
                 var go=new GameObject("Opening live rear reflection");go.transform.SetParent(transform,false);
                 mirrorCamera=go.AddComponent<Camera>();mirrorCamera.enabled=false;
                 mirrorCamera.cullingMask=1<<layer;mirrorCamera.clearFlags=CameraClearFlags.Skybox;
-                mirrorCamera.nearClipPlane=.15f;mirrorCamera.farClipPlane=mobile?100:180;mirrorCamera.fieldOfView=55;
+                mirrorCamera.nearClipPlane=.15f;mirrorCamera.farClipPlane=mobile?100:180;mirrorCamera.fieldOfView=48;mirrorCamera.aspect=2f;mirrorCamera.allowMSAA=false;mirrorCamera.allowHDR=false;
                 mirrorTexture=new RenderTexture(mobile?256:512,mobile?128:256,16,RenderTextureFormat.ARGB32);
                 mirrorCamera.targetTexture=mirrorTexture;
                 foreach(var m in mirrorMaterials)if(m)m.mainTexture=mirrorTexture;
@@ -112,13 +154,18 @@ namespace TheLastBell.Cinematics
             previousFov=target.fieldOfView; previousBackground=target.backgroundColor;
             previousMask=target.cullingMask;previousDepthMode=target.depthTextureMode;
             active=true;
+            adaptive=mobile && Application.platform==RuntimePlatform.Android && SystemInfo.graphicsDeviceType==GraphicsDeviceType.Vulkan;
+            if(adaptive){
+                savedWidth=ScalableBufferManager.widthScaleFactor;savedHeight=ScalableBufferManager.heightScaleFactor;
+                oldDynamic=target.allowDynamicResolution;target.allowDynamicResolution=true;
+            }
             RenderSettings.ambientMode=AmbientMode.Trilight;
             RenderSettings.ambientSkyColor=driving?new Color(.25f,.29f,.34f):new Color(.20f,.23f,.28f);
             RenderSettings.ambientEquatorColor=driving?new Color(.16f,.17f,.18f):new Color(.12f,.13f,.15f);
             RenderSettings.ambientGroundColor=driving?new Color(.105f,.11f,.10f):new Color(.065f,.052f,.041f);
             QualitySettings.pixelLightCount=Mathf.Max(previousPixelLights,mobile?2:4);
             QualitySettings.shadows=ShadowQuality.All;
-            QualitySettings.shadowResolution=mobile?ShadowResolution.Medium:ShadowResolution.High;
+            QualitySettings.shadowResolution=mobile?ShadowResolution.Medium:ShadowResolution.VeryHigh;
             QualitySettings.shadowDistance=driving?(mobile?28:70):15;
             if(reflection){RenderSettings.defaultReflectionMode=DefaultReflectionMode.Custom;RenderSettings.customReflectionTexture=reflection;RenderSettings.reflectionIntensity=.8f;}
             RenderSettings.skybox=sky;
@@ -133,6 +180,7 @@ namespace TheLastBell.Cinematics
                 if(binding.light && mobile && binding.street) binding.light.shadows=LightShadows.None;
             target.depthTextureMode|=DepthTextureMode.DepthNormals;
             grade=target.GetComponent<OpeningGrade>();if(!grade)grade=target.gameObject.AddComponent<OpeningGrade>();grade.driving=driving;grade.mobile=mobile;grade.enabled=true;
+            if(driving) BindApproach();
             CreateWeather();Sample(0);
         }
 
@@ -148,10 +196,21 @@ namespace TheLastBell.Cinematics
         {
             SampleAuthoredPose(time);
             if(weatherMaterials!=null)foreach(var m in weatherMaterials)if(m)m.SetFloat("_RainTime",time);
-            Vector3 origin=cameraOrigin.position;
-            Vector3 dir=cameraForward.position-origin, up=cameraUp.position-origin;
+            ObserveFrame();
+            Vector3 origin=driving?DrivingEye():cameraOrigin.position;
+            Vector3 dir=cameraForward.position-cameraOrigin.position, up=cameraUp.position-cameraOrigin.position;
             if(dir.sqrMagnitude>.00001f && up.sqrMagnitude>.00001f)
                 cameraTarget.transform.SetPositionAndRotation(origin,Quaternion.LookRotation(dir,up));
+            // Converge on the playable courtyard's actual blue-hour palette and sun.
+            float arrival=driving?Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(15,26,time)):0f;
+            if(driving){
+                RenderSettings.ambientSkyColor=Color.Lerp(new Color(.25f,.29f,.34f),new Color(.135f,.164f,.199f),arrival);
+                RenderSettings.ambientEquatorColor=Color.Lerp(new Color(.16f,.17f,.18f),new Color(.088f,.11f,.142f),arrival);
+                RenderSettings.ambientGroundColor=Color.Lerp(new Color(.105f,.11f,.10f),new Color(.042f,.052f,.06f),arrival);
+                RenderSettings.fogColor=Color.Lerp(new Color(.39f,.43f,.48f),new Color(.095f,.127f,.153f),arrival);
+                RenderSettings.fogDensity=Mathf.Lerp(mobile?.0045f:.0032f,.013f,arrival);
+                if(arrivalSky && RenderSettings.skybox!=arrivalSky)RenderSettings.skybox=arrivalSky;
+            }
             foreach(var b in lights)
             {
                 if(!b.light)continue;
@@ -162,11 +221,19 @@ namespace TheLastBell.Cinematics
                 b.light.enabled=!b.street || (b.light.transform.position-origin).sqrMagnitude<(mobile?25f*25f:42f*42f);
                 float pulse=!reduced && b.flash?Triangle(time,21.8f,.9f):0;
                 b.light.intensity=b.intensity*(1+.45f*pulse);
+                if(driving && b.light.type==LightType.Directional){
+                    b.light.transform.rotation=Quaternion.Slerp(b.light.transform.rotation,approach.transform.rotation*Quaternion.Euler(45,-18,0),arrival);
+                    b.light.color=Color.Lerp(new Color(1,.82f,.64f),new Color(.72f,.75f,.81f),arrival);
+                    b.light.intensity=Mathf.Lerp(b.intensity,.60f,arrival);
+                    b.light.shadowStrength=Mathf.Lerp(.86f,.58f,arrival);
+                }
             }
             if(rainField){rainField.transform.SetPositionAndRotation(origin,cameraTarget.transform.rotation);rainMaterial.SetFloat("_RainTime",time);}
             if(mirrorCamera&&(lastMirror<0||Mathf.Abs(time-lastMirror)>(mobile?.22f:.13f))){
                 lastMirror=time;mirrorCamera.transform.SetPositionAndRotation(origin-dir.normalized*2.2f,Quaternion.LookRotation(-dir,up));
-                mirrorCamera.Render();
+                // Restore the driving camera target after the offscreen pass.
+                var previousRT=RenderTexture.active;
+                try { mirrorCamera.Render(); } finally { RenderTexture.active=previousRT; }
             }
             if(cord && cordStart && cordEnd)
             {
@@ -178,9 +245,17 @@ namespace TheLastBell.Cinematics
                 }
                 cord.SetPositions(cordPositions);
             }
-            if(driving && mobile && (lastVegetation<0 || Mathf.Abs(time-lastVegetation)>.3f)){
+            if(driving && (lastVegetation<0 || Mathf.Abs(time-lastVegetation)>.3f)){
                 lastVegetation=time;
-                foreach(var r in vegetation){
+                // Small props are batched separately from architectural shells.
+                float radius=mobile?38:85;
+                if(district!=null)foreach(var unit in district){
+                    if(!unit)continue;
+                    float sqr=unit.bounds.SqrDistance(origin);
+                    unit.enabled=sqr<radius*radius;
+                    unit.shadowCastingMode=sqr<(mobile?225f:2025f)?ShadowCastingMode.On:ShadowCastingMode.Off;
+                }
+                if(mobile)foreach(var r in vegetation){
                     if(!r)continue;
                     float range=r.name.Contains("grass")?36:105;
                     float dist=(r.bounds.center-origin).sqrMagnitude;
@@ -206,6 +281,11 @@ namespace TheLastBell.Cinematics
         public void End()
         {
             if(!active)return;active=false;
+            if(adaptive){
+                if(cameraTarget)cameraTarget.allowDynamicResolution=oldDynamic;
+                ScalableBufferManager.ResizeBuffers(savedWidth,savedHeight);
+            }
+            if(frames>0)Debug.Log($"[OpeningFrameTime] {SystemInfo.deviceModel} drive={driving} frames={frames} meanMs={1000*total/frames:F2} peakMs={1000*peak:F2} over16ms67={overBudget}");
             RenderSettings.ambientMode=previousAmbientMode;RenderSettings.ambientLight=previousAmbient;
             RenderSettings.ambientSkyColor=previousSkyColor;RenderSettings.ambientEquatorColor=previousEquator;RenderSettings.ambientGroundColor=previousGround;
             RenderSettings.defaultReflectionMode=previousReflectionMode;RenderSettings.customReflectionTexture=previousReflection;RenderSettings.reflectionIntensity=previousReflectionIntensity;
@@ -217,6 +297,7 @@ namespace TheLastBell.Cinematics
             if(mirrorCamera){mirrorCamera.targetTexture=null;Release(mirrorCamera.gameObject);}
             if(mirrorTexture){mirrorTexture.Release();Release(mirrorTexture);}
             if(grade)grade.enabled=false;
+            Release(approach);approach=null;
             Release(rainField);Release(rainMaterial);Release(rainMesh);
             if(cameraTarget){cameraTarget.cullingMask=previousMask;cameraTarget.depthTextureMode=previousDepthMode;cameraTarget.clearFlags=previousClear;cameraTarget.nearClipPlane=previousNear;
                 cameraTarget.farClipPlane=previousFar;cameraTarget.fieldOfView=previousFov;cameraTarget.backgroundColor=previousBackground;}

@@ -278,6 +278,7 @@ namespace TheLastBell.UI
         public void SetMusicVolume(float val)
         {
             PlayerPrefs.SetFloat(PREF_MUSIC_VOL, val);
+            GetComponent<PremiumDemoMenu>()?.RefreshScore();
             PlayerPrefs.Save();
         }
 

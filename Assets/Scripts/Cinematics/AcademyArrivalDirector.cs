@@ -30,7 +30,14 @@ namespace TheLastBell.Cinematics
         private Vector3 parkedPosition;
         private Quaternion parkedRotation;
         private static readonly Vector3 StopPosition = new Vector3(0,.01f,-33.8f);
+        internal static readonly Vector3 StopEye = StopPosition + new Vector3(-.38f,1.19f,-.035f);
         private static readonly string[] CableNames = {"KIRMIZI", "SARI", "MAVİ"};
+        public bool InProgress => active;
+        public bool ReadyForCable => focused && !busy;
+        public bool Connected => joined[0] && joined[1] && joined[2];
+        public static bool CanBind(FirstPersonController actor) =>
+            actor && actor.GetComponent<PlayerInteractor>() && actor.GetComponent<CameraModeController>()
+            && actor.GetComponentInChildren<ProtagonistAnimationController>(true);
         public bool CanUsePanel => active && waiting && !focused && !busy;
         public bool IsConfigured => sedan != null && panel != null && Valid(leaves,2) &&
             Valid(plugs,3) && Valid(sockets,3) && Valid(wires,3) && Valid(wireAnchors,3);
@@ -49,7 +56,9 @@ namespace TheLastBell.Cinematics
             if (wires != null) for (int i=0;i<wires.Length;i++) if (wires[i] != null) UpdateWire(i);
         }
 
-        private void Awake()
+        private void Awake() => InitializeBindings();
+
+        private void InitializeBindings()
         {
             if(!IsConfigured) return;
             parkedPosition=sedan.position; parkedRotation=sedan.rotation;
@@ -62,15 +71,18 @@ namespace TheLastBell.Cinematics
         {
             if(!IsConfigured || actor==null) return false;
             bool forcedNewGame = MetroCheckpoint.PendingAcademyArrival;
-            if(DeveloperTestSession.LabMode || HattesProgress.Has(CompletedFlag) ||
-                (!forcedNewGame && (HattesProgress.Has(HattesProgress.Tutorial) ||
+            if(DeveloperTestSession.LabMode || (!forcedNewGame && (HattesProgress.Has(CompletedFlag) ||
+                HattesProgress.Has(HattesProgress.Tutorial) ||
                 HattesProgress.Has(HattesProgress.Started) || HattesProgress.Has(ClassroomRoute.Revealed))))
             {
                 RestoreCompletedGate();
                 return false;
             }
             if(active) return true;
-            player=actor; interactor=actor.GetComponent<PlayerInteractor>(); rig=actor.GetComponent<ProtagonistAnimationController>();
+            if(!CanBind(actor)) return false;
+            if(closed==null || carCollider==null) InitializeBindings();
+            SetGate(0f);
+            player=actor; interactor=actor.GetComponent<PlayerInteractor>(); rig=actor.GetComponentInChildren<ProtagonistAnimationController>(true);
             view=actor.GetComponent<CameraModeController>(); objectives=ChapterObjectiveManager.Instance;
             if(view==null || rig==null || interactor==null) return false;
             active=true; StartCoroutine(OpeningExit()); return true;
@@ -78,7 +90,7 @@ namespace TheLastBell.Cinematics
 
         public void RestoreCompletedGate()
         {
-            if(!IsConfigured || closed==null) return;
+            if(active || !IsConfigured || closed==null) return;
             SetGate(1f);
             for(int i=0;i<3;i++) { joined[i]=true; plugs[i].position=sockets[i].position; UpdateWire(i); }
         }
@@ -119,14 +131,15 @@ namespace TheLastBell.Cinematics
         }
 
         private Vector3 SidePoint(float distance) => sedan.position-sedan.right*distance+sedan.forward*.35f;
-        private Vector3 DriverEye => sedan.position-sedan.right*.40f+Vector3.up*1.23f+sedan.forward*.04f;
+        private Vector3 DriverEye => sedan.position+sedan.rotation*(StopEye-StopPosition);
 
         private IEnumerator ExitCar(bool final)
         {
             // The source sedan has material-combined meshes, not a rigged door. Use the approved
             // avatar's crouched step-out and stand animation; no replacement avatar or video.
             if(carCollider!=null) carCollider.enabled=false;
-            player.SetStoryPosition(SidePoint(.70f)+Vector3.up*.035f,Quaternion.LookRotation(-sedan.right));
+            if(!final) player.SetStoryPosition(SidePoint(.70f)+Vector3.up*.035f,Quaternion.LookRotation(-sedan.right));
+            else player.transform.rotation=Quaternion.LookRotation(-sedan.right);
             player.SetCrouch(true); player.SetInteractionHeading(true,player.transform.eulerAngles.y);
             view.SetActorHiddenDuringShot(true);
             Vector3 from=DriverEye;
@@ -161,7 +174,7 @@ namespace TheLastBell.Cinematics
         {
             if(!CanUsePanel || source!=interactor) return;
             waiting=false; busy=true;
-            if(joined[0] && joined[1] && joined[2]) StartCoroutine(ReturnAndPark());
+            if(Connected) StartCoroutine(ReturnAndPark());
             else StartCoroutine(Focus());
         }
 
@@ -268,7 +281,7 @@ namespace TheLastBell.Cinematics
             }
             rig.ClearPhysicalContact(PreferredInteractionHand.Right);
             busy=false; RefreshCableUi();
-            if(joined[0] && joined[1] && joined[2]) yield return ClosePanel(true);
+            if(Connected) yield return ClosePanel(true);
         }
 
         private void UpdateWire(int i)
@@ -289,7 +302,7 @@ namespace TheLastBell.Cinematics
             rig.ClearPhysicalContact(PreferredInteractionHand.Right);
             view.SetCloseContactCamera(false); view.ClearFinaleEyePose(true);
             UnlockActor();
-            if(!solved) { waiting=true; busy=false; yield break; }
+            if(!solved || !Connected) { waiting=true; busy=false; yield break; }
             SetObjective("Bağlantı tamamlandı. Kapı açılıyor.");
             for(float t=0;t<1f;t+=Time.deltaTime/2.35f)
             {
@@ -302,6 +315,7 @@ namespace TheLastBell.Cinematics
 
         private IEnumerator ReturnAndPark()
         {
+            if(!Connected) { busy=false; waiting=true; UnlockActor(); yield break; }
             SetObjective("Araca dön ve avluya gir.");
             LockActor();
             // Walk clear of the masonry / front of the stationary car before approaching driver's side.
@@ -331,6 +345,12 @@ namespace TheLastBell.Cinematics
             SetObjective("Avluya giriliyor.");
             // Continuous world-space route, vehicle moves through the now open gate.
             Vector3 a=sedan.position,b=new Vector3(0,.01f,-22f),c=new Vector3(0,.01f,-17.9f),d=new Vector3(6.8f,.01f,-20.4f),e=parkedPosition;
+            // Carry the hidden capsule with the car instead of leaving it at the panel.
+            var capsule=player.GetComponent<CharacterController>();
+            if(capsule) capsule.enabled=false;
+            var seat=sedan.InverseTransformPoint(player.transform.position);
+            try
+            {
             for(float elapsed=0;elapsed<8.5f;elapsed+=Time.deltaTime)
             {
                 float f=Mathf.SmoothStep(0,1,elapsed/8.5f);
@@ -340,12 +360,17 @@ namespace TheLastBell.Cinematics
                 Quaternion heading=direction.sqrMagnitude>.000001f?Quaternion.LookRotation(direction):sedan.rotation;
                 if(f>.84f) heading=Quaternion.Slerp(heading,parkedRotation,Mathf.InverseLerp(.84f,1f,f));
                 sedan.SetPositionAndRotation(pos,heading);
+                player.transform.SetPositionAndRotation(sedan.TransformPoint(seat),heading);
                 // Exterior chase framing makes the actual vehicle/entry visible without a duplicate body or car.
                 Vector3 eye=sedan.position-sedan.forward*4.8f+sedan.right*2.65f+Vector3.up*2.55f;
                 view.SetFinaleEyePose(eye,Quaternion.LookRotation(sedan.position+sedan.forward*1.6f+Vector3.up*.85f-eye));
                 yield return null;
             }
-            sedan.SetPositionAndRotation(parkedPosition,parkedRotation); Physics.SyncTransforms();
+            sedan.SetPositionAndRotation(parkedPosition,parkedRotation);
+            player.transform.position=sedan.TransformPoint(seat);
+            }
+            finally { if(capsule) capsule.enabled=true; }
+            Physics.SyncTransforms();
             yield return ExitCar(true);
             HattesProgress.Commit(CompletedFlag);
             MetroCheckpoint.ClearAcademyArrivalPending();

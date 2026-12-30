@@ -51,7 +51,7 @@ for i,o in enumerate([x for x in s.objects if x.type=='LIGHT' and not x.hide_ren
     # translation, deliberately no shadow on every street fixture.
     sun=l.type=='SUN'
     intensity=.46 if sun else min(2.2,max(.12,l.energy/95))
-    if 'Desk lamp amber pool' in name:intensity=2.05
+    if 'Desk lamp amber pool' in name:intensity=1.38
     if 'Cool storm bounce' in name:intensity=2.0
     if 'Warm desk bounce' in name:intensity=.65
     if 'Subtle room bounce' in name:intensity=.34
@@ -89,7 +89,7 @@ def texture(img):
     elif path.is_file():data=path.read_bytes()
     else:return ''
     if ext not in ('.png','.jpg','.jpeg','.tga','.hdr','.exr','.bmp'):return ''
-    name=hashlib.sha256(data).hexdigest()[:24]+ext
+    name=prefix+hashlib.sha256(data).hexdigest()[:24]+ext
     dst=texdir/name
     if not dst.exists():dst.write_bytes(data)
     texture_cache[img.name]='textures/'+name
@@ -103,6 +103,7 @@ fallback.diffuse_color=(.24,.24,.24,1)
 materials=[];projection={}
 for i,m in enumerate(list(bpy.data.materials)):
     old=m.name;ident=f'TLBMat{i:04d}'
+    prefix="district-" if old.startswith("PH_") and a.shot=="drive" else ""
     bs=next((n for n in m.node_tree.nodes if n.type=='BSDF_PRINCIPLED'),None) if m.use_nodes else None
     def value(key,default):
         return bs.inputs[key].default_value if bs and key in bs.inputs else default
@@ -164,7 +165,8 @@ for i,m in enumerate(list(bpy.data.materials)):
                 bpy.data.images.remove(im)
                 return result
             ori=(rough or metal).image
-            w=min(1024,ori.size[0]);h=min(1024,ori.size[1])
+            limit=256 if prefix else 1024
+            w=min(limit,ori.size[0]);h=min(limit,ori.size[1])
             if w and h:
                 arr=np.zeros((w*h,4),dtype=np.float32)
                 arr[:,0]=read_channel(metal,'Metallic',float(value('Metallic',0)),w,h)
@@ -177,7 +179,7 @@ for i,m in enumerate(list(bpy.data.materials)):
                     bpy.data.images.remove(im)
                 if 'original skin/cloth' in old.lower():
                     arr[:,0]=0;arr[:,3]=np.clip(arr[:,3],.12,.37)
-                key=hashlib.sha256(arr.tobytes()).hexdigest()[:24]+'.png'
+                key=prefix+hashlib.sha256(arr.tobytes()).hexdigest()[:24]+'.png'
                 path=texdir/key
                 if not path.exists():
                     im=bpy.data.images.new(key,width=w,height=h,alpha=True)
@@ -211,6 +213,11 @@ for i,m in enumerate(list(bpy.data.materials)):
         color=tint,metallic=float(value('Metallic',0)),smoothness=1-float(value('Roughness',.5)),
         emission=emission,emissionStrength=strength,mode=mode,alpha=alpha,rainBand=band))
     m.name=ident
+    if prefix:
+        for node in (base,rough,normal,metal,opacity):
+            if node:node.image.buffers_free()
+prefix=''
+district_checks={o['tlb_sku']:[m.name for m in o.data.materials if m] for o in initial if o.get('tlb_sku')}
 sky=''
 if a.shot=='drive':
     env=next((n for n in s.world.node_tree.nodes if n.type=='TEX_ENVIRONMENT'),None)
@@ -426,6 +433,8 @@ for o in geometry:
         pos=worlds[o].translation
         detach_static(o,True)
         cell=(math.floor(pos.x/28),math.floor(pos.y/28)) if a.shot=='drive' else (0,0)
+        if a.shot=='drive' and o.get('tlb_sku'):
+            cell=('district',math.floor(pos.x/9),math.floor(pos.y/9))
         batches[('static',*cell,optical_group(o))].append(o)
 
 bpy.context.view_layer.update()
@@ -456,6 +465,7 @@ for i,(group,objects) in enumerate(batches.items()):
             if active.data.users>1:active.data=active.data.copy()
             select(piece);bpy.ops.object.join();active=bpy.context.view_layer.objects.active
         active.name=f'TLB_{"M" if group[0]=="motion" else "S"}_{i:03d}_{j:02d}'
+        if group[1]=='district':active.name='District_'+active.name
         (dynamic if group[0]=='motion' else static).append(active)
         if group[0]=='static':expected[active]=e
 bpy.context.view_layer.update()
@@ -566,7 +576,7 @@ for o in list(s.objects):
     if o not in animset:bpy.data.objects.remove(o,do_unlink=True)
 export('motion.fbx',animset,True)
 result=dict(version=2,shot=a.shot,duration=duration,fov=camera_fov,
-    materialList=materials,lightList=lights,sky=sky,staticChecks=static_checks,geometryMaxError=max_error,
+    districtChecks=district_checks,materialList=materials,lightList=lights,sky=sky,staticChecks=static_checks,geometryMaxError=max_error,
     staticRenderers=len(static),dynamicRenderers=len(dynamic),bones=len(rig.pose.bones))
 (out/'manifest.json').write_text(json.dumps(result,ensure_ascii=False,indent=2)+'\n')
 print('Realtime export succeeded:',a.shot, 'static',len(static),'motion',len(dynamic),flush=True)

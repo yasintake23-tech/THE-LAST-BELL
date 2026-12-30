@@ -1,8 +1,9 @@
 """Hydrate pinned, CC0 Poly Haven production models/HDRI outside Unity Assets."""
-import hashlib,json,concurrent.futures,urllib.request,urllib.parse
+import time,urllib.error,hashlib,json,concurrent.futures,urllib.request,urllib.parse
 from pathlib import Path
 root=Path(__file__).resolve().parent
 manifest=json.loads((root/'assets_v03.json').read_text())
+manifest.update(json.loads((root/'district.json').read_text()))
 cache=root/'.asset-cache'
 def download(job):
     name,relative,spec=job
@@ -21,7 +22,13 @@ def download(job):
     if not verify(tmp):tmp.unlink(missing_ok=True);raise RuntimeError('Publisher checksum mismatch: '+relative)
     tmp.replace(path)
     print(f'{name}/{relative}: verified {spec["size"]} bytes',flush=True)
+def retry(job):
+    for attempt in range(4):
+        try:return download(job)
+        except (urllib.error.URLError,TimeoutError,ConnectionError):
+            if attempt==3:raise
+            time.sleep(2**attempt)
 jobs=[(name,p,spec) for name,a in manifest.items() for p,spec in a['files'].items()]
-with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-    list(pool.map(download,jobs))
+with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+    list(pool.map(retry,jobs))
 print('All offline cinematic sources verified.')

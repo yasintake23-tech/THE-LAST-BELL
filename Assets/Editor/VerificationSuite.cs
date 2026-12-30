@@ -2850,6 +2850,10 @@ namespace TheLastBell.Editor
                 if (!Physics.RaycastAll(new Vector3(x,2.65f,-23f),Vector3.back,3f)
                     .Any(hit => hit.collider.transform.IsChildOf(perimeter)))
                     failures.Add($"Missing courtyard rear collision at {x}.");
+            var arrivalActor=UnityEngine.Object.FindFirstObjectByType<FirstPersonController>();
+            if(!AcademyArrivalDirector.CanBind(arrivalActor) ||
+                !UnityEngine.Object.FindFirstObjectByType<SeamlessIntroManager>())
+                failures.Add("Academy entry missing active intro, player, camera, interactor or child animator rig.");
             var arrival=exterior.Find("Academy_Arrival");
             var director=arrival!=null?arrival.GetComponent<AcademyArrivalDirector>():null;
             if(director==null || !director.IsConfigured)

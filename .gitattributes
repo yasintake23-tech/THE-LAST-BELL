@@ -185,3 +185,6 @@ Docs/Cinematics/Previews/*.jpg -filter -diff -merge -text
 # checkout from requesting an unavailable object while retaining valid WAV data.
 Assets/Audio/Chapter1/Cinematic/Academy_Rain_Ambience_30s.wav -filter -diff -merge -text
 Assets/Resources/Academy_Rain_Ambience_30s.wav -filter -diff -merge -text
+
+# Original short menu score, checked in as a self-contained Vorbis stream.
+Assets/Resources/PremiumMenu/AfterHours.ogg -filter -diff -merge -text

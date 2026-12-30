@@ -83,14 +83,16 @@ namespace TheLastBell.Editor
             if(imp==null)throw new BuildFailedException("Missing cinematic texture "+path);
             var type=normal?TextureImporterType.NormalMap:TextureImporterType.Default;
             var android=imp.GetPlatformTextureSettings("Android");
-            bool needs=imp.textureType!=type||imp.sRGBTexture!=(!packed&&!normal)||imp.maxTextureSize!=2048||
-                !android.overridden||android.maxTextureSize!=1024||(cutout&& !imp.mipMapsPreserveCoverage);
+            bool district=Path.GetFileName(file).StartsWith("district-");
+            int desktopLimit=district?512:2048, mobileLimit=district?256:1024;
+            bool needs=imp.textureType!=type||imp.sRGBTexture!=(!packed&&!normal)||imp.maxTextureSize!=desktopLimit||
+                !android.overridden||android.maxTextureSize!=mobileLimit||(cutout&& !imp.mipMapsPreserveCoverage);
             if(needs){
                 imp.textureType=type;
                 imp.sRGBTexture=!packed&&!normal;
-                imp.maxTextureSize=2048;imp.mipmapEnabled=true;imp.anisoLevel=8;
+                imp.maxTextureSize=desktopLimit;imp.mipmapEnabled=true;imp.anisoLevel=8;
                 if(cutout){imp.mipMapsPreserveCoverage=true;imp.alphaTestReferenceValue=.42f;imp.alphaIsTransparency=true;}
-                android.overridden=true;android.maxTextureSize=1024;android.format=TextureImporterFormat.Automatic;
+                android.overridden=true;android.maxTextureSize=mobileLimit;android.format=TextureImporterFormat.Automatic;
                 imp.SetPlatformTextureSettings(android);
                 imp.SaveAndReimport();
             }
@@ -102,7 +104,7 @@ namespace TheLastBell.Editor
             bool mirror=s.mode=="mirror", window=s.mode=="window", wet=s.label=="Wet asphalt scan";
             Shader shader=mirror?Resources.Load<Shader>("OpeningMirror"):Shader.Find(window?"TheLastBell/Cinematic Rain Glass":wet?"TheLastBell/Cinematic Wet Road":foliage?"TheLastBell/Opening Courtyard Foliage":"Standard");
             if(!shader)throw new BuildFailedException("Built-in Standard shader unavailable.");
-            var m=new Material(shader){name=s.id};
+            var m=new Material(shader){name=s.id,enableInstancing=true};
             m.color=SurfaceColor(s.color,s.alpha);
             if(!window&&!wet&&!mirror){if(!foliage)m.SetFloat("_Metallic",s.metallic);m.SetFloat("_Glossiness",s.smoothness);}
             if(foliage){m.SetFloat("_UsePacked",0);m.SetFloat("_Cutoff",.42f);}
@@ -166,6 +168,8 @@ namespace TheLastBell.Editor
                 foreach(var a in motion.GetComponentsInChildren<Animation>(true)){a.playAutomatically=false;a.enabled=false;}
                 foreach(var a in motion.GetComponentsInChildren<Animator>(true))a.enabled=false;
                 var shot=root.AddComponent<RealtimeOpeningShot>();
+                if(name=="drive")
+                    shot.arrivalSky=AssetDatabase.LoadAssetAtPath<Material>(Chapter1EnvironmentBuilder.MAT_DIR+"/Mat_Skybox_Opening_Overcast.mat");
                 shot.clip=clip;shot.motion=motion;shot.duration=data.duration;shot.verticalFov=data.fov;shot.driving=name=="drive";
                 shot.cameraOrigin=Marker(motion,"TLB_CAM_O");shot.cameraForward=Marker(motion,"TLB_CAM_F");shot.cameraUp=Marker(motion,"TLB_CAM_U");
                 var rain=new List<RealtimeOpeningShot.RainBinding>();
@@ -191,6 +195,7 @@ namespace TheLastBell.Editor
                 if(name=="drive"&&(reflectionLayer<0||mirrors.Count==0))throw new BuildFailedException("Missing live mirror material/layer");
                 if(name=="drive")foreach(var r in environment.GetComponentsInChildren<Renderer>(true))r.gameObject.layer=reflectionLayer;
                 shot.rain=rain.ToArray();shot.weatherMaterials=weatherMaterials.ToArray();
+                shot.district=environment.GetComponentsInChildren<Renderer>(true).Where(r=>r.name.StartsWith("District_")).ToArray();
                 shot.vegetation=environment.GetComponentsInChildren<Renderer>(true).Where(r=>r.name.Contains("broadleaf")||r.name.Contains("Distant trees")||r.name.Contains("grass clump")).ToArray();
                 var lights=new List<RealtimeOpeningShot.LightBinding>();
                 foreach(var l in data.lightList){
@@ -291,6 +296,33 @@ namespace TheLastBell.Editor
             Debug.Log($"[RealtimeOpening] {name}: clip {shot.clip.length:F2}s / authored {shot.duration:F2}s, camera travel {movement:F2}m, finger rotation {delta:F1}deg, receiver travel {receiverMovement:F2}m, rain bindings {shot.rain.Length}");
         }
 
+        // Deterministic editor evidence. Never use these samples for a device FPS claim.
+        private static void CaptureSequence(RealtimeOpeningShot shot,Camera camera,string sequence,float start)
+        {
+            string folder="Logs/OpeningReview/"+sequence;
+            Directory.CreateDirectory(folder);
+            var oldTarget=camera.targetTexture;
+            var oldActive=RenderTexture.active;
+            var target=RenderTexture.GetTemporary(768,432,24,RenderTextureFormat.ARGB32);
+            var pixels=new Texture2D(768,432,TextureFormat.RGB24,false);
+            try{
+                camera.targetTexture=target;
+                for(int i=0;i<30;i++){
+                    shot.Sample(start+i*.1f);
+                    camera.Render();
+                    RenderTexture.active=target;
+                    pixels.ReadPixels(new Rect(0,0,768,432),0,0);
+                    pixels.Apply();
+                    File.WriteAllBytes($"{folder}/{i:D3}.jpg",pixels.EncodeToJPG(92));
+                }
+            }finally{
+                camera.targetTexture=oldTarget;
+                RenderTexture.active=oldActive;
+                RenderTexture.ReleaseTemporary(target);
+                UnityEngine.Object.DestroyImmediate(pixels);
+            }
+        }
+
         // Actual Unity frames, if a graphics-enabled editor is available. A
         // headless Unity import validates motion but must not claim images.
         public static void CaptureFrames(Camera camera,System.Text.StringBuilder log)
@@ -312,7 +344,14 @@ namespace TheLastBell.Editor
                     var shot=instance.GetComponent<RealtimeOpeningShot>();
                     try{
                         shot.Begin(camera,false,false);
-                        float[] times=name=="room"?new[]{1f,6f,21.8f}:new[]{1f,15f,28.5f};
+                        if(System.Environment.GetCommandLineArgs().Contains("-tlbOpeningReview")){
+                            if(name=="room")CaptureSequence(shot,camera,"Telephone",.7f);
+                            else{
+                                CaptureSequence(shot,camera,"Drive",.1f);
+                                CaptureSequence(shot,camera,"Arrival",26.9f);
+                            }
+                        }
+                        float[] times=name=="room"?new[]{1f,6f,21.8f}:new[]{1f,10f,15f,23.6f,27f,29.9f};
                         foreach(float time in times){
                             shot.Sample(time);camera.Render();RenderTexture.active=rt;
                             tex.ReadPixels(new Rect(0,0,1920,1080),0,0);tex.Apply();

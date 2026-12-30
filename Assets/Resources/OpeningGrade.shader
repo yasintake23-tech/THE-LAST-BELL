@@ -30,6 +30,12 @@ Shader "TheLastBell/Opening Grade"
                 float2 radius=abs(_MainTex_TexelSize.xy)*clamp(12/max(1,metres),2,7);
                 float occ=contact(duv,float2(radius.x,0),depth,normal)+contact(duv,float2(-radius.x,0),depth,normal)
                     +contact(duv,float2(0,radius.y),depth,normal)+contact(duv,float2(0,-radius.y),depth,normal);
+                #if !defined(SHADER_API_MOBILE)
+                float2 diag=radius*1.28;
+                float2 other=diag*float2(-1,1);
+                occ=.5*(occ+contact(duv,diag,depth,normal)+contact(duv,-diag,depth,normal)
+                         +contact(duv,other,depth,normal)+contact(duv,-other,depth,normal));
+                #endif
                 c*=1-occ*.25*_Occlusion*(1-smoothstep(10,28,metres));
                 #if defined(UNITY_COLORSPACE_GAMMA)
                 c=saturate(c);

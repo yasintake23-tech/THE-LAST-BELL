@@ -13,6 +13,29 @@ namespace TheLastBell.UI
     public sealed partial class PremiumDemoMenu : MonoBehaviour
     {
         private static bool studioShown;
+        private AudioSource score;
+        private float scoreLevel;
+
+        private void StartScore()
+        {
+            var clip = Resources.Load<AudioClip>("PremiumMenu/AfterHours");
+            if (!clip) { Debug.LogError("Açılış müziği yüklenemedi."); return; }
+            score = gameObject.AddComponent<AudioSource>();
+            score.playOnAwake = false;
+            score.loop = true;
+            score.spatialBlend = 0f;
+            score.clip = clip;
+            SetScore(.05f);
+            score.Play();
+        }
+
+        internal void SetScore(float level)
+        {
+            scoreLevel = level;
+            if (score) score.volume = level * PlayerPrefs.GetFloat("TLB_MusicVolume", .7f);
+        }
+
+        internal void RefreshScore() => SetScore(scoreLevel);
         private MainMenuManager owner;
         private RectTransform root, safe, home, settings, credits, calibration, studio, warningAudio, warningLight;
         private bool warningAccepted;
@@ -70,6 +93,7 @@ namespace TheLastBell.UI
             Image(blackGroup.transform, "Black", 0, 0, 1, 1, Color.black);
             blackGroup.alpha = 1; blackGroup.blocksRaycasts = true;
             Resize();
+            StartScore();
             StartCoroutine(Startup());
         }
 
@@ -92,11 +116,13 @@ namespace TheLastBell.UI
                 for (float t = 0; t < 5f; t += Time.unscaledDeltaTime)
                 {
                     float end = 1f - Ease(Mathf.InverseLerp(3.8f, 5f, t));
+                    SetScore(.12f + .76f * Ease(t / 2.6f) * end);
                     title.alpha = Ease(Mathf.InverseLerp(.25f, 1.55f, t)) * end;
                     byline.alpha = Ease(Mathf.InverseLerp(1.1f, 2.15f, t)) * end;
                     title.characterSpacing = Mathf.Lerp(12f, 5f, Ease(t / 2f));
                     yield return null;
                 }
+                SetScore(.12f);
                 yield return ShowWarning(warningAudio, 7f);
                 yield return ShowWarning(warningLight, 7f);
             }
@@ -218,8 +244,18 @@ namespace TheLastBell.UI
         }
         private void RevealHome()
         {
+            StartCoroutine(RaiseScore());
             ShowOnly(home); entranceTime = Time.unscaledTime;
             Select(selection); StartCoroutine(FadeGroup(homeGroup));
+        }
+        private IEnumerator RaiseScore()
+        {
+            float initial = scoreLevel;
+            for (float t = 0; t < 2.4f && !blackGroup.blocksRaycasts; t += Time.unscaledDeltaTime)
+            {
+                SetScore(Mathf.Lerp(initial, .68f, Ease(t / 2.4f)));
+                yield return null;
+            }
         }
         private void ShowOnly(RectTransform current)
         {
@@ -238,14 +274,15 @@ namespace TheLastBell.UI
         }
         private IEnumerator ExitRoutine(Action callback)
         {
+            float prior = scoreLevel;
             busy = true; blackGroup.blocksRaycasts = true;
             for (float t = 0; t < .65f; t += Time.unscaledDeltaTime)
-            { blackGroup.alpha = Ease(t / .65f); yield return null; }
-            blackGroup.alpha = 1;
+            { blackGroup.alpha = Ease(t / .65f); SetScore(prior * (1 - blackGroup.alpha)); yield return null; }
+            blackGroup.alpha = 1; SetScore(0);
             callback();
             // Scene load is normally synchronous. Recover if a scene was unavailable.
             yield return null;
-            blackGroup.alpha = 0; blackGroup.blocksRaycasts = false; busy = false;
+            blackGroup.alpha = 0; blackGroup.blocksRaycasts = false; busy = false; SetScore(prior);
         }
         private IEnumerator FadeGroup(CanvasGroup group)
         {

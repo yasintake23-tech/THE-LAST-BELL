@@ -75,7 +75,27 @@ namespace TheLastBell.Editor
         private static IEnumerator CompleteElectricalPuzzle(FirstPersonController player, bool crouching, float side)
         {
             var intro = UnityEngine.Object.FindAnyObjectByType<SeamlessIntroManager>(FindObjectsInactive.Include);
-            yield return Until(() => player.isActiveAndEnabled && (intro == null || intro.IsIntroFinished), 30f, "Intro");
+            var arrival=UnityEngine.Object.FindAnyObjectByType<AcademyArrivalDirector>();
+            yield return Until(() => player.isActiveAndEnabled && (intro == null || intro.IsIntroFinished ||
+                (arrival && arrival.CanUsePanel)), 30f, "Intro or driver exit");
+            if(arrival && arrival.CanUsePanel)
+            {
+                var panel=UnityEngine.Object.FindAnyObjectByType<AcademyArrivalPanel>();
+                Require(panel && !arrival.Connected && !intro.IsIntroFinished, "Premature courtyard entry");
+                PlaceFixture(player, panel.transform.position+Vector3.back*1.4f-Vector3.up*1.32f,Vector3.forward);
+                yield return null;
+                panel.Interact(player.GetComponent<PlayerInteractor>());
+                for(int index=0;index<3;index++)
+                {
+                    yield return Until(()=>arrival.ReadyForCable,10f,"Cable focus");
+                    Require(!intro.IsIntroFinished && !arrival.Connected,"Gate unlocked before third contact");
+                    arrival.ChooseCable(index);
+                }
+                yield return Until(()=>arrival.Connected,6f,"All three plugs");
+                yield return Until(()=>intro.IsIntroFinished,50f,"Return to car and park");
+                Require(!arrival.InProgress && !MetroCheckpoint.PendingAcademyArrival &&
+                    player.transform.position.z>-24.68f && player.AllowMovement,"Parking handoff");
+            }
             var input = player.GetComponent<PlayerInteractor>();
             var inventory = player.GetComponent<PlayerInventory>();
             var entrance = GameObject.Find("SchoolEntrance_Doorway").GetComponent<DoorInteractable>();

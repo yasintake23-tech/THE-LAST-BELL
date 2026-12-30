@@ -697,6 +697,59 @@ namespace TheLastBell.Editor
         #endregion
 
         #region 4. Scene Upgrade & Narrative Puzzle Wiring (AbandonedSchool.unity)
+        // Capture only visuals, after the playable courtyard, real facade and door are finished.
+        // Keep the exact transform chain (including non-uniform scales) and asset references.
+        // No second collider, player, car, gameplay script, light or audio listener.
+        private static void SaveApproachVisuals(Transform exterior)
+        {
+            var preview = new GameObject("AcademyExterior");
+            var nodes = new Dictionary<Transform,Transform>();
+            Transform CopyNode(Transform source)
+            {
+                if (!source) return preview.transform;
+                if (nodes.TryGetValue(source,out var result)) return result;
+                result = new GameObject(source.name).transform;
+                result.SetParent(CopyNode(source.parent),false);
+                result.localPosition = source.localPosition;
+                result.localRotation = source.localRotation;
+                result.localScale = source.localScale;
+                nodes.Add(source,result);
+                return result;
+            }
+            try
+            {
+                var car = exterior.Find("Protagonist_ArrivedSedan");
+                var door = GameObject.Find("SchoolEntrance_Doorway");
+                var list = UnityEngine.Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None);
+                foreach (var renderer in list)
+                {
+                    var t = renderer.transform;
+                    if (!renderer.enabled || (car && t.IsChildOf(car)) || t.GetComponentInParent<FirstPersonController>()) continue;
+                    bool exteriorPart = t.IsChildOf(exterior) || (door && t.IsChildOf(door.transform)) ||
+                        t.name.StartsWith("School_FrontFacade_") || t.name.StartsWith("Courtyard_") ||
+                        t.name.StartsWith("Path_Cobble_");
+                    if (!exteriorPart || t.name=="Courtyard_ArrivedCar") continue;
+                    var mesh = t.GetComponent<MeshFilter>()?.sharedMesh;
+                    if (!mesh || !EditorUtility.IsPersistent(mesh)) continue;
+                    var lod = t.GetComponentInParent<LODGroup>();
+                    if (lod && lod.lodCount>0 && !lod.GetLODs()[0].renderers.Contains(renderer)) continue;
+                    var node = CopyNode(t).gameObject;
+                    node.AddComponent<MeshFilter>().sharedMesh = mesh;
+                    var draw = node.AddComponent<MeshRenderer>();
+                    draw.sharedMaterials = renderer.sharedMaterials;
+                    draw.shadowCastingMode = renderer.shadowCastingMode;
+                    draw.receiveShadows = renderer.receiveShadows;
+                }
+                var names = new HashSet<string>(nodes.Keys.Select(t=>t.name));
+                foreach (var key in new[]{"Academy_Gate_Leaf_L","Academy_Gate_Leaf_R","Fallen_U","Fallen_İ",
+                    "Portal_Weathered_Lintel","Academy_Approach_Road","School_FrontFacade_Top"})
+                    if(!names.Contains(key)) throw new InvalidOperationException("Missing exterior visual: "+key);
+                if (!PrefabUtility.SaveAsPrefabAsset(preview,"Assets/Resources/AcademyExterior.prefab"))
+                    throw new InvalidOperationException("Academy exterior export failed");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(preview); }
+        }
+
         private static void UpgradeAbandonedSchoolScene(Dictionary<string, Material> mats)
         {
             var scene = EditorSceneManager.OpenScene(SCENE_PATH, OpenSceneMode.Single);
@@ -776,6 +829,7 @@ namespace TheLastBell.Editor
                 flashlight.ConfigureToggleAudio(clicks, FinaleAudio("Finale/Torch_Click_On"), FinaleAudio("Finale/Torch_Click_Off"));
             }
 
+            SaveApproachVisuals(extGroup.transform);
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
         }
@@ -1024,7 +1078,7 @@ namespace TheLastBell.Editor
         private static void BuildLightCourtyardRain(Transform parent)
         {
             var root = CreateGroup("Courtyard_Light_Rain", parent);
-            root.transform.localPosition = new Vector3(0f,5.46f,-12.54f);
+            root.transform.localPosition = new Vector3(0f,5.46f,-22.8f);
             root.transform.localRotation = Quaternion.LookRotation(new Vector3(.075f,-1f,.065f));
             var shader = Shader.Find("Legacy Shaders/Particles/Alpha Blended");
             if (shader != null)
@@ -1039,13 +1093,13 @@ namespace TheLastBell.Editor
                 main.startSpeed = new ParticleSystem.MinMaxCurve(8.3f,9.8f);
                 main.startSize = new ParticleSystem.MinMaxCurve(.011f,.022f);
                 main.startColor = new Color(.63f,.72f,.83f,.36f);
-                main.maxParticles = 620;
+                main.maxParticles = 950;
                 main.simulationSpace = ParticleSystemSimulationSpace.World;
                 var shape = rain.shape;
                 shape.shapeType = ParticleSystemShapeType.Box;
-                shape.scale = new Vector3(28.8f, 23.8f, 0.08f);
+                shape.scale = new Vector3(28.8f, 46f, 0.08f);
                 var emission = rain.emission;
-                emission.rateOverTime = 730f;
+                emission.rateOverTime = 1350f;
                 var renderer = rain.GetComponent<ParticleSystemRenderer>();
                 renderer.renderMode = ParticleSystemRenderMode.Stretch;
                 renderer.lengthScale = 4.7f;

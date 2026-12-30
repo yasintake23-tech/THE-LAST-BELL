@@ -18,6 +18,7 @@ P.add_argument('--reduced-flash',action='store_true')
 P.add_argument('--resolution',type=int,default=1920)
 P.add_argument('--samples',type=int,default=48)
 P.add_argument('--pack',action='store_true')
+P.add_argument('--unity',action='store_true',help='Unity supplies the playable academy exterior')
 P.add_argument('--details',action='store_true',help='Render the two sign inspection cameras as well')
 P.add_argument('--device',choices=['CPU','CUDA','OPTIX','HIP','METAL','ONEAPI'],default='CPU')
 P.add_argument('--no-denoise',action='store_true',help='For Blender builds compiled without OpenImageDenoise')
@@ -449,11 +450,35 @@ cloth=mat('Coarse wool',(.052,.045,.038),.88,0,55)
 plaster=scanned('Aged cracked plaster',OPEN/'Cracked_Wall_2k_Color.jpg',OPEN/'Cracked_Wall_2k_nor_gl.jpg',tile=(.65,.65,.65),roughness=.81)
 lower=texture_set('Weathered blue-green painted plaster','Plaster007',.84,(.75,.75,.75),(.16,.26,.26))
 floor_mats=[texture_set('Scanned oak parquet '+str(i),'Wood035',.38,(1.15,3.6,1.6),(.41+i*.035,.35+i*.025,.31+i*.018)) for i in range(5)]
-room_plaster=poly_scan('Scanned damaged aged plaster','damaged_plaster',(.72,.72,.72),(.62,.60,.57))
+room_plaster=poly_scan('Scanned damaged aged plaster','damaged_plaster',(.29,.29,.29),(.72,.68,.61))
 glass=mat('Wet glass transmission',(.9,.95,1),.08)
 gp=glass.node_tree.nodes.get('Principled BSDF'); gp.inputs['Transmission Weight'].default_value=1; gp.inputs['IOR'].default_value=1.45
 
+catalog_meshes={}
+def place_scan(k,loc,limits,yaw=0,parent=None):
+    if k not in catalog_meshes:
+        with bpy.data.libraries.load(str(CACHE/k/'review.blend'),link=False) as (src,dst):
+            dst.meshes=list(src.meshes)
+        mesh,=dst.meshes
+        catalog_meshes[k]=mesh
+    obj=bpy.data.objects.new('PH_'+k,catalog_meshes[k])
+    S.collection.objects.link(obj)
+    obj['tlb_sku']=k
+    obj.parent=parent
+    obj.location=loc
+    obj.rotation_euler.z=yaw
+    scale=min([1.0]+[limit/max(.001,extent) for limit,extent in zip(limits,obj.dimensions)])
+    obj.scale=(scale,)*3
+    return obj
+
 def desk_room():
+    if A.unity:
+        place_scan('round_spectacles',(-1.83,-.08,1.0555),(.20,.17,.07),-.24)
+        place_scan('vintage_stapler',(-1.42,.12,.8425),(.21,.09,.11),.16)
+        place_scan('clipboard',(-1.87,.43,.8425),(.25,.36,.05),-.08)
+        place_scan('office_notepads',(-.52,.36,.8425),(.34,.25,.05),-.12)
+        place_scan('book_encyclopedia_set_01',(2.405,1.06,1.28*2.78/2.063),(.70,.24,.30),-pi/2)
+
     # Reference coordinates: foreground desk at left, rear wall window at right, door to left, archive right.
     box('Floor structural slab',(0,0,-.112),(5.9,5.9,.20),woodDark,bevel=0)
     floor=poly_scan('Scanned herringbone parquet','herringbone_parquet',(.55,.55,.55),(.53,.45,.39))
@@ -532,7 +557,7 @@ def desk_room():
         for j in range(3):
             xa=x0+i*(x1-x0)/3;xb=x0+(i+1)*(x1-x0)/3;za=[z0,z0+.65,z0+1.3,z1][j];zb=[z0,z0+.65,z0+1.3,z1][j+1]
             box('Translucent condensation-coated pane',((xa+xb)/2,2.855,(za+zb)/2),(xb-xa-.07,.012,zb-za-.067),frost,bevel=0)
-    outdoors=mat('Distant overcast exterior',(.075,.105,.135),.94,0,emit=.02)
+    outdoors=mat('Distant overcast exterior',(.16,.27,.42),.94,0,emit=.48)
     box('Distant night sky backing',(1.18,12,3.2),(17,.14,8),outdoors,bevel=0)
     box('Wet exterior courtyard',(1.0,6.5,.02),(12,8,.12),poly_scan('Wet exterior courtyard loam','brown_mud_leaves_01'),bevel=0)
     distant_wall=mat('Distant wet masonry',(.12,.145,.16),.88,0,noise=2.4,grain=(5,5,4))
@@ -546,7 +571,11 @@ def desk_room():
             wx=bx-bw*.32+wi*.29
             for wz in [bz+.22,bz+.53,bz+.84]:
                 if wz<bz+bh-.08: box('Distant warm window',(wx*2,5.89,wz*1.55),(.17,.018,.25),distant_window,bevel=.006)
-    for ti,tx in enumerate([-.55,.15,1.12,2.62]):
+    if A.unity:
+        # Distinct silhouettes beyond the window, with clearance behind the glass.
+        for x,y,yaw in [(-.54,4.46,.27),(2.52,4.70,2.32)]:
+            place_scan('searsia_lucida',(x,y,0),(2.10,2.12,2.55),yaw)
+    for ti,tx in enumerate([] if A.unity else [-.55,.15,1.12,2.62]):
         trunk=mat('Wet distant tree bark',(.055,.045,.035),.95,0)
         box('Distant tree trunk '+str(ti),(tx,3.47,.88),(.055,.05,1.42),trunk,bevel=.01)
         leaf=mat('Distant rain foliage '+str(ti),(.055,.105,.09),.92,0,noise=2.2,grain=(4,4,4))
@@ -598,7 +627,7 @@ def desk_room():
         for frame in range(1,1081,3):
             t=frame/30; u=(t+phase)%period/period
             key(q,frame,(x+drift*u,y,z+1.1-2.6*u))
-    windowLight=light('Cool storm bounce','AREA',(1.20,2.65,1.95),92,(.46,.58,.72),(-.15,-.4,.75),2.8)
+    windowLight=light('Cool storm bounce','AREA',(1.20,2.65,1.95),92,(.52,.70,.93),(-.15,-.4,.75),2.8)
     windowLight.visible_glossy=False
     light('Soft exterior light','AREA',(1.5,3.34,2.3),48,(.50,.58,.66),(1.1,2.6,1.5),2.8)
     for t,e in [(0,155),(8.35,155),(8.55,235 if not A.reduced_flash else 175),(8.72,165),(21,155),(21.8,225 if not A.reduced_flash else 155),(22.7,155),(29.15,155),(29.35,205 if not A.reduced_flash else 165),(29.52,155),(36,155)]:
@@ -614,7 +643,7 @@ def desk_room():
         z=z0s*2.78/2.063
         rngb=random.Random(711+i)
         yy=.71
-        for j in range(10-i%3):
+        for j in range(0 if A.unity and i==3 else 10-i%3):
             thick=rngb.uniform(.045,.095); tall=rngb.uniform(.20,.29); depth=rngb.uniform(.19,.27)
             bmat=covers[(i+j*2)%len(covers)]
             box('Individual archival book pages',(2.40,yy,z+tall/2),(depth-.012,thick,tall-.012),paper,bevel=.002)
@@ -747,7 +776,7 @@ def desk_room():
             u=i/240; v=start.lerp(end,u); v.z-=.12*sin(pi*u); v.x+=.014*cos(u*34*2*pi); v.y+=.014*sin(u*34*2*pi); p.co=(*v,1); p.keyframe_insert('co',frame=frame)
     for name,t in [('ROOM_START',0),('PHONE_REACH',2),('LINE_1_IN',8),('LINE_1_OUT',11),('LINE_2_IN',14),('LINE_2_OUT',18),('LINE_3_IN',22),('LINE_3_OUT',25),('RECEIVER_DOWN',30),('FADE_OUT',34)]: marker(name,t)
     # Source character performance is visible in an unmoving, diagonal rear camera.
-    camera('Locked room camera',(-.87,-2.50,1.62),(.38,1.95,1.40),25.5)
+    camera('Locked room camera',(-1.02,-2.50,1.56),(.28,1.95,1.36),25.5)
     S.world.node_tree.nodes.get('Background').inputs[1].default_value=.10
 
 def finish():
@@ -804,8 +833,13 @@ def drive():
         v=path(s+.1)-path(s-.1); return v.normalized()
     def road_strip(name,a,b,matr,delta=.0,step=2):
         vertices=[]; faces=[]
-        for i,s in enumerate(range(-35,301,step)):
-            for x in (a,b): vertices.append((cx(s)+x,-s,h(s)+delta))
+        # The shared approach starts at station 251.65. Taper both edges to the
+        # gameplay road and leave a short underlap instead of a second road inside.
+        for i,s in enumerate(range(-35,254 if A.unity else 301,step)):
+            for x in (a,b):
+                blend=max(0,min(1,(s-228)/23)) if A.unity else 0
+                lateral=x+blend*(x*.055-1.65)
+                vertices.append((cx(s)+lateral,-s,h(s)+delta-(.15 if A.unity and s>=253 else 0)))
             if i: k=i*2; faces.append((k,k+1,k-1,k-2))
         mesh=bpy.data.meshes.new(name); mesh.from_pydata(vertices,[],faces); mesh.update(); assert all(p.normal.z>0 for p in mesh.polygons),name; ob=bpy.data.objects.new(name,mesh); S.collection.objects.link(ob); mesh.materials.append(matr); return ob
     red=mat('Weathered road red',(.58,.065,.035),.5)
@@ -1027,7 +1061,7 @@ def drive():
     road_strip('Roadway base left',4.1,15,ground,-.17); road_strip('Roadway base right',-20,-5.7,ground,-.18)
     road_strip('Left edge marking',3.85,3.93,marking,.008)
     road_strip('Right edge marking',-3.93,-3.85,marking,.008)
-    for s in range(-28,295,9):
+    for s in range(-28,245 if A.unity else 295,9):
         # Physically attached dashed strip follows slope and road tangent.
         pts=[path(s)+Vector((-.055,0,.014)),path(s)+Vector((.055,0,.014)),path(s+4.3)+Vector((.055,0,.014)),path(s+4.3)+Vector((-.055,0,.014))]
         mesh=bpy.data.meshes.new('Paint stripe'); mesh.from_pydata(pts,[],[(3,2,1,0)]); mesh.update(); o=bpy.data.objects.new('Centerline weathered marking',mesh); S.collection.objects.link(o); mesh.materials.append(marking)
@@ -1080,10 +1114,10 @@ def drive():
             if name not in facade:raise RuntimeError('Missing licensed facade part '+name)
             ob=bpy.data.objects.new('Licensed facade '+name,facade[name]);S.collection.objects.link(ob);ob.parent=root
             ob.location=(x,y,z);ob.rotation_euler.z=yaw;ob.scale=(width/3,1,2.8/3)
-    def house(n,loc,w,d,floors,style,detail=True):
+    def house(n,loc,w,d,floors,style,detail=True,upper=False):
         root=empty(n,loc); height=floors*2.8
         embed=max(1.0,loc[2]-min(terrain_height(loc[0]+dx,loc[1]+dy) for dx in (-w/2,w/2) for dy in (-d/2,d/2))+.5)
-        box('Embedded masonry foundation',(0,0,-embed/2),(w,d,embed),stone,root,bevel=.02)
+        if not upper:box('Embedded masonry foundation',(0,0,-embed/2),(w,d,embed),stone,root,bevel=.02)
         wm=walls[style%len(walls)]
         box('Masonry plinth',(0,0,.27),(w+.14,d+.14,.54),stone,root)
         box('Residential masonry core',(0,0,height/2+.45),(w-(.50 if detail else 0),d-(.50 if detail else 0),height),wm,root,bevel=.025)
@@ -1145,7 +1179,7 @@ def drive():
     # Near road inhabited buildings on left, further downslope on right, then city blocks behind.
     for i,(s,xoff,w,d,f,st) in enumerate([(24,14.5,8.8,7.2,3,0),(47,13,7.4,6.2,2,2),(83,14,11,8,3,1),(115,11.4,8.5,6.5,3,4),(155,13,10,8,4,0),(196,14,8,7,2,2),(75,-29,10,8,2,3),(121,-31,11,8,3,1),(155,-33,8,6,2,4),(199,-29,12,8,3,0)]):
         q=path(s,xoff); q.z=terrain_height(q.x,q.y)+.10
-        ob=house('Street address '+str(i+1),q,w,d,f,st); ob.rotation_euler.z=pi/2 if xoff>0 else -pi/2
+        ob=house('Street address '+str(i+1),q,w,d,f,st); ob.rotation_euler.z=-pi/2 if xoff>0 else pi/2
     for j in range(5):
         for i in range(8):
             x=-66-i*13+(j%2)*4; y=-88-j*29; z=terrain_height(x,y)+.10
@@ -1179,7 +1213,7 @@ def drive():
     for o in tree_objs:bpy.data.objects.remove(o,do_unlink=True)
     bpy.data.objects.remove(tree_root,do_unlink=True)
     def tree(n,loc,scale,seed):
-        rng=random.Random(seed);loc=Vector(loc);loc.z=terrain_height(loc.x,loc.y)-.10;root=empty(n,loc);root.rotation_euler.z=rng.uniform(0,2*pi);root.scale=(scale*rng.uniform(.82,1.16),scale*rng.uniform(.80,1.15),scale)
+        rng=random.Random(seed);loc=Vector(loc);loc.z=terrain_height(loc.x,loc.y)-.10 if 900<=seed<1500 or -loc.y>=250 else h(-loc.y)-.24;root=empty(n,loc);root.rotation_euler.z=rng.uniform(0,2*pi);root.scale=(scale*rng.uniform(.82,1.16),scale*rng.uniform(.80,1.15),scale)
         for mesh,local in template:
             ob=bpy.data.objects.new(n+' linked mesh',mesh);S.collection.objects.link(ob);ob.parent=root
             # Restore actual source dimensions after mesh data instancing.
@@ -1187,7 +1221,7 @@ def drive():
     for i,s in enumerate(range(-3,240,15)):
         q=path(s,random.uniform(7.4,10.7));q.z+=.48;tree('Roadside broadleaf left',q,random.uniform(.86,1.27),i+100)
         if i%2==0:
-            q=path(s+7,-10);q.z-=1.65;tree('Valley broadleaf right',q,random.uniform(.70,1.12),i+400)
+            q=path(s+7,-15.9);q.z-=1.65;tree('Valley broadleaf right',q,random.uniform(.70,1.12),i+400)
     for i,(station,offset,scale) in enumerate([(5,6.7,1.35),(17,9.3,1.12),(28,-8.8,1.03)]):
         pos=path(station,offset);pos.z-=.20
         tree('Roadside broadleaf foreground',pos,scale,2400+i)
@@ -1233,86 +1267,168 @@ def drive():
     me=bpy.data.meshes.new('Traffic warning sign'); me.from_pydata(v,[],[(0,1,2)]); o=bpy.data.objects.new('Traffic warning enamel',me); S.collection.objects.link(o); o.parent=sign; me.materials.append(ink); o.modifiers.new('Metal thickness','SOLIDIFY').thickness=.012
     tube('Triangle border',[(-.32,.014,-.25),(.32,.014,-.25),(0,.014,.30)],.023,red,sign,True)
     tube('Curve road pictogram',[(-.06,.021,-.14),(-.06,.021,-.005),(.08,.021,.09),(.08,.021,.18)],.024,black,sign)
-    # Monumental academy entrance. Match the actual gameplay portal proportions, not a small plaque.
-    gatepos=path(275,-1.65); gz=gatepos.z
-    gate=empty('Harput closed facility gate',gatepos)
-    for side in (-1,1):
-        for x,w,height in [(side*4.95,1.35,5.2),(side*12.55,1.04,4.96)]:
-            box('Gate masonry pier',(x,0,height*.5),(w,1.25,height),plaster,gate,bevel=.025)
-            box('Pier stone cap',(x,0,height+.12),(w+.37,1.55,.30),stone,gate,bevel=.018)
-            box('Pier rusticated plinth',(x,0,.22),(w+.3,1.55,.44),stone,gate,bevel=.02)
-            for i in range(1,6):box('Masonry pier joint',(x,.64,i*.78),(w,.03,.035),stone,gate)
-        for z in (.21,1.20,2.77): box('Closed gate horizontal rail',(side*2.12,0,z),(4.19,.16,.16),steel,gate)
-        for i in range(19):
-            x=side*(.10+i*.224)
-            box('Vertical closed gate bars',(x,0,1.65),(.065,.10,3.25),steel,gate,bevel=.006)
-            diamond=box('Pointed forged finial',(x,0,3.31),(.15,.11,.15),steel,gate,bevel=.007)
-            diamond.rotation_euler.y=pi/4
-        box('Gate lower armor',(side*2.12,0,.53),(4.19,.11,.50),steel,gate,bevel=.012)
-        box('Facility boundary wall',(side*9.73,0,1.71),(10.95,.50,3.42),plaster,gate)
-    for side in (-1,1):
-        for i in range(6):
-            q=path(252+i*3.9,-1.65+side*15.35)
-            box('Approach retaining masonry',q+Vector((0,0,1.05)),(.65,4.04,2.10),stone,bevel=.018)
-            box('Approach retaining coping',q+Vector((0,0,2.14)),(.88,4.04,.14),stone,bevel=.014)
-            box('Approach retaining buttress',q+Vector((-side*.32,0,.97)),(.45,.60,1.94),plaster,bevel=.015)
-    box('Monumental weathered lintel',(0,0,5.37),(27.4,1.08,1.04),plaster,gate,bevel=.028)
-    box('Letter mounting rail',(0,.62,5.85),(26.3,.18,.18),steel,gate,bevel=.012)
-    signmetal=mat('Oxidized raised academy lettering',(.53,.47,.34),.43,.74,23)
-    # Every glyph uses the very same actual beveled mesh and scale as Unity's interactive gate.
-    catalog=json.loads((Path(__file__).resolve().parent/'academy_glyphs.json').read_text())
-    glyphs={g['letter']:g for g in catalog['glyphs']}
-    def academy_letter(ch,label,loc,rot,parent=None):
-        g=glyphs[ch]
-        vs=[(v['x']*1.86,v['y']*1.86,-v['z']*1.86) for v in g['vertices']]
-        fs=[(g['triangles'][i],g['triangles'][i+2],g['triangles'][i+1]) for i in range(0,len(g['triangles']),3)]
-        me=bpy.data.meshes.new(label);me.from_pydata(vs,[],fs);me.update()
-        o=bpy.data.objects.new(label,me);S.collection.objects.link(o);o.parent=parent;o.location=loc;o.rotation_euler=rot;me.materials.append(signmetal)
-        return o
-    title='HARPUT AKADEMİ'
-    for i,ch in enumerate(title):
-        if ch==' ':continue
-        xx=-(i-(len(title)-1)*.5)*1.96
-        if i==4 or i==len(title)-1:
-            box('Broken letter attachment',(xx,.8,5.94),(.30,.18,.20),steel,gate,bevel=.01)
-            box('Sheared mounting bolt',(xx,.83,6.1),(.075,.14,.075),brass,gate)
-        else:
-            academy_letter(ch,'Mounted glyph '+str(i)+'_'+ch,(xx,.75,5.86),(pi/2,0,pi),gate)
-    for ch,station,tire,spin in [('U',258.75,.96,.27),('İ',262.25,-.96,-.40)]:
-        p=path(station,-1.65+tire)
-        o=academy_letter(ch,'Fallen '+ch,p,(0,0,spin))
-        bpy.context.view_layer.update()
-        coords=[o.matrix_world@v.co for v in o.data.vertices]
-        center_x=(min(v.x for v in coords)+max(v.x for v in coords))*.5
-        center_y=(min(v.y for v in coords)+max(v.y for v in coords))*.5
-        bottom=min(v.z for v in coords)
-        o.location+=Vector((p.x-center_x,p.y-center_y,p.z+.013-bottom))
-    # Wider detailed facade, actual existing steel entrance and deep window surrounds.
-    facade=Vector((gatepos.x,gatepos.y-25,gz))
-    box('Facility facade',facade+Vector((0,-.8,3.4)),(30,1.6,6.8),plaster)
-    box('Facility stone plinth',facade+Vector((0,.10,.39)),(30,.26,.78),stone,bevel=.016)
-    box('Facility upper cornice',facade+Vector((0,.02,6.66)),(30.6,.75,.28),stone,bevel=.02)
-    box('Facility rain-darkened parapet',facade+Vector((0,-.40,7.12)),(30.45,.55,.66),plaster,bevel=.015)
-    box('Facility entrance projecting lintel',facade+Vector((0,.48,2.77)),(4.7,1.20,.30),stone,bevel=.02)
-    fit(OPEN/'Facility/school_steel_entry/school_steel_entry.fbx','Existing facility steel entrance',facade+Vector((0,.13,0)),(2.04,.30,2.32),pi,steel)
-    for x in [-12,-8,-4,4,8,12]:
-        for z in [1.85,4.65]:
-            box('Facility window stone surround',facade+Vector((x,.06,z)),(2.12,.22,1.62),stone)
-            box('Facility dark glass',facade+Vector((x,.19,z)),(1.90,.03,1.40),window)
-            box('Facility weathered sill',facade+Vector((x,.29,z-.86)),(2.30,.47,.13),stone,bevel=.012)
-            for dx in [-.6,0,.6]: box('Facility glazing muntin',facade+Vector((x+dx,.22,z)),(.04,.08,1.4),woodDark,bevel=.004)
-            box('Facility horizontal window rail',facade+Vector((x,.23,z-.19)),(1.90,.06,.055),woodDark)
-    for x in [-14,-10,-6,-2.2,2.2,6,10,14]:
-        box('Facade projecting vertical pilaster',facade+Vector((x,.17,3.45)),(.30,.30,5.75),stone,bevel=.014)
-    roof=box('Facility shallow flat roof',facade+Vector((0,-6.0,6.84)),(30.5,12,.28),stone,bevel=.014)
-    # The wall electrical box is visible from the car and operates in the Unity scene.
-    box('Gate electrical enclosure',(-6.24,.77,1.42),(.83,.22,.88),steel,gate,bevel=.025)
-    box('Gate wall conduit',(-6.24,.69,2.63),(.12,.12,1.6),steel,gate,bevel=.012)
-    cinematic_camera=S.camera
-    detail=camera('QA sign close-up only',gatepos+Vector((0,24,5.1)),gatepos+Vector((0,0,4.5)),27)
-    fallen_center=path(260.5,-1.65)
-    detail2=camera('QA fallen letters only',fallen_center+Vector((.0,1.5,11.4)),fallen_center,29)
-    S.camera=cinematic_camera
+    if A.unity:
+        # Blue-hour hillside district. Keep overlooks between staggered shop terraces.
+        # Local X follows the shopfront, -Y faces the road. Foundation absorbs grade.
+        inventory=json.loads((CACHE.parent/'district.json').read_text())
+        zones={}
+        for k,data in inventory.items():
+            zones.setdefault(data['zone'],[]).append(k)
+        zones.pop('room')
+        for i,k in enumerate(zones.pop('bahce')):
+            station=6+i*4.61
+            if station>221:station=10+(i%40)*4.61
+            verge=i%3
+            q=path(station,[4.88,7.82,-7.31][verge])
+            q.z-=[.045,.20,.21][verge]
+            limit=1.04 if verge==0 else 1.86
+            place_scan(k,q,(limit,limit,2.7),.21*sin(i)+pi/2)
+        for i,k in enumerate(zones.pop('sokak')):
+            if k=='covered_car':
+                q=path(210,6.45);q.z-=.17
+                place_scan(k,q,(2,4.6,1.6),.04)
+            elif k=='water_manhole_cover':
+                q=path(217,-2.9);q.z+=.004
+                place_scan(k,q,(.69,.69,.055))
+            else:
+                q=path(9+i*11,-5.32);q.z+=.10
+                place_scan(k,q,(1.46,.57,1.75),pi/2)
+        names={'dekor':'KONAK  •  MOBİLYA','mefrusat':'AHŞAP ATÖLYESİ','antika':'ESKİCİ',
+               'tamir':'TAMİR','oto':'OTO SERVİS','ziraat':'TARIM MARKET','elektronik':'RADYO  •  TV',
+               'temizlik':'NALBUR','lokanta':'ÇAY EVİ','manav':'SEBZE  •  MEYVE','vitrin':'BİT PAZARI',
+               'zanaat':'EL SANATLARI','hirdavat':'HIRDAVAT','kirtasiye':'KIRTASİYE','firin':'FIRIN'}
+        paint=[mat('Faded canvas '+str(i),c,.83) for i,c in enumerate([(.18,.042,.032),(.046,.115,.095),(.09,.106,.15)])]
+        for i,(zone,stock) in enumerate(zones.items()):
+            station=34+190*i/max(1,len(zones)-1)
+            q=path(station,-10.6-.54*sin(i*4.1))
+            q.z+=.46
+            unit=empty('Çarşı / '+zone,q)
+            unit.rotation_euler.z=pi/2+math.atan2(tangent(station).x,-tangent(station).y)
+            canvas=paint[i%3]
+            width=(9.8,11.4,10.6)[i%3]
+            box('Stepped masonry footing',(0,.5,-.89),(width,6.4,1.78),stone,unit)
+            box('Worn paving terrace',(0,.5,-.08),(width+.09,6.46,.16),concrete,unit)
+            box('Shop rear wall',(0,3.41,1.62),(width,.58,3.24),walls[i%5],unit)
+            for side in (-1,1):
+                box('Shop party wall',(side*(width/2-.14),1,1.61),(.28,4.35,3.22),walls[i%5],unit)
+                cylinder('Arcade column',(side*(width/2-.25),-2.05,1.54),.068,3.08,steel,unit,verts=12)
+                box('Painted jamb',(side*2,3.07,1.38),(3.4,.09,2.22),woodDark,unit)
+                for n in range(3):
+                    box('Window pane',(side*2+n-1,3,1.51),(.94,.07,1.65),lit if (i+n)%6==0 else window,unit)
+            box('Deep eaves',(0,.65,3.26),(width+.16,6.13,.26),roofs[i%3],unit)
+            box('Sloped fabric canopy',(0,-1.68,2.95),(width,2.06,.064),canvas,unit,rot=(.21,0,0))
+            box('Canvas hem',(0,-2.675,2.63),(width,.05,.24),canvas,unit)
+            box('Fascia',(0,-2.45,3.12),(width,.11,.58),woodDark,unit)
+            text('Shop lettering',names[zone],(0,-2.516,3.14),.49,paper,unit)
+            if i%3==1:
+                home=house('Upper residence',q+Vector((0,0,3.4)),width-.12,5.5,2,i%5,upper=True)
+                home.rotation_euler.z=unit.rotation_euler.z
+            # Separate low counter objects from full-height furniture. Rows face the street.
+            rows={}
+            for k in stock:
+                rows.setdefault(inventory[k]['display'],[]).append(k)
+            row=0
+            for display in ('counter','floor'):
+                items=rows.get(display,[])
+                capacity=17 if display=='counter' else 6
+                count=math.ceil(len(items)/capacity)
+                for j in range(count):
+                    section=items[j::count]
+                    depth=-1.94+row*1.33
+                    span=width-1.30
+                    height=.86 if display=='counter' else 0
+                    if height:
+                        span=min(span,max(1.4,len(section)*.57))
+                        box('Market counter',(0,depth,.43),(span,.87,.86),wood,unit)
+                    pitch=span/len(section)
+                    for n,k in enumerate(section):
+                        place_scan(k,((n+.5)*pitch-span*.5,depth,height),
+                               (pitch*.89,.77 if height else 1.18,1.32 if height else 2.34),.023*sin(n+i),unit)
+                    row+=1
+            assert row<=4,zone
+        if set(catalog_meshes)!=set(inventory)-{k for k,v in inventory.items() if v['zone']=='room'}:
+            raise ValueError('Incomplete district placement')
+    if not A.unity:
+        # Monumental academy entrance. Match the actual gameplay portal proportions, not a small plaque.
+        gatepos=path(275,-1.65); gz=gatepos.z
+        gate=empty('Harput closed facility gate',gatepos)
+        for side in (-1,1):
+            for x,w,height in [(side*4.95,1.35,5.2),(side*12.55,1.04,4.96)]:
+                box('Gate masonry pier',(x,0,height*.5),(w,1.25,height),plaster,gate,bevel=.025)
+                box('Pier stone cap',(x,0,height+.12),(w+.37,1.55,.30),stone,gate,bevel=.018)
+                box('Pier rusticated plinth',(x,0,.22),(w+.3,1.55,.44),stone,gate,bevel=.02)
+                for i in range(1,6):box('Masonry pier joint',(x,.64,i*.78),(w,.03,.035),stone,gate)
+            for z in (.21,1.20,2.77): box('Closed gate horizontal rail',(side*2.12,0,z),(4.19,.16,.16),steel,gate)
+            for i in range(19):
+                x=side*(.10+i*.224)
+                box('Vertical closed gate bars',(x,0,1.65),(.065,.10,3.25),steel,gate,bevel=.006)
+                diamond=box('Pointed forged finial',(x,0,3.31),(.15,.11,.15),steel,gate,bevel=.007)
+                diamond.rotation_euler.y=pi/4
+            box('Gate lower armor',(side*2.12,0,.53),(4.19,.11,.50),steel,gate,bevel=.012)
+            box('Facility boundary wall',(side*9.73,0,1.71),(10.95,.50,3.42),plaster,gate)
+        for side in (-1,1):
+            for i in range(6):
+                q=path(252+i*3.9,-1.65+side*15.35)
+                box('Approach retaining masonry',q+Vector((0,0,1.05)),(.65,4.04,2.10),stone,bevel=.018)
+                box('Approach retaining coping',q+Vector((0,0,2.14)),(.88,4.04,.14),stone,bevel=.014)
+                box('Approach retaining buttress',q+Vector((-side*.32,0,.97)),(.45,.60,1.94),plaster,bevel=.015)
+        box('Monumental weathered lintel',(0,0,5.37),(27.4,1.08,1.04),plaster,gate,bevel=.028)
+        box('Letter mounting rail',(0,.62,5.85),(26.3,.18,.18),steel,gate,bevel=.012)
+        signmetal=mat('Oxidized raised academy lettering',(.53,.47,.34),.43,.74,23)
+        # Every glyph uses the very same actual beveled mesh and scale as Unity's interactive gate.
+        catalog=json.loads((Path(__file__).resolve().parent/'academy_glyphs.json').read_text())
+        glyphs={g['letter']:g for g in catalog['glyphs']}
+        def academy_letter(ch,label,loc,rot,parent=None):
+            g=glyphs[ch]
+            vs=[(v['x']*1.86,v['y']*1.86,-v['z']*1.86) for v in g['vertices']]
+            fs=[(g['triangles'][i],g['triangles'][i+2],g['triangles'][i+1]) for i in range(0,len(g['triangles']),3)]
+            me=bpy.data.meshes.new(label);me.from_pydata(vs,[],fs);me.update()
+            o=bpy.data.objects.new(label,me);S.collection.objects.link(o);o.parent=parent;o.location=loc;o.rotation_euler=rot;me.materials.append(signmetal)
+            return o
+        title='HARPUT AKADEMİ'
+        for i,ch in enumerate(title):
+            if ch==' ':continue
+            xx=-(i-(len(title)-1)*.5)*1.96
+            if i==4 or i==len(title)-1:
+                box('Broken letter attachment',(xx,.8,5.94),(.30,.18,.20),steel,gate,bevel=.01)
+                box('Sheared mounting bolt',(xx,.83,6.1),(.075,.14,.075),brass,gate)
+            else:
+                academy_letter(ch,'Mounted glyph '+str(i)+'_'+ch,(xx,.75,5.86),(pi/2,0,pi),gate)
+        for ch,station,tire,spin in [('U',258.75,.96,.27),('İ',262.25,-.96,-.40)]:
+            p=path(station,-1.65+tire)
+            o=academy_letter(ch,'Fallen '+ch,p,(0,0,spin))
+            bpy.context.view_layer.update()
+            coords=[o.matrix_world@v.co for v in o.data.vertices]
+            center_x=(min(v.x for v in coords)+max(v.x for v in coords))*.5
+            center_y=(min(v.y for v in coords)+max(v.y for v in coords))*.5
+            bottom=min(v.z for v in coords)
+            o.location+=Vector((p.x-center_x,p.y-center_y,p.z+.013-bottom))
+        # Wider detailed facade, actual existing steel entrance and deep window surrounds.
+        facade=Vector((gatepos.x,gatepos.y-25,gz))
+        box('Facility facade',facade+Vector((0,-.8,3.4)),(30,1.6,6.8),plaster)
+        box('Facility stone plinth',facade+Vector((0,.10,.39)),(30,.26,.78),stone,bevel=.016)
+        box('Facility upper cornice',facade+Vector((0,.02,6.66)),(30.6,.75,.28),stone,bevel=.02)
+        box('Facility rain-darkened parapet',facade+Vector((0,-.40,7.12)),(30.45,.55,.66),plaster,bevel=.015)
+        box('Facility entrance projecting lintel',facade+Vector((0,.48,2.77)),(4.7,1.20,.30),stone,bevel=.02)
+        fit(OPEN/'Facility/school_steel_entry/school_steel_entry.fbx','Existing facility steel entrance',facade+Vector((0,.13,0)),(2.04,.30,2.32),pi,steel)
+        for x in [-12,-8,-4,4,8,12]:
+            for z in [1.85,4.65]:
+                box('Facility window stone surround',facade+Vector((x,.06,z)),(2.12,.22,1.62),stone)
+                box('Facility dark glass',facade+Vector((x,.19,z)),(1.90,.03,1.40),window)
+                box('Facility weathered sill',facade+Vector((x,.29,z-.86)),(2.30,.47,.13),stone,bevel=.012)
+                for dx in [-.6,0,.6]: box('Facility glazing muntin',facade+Vector((x+dx,.22,z)),(.04,.08,1.4),woodDark,bevel=.004)
+                box('Facility horizontal window rail',facade+Vector((x,.23,z-.19)),(1.90,.06,.055),woodDark)
+        for x in [-14,-10,-6,-2.2,2.2,6,10,14]:
+            box('Facade projecting vertical pilaster',facade+Vector((x,.17,3.45)),(.30,.30,5.75),stone,bevel=.014)
+        roof=box('Facility shallow flat roof',facade+Vector((0,-6.0,6.84)),(30.5,12,.28),stone,bevel=.014)
+        # The wall electrical box is visible from the car and operates in the Unity scene.
+        box('Gate electrical enclosure',(-6.24,.77,1.42),(.83,.22,.88),steel,gate,bevel=.025)
+        box('Gate wall conduit',(-6.24,.69,2.63),(.12,.12,1.6),steel,gate,bevel=.012)
+        cinematic_camera=S.camera
+        detail=camera('QA sign close-up only',gatepos+Vector((0,24,5.1)),gatepos+Vector((0,0,4.5)),27)
+        fallen_center=path(260.5,-1.65)
+        detail2=camera('QA fallen letters only',fallen_center+Vector((.0,1.5,11.4)),fallen_center,29)
+        S.camera=cinematic_camera
     # Real photographic overcast evening sky, verified CC0 source HDRI.
     world=S.world.node_tree;tc=world.nodes.new('ShaderNodeTexCoord');mapping=world.nodes.new('ShaderNodeMapping')
     world.links.new(tc.outputs['Normal'],mapping.inputs[0])

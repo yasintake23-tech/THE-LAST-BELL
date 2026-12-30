@@ -3,6 +3,15 @@ import json
 import sys
 from pathlib import Path
 root = Path(sys.argv[1])
+inventory=json.loads(Path(__file__).with_name('district.json').read_text())
+unique=set()
+for sku,record in inventory.items():
+    assert record['license']=='CC0-1.0' and record['authors'] and record['source']=='https://polyhaven.com/a/'+sku
+    digest,=[f['md5'] for name,f in record['files'].items() if name.endswith('.bin')]
+    assert digest not in unique,sku
+    unique.add(digest)
+assert sum(not record['existing'] for record in inventory.values())>=200
+
 for shot, duration in [('room', 36), ('drive', 30)]:
     path = root / shot
     data = json.loads((path / 'manifest.json').read_text())
@@ -23,6 +32,11 @@ for shot, duration in [('room', 36), ('drive', 30)]:
                 f = path / material[key]
                 assert f.is_file() and f.stat().st_size > 64, f
     used = [m for m in data['materialList'] if m.get('used')]
+    expected={sku for sku,record in inventory.items() if (record['zone']=='room')==(shot=='room')}
+    if shot=='room':expected.add('searsia_lucida')
+    assert set(data['districtChecks'])==expected,expected.symmetric_difference(data['districtChecks'])
+    for sku,slots in data['districtChecks'].items():
+        assert any(m['id'] in slots and m['base'] and m['normal'] for m in used),sku
     required = ['Scanned damaged aged plaster','Scanned herringbone parquet'] if shot == 'room' else [
         'Wet asphalt scan','Scanned wet grass and loam','Scanned irregular old stone wall','Scanned dashboard vinyl grain','Scanned steering worn leather grain']
     for label in required:

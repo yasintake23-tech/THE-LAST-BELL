@@ -25,7 +25,10 @@ Shader "TheLastBell/Cinematic Rain Glass"
                 float2 grid=uv*float2(scale,scale*.19);
                 float column=floor(grid.x);
                 float seed=hash(float2(column,scale));
-                grid.y+=_RainTime*(.48+seed*.85);
+                // Each channel accumulates, accelerates, then stalls independently.
+                float phase=_RainTime*(.52+seed*.78)+6.28*seed;
+                grid.y+=phase-.77*sin(phase)+seed*7;
+                grid.x+=.045*sin(uv.y*24+seed*83);
                 float2 cell=floor(grid);
                 float2 local=frac(grid);
                 float r=hash(cell+scale);
@@ -36,9 +39,19 @@ Shader "TheLastBell/Cinematic Rain Glass"
             }
             fixed4 frag(v2f i):SV_Target {
                 float r=runoff(i.uv,48)+runoff(i.uv+float2(.17,.31),83)*.52;
-                float frost=hash(floor(i.uv*180));
-                float fog=.17+.08*frost+.055*sin(i.uv.x*5+i.uv.y*3);
-                fixed3 c=lerp(_Color.rgb*.66,float3(.55,.70,.79),saturate(r)*.73);
+                float2 uv=i.uv;
+                float2 micro=uv*132;
+                float2 offset=frac(micro)-.23-.54*float2(hash(floor(micro)),hash(floor(micro)+.47));
+                float seed=hash(floor(micro)+31);
+                float bead=(1-smoothstep(.035,.18,length(offset)))*step(.69,seed);
+                float frost=.46+.23*sin(9*uv.y+3*sin(4*uv.x))+.15*sin(14*uv.x+5*uv.y);
+                #if !defined(SHADER_API_MOBILE)
+                r+=.31*runoff(uv+float2(.04,.75),121);
+                frost+=.16*hash(floor(uv*390));
+                #endif
+                r+=bead*.44;
+                float fog=.29+.28*frost-.13*saturate(r);
+                fixed3 c=lerp(_Color.rgb*.66,float3(.66,.79,.86),saturate(r)*.79);
                 return fixed4(c,saturate(_Color.a*fog/.4+r*.38));
             }
             ENDCG

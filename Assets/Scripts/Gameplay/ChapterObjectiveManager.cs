@@ -245,14 +245,14 @@ namespace TheLastBell.Gameplay
         {
             if (introGroup == null) InitializePresentation();
             if (introGroup == null) return;
-            if (!controlsReady)
+            if (!controlsReady && !finaleObjectiveActive)
             {
                 objectiveHudGroup.alpha = 0f;
                 return;
             }
-            if (introTime < 0f) introTime = now;
+            if (controlsReady && introTime < 0f) introTime = now;
             float age = now - introTime;
-            introGroup.alpha = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(Mathf.Min(age / 0.65f, (5.45f - age) / 0.8f)));
+            introGroup.alpha = controlsReady ? Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(Mathf.Min(age / 0.65f, (5.45f - age) / 0.8f))) : 0f;
 
             if (finaleObjectiveActive && finaleObjective == null)
             {
