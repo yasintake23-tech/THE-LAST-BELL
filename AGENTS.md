@@ -38,7 +38,12 @@ Static GitHub inspection on 2026-12-11, not a Unity runtime test:
 - Priority when animation work is authorized: verify CI setup invocation, generated controller/masks/registry, scene binding, real LFS clips, IK and APK behavior. Do not silently expand story tasks into an animation overhaul.
 
 ## Current build/test status
-The latest applicable baseline Android workflow inspected was [47633295171](https://github.com/yasintake23-tech/THE-LAST-BELL/actions/runs/47633295171) at `7835795`, before the docs-only `bc5d336`. Unity validation, the ARM64 IL2CPP APK build and artifact upload succeeded in that run. Metro Android runs 48830586577 and 48835230473 reached scene authoring and aborted before APK packaging. Metro runtime remains unverified.
+Verified green end to end on `9eb2ad3` (2026-12-31):
+- Android [52951804470](https://github.com/yasintake23-tech/THE-LAST-BELL/actions/runs/52951804470): asset preparation, Unity compile, `Validation PASSED with 0 issues`, `VerificationSuite PASSED with 0 failures`, ARM64 IL2CPP APK built and uploaded. APK artifact 18326109753, 622,334,504 bytes.
+- Windows [52951804538](https://github.com/yasintake23-tech/THE-LAST-BELL/actions/runs/52951804538): same preparation and validation results, native `StandaloneWindows64` Mono player built, `zip exit: 0`, `THE LAST BELL.exe` present in the archive. Artifact 18327731330, 2,828,430,420 bytes.
+- Opening geometry parity gate reports `room: 6` and `drive: 920` static meshes within 0.0001 m of the authored extents.
+
+Both of these are build/packaging results. Unity Play Mode, on-device Android visuals and performance, Windows runtime input behavior, and owner visual approval of the realtime opening remain unverified.
 
 ## Handoff log
 ### 2026-12-11 — Shared memory initialization
@@ -662,3 +667,12 @@ Partial V2.1 only. Last source SHA 7507894c06334bc7884b8b70d42d8aa171c1a314 conf
 - `prepare_realtime.sh` now resumes: it computes the pending set, retries up to three times and fails with the exact remaining keys. No verification gate, asset manifest, MD5 record, density rule or Unity step was relaxed.
 - Local checks: `ast.parse` on the script, `bash -n` on the shell entry, a stub unit test of `keep_specimen` (3 side-by-side variants → 1 kept, overlapping parts kept, 8-cup nursery grid → 1, single object unchanged) and `check_environment_density.py` still reports `ENVIRONMENT DENSITY PASSED` (116 PBR sets, 8 tree species, 200 trees, 11 vehicles / 10 styles).
 - Not verified: actual Blender import/decimate on the runners, real peak memory, the exported FBX bundle, Unity build and APK. The next Android run must show `MEM` lines, `ALL PREPARED`, a green Unity validation report and the APK artifact.
+
+### 2026-12-31 — Static FBX bounds parity gate repaired; both platform builds green
+- Starting point `750fad7`. The room shot's third static batch failed with `Static FBX bounds mismatch TLB_S_000_02: 0.112m` on both platforms, which aborted validation before packaging.
+- Root cause: the manifest recorded each static mesh extent from the object's local `bound_box` transformed by `matrix_world`. Once an instance is rotated that box encloses a larger volume than the surface inside it, so the recorded extent drifted from what Unity measures on the imported mesh. The geometry itself was never wrong.
+- `Tools/Cinematics/export_realtime.py` now records the world-space extent of the actual triangles (`surface_bounds`) for every static check and stores it as plain lists. `Tools/Cinematics/check_fbx_geometry.py` and `Assets/Editor/RealtimeOpeningBuilder.cs` measure the same tight surface extent on the reimport and on the imported mesh, and the Unity error now prints expected and imported extents. Tolerance, triangle topology, renderer count and metre/axis gates are unchanged.
+- Verified: Android [52951804470](https://github.com/yasintake23-tech/THE-LAST-BELL/actions/runs/52951804470) and Windows [52951804538](https://github.com/yasintake23-tech/THE-LAST-BELL/actions/runs/52951804538) on `9eb2ad3` are green end to end. Logs show `room: 6` and `drive: 920` static meshes within 0.0001 m, `Validation PASSED with 0 issues`, `VerificationSuite PASSED with 0 failures`, a 622 MB APK (artifact 18326109753) and a 2.83 GB Windows zip with `THE LAST BELL.exe` (artifact 18327731330).
+- Open, observed but not fixed: the Windows log contains one `Can't import normals, because mesh 'default' doesn't have any` warning (a single exported mesh lacks normals); the Windows zip is roughly twice the needed size because GameCI's nested `Windows-x64/` copy and `_BackUpThisFolder_ButDontShipItWithYourGame` are archived too.
+- Not verified: Unity Play Mode, on-device Android visuals and frame rate, Windows runtime input/settings/FPS behavior, and owner visual approval of the realtime opening. Build success is not art acceptance.
+- Next handoff: review the uploaded opening frames for the current art gate, then run the arrival/cable/parking capture and an Android device pass. Fix the normals warning and the oversized Windows archive only together with a fresh CI verification.
