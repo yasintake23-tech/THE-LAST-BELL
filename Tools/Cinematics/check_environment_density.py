@@ -17,6 +17,7 @@ import district_density as DD  # noqa: E402
 NATURE = json.loads((HERE / 'district_nature.json').read_text())
 STREET = json.loads((HERE / 'district_street.json').read_text())
 SURFACES = json.loads((HERE / 'surfaces.json').read_text())
+TRUNCATED_READ = 64 << 20
 
 
 def check_manifests():
@@ -37,6 +38,11 @@ def check_manifests():
                 if not (spec.get('url', '').startswith('https://dl.polyhaven.org/')
                         and spec.get('md5') and spec.get('size', 0) > 0):
                     problems.append(f'{name}:{asset}/{relative} has an unverified file entry')
+                elif spec['size'] == TRUNCATED_READ:
+                    # Signature of the old byte-capped download: a buffer larger
+                    # than the cap was hashed only up to the cap and the wrong
+                    # checksum was committed, failing on the real file.
+                    problems.append(f'{name}:{asset}/{relative} pins exactly {TRUNCATED_READ} bytes')
             if name == 'surfaces':
                 for channel in (('diff', 'albedo'), ('nor_gl',), ('arm',)):
                     if not any(f'{asset}_{c}_1k.jpg' in files for c in channel):

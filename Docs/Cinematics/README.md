@@ -147,6 +147,14 @@ Static gates, no Unity or Blender required:
 
     python3 Tools/Cinematics/check_environment_density.py   # rules, spacing, wiring
     python3 Tools/Cinematics/test_density_offline.py        # builds the scene graph headless
+    python3 Tools/Cinematics/environment_manifest.py --check    # manifests self-consistent
+    python3 Tools/Cinematics/environment_manifest.py --verify   # pins match the publisher
+
+`--verify` re-reads the catalogue metadata and compares every committed MD5 and
+byte size without downloading any payload, so a stale or truncated record is
+caught before a 2 GB CI hydrate. The density checker also rejects a pinned size
+of exactly 64 MiB, the signature of the old byte-capped download that once
+committed a truncated `fir_tree_01.bin` checksum.
 
 `check_environment_density.py` also verifies the performance and motion wiring
 below, so a regression there fails the same gate as a density regression.

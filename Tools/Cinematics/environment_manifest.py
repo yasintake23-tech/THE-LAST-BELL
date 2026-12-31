@@ -87,14 +87,37 @@ def entry(catalogue, asset, zone, display):
                 authors=info['authors'], zone=zone, display=display, files={})
 
 
-def download(url, limit=64 << 20):
+def download(url):
     request = urllib.request.Request(url, headers={'User-Agent': USER_AGENT})
     with urllib.request.urlopen(request, timeout=300) as response:
-        return response.read(limit)
+        return response.read()
 
 
-def spec_of(url, payload):
-    return dict(url=url, md5=hashlib.md5(payload).hexdigest(), size=len(payload))
+def spec_of(url):
+    """Hash a file without buffering it, so a large buffer is pinned correctly.
+
+    Reading with a byte cap used to hash only the first 64 MiB of a bigger
+    buffer and commit that truncated checksum, which then failed verification
+    against the real publisher file.
+    """
+    digest, size = hashlib.md5(), 0
+    request = urllib.request.Request(url, headers={'User-Agent': USER_AGENT})
+    with urllib.request.urlopen(request, timeout=300) as response:
+        for chunk in iter(lambda: response.read(1 << 20), b''):
+            digest.update(chunk)
+            size += len(chunk)
+    return dict(url=url, md5=digest.hexdigest(), size=size)
+
+
+def includes(spec):
+    """Publisher file map for the glTF's own buffers and textures.
+
+    The catalogue nests it as gltf -> 1k -> gltf -> include; reading
+    gltf -> 1k -> include yielded nothing and every buffer fell through to the
+    (previously truncating) download path.
+    """
+    level = spec.get('gltf', {}).get('1k', {})
+    return (level.get('gltf') or {}).get('include') or level.get('include') or {}
 
 
 def model_manifest(assets, catalogue):
@@ -116,18 +139,20 @@ def model_manifest(assets, catalogue):
         document = json.loads(download(gltf['url']))
         uris = [i.get('uri') for i in document.get('images', [])]
         uris += [b.get('uri') for b in document.get('buffers', [])]
+        include = includes(spec)
         for uri in filter(None, uris):
             if uri.startswith('data:'):
                 continue
             name = uri.rsplit('/', 1)[-1]
-            include = spec['gltf']['1k'].get('include', {})
             if uri in include:
                 item = include[uri]
+            elif name in include:
+                item = include[name]
             elif name in channel:
                 item = channel[name]
             else:
                 url = f'https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/{asset}/{name}'
-                item = spec_of(url, download(url))
+                item = spec_of(url)
             record['files'][uri] = {k: item[k] for k in ('url', 'md5', 'size')}
         record['mesh_nodes'] = len(document.get('meshes', []))
         manifest[asset] = record
@@ -219,6 +244,46 @@ def write_manifests(payloads):
             temporary.unlink(missing_ok=True)
 
 
+def publisher_files(asset):
+    """Every file record the catalogue publishes for one asset, keyed by name."""
+    found = {}
+
+    def walk(node):
+        if isinstance(node, dict):
+            url = node.get('url')
+            if isinstance(url, str) and node.get('md5') and node.get('size'):
+                found.setdefault(url.rsplit('/', 1)[-1], node)
+            for value in node.values():
+                walk(value)
+
+    walk(fetch(f'/files/{asset}'))
+    return found
+
+
+def verify_pins():
+    """Re-check the committed checksums against the publisher, without downloads."""
+    problems = []
+    for name in ('district_nature.json', 'district_street.json', 'surfaces.json'):
+        data = json.loads((ROOT / name).read_text())
+        for asset, record in data.items():
+            published = publisher_files(asset)
+            for relative, pin in record['files'].items():
+                remote = published.get(relative.rsplit('/', 1)[-1])
+                if remote is None:
+                    # A few sets ship _diffuse_/_albedo_ where the manifest keeps
+                    # the historical _diff_ name; identical bytes are fine.
+                    remote = next((r for r in published.values()
+                                   if (r['md5'], r['size']) == (pin['md5'], pin['size'])), None)
+                if remote is None:
+                    problems.append(f'{name}:{asset}/{relative} is not offered by the publisher')
+                elif (remote['md5'], remote['size']) != (pin['md5'], pin['size']):
+                    problems.append(f"{name}:{asset}/{relative} pins {pin['size']} bytes but the "
+                                    f"publisher serves {remote['size']}")
+    if problems:
+        raise SystemExit('\n'.join(problems))
+    print('committed pins match the publisher')
+
+
 def main():
     models = fetch('/assets?t=models')
     textures = fetch('/assets?t=textures')
@@ -247,5 +312,8 @@ if __name__ == '__main__':
     if '--check' in sys.argv:
         assert_consistent({})
         print('committed manifests consistent')
+        sys.exit(0)
+    if '--verify' in sys.argv:
+        verify_pins()
         sys.exit(0)
     sys.exit(main())
