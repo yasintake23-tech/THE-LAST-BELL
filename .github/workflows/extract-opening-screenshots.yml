@@ -1,24 +1,18 @@
 name: Extract Real Unity Opening Screenshots
 on:
-  push:
-    branches: [codex/chapter1-android-polish]
-    paths: ['.github/workflows/extract-opening-screenshots.yml', 'Tools/CI/extract_opening_screenshots.py']
+  # Deliberately manual: a push can never have its Windows artifact yet, so the
+  # old push trigger only produced red runs. Dispatch after the build is green.
   workflow_dispatch:
     inputs:
       source_run_id:
-        description: Windows run ID containing real Unity screenshots
-        default: '52461283787'
-        required: true
-        type: string
-      source_artifact_id:
-        description: Windows package artifact ID
-        default: '18121390555'
-        required: true
+        description: Windows run ID (blank = latest successful run for this commit)
+        required: false
+        default: ''
         type: string
       source_sha:
-        description: Exact source build commit
-        default: '9a2d4f8c91d4dbd0cbfe41bcb1b24f67af2289a0'
-        required: true
+        description: Expected build commit (blank = use the resolved run's commit)
+        required: false
+        default: ''
         type: string
 
 permissions:
@@ -36,9 +30,8 @@ jobs:
       - name: Extract only original Unity PNGs
         env:
           GH_TOKEN: ${{ github.token }}
-          SOURCE_RUN_ID: ${{ inputs.source_run_id || '52461283787' }}
-          SOURCE_ARTIFACT_ID: ${{ inputs.source_artifact_id || '18121390555' }}
-          SOURCE_SHA: ${{ inputs.source_sha || '9a2d4f8c91d4dbd0cbfe41bcb1b24f67af2289a0' }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
         run: python3 Tools/CI/extract_opening_screenshots.py
       - name: Upload original screenshots only
         uses: actions/upload-artifact@v4

@@ -75,21 +75,48 @@ def extract(z, output):
         (output/name).write_bytes(data)
         print(f"Extracted original Unity screenshot {name} ({len(data)} bytes)",flush=True)
 
+WINDOWS_WORKFLOW = "Windows PC Build & Validation"
+PACKAGE_ARTIFACT = "THE-LAST-BELL-Windows-x64"
+
 def main():
     repo=os.environ["GITHUB_REPOSITORY"]
-    run_id=int(os.environ["SOURCE_RUN_ID"])
-    artifact_id=int(os.environ["SOURCE_ARTIFACT_ID"])
-    sha=os.environ["SOURCE_SHA"]
-    if not re.fullmatch(r"[a-f0-9]{40}",sha):
-        raise ValueError("Invalid source commit")
     headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"}
     base=f"https://api.github.com/repos/{repo}/actions"
     def api(path):
         with urllib.request.urlopen(urllib.request.Request(base+path,headers=headers),timeout=60) as r:
             return json.load(r)
-    run=api(f"/runs/{run_id}")
-    artifact=api(f"/artifacts/{artifact_id}")
-    if run["head_sha"]!=sha or artifact["workflow_run"]["id"]!=run_id or artifact["name"]!="THE-LAST-BELL-Windows-x64" or artifact["expired"]:
+
+    # Resolve a build whose capture times match this source instead of pinning an
+    # artifact ID, which silently went stale when the builder's frame list changed.
+    run_id=os.environ.get("SOURCE_RUN_ID","").strip()
+    if run_id:
+        run=api(f"/runs/{int(run_id)}")
+    else:
+        sha=os.environ.get("SOURCE_SHA","").strip() or os.environ.get("GITHUB_SHA","").strip()
+        if not re.fullmatch(r"[a-f0-9]{40}",sha):
+            raise ValueError("Invalid source commit")
+        runs=api(f"/runs?head_sha={sha}&status=success&per_page=100")["workflow_runs"]
+        found=[r for r in runs if r["name"]==WINDOWS_WORKFLOW]
+        if not found:
+            raise ValueError(f"No successful '{WINDOWS_WORKFLOW}' run for {sha}")
+        run=found[0]
+    run_id=run["id"]
+    sha=run["head_sha"]
+    expected=os.environ.get("SOURCE_SHA","").strip()
+    if expected and expected!=sha:
+        raise ValueError(f"Source commit mismatch: run {run_id} built {sha}, expected {expected}")
+
+    artifact_id=os.environ.get("SOURCE_ARTIFACT_ID","").strip()
+    if artifact_id:
+        artifact=api(f"/artifacts/{int(artifact_id)}")
+    else:
+        arts=api(f"/runs/{run_id}/artifacts?per_page=100")["artifacts"]
+        found=[a for a in arts if a["name"]==PACKAGE_ARTIFACT and not a["expired"]]
+        if not found:
+            raise ValueError(f"Run {run_id} has no live '{PACKAGE_ARTIFACT}' artifact")
+        artifact=found[0]
+    artifact_id=artifact["id"]
+    if artifact["workflow_run"]["id"]!=run_id or artifact["name"]!=PACKAGE_ARTIFACT or artifact["expired"]:
         raise ValueError("Source artifact identity mismatch")
     req=urllib.request.Request(base+f"/artifacts/{artifact_id}/zip",headers=headers)
     try:
