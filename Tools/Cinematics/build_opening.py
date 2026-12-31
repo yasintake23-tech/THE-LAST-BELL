@@ -459,7 +459,9 @@ glass=mat('Wet glass transmission',(.9,.95,1),.08)
 gp=glass.node_tree.nodes.get('Principled BSDF'); gp.inputs['Transmission Weight'].default_value=1; gp.inputs['IOR'].default_value=1.45
 
 catalog_meshes={}
+placed_skus=set()
 def place_scan(k,loc,limits,yaw=0,parent=None):
+    placed_skus.add(k)
     if k not in catalog_meshes:
         with bpy.data.libraries.load(str(CACHE/k/'review.blend'),link=False) as (src,dst):
             dst.meshes=list(src.meshes)
@@ -1287,16 +1289,16 @@ def drive():
     # Dense, believable street: eight-species tree line, understorey, deadwood, rocks,
     # drains, poles with catenary cables, benches/bins/signs and ten distinct vehicles.
     import environment_scene
-    catalog_meshes={}
+    street_meshes={}
     def load_mesh(key):
-        if key not in catalog_meshes:
+        if key not in street_meshes:
             prepared=CACHE/key/'review.blend'
             if not prepared.exists():
                 raise RuntimeError('Prepared district mesh missing from cache: '+key)
             with bpy.data.libraries.load(str(prepared),link=False) as (src,dst):
                 dst.meshes=list(src.meshes)
-            catalog_meshes[key]=dst.meshes[0]
-        return catalog_meshes[key]
+            street_meshes[key]=dst.meshes[0]
+        return street_meshes[key]
     def street_z(x,y):
         station=-y
         return h(station) if abs(x-cx(station))<=6.2 else terrain_height(x,y)
@@ -1391,8 +1393,11 @@ def drive():
                                (pitch*.89,.77 if height else 1.18,1.32 if height else 2.34),.023*sin(n+i),unit)
                     row+=1
             assert row<=4,zone
-        if set(catalog_meshes)!=set(inventory)-{k for k,v in inventory.items() if v['zone']=='room'}:
-            raise ValueError('Incomplete district placement')
+        stock_skus=set(inventory)-{k for k,v in inventory.items() if v['zone']=='room'}
+        missing=sorted(stock_skus-placed_skus)
+        if missing:
+            raise ValueError('Incomplete district placement, %d unplaced: %s'
+                             % (len(missing),' '.join(missing)))
     if not A.unity:
         # Monumental academy entrance. Match the actual gameplay portal proportions, not a small plaque.
         gatepos=path(275,-1.65); gz=gatepos.z
