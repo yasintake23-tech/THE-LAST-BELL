@@ -348,23 +348,33 @@ namespace TheLastBell.Cinematics
         // with an extra invisible light.
         private void ApplyEmissiveGI()
         {
-            int fed=0;
+            int fed=0,inspected=0;
             foreach(var r in GetComponentsInChildren<Renderer>(true))
             {
-                if(!r)continue;
+                if(!r||!r.enabled)continue;
                 var materials=Application.isPlaying?r.materials:r.sharedMaterials;
                 Color emissive=Color.black;
                 foreach(var m in materials)
                 {
-                    if(!m||!m.HasProperty("_EmissionColor")||!m.IsKeywordEnabled("_EMISSION"))continue;
-                    emissive+=m.GetColor("_EmissionColor");
+                    if(!m)continue;
+                    inspected++;
+                    if(!m.HasProperty("_EmissionColor"))continue;
+                    var emitted=m.GetColor("_EmissionColor");
+                    if(emitted.maxColorComponent<=.01f)continue;
+                    // An imported emissive map or a hand-set colour can carry a value
+                    // while the keyword stayed off, and DynamicGI ignores a material
+                    // whose GI flags still say EmissiveIsBlack.
+                    if(Application.isPlaying&&!m.IsKeywordEnabled("_EMISSION"))m.EnableKeyword("_EMISSION");
+                    if(m.globalIlluminationFlags!=MaterialGlobalIlluminationFlags.RealtimeEmissive)
+                        m.globalIlluminationFlags=MaterialGlobalIlluminationFlags.RealtimeEmissive;
+                    emissive+=emitted;
                 }
                 if(emissive.maxColorComponent<=.01f)continue;
                 DynamicGI.SetEmissive(r,emissive);
                 fed++;
             }
             if(fed>0)DynamicGI.UpdateEnvironment();
-            Debug.Log($"[RealtimeOpening] dynamic GI fed {fed} emissive renderers");
+            Debug.Log($"[RealtimeOpening] dynamic GI fed {fed} emissive renderers ({inspected} materials)");
         }
 
         // FBX importer can report a different clip duration from the source

@@ -10,6 +10,8 @@ Shader "TheLastBell/Opening Grade"
     // 5  bloom upsample      tent filter, additive
     // 6  anamorphic streak   wide horizontal glare on the brightest mips
     // 7  composite           reflections, wet specular, haze, tonemap, grade
+    // 8  occlusion           horizon AO plus sun contact shadows in one RG target
+    // 9  edge reconstruction luma FXAA on the finished frame
     //
     // Every stage is separable so the driver can drop stages on mobile without
     // changing the look of the ones that remain.
@@ -27,6 +29,9 @@ Shader "TheLastBell/Opening Grade"
         _SsaoIntensity ("AO intensity", Float) = 1
         _ContactLength ("Contact shadow reach", Float) = .35
         _FxaaStrength ("FXAA edge strength", Float) = .72
+        _Dof ("Depth of field", Float) = 0
+        _FocusDepth ("Focus distance", Float) = 1.35
+        _FocusRange ("Focus falloff", Float) = 1.6
     }
     SubShader
     {
@@ -47,6 +52,7 @@ Shader "TheLastBell/Opening Grade"
         float _Vignette, _Grain, _Aberration, _HazeStrength, _WarmShift;
         float _ReflectionStrength, _ReflectionThickness, _Wetness, _WetGloss;
         float _FogDensity, _FogHeight, _FogFalloff, _SunScatter, _Atmosphere;
+        float _Dof, _FocusDepth, _FocusRange;
 
         float hash12 (float2 p)
         {
@@ -83,6 +89,18 @@ Shader "TheLastBell/Opening Grade"
             return uv;
         }
 
+        // Loop-safe taps. Implicit-derivative sampling inside a march makes the
+        // compiler unroll the whole loop, so the marches take explicit LOD 0.
+        float4 texLod (sampler2D tex, float2 uv)
+        {
+            return tex2Dlod(tex, float4(uv, 0, 0));
+        }
+
+        float sceneEyeDepth (float2 uv)
+        {
+            return LinearEyeDepth(tex2Dlod(_CameraDepthTexture, float4(uv, 0, 0)).r);
+        }
+
         float3 viewPosition (float2 uv, float eye)
         {
             float2 ndc = uv * 2 - 1;
@@ -107,7 +125,7 @@ Shader "TheLastBell/Opening Grade"
             #pragma fragment frag
             half4 frag (v2f_img i) : SV_Target
             {
-                float depth; float3 normal;
+                float depth = 0; float3 normal = float3(0, 0, 1);
                 DecodeDepthNormal(tex2D(_CameraDepthNormalsTexture, depthUv(i.uv)), depth, normal);
                 float eye = depth * _ProjectionParams.z;
                 float up = saturate(normal.y);
@@ -135,7 +153,7 @@ Shader "TheLastBell/Opening Grade"
                 if (wet < .02) return half4(0, 0, 0, 0);
 
                 float eye = setup.r * _ProjectionParams.z;
-                float depth; float3 normal;
+                float depth = 0; float3 normal = float3(0, 0, 1);
                 DecodeDepthNormal(tex2D(_CameraDepthNormalsTexture, depthUv(i.uv)), depth, normal);
                 normal = normalize(normal);
 
@@ -154,11 +172,11 @@ Shader "TheLastBell/Opening Grade"
                     float4 clip = mul(unity_CameraProjection, float4(pos, 1));
                     if (clip.w <= .01) break;
                     float2 suv = clip.xy / clip.w * .5 + .5;
-                    // Colour and depth are flipped together, so the hit test stays
-                    // consistent whichever orientation the platform reports.
-                    suv = depthUv(suv);
                     if (suv.x < 0 || suv.x > 1 || suv.y < 0 || suv.y > 1) break;
-                    float sceneEye = LinearEyeDepth(SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture, suv));
+                    // Only the depth buffer needs the flip: the colour tap stays in
+                    // the orientation i.uv already has, otherwise the reflected
+                    // sample comes from the mirrored row on D3D.
+                    float sceneEye = sceneEyeDepth(depthUv(suv));
                     float delta = sceneEye + pos.z;
                     if (delta > .02 && delta < thickness)
                     {
@@ -166,7 +184,7 @@ Shader "TheLastBell/Opening Grade"
                         // cannot paint a hard line where it gave up.
                         float2 edge = smoothstep(0, .12, suv) * smoothstep(0, .12, 1 - suv);
                         float fade = edge.x * edge.y * saturate(1 - tap / 40.0);
-                        float3 hit = tex2D(_MainTex, suv).rgb;
+                        float3 hit = texLod(_MainTex, suv).rgb;
                         return half4(hit * fade * wet * _ReflectionStrength, fade * wet);
                     }
                 }
@@ -185,8 +203,8 @@ Shader "TheLastBell/Opening Grade"
             half4 frag (v2f_img i) : SV_Target
             {
                 float eye = LinearEyeDepth(SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture, depthUv(i.uv)));
-                float3 view = viewPosition(i.uv, min(eye, 260));
-                float3 world = mul(unity_CameraToWorld, float4(view, 1)).xyz;
+                float3 viewRay = viewPosition(i.uv, min(eye, 260));
+                float3 world = mul(unity_CameraToWorld, float4(viewRay, 1)).xyz;
                 float3 cameraPos = _WorldSpaceCameraPos;
                 float3 toSurface = world - cameraPos;
                 float span = length(toSurface);
@@ -201,7 +219,7 @@ Shader "TheLastBell/Opening Grade"
                 float optical = 0;
                 float travelled = 0;
                 float stepSize = span / 10.0;
-                for (int step = 0; step < 10; step++)
+                for (int fogStep = 0; fogStep < 10; fogStep++)
                 {
                     float3 samplePos = cameraPos + dir * (travelled + stepSize * .5);
                     float height = max(samplePos.y - _FogHeight, 0);
@@ -333,7 +351,7 @@ Shader "TheLastBell/Opening Grade"
                 float eye = setup.r * _ProjectionParams.z;
                 float wet = setup.b;
 
-                float depth; float3 normal;
+                float depth = 0; float3 normal = float3(0, 0, 1);
                 DecodeDepthNormal(tex2D(_CameraDepthNormalsTexture, depthUv(uv)), depth, normal);
 
                 // Lateral chromatic fringing only grows towards the frame edge.
@@ -438,7 +456,7 @@ Shader "TheLastBell/Opening Grade"
 
             half4 frag (v2f_img i) : SV_Target
             {
-                float depth; float3 normal;
+                float depth = 0; float3 normal = float3(0, 0, 1);
                 DecodeDepthNormal(tex2D(_CameraDepthNormalsTexture, depthUv(i.uv)), depth, normal);
                 normal = normalize(normal);
                 float eye = depth * _ProjectionParams.z;
@@ -461,7 +479,7 @@ Shader "TheLastBell/Opening Grade"
                     if (clip.w <= .01) continue;
                     float2 suv = depthUv(clip.xy / clip.w * .5 + .5);
                     if (suv.x < 0 || suv.x > 1 || suv.y < 0 || suv.y > 1) continue;
-                    float sceneEye = LinearEyeDepth(SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture, suv));
+                    float sceneEye = sceneEyeDepth(suv);
                     // Positive when the sampled surface sits in front of the probe.
                     float blocked = (sceneEye - (-probe.z)) ;
                     float range = smoothstep(.02, .08, blocked) * (1 - smoothstep(_SsaoRadius * .8, _SsaoRadius * 1.6, blocked));
@@ -473,15 +491,15 @@ Shader "TheLastBell/Opening Grade"
                 float3 sun = normalize(_SunDir.xyz);
                 float contact = 0;
                 float march = _ContactLength / max(eye, .4);
-                for (int c = 1; c <= 4; c++)
+                for (int contactStep = 1; contactStep <= 4; contactStep++)
                 {
-                    float3 probe = origin + sun * (march * c * .25);
+                    float3 probe = origin + sun * (march * contactStep * .25);
                     float4 clip = mul(unity_CameraProjection, float4(probe, 1));
                     if (clip.w <= .01) break;
                     float2 suv = depthUv(clip.xy / clip.w * .5 + .5);
                     if (suv.x < 0 || suv.x > 1 || suv.y < 0 || suv.y > 1) break;
-                    float sceneEye = LinearEyeDepth(SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture, suv));
-                    if (sceneEye < -probe.z - .012) contact += (1 - c * .2);
+                    float sceneEye = sceneEyeDepth(suv);
+                    if (sceneEye < -probe.z - .012) contact += (1 - contactStep * .2);
                 }
                 return half4(ao, saturate(contact), 0, 1);
             }
@@ -519,7 +537,7 @@ Shader "TheLastBell/Opening Grade"
                 if (contrast < .055) return half4(rgb, 1);
 
                 float2 direction = float2(-((lumN + lumS) - 2 * lumM), (lumE + lumW) - 2 * lumM);
-                direction = max((1e-4).xx, abs(direction)) * sign(direction);
+                direction = max(float2(1e-4, 1e-4), abs(direction)) * sign(direction);
                 float reduction = max((minimum + maximum) * .5 * .16, 1.0 / 128.0);
                 float2 offset = min(abs(direction) * reduction / max(contrast, 1e-4), texel * 2.0) * sign(direction);
                 float3 filtered = (tex2D(_MainTex, i.uv + offset * .5).rgb + tex2D(_MainTex, i.uv - offset * .5).rgb) * .5;

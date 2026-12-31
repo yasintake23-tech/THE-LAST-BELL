@@ -169,15 +169,24 @@ jobs:
             exit 1
           fi
           archive="$PWD/package/THE-LAST-BELL-Windows-x64.zip"
-          mkdir -p package/stage
-          rm -rf "package/stage/THE LAST BELL"
-          cp -al "$root" "package/stage/THE LAST BELL" 2>/dev/null || cp -a "$root" "package/stage/THE LAST BELL"
-          # GameCI leaves a second full copy of the player under Windows-x64/ and
-          # Unity's editor backup folder beside it. Neither is part of a shipped
-          # player; dropping them halves the download without touching the
-          # executable, Data folder or UnityPlayer.dll the gate checks below.
-          rm -rf "package/stage/THE LAST BELL/Windows-x64"
-          rm -rf "package/stage/THE LAST BELL/_BackUpThisFolder_ButDontShipItWithYourGame"
+          stage="$PWD/package/stage/THE LAST BELL"
+          rm -rf package/stage
+          mkdir -p "$stage"
+          # tar, not cp: the Docker-built player is owned by another UID, so
+          # `cp -al` aborts on Linux protected_hardlinks and `cp -a` cannot keep
+          # the owner. Reading the tree and writing fresh files works for any
+          # UID, and the excludes drop GameCI's nested duplicate player copy and
+          # Unity's editor backup folder, which are never shipped.
+          tar -C "$root" \
+            --exclude=./Windows-x64 \
+            --exclude=./_BackUpThisFolder_ButDontShipItWithYourGame \
+            -cf - . | tar -C "$stage" -xf -
+          if [ ! -s "$stage/THE LAST BELL.exe" ]; then
+            echo "::error title=Windows staging incomplete::Staged player has no THE LAST BELL.exe"
+            ls -la "$stage" | head -30
+            exit 1
+          fi
+          du -sh "$stage"
           set +e
           (cd package/stage && zip -qr "$archive" "THE LAST BELL")
           status=$?
@@ -194,6 +203,13 @@ jobs:
             echo "::error title=Windows package incomplete::Archive does not contain THE LAST BELL.exe"
             exit 1
           fi
+          for required in 'THE LAST BELL_Data/Managed' 'THE LAST BELL_Data/StreamingAssets' 'UnityPlayer.dll'; do
+            if ! unzip -l package/THE-LAST-BELL-Windows-x64.zip | grep -qF "$required"; then
+              echo "::error title=Windows package incomplete::Archive is missing $required"
+              exit 1
+            fi
+          done
+          echo "Archive entries: $(unzip -l package/THE-LAST-BELL-Windows-x64.zip | tail -1)"
           unzip -l package/THE-LAST-BELL-Windows-x64.zip | sed -n '1,20p'
       - name: Encode sampled Unity editor sequences for review
         if: always()
@@ -226,6 +242,8 @@ jobs:
           path: |
             package/THE-LAST-BELL-Windows-x64.zip
             Builds/Windows-x64/**
+            !Builds/Windows-x64/Windows-x64/**
+            !Builds/Windows-x64/_BackUpThisFolder_ButDontShipItWithYourGame/**
             Logs/**
           if-no-files-found: warn
           retention-days: 14

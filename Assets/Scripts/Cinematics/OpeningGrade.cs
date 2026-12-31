@@ -38,14 +38,43 @@ namespace TheLastBell.Cinematics
             if (view) view.depthTextureMode |= DepthTextureMode.Depth | DepthTextureMode.DepthNormals;
         }
 
+        private static bool reported;
+
         private void EnsureMaterial()
         {
             var shader = Resources.Load<Shader>("OpeningGrade");
             if (shader == cachedShader && material) return;
             cachedShader = shader;
             if (material) { if (Application.isPlaying) Destroy(material); else DestroyImmediate(material); material = null; }
+#if UNITY_EDITOR
+            // A shader that failed to compile still reports isSupported, and every
+            // blit through it paints Unity's error shader over the frame. Detect it
+            // once, say exactly which lines failed, and pass the image through.
+            if (shader && UnityEditor.ShaderUtil.ShaderHasError(shader))
+            {
+                if (!reported) Debug.LogError("[OpeningGrade] Shader failed to compile, grading disabled:\n" + ShaderReport());
+                reported = true;
+                return;
+            }
+#endif
             if (shader && shader.isSupported) material = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
+            else if (!reported) { Debug.LogError("[OpeningGrade] Shader missing or unsupported, grading disabled."); reported = true; }
         }
+
+#if UNITY_EDITOR
+        public static string ShaderReport()
+        {
+            var shader = Resources.Load<Shader>("OpeningGrade");
+            if (!shader) return "OpeningGrade shader not found in Resources.";
+            var messages = UnityEditor.ShaderUtil.GetShaderMessages(shader);
+            if (messages == null || messages.Length == 0)
+                return UnityEditor.ShaderUtil.ShaderHasError(shader) ? "shader reports an error with no message" : string.Empty;
+            var text = new System.Text.StringBuilder();
+            foreach (var message in messages)
+                text.AppendLine(message.severity + " " + message.platform + " line " + message.line + ": " + message.message);
+            return text.ToString();
+        }
+#endif
 
         private RenderTexture Acquire(int width, int height, RenderTextureFormat format)
         {

@@ -181,7 +181,14 @@ namespace TheLastBell.Editor
                 var height=Texture(dir,s.height,false,true);
                 if(height){m.SetTexture("_ParallaxMap",height);m.SetFloat("_Parallax",ParallaxDepth(s.label));m.EnableKeyword("_PARALLAXMAP");}
             }
-            if(!window&&!wet&&!mirror&&s.emissionStrength>.001f){m.SetColor("_EmissionColor",SurfaceColor(s.emission)*s.emissionStrength);m.EnableKeyword("_EMISSION");}
+            if(!window&&!wet&&!mirror&&s.emissionStrength>.001f)
+            {
+                m.SetColor("_EmissionColor",SurfaceColor(s.emission)*s.emissionStrength);
+                m.EnableKeyword("_EMISSION");
+                // Without this flag DynamicGI.SetEmissive silently ignores the
+                // surface, so the practicals would cast no indirect bounce.
+                m.globalIlluminationFlags=MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            }
             if(s.mode=="transparent"){
                 m.SetOverrideTag("RenderType","Transparent");m.SetFloat("_Mode",2);
                 m.SetInt("_SrcBlend",(int)BlendMode.SrcAlpha);m.SetInt("_DstBlend",(int)BlendMode.OneMinusSrcAlpha);
@@ -471,8 +478,38 @@ namespace TheLastBell.Editor
 
         // Actual Unity frames, if a graphics-enabled editor is available. A
         // headless Unity import validates motion but must not claim images.
+        // Set when a captured frame has no variation at all. A flat frame means
+        // Unity's error shader or an empty blit filled the buffer, and publishing
+        // that as a screenshot would misreport the visual state of the build.
+        public static string CaptureProblem;
+
+        // Exposure evidence for the capture log: a frame that never varied is a
+        // flat buffer, and min == max says so without opening the PNG.
+        private static string FrameStats(Texture2D tex)
+        {
+            var pixels=tex.GetPixels32();
+            const int step=7;
+            double sum=0;double min=1,max=0;long count=0;long black=0,white=0;
+            for(int i=0;i<pixels.Length;i+=step)
+            {
+                var p=pixels[i];
+                double l=(.2126*p.r+.7152*p.g+.0722*p.b)/255.0;
+                sum+=l;count++;
+                if(l<.02)black++;
+                if(l>.98)white++;
+                if(l<min)min=l;
+                if(l>max)max=l;
+            }
+            if(count==0)return "stats unavailable";
+            if(max-min<.004)CaptureProblem="captured frame "+tex.width+"x"+tex.height+" is a single colour (Unity error shader or empty blit)";
+            return string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "mean {0:F3} min {1:F3} max {2:F3} dark {3:F1}% clipped {4:F1}%",
+                sum/count,min,max,100.0*black/count,100.0*white/count);
+        }
+
         public static void CaptureFrames(Camera camera,System.Text.StringBuilder log)
         {
+            CaptureProblem=null;
             if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null||!camera){
                 log.AppendLine("  Realtime opening screenshots skipped: no graphics device/camera.");return;
             }
@@ -502,7 +539,8 @@ namespace TheLastBell.Editor
                             shot.Sample(time);camera.Render();RenderTexture.active=rt;
                             tex.ReadPixels(new Rect(0,0,1920,1080),0,0);tex.Apply();
                             string path=$"Logs/Screenshots/RealtimeOpening_{name}_{Mathf.RoundToInt(time*30):D4}.png";
-                            File.WriteAllBytes(path,tex.EncodeToPNG());log.AppendLine("  Unity opening frame: "+path);
+                            File.WriteAllBytes(path,tex.EncodeToPNG());
+                            log.AppendLine("  Unity opening frame: "+path+"  "+FrameStats(tex));
                         }
                     }finally{shot.End();UnityEngine.Object.DestroyImmediate(instance);}
                     // Also capture the real mobile-scoped lighting/vegetation path.
@@ -512,7 +550,8 @@ namespace TheLastBell.Editor
                         shot.Begin(camera,false,true);shot.Sample(name=="room"?13f:1f);
                         camera.Render();RenderTexture.active=rt;tex.ReadPixels(new Rect(0,0,1920,1080),0,0);tex.Apply();
                         string path=$"Logs/Screenshots/RealtimeOpening_{name}_mobile.png";
-                        File.WriteAllBytes(path,tex.EncodeToPNG());log.AppendLine("  Unity mobile-profile opening frame: "+path);
+                        File.WriteAllBytes(path,tex.EncodeToPNG());
+                        log.AppendLine("  Unity mobile-profile opening frame: "+path+"  "+FrameStats(tex));
                     }finally{shot.End();UnityEngine.Object.DestroyImmediate(instance);}
                 }
             }finally{

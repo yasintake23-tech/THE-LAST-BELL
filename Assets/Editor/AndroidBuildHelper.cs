@@ -557,7 +557,15 @@ namespace TheLastBell.Editor
                 var manager = UnityEngine.Object.FindAnyObjectByType<TheLastBell.Cinematics.OpeningCinematicManager>(FindObjectsInactive.Include);
                 var camera = UnityEngine.Object.FindAnyObjectByType<Camera>(FindObjectsInactive.Include);
                 if (!manager || !camera) issues.Add($"[{scenePath}] Missing realtime opening manager or camera.");
-                try { RealtimeOpeningBuilder.ValidateGenerated(); sb.AppendLine("  Realtime opening: mandatory room and drive, skinned motion, camera and material bindings validated."); RealtimeOpeningBuilder.CaptureFrames(camera,sb); }
+                try
+                {
+                    RealtimeOpeningBuilder.ValidateGenerated();
+                    sb.AppendLine("  Realtime opening: mandatory room and drive, skinned motion, camera and material bindings validated.");
+                    var gradeReport = TheLastBell.Cinematics.OpeningGrade.ShaderReport();
+                    if (!string.IsNullOrEmpty(gradeReport)) issues.Add($"[{scenePath}] Opening grade shader failed to compile: {gradeReport.Replace('\n', ' ')}");
+                    RealtimeOpeningBuilder.CaptureFrames(camera,sb);
+                    if (!string.IsNullOrEmpty(RealtimeOpeningBuilder.CaptureProblem)) issues.Add($"[{scenePath}] {RealtimeOpeningBuilder.CaptureProblem}");
+                }
                 catch (Exception ex) { issues.Add($"[{scenePath}] Realtime opening failed: {ex.Message}"); }
                 var legacy = UnityEngine.Object.FindAnyObjectByType<VideoPlayer>(FindObjectsInactive.Include);
                 if(legacy && (legacy.clip != null || legacy.playOnAwake)) issues.Add($"[{scenePath}] Old opening movie must not play.");
