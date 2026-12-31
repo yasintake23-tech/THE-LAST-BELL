@@ -353,7 +353,14 @@ namespace TheLastBell.Editor
                     // wraps the poles and reads as a torn sky at the zenith.
                     sky.SetTexture("_MainTex",Texture(dir,data.sky,false,false,false,true,true));
                     sky.SetFloat("_Mapping",1f);sky.SetFloat("_ImageType",0f);
-                    sky.SetFloat("_Exposure",.65f);sky.SetFloat("_Rotation",0f);
+                    sky.SetFloat("_Rotation",0f);
+                    // The pinned panorama is a clear evening "puresky". Rain shots need an
+                    // overcast ceiling, so the drive shot is authored toward it instead of
+                    // sampling a blue clear sky directly: slate tint, low sky exposure and
+                    // the shot's own haze carry the cloud band into the horizon.
+                    bool storm=(data.shot=="drive");
+                    if(sky.HasProperty("_Tint"))sky.SetColor("_Tint",storm?new Color(.56f,.60f,.68f,1f):new Color(.78f,.82f,.90f,1f));
+                    sky.SetFloat("_Exposure",storm?.46f:.65f);
                     AssetDatabase.CreateAsset(sky,dir+"/materials/Sky.mat");shot.sky=sky;
                     string reflectionPath=dir+"/textures/Reflection"+Path.GetExtension(data.sky);
                     File.Copy(dir+"/"+data.sky,reflectionPath,true);

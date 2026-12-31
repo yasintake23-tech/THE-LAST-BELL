@@ -23,6 +23,9 @@ namespace TheLastBell.Graphics
         private bool interior;
         private Renderer[] hidden = System.Array.Empty<Renderer>();
 
+        private const int UiLayer = 5;
+        private const int OpeningReflectionLayer = 29;
+
         /// <summary>Queues a capture on the next frame that allows one.</summary>
         public static void Request(float intensity = -1f)
         {
@@ -92,10 +95,17 @@ namespace TheLastBell.Graphics
             HideActor(false);
         }
 
+        // Only the character rig is hidden, and only when the hierarchy above this
+        // camera really is a character. A camera parented straight to a scene root
+        // would otherwise black out the whole world for the capture frame.
+        private bool ShouldHideActor => transform.root.GetComponent<CharacterController>() != null
+            || transform.root.GetComponentInChildren<CharacterController>() != null;
+
         private void HideActor(bool state)
         {
             if (state)
             {
+                if (!ShouldHideActor) return;
                 hidden = transform.root.GetComponentsInChildren<Renderer>();
                 for (int i = 0; i < hidden.Length; i++)
                 {
@@ -124,7 +134,9 @@ namespace TheLastBell.Graphics
             created.nearClipPlane = .05f;
             created.farClipPlane = 220f;
             created.shadowDistance = 40f;
-            created.cullingMask = ~0;
+            // UI and the opening's reflection-only layer must never end up inside a
+            // gameplay reflection.
+            created.cullingMask = ~((1 << UiLayer) | (1 << OpeningReflectionLayer));
             created.clearFlags = ReflectionProbeClearFlags.Skybox;
             created.boxProjection = false;
             created.importance = 1;

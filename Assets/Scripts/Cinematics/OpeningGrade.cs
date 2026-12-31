@@ -150,11 +150,15 @@ namespace TheLastBell.Cinematics
             p.bloomThreshold = mobile ? .80f : .76f;
             p.bloomKnee = .26f;
             p.bloomIntensity = bloom ? (mobile ? .26f : .52f) : 0f;
-            p.exposure = mobile ? 1.04f : 1.05f;
+            // The real 9a2d4f8 capture set measured luma 45-64/255, saturation
+            // ~10/100, 0.0% clipped highlights and 0.0% crushed blacks: the shots
+            // were underexposed and nearly monochrome while holding plenty of
+            // headroom. The measured frames are the calibration, not a guess.
+            p.exposure = driving ? (mobile ? 1.22f : 1.30f) : (mobile ? 1.16f : 1.26f);
             p.tonemap = mobile ? .70f : .78f;
-            p.saturation = mobile ? 1.12f : 1.14f;
-            p.vibrance = mobile ? .38f : .45f;
-            p.contrast = mobile ? .10f : .12f;
+            p.saturation = mobile ? 1.26f : 1.32f;
+            p.vibrance = mobile ? .44f : .54f;
+            p.contrast = mobile ? .13f : .16f;
             p.vignette = mobile ? .16f : .26f;
             // Film grain and fringing are texture; the previous values were heavy
             // enough to hide the surface detail the shot was rebuilt for.

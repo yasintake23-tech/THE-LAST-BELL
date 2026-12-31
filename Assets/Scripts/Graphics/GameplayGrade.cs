@@ -254,6 +254,10 @@ namespace TheLastBell.Graphics
             {
                 QualitySettings.realtimeReflectionProbes = true;
                 QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable;
+                // Real 4x MSAA on top of the shader's FXAA edge pass. Mobile keeps
+                // 0 samples: the forward pass there is fill-rate bound and the
+                // shader edge pass already covers the visible stair-stepping.
+                QualitySettings.antiAliasing = 4;
                 QualitySettings.streamingMipmapsActive = true;
                 QualitySettings.streamingMipmapsMemoryBudget = 1024;
                 QualitySettings.streamingMipmapsAddAllCameras = true;
@@ -303,9 +307,12 @@ namespace TheLastBell.Graphics
             p.bloomThreshold = mobile ? .82f : .74f;
             p.bloomKnee = .28f;
             p.bloomIntensity = mobile ? .22f : .40f;
-            p.exposure = mobile ? 1.06f : 1.05f;
+            // Deliberately below the cinematic exposure: gameplay has no authored
+            // shot composition, and the indoor zones were tuned under Gamma before the
+            // project moved to Linear, so this stays conservative until a device pass.
+            p.exposure = mobile ? 1.10f : 1.12f;
             p.tonemap = mobile ? .74f : .82f;
-            p.saturation = mobile ? 1.14f : 1.18f;
+            p.saturation = mobile ? 1.18f : 1.24f;
             p.vibrance = mobile ? .42f : .55f;
             p.contrast = mobile ? .11f : .14f;
             p.vignette = mobile ? .14f : .22f;
@@ -339,9 +346,9 @@ namespace TheLastBell.Graphics
             p.bloomThreshold = mobile ? .86f : .70f;
             p.bloomKnee = .32f;
             p.bloomIntensity = mobile ? .18f : .30f;
-            p.exposure = mobile ? 1.10f : 1.09f;
+            p.exposure = mobile ? 1.06f : 1.08f;
             p.tonemap = mobile ? .76f : .84f;
-            p.saturation = mobile ? 1.08f : 1.10f;
+            p.saturation = mobile ? 1.10f : 1.16f;
             p.vibrance = mobile ? .28f : .34f;
             p.contrast = mobile ? .12f : .16f;
             p.vignette = mobile ? .18f : .26f;
