@@ -1,8 +1,23 @@
 Shader "TheLastBell/Cinematic Rain Glass"
 {
+    // Rain-soaked glazing. The previous build sampled a 132 cells/metre bead
+    // field plus three runoff octaves; at 1080p that rasterises to 1-2 px white
+    // salt-and-pepper over the whole windscreen and hid the world behind it.
+    // This version keeps the pane clear: coarse translucent drops with vertical
+    // tails, slow condensation bands and a restrained optical highlight.
     Properties {
         _Color ("Frost tint", Color) = (.23,.34,.43,.40)
+        _MainTex ("Condensation scan", 2D) = "white" {}
         _RainTime ("Authored timeline", Float) = 0
+        _DropDensity ("Drop density", Range(0,1)) = .55
+        _WiperPeriod ("Authored wiper period", Float) = 1.8
+        _Haze ("Grazing haze", Range(0,1)) = .55
+        // 0 on fixed windows, 1 on glass an articulated wiper actually sweeps.
+        _WipeStrength ("Wiper sweep", Range(0,1)) = 0
+        // Sweep coordinates are normalised viewport fractions: the driving
+        // camera is fixed to the car, so the pane keeps a stable screen region.
+        _WipeCenter ("Sweep centre (viewport)", Float) = .5
+        _WipeSpan ("Sweep width (viewport)", Float) = .76
     }
     SubShader {
         Tags { "Queue"="Transparent+5" "RenderType"="Transparent" }
@@ -16,46 +31,105 @@ Shader "TheLastBell/Cinematic Rain Glass"
             #pragma target 3.0
             #include "UnityCG.cginc"
             fixed4 _Color;
-            float _RainTime;
-            struct appdata { float4 vertex:POSITION; float2 uv:TEXCOORD0; };
-            struct v2f { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; };
-            v2f vert(appdata v) { v2f o; o.pos=UnityObjectToClipPos(v.vertex);o.uv=mul(unity_ObjectToWorld,v.vertex).xy;return o; }
+            sampler2D _MainTex;
+            float _RainTime, _DropDensity, _WiperPeriod, _Haze;
+            float _WipeStrength, _WipeCenter, _WipeSpan;
+            struct appdata { float4 vertex:POSITION; float3 normal:NORMAL; float2 uv:TEXCOORD0; };
+            struct v2f {
+                float4 pos:SV_POSITION;
+                float2 uv:TEXCOORD0;
+                float2 tile:TEXCOORD1;
+                float3 normal:TEXCOORD2;
+                float3 view:TEXCOORD3;
+            };
+
             float hash(float2 p) { return frac(sin(dot(p,float2(127.1,311.7)))*43758.5453); }
-            float runoff(float2 uv, float scale) {
-                float2 grid=uv*float2(scale,scale*.19);
+
+            v2f vert(appdata v) {
+                v2f o;
+                o.pos=UnityObjectToClipPos(v.vertex);
+                float3 w=mul(unity_ObjectToWorld,v.vertex).xyz;
+                float3 n=normalize(UnityObjectToWorldNormal(v.normal));
+                // The pane is a vertical plane in this project (Z up in the
+                // authoring scene, so a pane normal lies in Unity's XZ plane).
+                // Pick the horizontal tangent from the dominant normal axis so
+                // runoff always runs downward in world metres.
+                o.uv=abs(n.x)>abs(n.z)?float2(w.z,w.y):float2(w.x,w.y);
+                o.tile=v.uv;
+                o.normal=n;
+                o.view=normalize(WorldSpaceViewDir(v.vertex));
+                return o;
+            }
+
+            // One runoff layer: ~11 cm columns, so a trail covers 6-14 px at
+            // windscreen distance instead of a single pixel.
+            float runoff(float2 uv, float columns) {
+                float2 grid=uv*float2(columns,columns*.14);
                 float column=floor(grid.x);
-                float seed=hash(float2(column,scale));
-                // Each channel accumulates, accelerates, then stalls independently.
-                float phase=_RainTime*(.52+seed*.78)+6.28*seed;
+                float seed=hash(float2(column,columns));
+                float phase=_RainTime*(.38+seed*.52)+6.28*seed;
                 grid.y+=phase-.77*sin(phase)+seed*7;
-                grid.x+=.045*sin(uv.y*24+seed*83);
+                grid.x+=.03*sin(uv.y*13+seed*41);
                 float2 cell=floor(grid);
                 float2 local=frac(grid);
-                float r=hash(cell+scale);
-                float dx=abs(local.x-.22-.56*r-.048*sin(local.y*8+seed*13));
-                float trail=(1-smoothstep(.025,.11,dx))*smoothstep(.05,.22,local.y)*(1-smoothstep(.7,.97,local.y));
-                float bead=1-smoothstep(.07,.19,length(float2(dx,(local.y-.21)*1.5)));
-                return max(trail*.48,bead)*step(.28,r);
+                float r=hash(cell+columns);
+                float dx=abs(local.x-.5-.09*sin(local.y*5.2+seed*11));
+                float trail=(1-smoothstep(.02,.075,dx))*smoothstep(.04,.30,local.y)*(1-smoothstep(.62,.95,local.y));
+                float bead=1-smoothstep(.13,.30,length(float2(dx,(local.y-.17)*.85)));
+                return max(trail*.55,bead)*step(_DropDensity,r);
             }
+
+            // How much water is left at sweep position x, given the cycle phase p.
+            // Blades run out and back over the first 68% of the authored 1.8 s
+            // cycle (build_opening.py drives the same sine), then park. Each
+            // point of the pane is therefore wiped twice per stroke, and the film
+            // regrows between passes instead of the whole screen flashing clear.
+            float wipeWater(float x, float p) {
+                const float stroke=.68;
+                float u1=asin(clamp(x,0.,1.))/3.14159;
+                float u2=1.-u1;
+                float u=p<stroke?p/stroke:1.;
+                float dt;
+                if(p>=stroke)      dt=(1.-u2)*stroke+(p-stroke);
+                else if(u>=u2)     dt=(u-u2)*stroke;
+                else if(u>=u1)     dt=(u-u1)*stroke;
+                else               dt=(u+1.-u2)*stroke+(1.-stroke);
+                return saturate(1.-exp(-dt*2.6));
+            }
+
             fixed4 frag(v2f i):SV_Target {
-                float r=runoff(i.uv,48)+runoff(i.uv+float2(.17,.31),83)*.52;
                 float2 uv=i.uv;
-                float2 micro=uv*132;
-                float2 offset=frac(micro)-.23-.54*float2(hash(floor(micro)),hash(floor(micro)+.47));
-                float seed=hash(floor(micro)+31);
-                float bead=(1-smoothstep(.035,.18,length(offset)))*step(.69,seed);
-                float frost=.46+.23*sin(9*uv.y+3*sin(4*uv.x))+.15*sin(14*uv.x+5*uv.y);
+                float scan=tex2D(_MainTex,i.tile).r;
+                float frost=.44+.16*sin(6.5*uv.y+2.1*sin(2.4*uv.x))+.10*sin(9*uv.x+3.1*uv.y);
+                frost=lerp(frost,saturate(frost*.75+scan*.35),.55);
+                float r=runoff(uv,9)+runoff(uv+float2(.37,.61),17)*.45;
                 #if !defined(SHADER_API_MOBILE)
-                r+=.31*runoff(uv+float2(.04,.75),121);
-                frost+=.16*hash(floor(uv*390));
+                r+=.28*runoff(uv+float2(.11,.29),29);
                 #endif
-                r+=bead*.44;
-                // World-space variation avoids repeating one sheet of rain on every pane.
-                float fog=.44+.35*frost-.19*saturate(r);
-                float2 haze=(uv-float2(0,1.96))*float2(.6,1.3);
-                float scatter=exp2(-dot(haze,haze));
-                fixed3 c=lerp(_Color.rgb*.66,float3(.66,.79,.86),saturate(r)*.79);
-                return fixed4(c+float3(.045,.079,.115)*scatter*frost,saturate(_Color.a*fog/.4+r*.38));
+                // Grazing view angle is what fogs real glass; deriving it from
+                // the surface normal keeps the effect on the pane and off the
+                // world behind it.
+                float fres=pow(1-saturate(abs(dot(normalize(i.normal),normalize(i.view)))),3.0);
+                fixed3 cool=float3(.55,.66,.74);
+                fixed3 c=_Color.rgb*.72+cool*(saturate(r)*.34+fres*.16*_Haze)*frost;
+                // The two blades sweep together for the first 68% of the
+                // authored 1.8 s cycle, so the water film clears and regrows in
+                // step with the arms, sector by sector rather than all at once.
+                float phase=frac(_RainTime/max(.1,_WiperPeriod));
+                float sweep=saturate((i.pos.x/_ScreenParams.x-_WipeCenter+_WipeSpan*.5)/max(.05,_WipeSpan));
+                sweep=lerp(1.,sweep,_WipeStrength);
+                float water=lerp(1.,wipeWater(sweep,phase),_WipeStrength);
+                float sweeping=step(phase,.6795);
+                float blade=sin(3.14159*min(1.0,phase/.68))*sweeping;
+                float under=(1.-smoothstep(.004,.026,abs(sweep-blade)))*sweeping;
+                water*=(1.-under*_WipeStrength);
+                r*=water;
+                float alpha=(_Color.a*(.48+.28*frost+fres*.18*_Haze)+r*.16)*lerp(1.,water,.72);
+                c*=lerp(1.,.90+.10*water,_WipeStrength);
+                // A freshly wiped strip is optically flat, so the world behind it
+                // reads sharper; the trailing edge of each blade catches the sky.
+                c+=cool*(under*.10*_WipeStrength);
+                return fixed4(c,saturate(alpha));
             }
             ENDCG
         }

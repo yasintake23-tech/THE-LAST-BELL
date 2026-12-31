@@ -153,6 +153,13 @@ namespace TheLastBell.Editor
             return .022f;
         }
 
+        private static bool WiperGlass(Surface s)
+        {
+            if(s.mode!="window"&&s.mode!="transparent")return false;
+            string t=((s.id??"")+" "+(s.label??"")).ToLowerInvariant();
+            return t.Contains("automotive")||t.Contains("laminated")||t.Contains("windscreen")||t.Contains("windshield");
+        }
+
         private static Material MakeMaterial(string dir,Surface s)
         {
             // Cutout alone is not enough: fences, nets and laundry are cutouts too. The
@@ -160,7 +167,11 @@ namespace TheLastBell.Editor
             // 20 cm tuft and a 15 m canopy must flex over their own span.
             int plant=PlantClass(s.label);
             bool foliage=s.mode=="cutout"&&plant>0;
-            bool mirror=s.mode=="mirror", window=s.mode=="window", wet=s.label=="Wet asphalt scan";
+            bool mirror=s.mode=="mirror", wet=s.label=="Wet asphalt scan";
+            // Vehicle glazing is glass an articulated wiper actually sweeps, so it
+            // runs the same procedural rain as the window: the authored Cycles
+            // droplet meshes are sub-millimetre and cannot be shipped.
+            bool wiper=WiperGlass(s), window=s.mode=="window"||wiper;
             Shader shader=mirror?Resources.Load<Shader>("OpeningMirror"):Shader.Find(window?"TheLastBell/Cinematic Rain Glass":wet?"TheLastBell/Cinematic Wet Road":foliage?"TheLastBell/Opening Courtyard Foliage":"Standard");
             if(!shader)throw new BuildFailedException("Built-in Standard shader unavailable.");
             var m=new Material(shader){name=s.id,enableInstancing=true};
@@ -174,6 +185,17 @@ namespace TheLastBell.Editor
                 m.SetFloat("_WindStrength",sway);m.SetFloat("_WindSpeed",rate);
                 m.SetFloat("_WindGround",0f);m.SetFloat("_WindHeight",span);
             }
+            if(wiper)
+            {
+                // Windscreen glass has to stay optically clear: the previous .32 alpha
+                // floor turned the pane milky and hid the dashboard. The water layer
+                // supplies the opacity, so the glass itself keeps its exported .09.
+                m.color=new Color(m.color.r,m.color.g,m.color.b,Mathf.Clamp(m.color.a,.06f,.20f));
+                m.SetFloat("_WipeStrength",1f);m.SetFloat("_WiperPeriod",1.8f);
+                m.SetFloat("_WipeSpan",.94f);m.SetFloat("_WipeCenter",.50f);
+                m.SetFloat("_Haze",.16f);m.SetFloat("_DropDensity",.95f);
+            }
+            else if(window&&!s.mode.Contains("window"))m.color=new Color(m.color.r,m.color.g,m.color.b,Mathf.Max(m.color.a,.32f));
             var tex=Texture(dir,s.@base,false,false,s.mode=="cutout");if(tex)m.mainTexture=tex;
             tex=Texture(dir,s.normal,true);if(tex){m.SetTexture("_BumpMap",tex);m.EnableKeyword("_NORMALMAP");}
             tex=Texture(dir,s.packed,false,true);if(tex){m.SetTexture("_MetallicGlossMap",tex);if(foliage)m.SetFloat("_UsePacked",1);else if(!wet&&!window){m.SetFloat("_GlossMapScale",1);m.EnableKeyword("_METALLICGLOSSMAP");m.SetTexture("_OcclusionMap",tex);m.SetFloat("_OcclusionStrength",.85f);}}

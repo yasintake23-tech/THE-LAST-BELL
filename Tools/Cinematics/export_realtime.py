@@ -91,6 +91,13 @@ if a.shot=='drive':
     fit_driver_skin(s,bpy.data.objects['AvatarBody'],bpy.data.objects['Steering wheel pivot'])
 duration=36 if a.shot=='room' else 30
 geo_types={'MESH','CURVE','FONT','SURFACE'}
+# The authored windscreen droplets are sub-millimetre Cycles transmissive
+# spheres. The built-in Unity pipeline has no transmission, so they export as
+# opaque glossy beads and rasterise into a field of white dots across the glass
+# (visible in the 0cf3adf capture set). The master scene keeps them for offline
+# rendering; the runtime pane owns its water in CinematicRainGlass instead.
+for o in s.objects:
+    if o.name.startswith('Wiper sector rain'):o.hide_render=True
 initial=[o for o in s.objects if o.type in geo_types and not o.hide_render]
 rig=next(o for o in s.objects if o.type=='ARMATURE')
 cam=s.camera
@@ -455,7 +462,7 @@ for o in geometry:
 # Preserve animation nodes and original skin, material-specific rain sectors,
 # shared vegetation instances, and individually modeled entrance letters.
 def preserved(o):
-    return skin(o) or animated(o) or (o.data.users>5 and not o.name.startswith('Licensed facade')) or o.name.startswith(('Wiper sector rain','Mounted glyph','Fallen '))
+    return skin(o) or animated(o) or (o.data.users>5 and not o.name.startswith('Licensed facade')) or o.name.startswith(('Mounted glyph','Fallen '))
 # Snapshot evaluated matrices *before* changing hierarchy. A linked mesh may
 # be referenced by hundreds of facade panels. Blender object.join mutates the
 # active mesh datablock, even when unselected objects still reference it.

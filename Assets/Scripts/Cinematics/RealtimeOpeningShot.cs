@@ -129,18 +129,19 @@ namespace TheLastBell.Cinematics
             var shader=Resources.Load<Shader>("OpeningRainField");if(!shader||!shader.isSupported)return;
             rainField=new GameObject("Moving three-dimensional rain");rainField.transform.SetParent(transform,false);
             rainMesh=new Mesh{name="Opening rainfall ribbons"};
-            int count=mobile?160:360;
-            var verts=new Vector3[count*4];var uv=new Vector2[count*4];var indices=new int[count*6];
+            int count=mobile?420:900;
+            var verts=new Vector3[count*4];var uv=new Vector2[count*4];var uvSeed=new Vector2[count*4];var indices=new int[count*6];
             var rng=new System.Random(28473);
             for(int i=0;i<count;i++){
                 float x=(float)rng.NextDouble()*18-9,y=2.9f,z=2.5f+(float)rng.NextDouble()*24;
-                float len=.14f+(float)rng.NextDouble()*.30f,w=.004f+(float)rng.NextDouble()*.009f,seed=(float)rng.NextDouble();
+                float len=.34f+(float)rng.NextDouble()*.86f,w=.006f+(float)rng.NextDouble()*.010f,seed=(float)rng.NextDouble();
                 int k=i*4,t=i*6;verts[k]=new Vector3(x,y,z);verts[k+1]=new Vector3(x+w,y,z);
-                verts[k+2]=new Vector3(x+.018f,y-len,z);verts[k+3]=new Vector3(x+w+.018f,y-len,z);
-                uv[k]=uv[k+1]=new Vector2(seed,.22f);uv[k+2]=uv[k+3]=new Vector2(seed,1);
+                verts[k+2]=new Vector3(x+.022f,y-len,z);verts[k+3]=new Vector3(x+w+.022f,y-len,z);
+                uv[k]=new Vector2(0,0);uv[k+1]=new Vector2(1,0);uv[k+2]=new Vector2(0,1);uv[k+3]=new Vector2(1,1);
+                uvSeed[k]=uvSeed[k+1]=uvSeed[k+2]=uvSeed[k+3]=new Vector2(seed,0);
                 indices[t]=k;indices[t+1]=k+1;indices[t+2]=k+2;indices[t+3]=k+1;indices[t+4]=k+3;indices[t+5]=k+2;
             }
-            rainMesh.vertices=verts;rainMesh.uv=uv;rainMesh.triangles=indices;rainMesh.bounds=new Bounds(new Vector3(0,0,14),new Vector3(24,14,30));
+            rainMesh.vertices=verts;rainMesh.uv=uv;rainMesh.uv2=uvSeed;rainMesh.triangles=indices;rainMesh.bounds=new Bounds(new Vector3(0,0,14),new Vector3(24,14,30));
             rainField.AddComponent<MeshFilter>().sharedMesh=rainMesh;
             rainMaterial=new Material(shader){hideFlags=HideFlags.HideAndDontSave};
             var renderer=rainField.AddComponent<MeshRenderer>();renderer.sharedMaterial=rainMaterial;
