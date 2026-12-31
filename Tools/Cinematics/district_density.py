@@ -20,7 +20,13 @@ TREES = [
     dict(id='quiver_tree_01', height=6.2, canopy=2.1, tint=.040),
     dict(id='quiver_tree_02', height=5.4, canopy=1.9, tint=.050),
 ]
-# Young growth, bushes, weeds, ferns and grass clumps.
+# Wildflowers seeded into the verge; kept apart so their count can be asserted.
+WILDFLOWERS = [
+    dict(id='flower_gazania', height=.26, canopy=.34), dict(id='flower_ursinia', height=.32, canopy=.36),
+    dict(id='flower_empodium', height=.30, canopy=.30), dict(id='flower_heliophila', height=.36, canopy=.42),
+    dict(id='flower_stinkkruid', height=.40, canopy=.34),
+]
+# Young growth, bushes, weeds, ferns, wildflowers and grass clumps.
 UNDERSTOREY = [
     dict(id='fir_sapling', height=1.9, canopy=.8), dict(id='shrub_01', height=1.2, canopy=1.1),
     dict(id='shrub_02', height=1.0, canopy=1.0), dict(id='shrub_03', height=1.4, canopy=1.2),
@@ -28,7 +34,9 @@ UNDERSTOREY = [
     dict(id='periwinkle_plant', height=.5, canopy=.7), dict(id='dandelion_01', height=.3, canopy=.3),
     dict(id='nettle_plant', height=.8, canopy=.6), dict(id='moss_01', height=.2, canopy=.5),
     dict(id='grass_bermuda_01', height=.25, canopy=.4),
-]
+] + WILDFLOWERS
+# Individual fallen leaves scattered over the litter carpets.
+LEAVES = ['dry_quiver_leaf']
 # Already licensed in the project before this pass; not re-downloaded.
 REUSED = {'tree_small_02'}
 
@@ -142,7 +150,7 @@ def frame_point(frame, s, lateral):
 
 def vegetation_plan(frame, start, end, road_half, seed, ground=None, keep_out=None,
                     sides=(-1, 1)):
-    """Trees, understorey, deadwood and rocks either side of the driven road."""
+    """Trees, understorey, deadwood, rocks and leaf litter either side of the road."""
     random_ = rng(seed ^ 0x5EED)
     species = species_cycle(seed)
     trees, understorey, debris, rocks = [], [], [], []
@@ -217,7 +225,83 @@ def vegetation_plan(frame, start, end, road_half, seed, ground=None, keep_out=No
                 rocks.append(dict(asset=random_.choice(ROCKS), x=x, y=y, z=z,
                                   yaw=random_.uniform(0., 360.),
                                   scale=round(random_.uniform(.35, 1.2), 4)))
-    return dict(trees=trees, understorey=understorey, debris=debris, rocks=rocks)
+    litter, leaves = [], []
+    for tree in trees:
+        # Roughly half the crowns drop a carpet, so the verge is patchy rather
+        # than one continuous mat of leaves.
+        if random_.random() > .58:
+            continue
+        radius = random_.uniform(1.05, 2.85)
+        x = tree['x'] + random_.uniform(-.9, .9)
+        y = tree['y'] + random_.uniform(-.9, .9)
+        z = ground(x, y) if ground else tree['z']
+        if z is None:
+            continue
+        # Tints are quantized so the builder reuses one material per tint step
+        # instead of minting a material per patch.
+        litter.append(dict(x=x, y=y, z=z, yaw=random_.uniform(0., 360.),
+                           size=round(radius * 2, 3),
+                           tint=round(random_.uniform(-.14, .10) * 20) / 20,
+                           tree=tree['asset']))
+        for _ in range(random_.randint(2, 5)):
+            lx = x + random_.uniform(-radius, radius)
+            ly = y + random_.uniform(-radius, radius)
+            lz = ground(lx, ly) if ground else z
+            if lz is None:
+                continue
+            leaves.append(dict(asset=random_.choice(LEAVES), x=lx, y=ly, z=lz,
+                               yaw=random_.uniform(0., 360.),
+                               tilt=round(random_.uniform(-14., 14.), 2),
+                               roll=round(random_.uniform(-14., 14.), 2),
+                               scale=round(random_.uniform(.72, 1.45), 3)))
+    # Moss grows where the canopy keeps the ground damp: a patch at the trunk
+    # base, plus a few patches on the shaded side of the verge.
+    moss = []
+    for tree in trees:
+        if random_.random() > .62:
+            continue
+        radius = random_.uniform(.45, 1.55)
+        x = tree['x'] + random_.uniform(-.35, .35)
+        y = tree['y'] + random_.uniform(-.35, .35)
+        z = ground(x, y) if ground else tree['z']
+        if z is None:
+            continue
+        moss.append(dict(x=x, y=y, z=z, yaw=random_.uniform(0., 360.),
+                         size=round(radius * 2, 3),
+                         tint=round(random_.uniform(-.10, .12) * 20) / 20,
+                         tree=tree['asset']))
+    return dict(trees=trees, understorey=understorey, debris=debris, rocks=rocks,
+                litter=litter, leaves=leaves, moss=moss)
+
+
+def litter_mesh(patch, ground=None, steps=3):
+    """World-space vertices, faces and UVs for one ground-cover carpet.
+
+    The carpet is a coarse grid draped over the terrain, with a rounded, gently
+    undulating outline and a few millimetres of surface relief, so it reads as an
+    accumulation of wet leaves instead of a flat decal rectangle. Winding is
+    upward so the single-sided Standard shader keeps the surface visible. UVs
+    repeat once per ~1.1 m so the scanned leaf/moss maps do not stretch.
+    """
+    half = patch['size'] / 2
+    repeat = max(1., patch['size'] / 1.1)
+    verts, faces, uvs = [], [], []
+    for row in range(steps + 1):
+        for col in range(steps + 1):
+            u = -1 + 2 * col / steps
+            v = -1 + 2 * row / steps
+            shrink = 1 - .22 * (u * u * v * v)
+            x = patch['x'] + u * half * shrink
+            y = patch['y'] + v * half * .82 * shrink
+            z = ground(x, y) if ground else patch['z']
+            z = patch['z'] if z is None else z
+            verts.append((x, y, z + .010 + .0035 * math.sin(4.1 * x + 2.3 * y + patch['yaw'])))
+            uvs.append((col / steps * repeat, row / steps * repeat))
+    for row in range(steps):
+        for col in range(steps):
+            a = row * (steps + 1) + col
+            faces.append((a, a + 1, a + steps + 2, a + steps + 1))
+    return verts, faces, uvs
 
 
 ROADSIDE = ['fire_hydrant', 'metal_trash_can', 'modular_street_seating',

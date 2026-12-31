@@ -166,3 +166,28 @@ Additional commercial-use and redistribution-permitted [Poly Haven CC0](https://
 [District inventory](Tools/Cinematics/district.json) lists 222 distinct model IDs with the original Poly Haven asset links, artists, file URLs, sizes, publisher MD5 values and placement groups. All 222 are [CC0 1.0](https://polyhaven.com/license). The ten entries marked existing are excluded from the new-source count. A second instance of the same plant outside the study window adds no new ID. Source archives stay in the ignored cache. The build processes meshes, UVs and PBR maps for redistribution with the game. The SHA of a game commit pins the inventory. Downloaded content is checked before Blender opens it. These counts describe sources and do not certify artistic quality or camera visibility.
 
 AfterHours.ogg is original instrumental menu music generated with OpenAI Sound for this project, edited for a continuous 44-second loop. It contains no imported game soundtrack. The pre-existing menu background movie and story recordings retain their original credits.
+
+### 2026-12-31 — Environmental density sources (requirement 8)
+
+The density pass adds three pinned inventories beside `district.json`, all
+[CC0 1.0](https://polyhaven.com/license) Poly Haven sources recorded with author,
+asset link, per-file download URL, publisher MD5 and byte size:
+
+| Inventory | Assets | Files | Pinned |
+| --- | --- | --- | --- |
+| `Tools/Cinematics/district_nature.json` | 42 | 261 | 2.03 GB |
+| `Tools/Cinematics/district_street.json` | 26 | 154 | 87 MB |
+| `Tools/Cinematics/surfaces.json` | 121 | 369 | 254 MB |
+
+`Tools/Cinematics/pin_manifest.py` is the only writer. It verifies every file
+against the publisher MD5 and size before recording it and replaces the manifest
+atomically. `prepare_assets.py` re-verifies the same records before Blender opens
+anything, so a substituted or truncated download is rejected rather than used.
+All 42 nature assets are referenced by the shot planner; `tree_small_02` is
+reused from `district.json` instead of being pinned twice. The 121 surface sets
+form a role-keyed library, and the driving shot draws 17 of them across 11
+roles; the rest are reserved for indoor and gameplay zones rather than forced
+onto the street.
+Cache archives stay outside `Assets/` and are not redistributed; the build
+processes meshes, UVs and PBR maps into the game. These counts describe verified
+sources, not artistic quality, camera visibility or device performance.

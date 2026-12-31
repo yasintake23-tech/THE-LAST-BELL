@@ -48,16 +48,53 @@ class Poly:
         self.use_smooth = False
 
 
+class UV:
+    def __init__(self):
+        self.uv = (0.0, 0.0)
+
+
+class UVData(dict):
+    def __getitem__(self, key):
+        if key not in self:
+            self[key] = UV()
+        return dict.__getitem__(self, key)
+
+
+class UVLayer:
+    def __init__(self, name):
+        self.name = name
+        self.data = UVData()
+
+
+class UVLayers(list):
+    def new(self, name='UVMap'):
+        layer = UVLayer(name)
+        self.append(layer)
+        return layer
+
+
+class Loop:
+    def __init__(self, index, vertex_index):
+        self.index = index
+        self.vertex_index = vertex_index
+
+
 class Mesh:
     def __init__(self, name):
         self.name = name
         self.vertices = []
         self.polygons = []
         self.materials = []
-        self.uv_layers = []
+        self.loops = []
+        self.uv_layers = UVLayers()
     def from_pydata(self, verts, edges, faces):
         self.vertices = [Vertex(v) for v in verts]
         self.polygons = [Poly(len(f)) for f in faces]
+        loops = []
+        for face in faces:
+            for index in face:
+                loops.append(Loop(len(loops), index))
+        self.loops = loops
     def update(self):
         pass
     def copy(self):
@@ -366,6 +403,18 @@ assert len(set(result['props'])) >= 14, sorted(set(result['props']))
 # This layer owns vehicle, kerb and utility surfaces; building facades are
 # materialised by build_opening.py, so its own set count stays small.
 assert len(sets) >= 8, sorted(sets)
+# Ground cover must carry real UVs; without them the scanned leaf/moss maps
+# collapse to a single flat texel.
+cover = [m for m in created['meshes']
+         if m.name.startswith(('Leaf litter carpet', 'Moss patch'))]
+assert len(cover) >= 150, len(cover)
+for mesh in cover:
+    assert mesh.uv_layers, mesh.name
+    layer = mesh.uv_layers[0]
+    us = [layer.data[i].uv[0] for i in range(len(mesh.loops))]
+    assert len(set(us)) > 3, mesh.name
+    # UV span tracks the patch size, so the map keeps a constant texel density.
+    assert max(us) >= .7, (mesh.name, max(us))
 assert created['prims'].get('tube') and created['prims'].get('cylinder')
 assert created['prims'].get('sphere'), 'no vegetation or damage spheres were built'
 print('OFFLINE DENSITY SCENE OK')

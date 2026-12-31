@@ -7,6 +7,7 @@ is checked separately by validate_realtime.py from the real export manifest.
 """
 import json
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -64,10 +65,15 @@ def check_manifests():
     if len(species) < 6:
         problems.append(f'Only {len(species)} tree species')
     for group, assets in (('understorey', [e['id'] for e in DD.UNDERSTOREY]),
-                          ('debris', DD.DEBRIS), ('rocks', DD.ROCKS)):
+                          ('debris', DD.DEBRIS), ('rocks', DD.ROCKS),
+                          ('leaves', DD.LEAVES)):
         absent = [a for a in assets if a not in NATURE]
         if absent:
             problems.append(f'{group} assets missing from manifest: {absent}')
+    if len(DD.WILDFLOWERS) < 5:
+        problems.append(f'Only {len(DD.WILDFLOWERS)} wildflower species')
+    if 'litter' not in roles:
+        problems.append('No leaf-litter surface role in the library')
     for style in {v['style'] for v in DD.VEHICLES}:
         if style not in DD.PROFILES or style not in DD.CABINS:
             problems.append('No hull profile for vehicle style ' + style)
@@ -136,6 +142,39 @@ def check_plans():
     if len(covered) < 4:
         problems.append('Deadwood is concentrated on too few species')
 
+    planted = {u['asset'] for u in plan['understorey']}
+    flowers = {entry['id'] for entry in DD.WILDFLOWERS} & planted
+    if len(flowers) < 5:
+        problems.append(f'Wildflowers in the verge: {sorted(flowers)}')
+    if len(plan['litter']) < 60:
+        problems.append(f"Only {len(plan['litter'])} leaf litter carpets")
+    if len(plan['leaves']) < 180:
+        problems.append(f"Only {len(plan['leaves'])} scattered fallen leaves")
+    if {leaf['asset'] for leaf in plan['leaves']} - set(DD.LEAVES):
+        problems.append('Scattered leaves use an unpinned model')
+    if any(not 1.9 <= patch['size'] <= 5.8 for patch in plan['litter']):
+        problems.append('Leaf litter carpets leave a believable size range')
+    if len({round(patch['yaw'] / 12) for patch in plan['litter']}) < 12:
+        problems.append('Leaf litter carpets are not rotated independently')
+    if any(not .72 <= leaf['scale'] <= 1.45 for leaf in plan['leaves']):
+        problems.append('Scattered leaf scale leaves a believable range')
+    if len({round(leaf['yaw'] / 10) for leaf in plan['leaves']}) < 25:
+        problems.append('Scattered leaves share too few rotations')
+    if len(plan['moss']) < 45:
+        problems.append(f"Only {len(plan['moss'])} moss patches")
+    if any(not .85 <= patch['size'] <= 3.2 for patch in plan['moss']):
+        problems.append('Moss patches leave a believable size range')
+    if len({round(patch['yaw'] / 12) for patch in plan['moss']}) < 10:
+        problems.append('Moss patches are not rotated independently')
+    # Quantized tints keep the builder to one material per tint step instead of
+    # one material per patch.
+    litter_materials = {(i % 5, round(p['tint'], 3)) for i, p in enumerate(plan['litter'])}
+    if len(litter_materials) > 30:
+        problems.append(f"Litter carpets mint {len(litter_materials)} materials")
+    moss_materials = {(i % 3, round(p['tint'], 3)) for i, p in enumerate(plan['moss'])}
+    if len(moss_materials) > 18:
+        problems.append(f"Moss patches mint {len(moss_materials)} materials")
+
     street = DD.street_plan(straight_frame, -35.0, 300.0, 5.9, 103, flat_ground)
     if len(street['poles']) < 10:
         problems.append(f"Only {len(street['poles'])} utility poles")
@@ -174,6 +213,55 @@ def check_plans():
     return problems, plan, street, vehicles
 
 
+def check_litter_geometry():
+    """Ground cover must be draped, upward-facing and inside its footprint."""
+    problems = []
+    plan = DD.vegetation_plan(straight_frame, -35.0, 300.0, 5.9, 103, flat_ground)
+    for group, expected in (('litter', plan['litter'][:24]), ('moss', plan['moss'][:24])):
+        if not expected:
+            return [f'No {group} ground cover to inspect']
+        for patch in expected:
+            verts, faces, uvs = DD.litter_mesh(patch, flat_ground)
+            if len(uvs) != len(verts):
+                problems.append(f'{group} cover has no per-vertex UVs')
+                break
+            span = max(u for u, _ in uvs)
+            if abs(span - max(1., patch['size'] / 1.1)) > 1e-6:
+                problems.append(f'{group} cover UV span does not match its size')
+                break
+            if len(verts) != 16 or len(faces) != 9:
+                problems.append(f'{group} cover is not a 3x3 draped grid')
+                break
+            for x, y, z in verts:
+                if max(abs(x - patch['x']), abs(y - patch['y'])) > patch['size'] / 2 + 1e-6:
+                    problems.append(f'{group} cover spills past its planned footprint')
+                    break
+                if z - flat_ground(x, y) < .004:
+                    problems.append(f'{group} cover sinks into the terrain')
+                    break
+            for a, b, c, _ in faces:
+                (ax, ay, az), (bx, by, bz), (cx, cy, cz) = verts[a], verts[b], verts[c]
+                if (bx - ax) * (cy - ay) - (by - ay) * (cx - ax) <= 0:
+                    problems.append(f'{group} cover faces downward')
+                    break
+    return problems
+
+
+def drawn_roles(builder, layer):
+    """Roles that actually reach the shot, by role lookup or by a direct pinned scan."""
+    by_asset = {asset: role for role, assets in DD.surface_roles(SURFACES).items()
+                for asset in assets}
+    sources = {}
+    for role in re.findall(r"(?:ctx\[['\"]surface['\"]\]|\bsurface)\(\s*'([a-z\- ]+)'",
+                           builder + layer):
+        sources.setdefault(role, set()).add('role lookup')
+    for asset in re.findall(r"(?:poly_scan|texture_set)\([^,]+,\s*'([A-Za-z0-9_]+)'",
+                            builder + layer):
+        if asset in by_asset:
+            sources.setdefault(by_asset[asset], set()).add(asset)
+    return sources
+
+
 def check_builder():
     """The plans only matter if the shot builder actually calls them."""
     problems = []
@@ -186,9 +274,27 @@ def check_builder():
                      "wall=surface('brick'", "surface('roofing'", "surface('plaster-concrete'"):
         if required not in builder:
             problems.append('build_opening.py is missing: ' + required)
-    for role in ('rust', 'soil', 'painted', 'metal', 'concrete'):
+    for role in ('rust', 'soil', 'painted', 'metal', 'concrete', 'litter', 'moss'):
         if "('%s'," % role not in layer:
             problems.append('environment_scene.py does not draw the %s surface role' % role)
+    drawn = set(re.findall(r"(?:ctx\[['\"]surface['\"]\]|\bsurface)\(\s*'([a-z\- ]+)'",
+                           builder + layer))
+    known = set(DD.surface_roles(SURFACES))
+    unknown = drawn - known
+    if unknown:
+        problems.append(f'Drawn surface roles are not in the pinned library: {sorted(unknown)}')
+    reached = drawn_roles(builder, layer)
+    if len(reached) < 11:
+        problems.append(f'Only {len(reached)} surface roles reach the shot: {sorted(reached)}')
+    for role in reached:
+        if role not in known:
+            problems.append(f'Role {role} is drawn but not pinned')
+    for glazing in ('Laminated car glazing', 'Factory tinted glazing', 'Sun hazed glazing'):
+        if glazing not in layer:
+            problems.append('Vehicle glazing family is missing: ' + glazing)
+    for detail in ('Leaf litter carpet', 'Fallen leaf ', 'Moss patch '):
+        if detail not in layer:
+            problems.append('environment_scene.py does not place ' + detail.strip())
     for removed in ('Roadside broadleaf left', 'Valley broadleaf right',
                     'Scanned moss rock roadside'):
         if removed in builder:
@@ -223,10 +329,29 @@ def check_runtime():
     return problems
 
 
+def check_timing():
+    """Ground cover is static geometry: it must not touch the authored timeline."""
+    problems = []
+    for name in ('district_density.py', 'environment_scene.py'):
+        text = (HERE / name).read_text()
+        for banned in ('frame_set', 'keyframe_insert', 'marker(', 'pose_keys'):
+            if banned in text:
+                problems.append(f'{name} touches shot timing via {banned}')
+    builder = (HERE / 'build_opening.py').read_text()
+    for marker in ("'GATE_STOP',28.5", "'HANDOFF',30"):
+        if marker not in builder:
+            problems.append('Drive shot marker changed: ' + marker)
+    if '1081' not in builder:
+        problems.append('Room shot no longer authored at 36 s / 30 fps')
+    return problems
+
+
 def main():
     problems, roles = check_manifests()
     problems += check_plans()[0]
     problems += check_builder()
+    problems += check_litter_geometry()
+    problems += check_timing()
     problems += check_runtime()
     if problems:
         print('ENVIRONMENT DENSITY FAILED')
@@ -238,13 +363,25 @@ def main():
           f'({", ".join(f"{k}={len(v)}" for k, v in sorted(roles.items()))})')
     print(f'vegetation: {len(plan["trees"])} trees of {len({t["asset"] for t in plan["trees"]})} species, '
           f'{len(plan["understorey"])} understorey clumps, {len(plan["debris"])} deadwood, '
-          f'{len(plan["rocks"])} rocks')
+          f'{len(plan["rocks"])} rocks, '
+          f'{len(plan["litter"])} litter carpets, {len(plan["moss"])} moss patches, '
+          f'{len(plan["leaves"])} fallen leaves')
+    flowers = sorted({u['asset'] for u in plan['understorey']} & {e['id'] for e in DD.WILDFLOWERS})
+    print(f'wildflowers: {flowers}')
     print(f'street: {len(street["poles"])} poles, {len(street["spans"])} cable spans, '
           f'{len(street["drains"])} kerb drains, {len(street["covers"])} covers, '
           f'{len(street["props"])} props of {len({p["asset"] for p in street["props"]})} kinds')
+    layer = (HERE / 'environment_scene.py').read_text()
+    builder = (HERE / 'build_opening.py').read_text()
+    reached = drawn_roles(builder, layer)
+    print('surface roles reaching the shot: '
+          + ', '.join(f'{role}({len(assets)})' for role, assets in sorted(reached.items())))
+    print('library roles not drawn by this layer: '
+          + ', '.join(sorted(set(roles) - set(reached))))
     print(f'vehicles: {len(vehicles)} bodies, styles '
           f'{sorted({v["style"] for v in vehicles})}, wear {min(v["wear"] for v in vehicles):.2f}-'
-          f'{max(v["wear"] for v in vehicles):.2f}')
+          f'{max(v["wear"] for v in vehicles):.2f} '
+          '(project-authored primitive bodies, not licensed car models)')
     print('ENVIRONMENT DENSITY PASSED')
     return 0
 

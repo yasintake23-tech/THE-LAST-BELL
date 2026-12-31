@@ -24,7 +24,8 @@ def build(ctx):
 
     occupied = list(ctx['occupied'])
     density = dict(trees=[], understorey=[], debris=[], rocks=[], vehicles=[],
-                   props=[], poles=0, spans=0, drains=0, covers=0, surfaces=[])
+                   props=[], poles=0, spans=0, drains=0, covers=0, surfaces=[],
+                   litter=[], leaves=[], moss=[])
 
     def blocked(x, y, margin=0.0):
         for ox, oy, radius in occupied:
@@ -33,16 +34,26 @@ def build(ctx):
         return False
 
     # ---- Ten distinct parked vehicles -------------------------------------------
-    glass = mat('Laminated car glazing', (.90, .94, .97), .06)
-    nt = glass.node_tree
-    bsdf = nt.nodes.get('Principled BSDF')
-    bsdf.inputs['Transmission Weight'].default_value = 1
-    transparent = nt.nodes.new('ShaderNodeBsdfTransparent')
-    mix = nt.nodes.new('ShaderNodeMixShader')
-    mix.inputs[0].default_value = .90
-    nt.links.new(bsdf.outputs[0], mix.inputs[1])
-    nt.links.new(transparent.outputs[0], mix.inputs[2])
-    nt.links.new(mix.outputs[0], nt.nodes.get('Material Output').inputs['Surface'])
+    def glass_material(name, tint, roughness, transmission, coat, clear_mix):
+        material = mat(name, tint, roughness)
+        nodes = material.node_tree
+        bsdf = nodes.nodes.get('Principled BSDF')
+        bsdf.inputs['Transmission Weight'].default_value = transmission
+        bsdf.inputs['Coat Weight'].default_value = coat
+        transparent = nodes.nodes.new('ShaderNodeBsdfTransparent')
+        mix = nodes.nodes.new('ShaderNodeMixShader')
+        mix.inputs[0].default_value = clear_mix
+        nodes.links.new(bsdf.outputs[0], mix.inputs[1])
+        nodes.links.new(transparent.outputs[0], mix.inputs[2])
+        nodes.links.new(mix.outputs[0], nodes.nodes.get('Material Output').inputs['Surface'])
+        return material
+
+    # Three glazing families so the parked row never shares one window look.
+    glass_variants = [
+        glass_material('Laminated car glazing', (.90, .94, .97), .06, 1.0, .30, .90),
+        glass_material('Factory tinted glazing', (.60, .68, .66), .10, .92, .22, .84),
+        glass_material('Sun hazed glazing', (.76, .77, .74), .28, .80, .10, .74),
+    ]
     tyre = mat('Worn tyre rubber', (.020, .019, .018), .74, 0, 240)
     rim = mat('Pitted alloy wheel', (.34, .35, .36), .42, .78, 60)
     dark_trim = mat('Faded black plastic trim', (.035, .034, .033), .62, 0, 180)
@@ -83,6 +94,7 @@ def build(ctx):
         height = max(z for _, z in profile)
         fy, fz = spec['length'] / length, spec['height'] / height
         half = spec['width'] / 2
+        glass = glass_variants[int(abs(spec['x'] * 13 + spec['y'] * 7)) % len(glass_variants)]
         paint = ctx['surface']('painted', int(abs(spec['x'] * 37)) % 3, (.55, .55, .55),
                                tuple(spec['colour']), 'Automotive paint ' + spec['id'])
         paint.name = 'Vehicle paint ' + spec['id']
@@ -392,11 +404,51 @@ def build(ctx):
         obj.scale = (item['scale'],) * 3
         density['rocks'].append(item['asset'])
 
+    # Litter carpets follow the terrain instead of floating over it; the draped
+    # grid lives in district_density so the checker can validate the geometry.
+    def ground_cover(name, patch, material):
+        verts, faces, uvs = DD.litter_mesh(patch, ground)
+        mesh = ctx['bpy'].data.meshes.new(name)
+        mesh.from_pydata(verts, [], faces)
+        mesh.update()
+        layer = mesh.uv_layers.new(name='UVMap')
+        for loop in mesh.loops:
+            layer.data[loop.index].uv = uvs[loop.vertex_index]
+        mesh.materials.append(material)
+        obj = ctx['bpy'].data.objects.new(name, mesh)
+        ctx['S'].collection.objects.link(obj)
+        return obj
+
+    for index, patch in enumerate(vegetation['litter']):
+        ground_cover('Leaf litter carpet %d' % index, patch,
+                     ctx['surface']('litter', index, (2.2, 2.2, 1),
+                                    (1. + patch['tint'],) * 3, 'Fallen leaf litter'))
+        density['litter'].append(index)
+    for item in vegetation['leaves']:
+        obj = ctx['bpy'].data.objects.new('Fallen leaf ' + item['asset'],
+                                          ctx['load_mesh'](item['asset']))
+        ctx['S'].collection.objects.link(obj)
+        obj['tlb_sku'] = item['asset']
+        obj.location = (item['x'], item['y'], item['z'] + .004)
+        obj.rotation_euler = (math.radians(item['tilt']), math.radians(item['roll']),
+                              math.radians(item['yaw']))
+        obj.scale = (item['scale'],) * 3
+        density['leaves'].append(item['asset'])
+
+    # Moss on the damp ground under the canopies, using the pinned moss scans.
+    for index, patch in enumerate(vegetation['moss']):
+        ground_cover('Moss patch %d' % index, patch,
+                     ctx['surface']('moss', index, (3.4, 3.4, 1),
+                                    (1. + patch['tint'],) * 3, 'Moss on damp ground'))
+        density['moss'].append(index)
+
     density['treeSpecies'] = sorted({item['asset'] for item in vegetation['trees']})
     density['treeLods'] = sorted({item['lod'] for item in vegetation['trees']})
     density['vehicleStyles'] = sorted({spec['style'] for spec in vehicles})
     density['counts'] = dict(trees=len(density['trees']), understorey=len(density['understorey']),
                              debris=len(density['debris']), rocks=len(density['rocks']),
+                             litter=len(density['litter']), leaves=len(density['leaves']),
+                             moss=len(density['moss']),
                              vehicles=len(vehicles), props=len(density['props']),
                              poles=density['poles'], spans=density['spans'],
                              drains=density['drains'], covers=density['covers'])

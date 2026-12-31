@@ -189,6 +189,44 @@
   "source": "https://polyhaven.com/a/dead_tree_trunk_02",
   "zone": "nature"
  },
+ "dry_quiver_leaf": {
+  "authors": {
+   "Greg Zaal": "photography",
+   "Rico Cilliers": "modeling"
+  },
+  "display": "Dry Quiver Leaf",
+  "files": {
+   "dry_quiver_leaf.bin": {
+    "md5": "3be2bae40fb596b169434a99150f9cf2",
+    "size": 1836000,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/dry_quiver_leaf/dry_quiver_leaf.bin"
+   },
+   "dry_quiver_leaf_1k.gltf": {
+    "md5": "038fe7b176581a32befb2c9fb8ee646e",
+    "size": 4517,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/dry_quiver_leaf/dry_quiver_leaf_1k.gltf"
+   },
+   "textures/dry_quiver_leaf_arm_1k.jpg": {
+    "md5": "e73b8f15547a4f647137ad0db3ae2cd2",
+    "size": 738729,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/dry_quiver_leaf/dry_quiver_leaf_arm_1k.jpg"
+   },
+   "textures/dry_quiver_leaf_diff_1k.jpg": {
+    "md5": "f6003244acf59f6cfd55452284d19764",
+    "size": 771272,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/dry_quiver_leaf/dry_quiver_leaf_diff_1k.jpg"
+   },
+   "textures/dry_quiver_leaf_nor_gl_1k.jpg": {
+    "md5": "44579f44b37529a169ec8d2507317f71",
+    "size": 1138424,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/dry_quiver_leaf/dry_quiver_leaf_nor_gl_1k.jpg"
+   }
+  },
+  "license": "CC0-1.0",
+  "mesh_nodes": 2,
+  "source": "https://polyhaven.com/a/dry_quiver_leaf",
+  "zone": "nature"
+ },
  "fern_02": {
   "authors": {
    "Rico Cilliers": "modeling",
@@ -361,6 +399,195 @@
   "license": "CC0-1.0",
   "mesh_nodes": 3,
   "source": "https://polyhaven.com/a/fir_tree_01",
+  "zone": "nature"
+ },
+ "flower_empodium": {
+  "authors": {
+   "Jenelle van Heerden": "Photography",
+   "Rico Cilliers": "modeling"
+  },
+  "display": "Flower Empodium",
+  "files": {
+   "flower_empodium.bin": {
+    "md5": "d13a97f2e5ab33746ea149300ed93a4a",
+    "size": 101936,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/flower_empodium/flower_empodium.bin"
+   },
+   "flower_empodium_1k.gltf": {
+    "md5": "af2d2eb97cd38ada73eea72dbd12591d",
+    "size": 8859,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/flower_empodium/flower_empodium_1k.gltf"
+   },
+   "textures/flower_empodium_arm_1k.jpg": {
+    "md5": "6ec066be959b6198859f988229f952f6",
+    "size": 267088,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/flower_empodium/flower_empodium_arm_1k.jpg"
+   },
+   "textures/flower_empodium_diff_1k.jpg": {
+    "md5": "16ba75adf653c6cfcfa84794bed24a06",
+    "size": 173921,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/flower_empodium/flower_empodium_diff_1k.jpg"
+   },
+   "textures/flower_empodium_nor_gl_1k.jpg": {
+    "md5": "6589cf1891a2c8c217e1ee4ef3955fcc",
+    "size": 346423,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/flower_empodium/flower_empodium_nor_gl_1k.jpg"
+   }
+  },
+  "license": "CC0-1.0",
+  "mesh_nodes": 5,
+  "source": "https://polyhaven.com/a/flower_empodium",
+  "zone": "nature"
+ },
+ "flower_gazania": {
+  "authors": {
+   "James Ray Cock": "modeling",
+   "Jenelle van Heerden": "Photography"
+  },
+  "display": "Flower Gazania",
+  "files": {
+   "flower_gazania.bin": {
+    "md5": "2ce0f3360d107e2567f8ff47d8fe0d1d",
+    "size": 848136,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/flower_gazania/flower_gazania.bin"
+   },
+   "flower_gazania_1k.gltf": {
+    "md5": "78053547581103a0630049ab073e93bd",
+    "size": 19686,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/flower_gazania/flower_gazania_1k.gltf"
+   },
+   "textures/flower_gazania_arm_1k.jpg": {
+    "md5": "7ccebc1c751aa6a012867583e5380f0c",
+    "size": 670914,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/flower_gazania/flower_gazania_arm_1k.jpg"
+   },
+   "textures/flower_gazania_diff_1k.jpg": {
+    "md5": "617b04076469b00d231225d565f520f4",
+    "size": 435784,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/flower_gazania/flower_gazania_diff_1k.jpg"
+   },
+   "textures/flower_gazania_nor_gl_1k.jpg": {
+    "md5": "072dc75b84857662454cdcac932e4732",
+    "size": 874324,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/flower_gazania/flower_gazania_nor_gl_1k.jpg"
+   }
+  },
+  "license": "CC0-1.0",
+  "mesh_nodes": 8,
+  "source": "https://polyhaven.com/a/flower_gazania",
+  "zone": "nature"
+ },
+ "flower_heliophila": {
+  "authors": {
+   "Jenelle van Heerden": "All"
+  },
+  "display": "Flower Heliophila",
+  "files": {
+   "flower_heliophila.bin": {
+    "md5": "68a757b5563acc23b3d92959f6c07c2d",
+    "size": 2519780,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/flower_heliophila/flower_heliophila.bin"
+   },
+   "flower_heliophila_1k.gltf": {
+    "md5": "0f0838e09b55edfe74ab34ef7d6980ea",
+    "size": 5983,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/flower_heliophila/flower_heliophila_1k.gltf"
+   },
+   "textures/flower_heliophila_arm_1k.jpg": {
+    "md5": "769a32a15f4d73465a12f1f3fa05c948",
+    "size": 444561,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/flower_heliophila/flower_heliophila_arm_1k.jpg"
+   },
+   "textures/flower_heliophila_diff_1k.jpg": {
+    "md5": "5bc66662e45e47c957bcc893dcc79161",
+    "size": 377527,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/flower_heliophila/flower_heliophila_diff_1k.jpg"
+   },
+   "textures/flower_heliophila_nor_gl_1k.jpg": {
+    "md5": "7dee360a2a64500056b1ce0f3cfefba9",
+    "size": 501286,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/flower_heliophila/flower_heliophila_nor_gl_1k.jpg"
+   }
+  },
+  "license": "CC0-1.0",
+  "mesh_nodes": 3,
+  "source": "https://polyhaven.com/a/flower_heliophila",
+  "zone": "nature"
+ },
+ "flower_stinkkruid": {
+  "authors": {
+   "Jenelle van Heerden": "Photography",
+   "Rico Cilliers": "modeling"
+  },
+  "display": "Flower Stinkkruid",
+  "files": {
+   "flower_stinkkruid.bin": {
+    "md5": "eb7cd1b1e4237be592107bd14a2791ff",
+    "size": 3299376,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/flower_stinkkruid/flower_stinkkruid.bin"
+   },
+   "flower_stinkkruid_1k.gltf": {
+    "md5": "819470db7e2fc539e0ee01f52809f5ca",
+    "size": 7539,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/flower_stinkkruid/flower_stinkkruid_1k.gltf"
+   },
+   "textures/flower_stinkkruid_arm_1k.jpg": {
+    "md5": "160fff2e7cd93077aff996a3217f6b50",
+    "size": 466764,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/flower_stinkkruid/flower_stinkkruid_arm_1k.jpg"
+   },
+   "textures/flower_stinkkruid_diff_1k.jpg": {
+    "md5": "59a7c5e2079adea1b0fc09cc2ab04eb9",
+    "size": 354293,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/flower_stinkkruid/flower_stinkkruid_diff_1k.jpg"
+   },
+   "textures/flower_stinkkruid_nor_gl_1k.jpg": {
+    "md5": "1ff1f184e61216979310ebec4ec712cc",
+    "size": 653063,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/flower_stinkkruid/flower_stinkkruid_nor_gl_1k.jpg"
+   }
+  },
+  "license": "CC0-1.0",
+  "mesh_nodes": 4,
+  "source": "https://polyhaven.com/a/flower_stinkkruid",
+  "zone": "nature"
+ },
+ "flower_ursinia": {
+  "authors": {
+   "Jenelle van Heerden": "photography",
+   "Rico Cilliers": "modeling"
+  },
+  "display": "Flower Ursinia",
+  "files": {
+   "flower_ursinia.bin": {
+    "md5": "db8f07f731be5c9084be4120a375074f",
+    "size": 768644,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/flower_ursinia/flower_ursinia.bin"
+   },
+   "flower_ursinia_1k.gltf": {
+    "md5": "53045f0f07450a5d5b5bb55d6805fbe1",
+    "size": 8902,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/flower_ursinia/flower_ursinia_1k.gltf"
+   },
+   "textures/flower_ursinia_arm_1k.jpg": {
+    "md5": "1292f289ff45384e6ab09a52b9027bf3",
+    "size": 352183,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/flower_ursinia/flower_ursinia_arm_1k.jpg"
+   },
+   "textures/flower_ursinia_diff_1k.jpg": {
+    "md5": "4317f9c3b79a7fa55450f1af82330ec9",
+    "size": 382665,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/flower_ursinia/flower_ursinia_diff_1k.jpg"
+   },
+   "textures/flower_ursinia_nor_gl_1k.jpg": {
+    "md5": "40d9c85274d738ce9a54f361dd08af0d",
+    "size": 582788,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/flower_ursinia/flower_ursinia_nor_gl_1k.jpg"
+   }
+  },
+  "license": "CC0-1.0",
+  "mesh_nodes": 5,
+  "source": "https://polyhaven.com/a/flower_ursinia",
   "zone": "nature"
  },
  "grass_bermuda_01": {

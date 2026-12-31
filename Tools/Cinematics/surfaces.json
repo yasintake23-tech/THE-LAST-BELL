@@ -2706,6 +2706,37 @@
   "source": "https://polyhaven.com/a/denim_fabric_03",
   "zone": "surface"
  },
+ "dry_decay_leaves": {
+  "authors": {
+   "Amal Kumar": "All"
+  },
+  "display": "litter",
+  "files": {
+   "dry_decay_leaves_arm_1k.jpg": {
+    "md5": "4e0a60db843c06278bcf7d1cbd26325e",
+    "size": 841918,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dry_decay_leaves/dry_decay_leaves_arm_1k.jpg"
+   },
+   "dry_decay_leaves_diff_1k.jpg": {
+    "md5": "195514abaeb19e6766df1c8ba181f29c",
+    "size": 756437,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dry_decay_leaves/dry_decay_leaves_diff_1k.jpg"
+   },
+   "dry_decay_leaves_disp_1k.jpg": {
+    "md5": "64ad99b850ae5ee2af06f98ec2721dc8",
+    "size": 415515,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dry_decay_leaves/dry_decay_leaves_disp_1k.jpg"
+   },
+   "dry_decay_leaves_nor_gl_1k.jpg": {
+    "md5": "7fe6c1aee86a022636323b017968a8ec",
+    "size": 1072874,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dry_decay_leaves/dry_decay_leaves_nor_gl_1k.jpg"
+   }
+  },
+  "license": "CC0-1.0",
+  "source": "https://polyhaven.com/a/dry_decay_leaves",
+  "zone": "surface"
+ },
  "fabric_leather_02": {
   "authors": {
    "Rob Tuytel": "All"
@@ -2730,6 +2761,69 @@
   },
   "license": "CC0-1.0",
   "source": "https://polyhaven.com/a/fabric_leather_02",
+  "zone": "surface"
+ },
+ "forest_leaves_03": {
+  "authors": {
+   "Dimitrios Savva": "Photography",
+   "Rob Tuytel": "Processing"
+  },
+  "display": "litter",
+  "files": {
+   "forest_leaves_03_arm_1k.jpg": {
+    "md5": "cee4ef6c48848ffa09f818ab86367eab",
+    "size": 1044455,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forest_leaves_03/forest_leaves_03_arm_1k.jpg"
+   },
+   "forest_leaves_03_diff_1k.jpg": {
+    "md5": "d407c7adebb2d943107eb91a30a9f909",
+    "size": 1000751,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forest_leaves_03/forest_leaves_03_diff_1k.jpg"
+   },
+   "forest_leaves_03_disp_1k.jpg": {
+    "md5": "9c22f54b0379ef8eb5d86ed40648584f",
+    "size": 405956,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forest_leaves_03/forest_leaves_03_disp_1k.jpg"
+   },
+   "forest_leaves_03_nor_gl_1k.jpg": {
+    "md5": "2ab6164e4eb8116e9209c5af261f22a6",
+    "size": 1404719,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forest_leaves_03/forest_leaves_03_nor_gl_1k.jpg"
+   }
+  },
+  "license": "CC0-1.0",
+  "source": "https://polyhaven.com/a/forest_leaves_03",
+  "zone": "surface"
+ },
+ "forest_leaves_04": {
+  "authors": {
+   "Rob Tuytel": "All"
+  },
+  "display": "litter",
+  "files": {
+   "forest_leaves_04_arm_1k.jpg": {
+    "md5": "9acce765bc598c57f7ddd7fe75a2fc3e",
+    "size": 355419,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forest_leaves_04/forest_leaves_04_arm_1k.jpg"
+   },
+   "forest_leaves_04_diff_1k.jpg": {
+    "md5": "4ab1368d2d0d7fee652caa5f71f706bf",
+    "size": 423500,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forest_leaves_04/forest_leaves_04_diff_1k.jpg"
+   },
+   "forest_leaves_04_disp_1k.jpg": {
+    "md5": "419bc897710e8c8ab9d03da0cd22d9e4",
+    "size": 146105,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forest_leaves_04/forest_leaves_04_disp_1k.jpg"
+   },
+   "forest_leaves_04_nor_gl_1k.jpg": {
+    "md5": "ca21a728629bf25d9dcbe327e0f005db",
+    "size": 581919,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forest_leaves_04/forest_leaves_04_nor_gl_1k.jpg"
+   }
+  },
+  "license": "CC0-1.0",
+  "source": "https://polyhaven.com/a/forest_leaves_04",
   "zone": "surface"
  },
  "gravel_road": {
@@ -2811,6 +2905,37 @@
   "source": "https://polyhaven.com/a/large_sandstone_blocks",
   "zone": "surface"
  },
+ "leaf_scattered_gravel": {
+  "authors": {
+   "Dimitrios Savva": "All"
+  },
+  "display": "litter",
+  "files": {
+   "leaf_scattered_gravel_arm_1k.jpg": {
+    "md5": "d37b0bca3f20e47b8ee98d2851d7df2d",
+    "size": 1052406,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leaf_scattered_gravel/leaf_scattered_gravel_arm_1k.jpg"
+   },
+   "leaf_scattered_gravel_diff_1k.jpg": {
+    "md5": "942caa0033af89f6d92509e8e94dd522",
+    "size": 985591,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leaf_scattered_gravel/leaf_scattered_gravel_diff_1k.jpg"
+   },
+   "leaf_scattered_gravel_disp_1k.jpg": {
+    "md5": "7c73f4a0e0103f63f426a40e416834d9",
+    "size": 517553,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leaf_scattered_gravel/leaf_scattered_gravel_disp_1k.jpg"
+   },
+   "leaf_scattered_gravel_nor_gl_1k.jpg": {
+    "md5": "2cc3369ae16ef007d6da3d87dc302b0f",
+    "size": 1410078,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leaf_scattered_gravel/leaf_scattered_gravel_nor_gl_1k.jpg"
+   }
+  },
+  "license": "CC0-1.0",
+  "source": "https://polyhaven.com/a/leaf_scattered_gravel",
+  "zone": "surface"
+ },
  "leather_white": {
   "authors": {
    "Rob Tuytel": "All"
@@ -2835,6 +2960,38 @@
   },
   "license": "CC0-1.0",
   "source": "https://polyhaven.com/a/leather_white",
+  "zone": "surface"
+ },
+ "leaves_forest_ground": {
+  "authors": {
+   "Dario Barresi": "Processing",
+   "Dimitrios Savva": "Photography"
+  },
+  "display": "litter",
+  "files": {
+   "leaves_forest_ground_arm_1k.jpg": {
+    "md5": "e01dac9cea16f5774ba5eb043536d18d",
+    "size": 976450,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leaves_forest_ground/leaves_forest_ground_arm_1k.jpg"
+   },
+   "leaves_forest_ground_diff_1k.jpg": {
+    "md5": "6e9cd579b50046182663e3ab33681fc8",
+    "size": 1135712,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leaves_forest_ground/leaves_forest_ground_diff_1k.jpg"
+   },
+   "leaves_forest_ground_disp_1k.jpg": {
+    "md5": "994c20c10b2a1d0bcec748fe392f63dc",
+    "size": 544067,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leaves_forest_ground/leaves_forest_ground_disp_1k.jpg"
+   },
+   "leaves_forest_ground_nor_gl_1k.jpg": {
+    "md5": "68622609f38cc517f66c91288a009e71",
+    "size": 1380468,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leaves_forest_ground/leaves_forest_ground_nor_gl_1k.jpg"
+   }
+  },
+  "license": "CC0-1.0",
+  "source": "https://polyhaven.com/a/leaves_forest_ground",
   "zone": "surface"
  },
  "metal_grate_rusty": {

@@ -127,9 +127,16 @@ The driving shot's environment is generated from three pinned manifests under
 
 | File | Content |
 | --- | --- |
-| `district_nature.json` | trees, understorey, deadwood, rocks |
-| `district_street.json` | poles, cables, drains, covers, clutter props |
-| `surfaces.json` | 116 PBR surface sets across 27 roles |
+| `district_nature.json` | 42 assets, 261 files: trees, understorey, wildflowers, deadwood, rocks, ground cover |
+| `district_street.json` | 26 assets, 154 files: poles, cables, drains, covers, clutter props |
+| `surfaces.json` | 121 PBR surface sets across 28 roles, 369 files |
+
+Every record carries `authors`, `source`, `license`, `zone` and a `files` map of
+`url` / `md5` / `size` per download. `pin_manifest.py` is the only writer: it
+verifies each file against the publisher MD5 and byte size before touching the
+manifest and replaces it atomically (temp file + `os.replace`), so an
+interrupted pin leaves the previous file intact and a substituted or truncated
+download can never be recorded.
 
 `prepare_assets.py` hydrates the cache and rejects a file whose bytes or size do
 not match its record; both `environment_manifest.py --check` (via
@@ -138,10 +145,30 @@ manifest set can never be committed. No asset is invented or substituted.
 
 Authored content per shot: 8 tree species (fir, pine, three island species,
 jacaranda, two quiver trees) with per-instance rotation, height, foliage tint
-variant and grounded lean; 11 understorey species; 6 deadwood/root types; 8
-rock types; 13 utility poles with 11 catenary spans; 40 kerb drains; 15 access
-covers; 43 roadside props of 24 kinds; 11 vehicles across 10 distinguishable
-body styles spanning wear 0.16–0.91 with unique colours.
+variant and grounded lean; 11 understorey species including 5 wildflowers; 6
+deadwood/root types; 8 rock types; 124 leaf-litter carpets; 121 moss patches;
+408 individually placed fallen leaves; 13 utility poles with 11 catenary spans;
+40 kerb drains; 15 access covers; 43 roadside props of 24 kinds; 11 vehicles
+across 10 distinguishable body styles spanning wear 0.16–0.91 with unique
+colours.
+
+Surface usage is audited, not assumed. 121 sets are pinned as the material
+library; 17 sets across 11 roles are drawn by this layer (brick,
+plaster-concrete, roofing, concrete, metal, painted, rust, soil, litter, moss and
+leather). The road, terrain, façade plaster, paving, roof tile and wood surfaces
+in the shot come from the pre-existing licensed project sets documented earlier
+in `THIRD_PARTY_ASSETS.md` (`asphalt_02`, `grass_ground`, `Plaster007`,
+`PavingStones141`, `clay_roof_tiles_02`, `Wood035`, …), not from the new
+library. The remaining library roles — `aerial`, `sand`, `sandstone`, `wool`,
+`fabric`, `gravel` and similar — belong to the indoor and gameplay zones; forcing
+them onto a rainy street would be invented usage, so the checker enforces a floor
+on the roles that reach the shot and prints the ones that do not, instead of
+pretending every pinned set is visible.
+
+The ground-cover planner is static geometry only. `check_environment_density.py`
+rejects any `frame_set`, `keyframe_insert`, marker or pose call inside
+`district_density.py` and `environment_scene.py` and re-checks the 36 s / 30 s
+shot markers, so added density cannot silently retime the authored shots.
 
 Static gates, no Unity or Blender required:
 
