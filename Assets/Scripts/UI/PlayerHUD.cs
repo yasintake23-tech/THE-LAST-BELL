@@ -76,19 +76,26 @@ namespace TheLastBell.UI
                 var canvas = GetComponentInParent<Canvas>();
                 if (canvas == null) return;
                 var go = new GameObject("Live_FPS_Counter", typeof(RectTransform));
-                go.transform.SetParent(transform, false);
+                // Anchor to the canvas, inside the device safe area, so the value
+                // cannot be pushed under a notch or off a 20:9 phone screen.
+                go.transform.SetParent(canvas.rootCanvas != null ? canvas.rootCanvas.transform : canvas.transform, false);
+                go.transform.SetAsLastSibling();
                 var rect = (RectTransform)go.transform;
-                rect.anchorMin = rect.anchorMax = new Vector2(1f, 1f);
-                rect.pivot = new Vector2(1f, 1f);
-                rect.anchoredPosition = new Vector2(-24f, -18f);
-                rect.sizeDelta = new Vector2(160f, 42f);
+                rect.anchorMin = rect.anchorMax = Vector2.one;
+                rect.pivot = Vector2.one;
+                rect.anchoredPosition = SafeInset(new Vector2(-12f, -12f));
+                rect.sizeDelta = new Vector2(150f, 40f);
+                var backdrop = go.AddComponent<Image>();
+                backdrop.color = new Color(0f, 0f, 0f, .35f);
+                backdrop.raycastTarget = false;
                 fpsLabel = go.AddComponent<TextMeshProUGUI>();
                 if (statusText != null) fpsLabel.font = statusText.font;
-                fpsLabel.fontSize = 28f;
-                fpsLabel.alignment = TextAlignmentOptions.TopRight;
+                fpsLabel.fontSize = 24f;
+                fpsLabel.alignment = TextAlignmentOptions.Center;
                 fpsLabel.color = Color.white;
                 fpsLabel.raycastTarget = false;
                 fpsLabel.text = "-- FPS";
+                fpsLabel.margin = new Vector4(6f, 0f, 6f, 0f);
                 go.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, .9f);
             }
             if (!fpsLabel.gameObject.activeSelf)
@@ -105,6 +112,15 @@ namespace TheLastBell.UI
             fpsLabel.SetText("{0:0} FPS", fpsFrames / fpsElapsed);
             fpsElapsed = 0f;
             fpsFrames = 0;
+        }
+
+        // Distance from the physical screen corner that the OS reserves.
+        private static Vector2 SafeInset(Vector2 anchored)
+        {
+            var area = Screen.safeArea;
+            float top = Mathf.Max(0f, Screen.height - (area.y + area.height));
+            return new Vector2(anchored.x + Mathf.Max(0f, Screen.width - (area.x + area.width)),
+                               anchored.y - top);
         }
 
         private void OnApplicationPause(bool paused)

@@ -30,6 +30,8 @@ namespace TheLastBell.Player
         private Light moon;
         private Camera viewCamera;
         private Pose? captureView;
+        /// <summary>True while the authored view sits inside a roofed zone.</summary>
+        public bool IsInterior => appliedInterior == true;
         internal Pose? CaptureView => captureView;
         internal void SetCaptureView(Pose? view) => captureView = view;
         private CameraClearFlags originalClear;
@@ -40,6 +42,7 @@ namespace TheLastBell.Player
         private int originalPixels;
         private float originalShadowDistance;
         private Light dustPractical;
+        private int currentZone = -1;
         [SerializeField] private Shader hazeShader;
         private float averagedFrame = .0167f, lowTime, highTime;
         private bool reduced;
@@ -91,7 +94,7 @@ namespace TheLastBell.Player
             if (!initialized) return;
             appliedInterior = null;
             QualitySettings.pixelLightCount = Mathf.Max(4, originalPixels);
-            QualitySettings.shadowDistance = Mathf.Min(24f, originalShadowDistance);
+            ApplyShadowBudget();
         }
 
         private void LateUpdate()
@@ -115,8 +118,9 @@ namespace TheLastBell.Player
             bool interior = hasEntrancePlane && (view.z >= entrancePlane.z + .08f || view.y < entrancePlane.y - 1.5f);
             if (zones != null)
             {
-                foreach (var zone in zones)
+                for (int zoneIndex = 0; zoneIndex < zones.Length; zoneIndex++)
                 {
+                    var zone = zones[zoneIndex];
                     if (zone.room == null || !zone.room.gameObject.activeInHierarchy ||
                         !zone.space.Contains(zone.room.InverseTransformPoint(view))) continue;
                     interior = true;
@@ -124,6 +128,7 @@ namespace TheLastBell.Player
                     density = zone.fogDensity;
                     practicalDust = zone.practicalDust;
                     indirectFill = zone.indirectFill;
+                    if (zoneIndex != currentZone) { currentZone = zoneIndex; RequestProbe(zone); }
                     break;
                 }
             }
@@ -132,9 +137,15 @@ namespace TheLastBell.Player
             if (appliedInterior != interior)
             {
                 appliedInterior = interior;
+                RequestProbe(null);
                 // Camera and moon state still change at the authored boundary;
                 // the low, zone-specific bounce below blends independently.
-                RenderSettings.reflectionIntensity = interior ? .16f : reflection;
+                // Interior specular used to be scaled to .16 of the outdoor value,
+                // which flattened every glass, brass and wet-floor highlight to a
+                // dull wash. The camera-local probe is re-rendered on the same
+                // boundary, so a real interior environment is available to fill.
+                RenderSettings.reflectionIntensity = interior ? (Application.isMobilePlatform ? .55f : .78f) : reflection;
+                ApplyShadowBudget();
                 if (moon != null) moon.enabled = !interior && moonInitiallyEnabled;
                 if (viewCamera != null)
                 {
@@ -145,7 +156,10 @@ namespace TheLastBell.Player
             // Low indirect light only in explicitly authored playable zones.
             // Avoid perfectly black shadowed surfaces without adding another
             // realtime lamp or altering the protected cinematic exposures.
-            float fill = interior ? indirectFill : 1f;
+            // Authored fills below .16 read as flat grey because the ambient term is
+            // the only indirect source these rooms have. Lift only the zones that
+            // asked for bounce; a protected zero-fill cinematic zone stays zero.
+            float fill = interior ? (indirectFill <= .001f ? 0f : Mathf.Clamp(indirectFill * 1.7f, .16f, .34f)) : 1f;
             // Gameplay bounce is a restrained three-band palette. Warm rooms
             // reflect their plaster/concrete tone, cool rooms retain a steel tint.
             // Authored zero-fill cinematic zones remain exactly black in the ambient term.
@@ -163,6 +177,32 @@ namespace TheLastBell.Player
             else if (!practicalDust) dustPractical = null;
             RenderSettings.fogDensity = Mathf.Lerp(RenderSettings.fogDensity, density * FogDensityScale, blend);
             UpdateDust(practicalDust);
+        }
+
+        // Static probe captures cannot follow the player between generated rooms,
+        // so the camera-local probe is refreshed on every zone transition.
+        private void RequestProbe(Zone? zone)
+        {
+            bool roofed = zone.HasValue || appliedInterior == true;
+            float intensity = zone.HasValue
+                ? interiorWarmth(zone.Value) * .35f + .30f
+                : (roofed ? .55f : .35f);
+            TheLastBell.Graphics.LocalReflectionProbe.Request(roofed, intensity);
+        }
+
+        private static float interiorWarmth(Zone zone)
+        {
+            float luma = zone.fogColor.r * .3f + zone.fogColor.g * .59f + zone.fogColor.b * .11f;
+            return Mathf.Clamp01(luma * 1.4f);
+        }
+
+        private void ApplyShadowBudget()
+        {
+            // The gameplay camera used to clip all shadows at 24 m, so nothing
+            // beyond a room's near wall received one, indoors or out.
+            bool mobile = Application.isMobilePlatform;
+            float wanted = appliedInterior == true ? (mobile ? 42f : 60f) : (mobile ? 70f : 120f);
+            QualitySettings.shadowDistance = Mathf.Min(wanted, originalShadowDistance > 0f ? originalShadowDistance : wanted);
         }
 
         private void ChooseDustPractical(Vector3 view)

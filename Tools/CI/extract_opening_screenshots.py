@@ -80,8 +80,17 @@ def extract(z, output, frames=None, minimum=4):
         if not 1000 <= info.file_size <= 30*1024*1024:
             raise ValueError(f"Unexpected PNG size: {name}")
         data = z.read(info)
+        if len(data) != info.file_size:
+            raise ValueError(f"Truncated read for {name}: {len(data)} of {info.file_size} bytes")
         if data[:8] != b"\x89PNG\r\n\x1a\n" or data[12:16] != b"IHDR" or struct.unpack(">II", data[16:24]) != (1920, 1080):
             raise ValueError(f"Not a valid 1080p PNG header: {name}")
+        # A header-only or zero-padded file passes the checks above. Require the
+        # real chunk stream to terminate: an IEND chunk whose CRC matches, at the
+        # very end of the file, with at least one IDAT before it.
+        if b"IDAT" not in data:
+            raise ValueError(f"PNG has no image data: {name}")
+        if data[-12:] != b"\x00\x00\x00\x00IEND\xaeB`\x82":
+            raise ValueError(f"PNG is not terminated by a valid IEND chunk: {name}")
         (output/name).write_bytes(data)
         print(f"Extracted original Unity screenshot {name} ({len(data)} bytes)", flush=True)
 

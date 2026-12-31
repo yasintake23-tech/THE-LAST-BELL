@@ -28,7 +28,10 @@ namespace TheLastBell.UI
         public static void ApplySaved()
         {
             if (!IsDesktop) return;
-            int preset = Mathf.Clamp(PlayerPrefs.GetInt(QualityPref, 1), 0, 3);
+            // The shipped default used to be "Orta", which also switched realtime
+            // reflection probes off, so a fresh install had no specular environment
+            // at all. High is the visual baseline the game is meant to ship with.
+            int preset = Mathf.Clamp(PlayerPrefs.GetInt(QualityPref, 2), 0, 3);
             ApplyPreset(preset, false);
             ApplyIndividualSettings();
             if (PlayerPrefs.HasKey(ResolutionPref)) ApplyResolution(PlayerPrefs.GetInt(ResolutionPref), PlayerPrefs.GetInt(DisplayModePref, 1));
@@ -56,7 +59,7 @@ namespace TheLastBell.UI
             QualitySettings.maximumLODLevel = 0;
             QualitySettings.anisotropicFiltering = preset == 0 ? AnisotropicFiltering.Enable : AnisotropicFiltering.ForceEnable;
             QualitySettings.globalTextureMipmapLimit = preset == 0 ? 1 : 0;
-            QualitySettings.realtimeReflectionProbes = preset >= 2;
+            QualitySettings.realtimeReflectionProbes = preset >= 1;
             QualitySettings.pixelLightCount = new[] { 2, 4, 6, 8 }[preset];
             QualitySettings.antiAliasing = new[] { 0, 2, 4, 8 }[preset];
             if (save)
@@ -66,7 +69,7 @@ namespace TheLastBell.UI
                 PlayerPrefs.SetInt(TexturePref, preset);
                 PlayerPrefs.SetInt(AntiAliasingPref, QualitySettings.antiAliasing);
                 PlayerPrefs.SetFloat(ShadowDistancePref, QualitySettings.shadowDistance);
-                PlayerPrefs.SetInt(ReflectionPref, preset >= 2 ? 1 : 0);
+                PlayerPrefs.SetInt(ReflectionPref, preset >= 1 ? 1 : 0);
                 PlayerPrefs.SetInt(LodPref, preset);
                 PlayerPrefs.Save();
             }

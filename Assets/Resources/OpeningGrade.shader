@@ -29,9 +29,39 @@ Shader "TheLastBell/Opening Grade"
         _SsaoIntensity ("AO intensity", Float) = 1
         _ContactLength ("Contact shadow reach", Float) = .35
         _FxaaStrength ("FXAA edge strength", Float) = .72
+        _Saturation ("Saturation", Float) = 1.2
+        _Vibrance ("Vibrance", Float) = .45
+        _Contrast ("Contrast", Float) = .11
+        _WarmShift ("Split tone strength", Float) = .7
         _Dof ("Depth of field", Float) = 0
         _FocusDepth ("Focus distance", Float) = 1.35
         _FocusRange ("Focus falloff", Float) = 1.6
+        _Sharpen ("Detail reconstruction", Float) = .35
+        _SsrSteps ("Reflection march taps", Int) = 40
+        // These uniforms are consumed by the CGINCLUDE block below. They are
+        // declared here as well so a runtime material always starts from a sane
+        // value instead of an uninitialised register.
+        _Exposure ("Exposure", Float) = 1
+        _Tonemap ("Filmic curve strength", Float) = .8
+        _BloomThreshold ("Bloom threshold", Float) = .78
+        _BloomKnee ("Bloom soft knee", Float) = .3
+        _BloomIntensity ("Bloom intensity", Float) = .3
+        _Vignette ("Vignette", Float) = .2
+        _Grain ("Film grain", Float) = .005
+        _Aberration ("Chromatic aberration", Float) = .0005
+        _SunDir ("Sun direction", Vector) = (0, .6, .8, 0)
+        _SunColor ("Sun colour", Color) = (1, .93, .84, 1)
+        _SunScatter ("Sun in-scattering", Float) = .45
+        _HazeColor ("Haze colour", Color) = (.55, .6, .68, 1)
+        _HazeStrength ("Haze strength", Float) = .2
+        _FogDensity ("Height fog density", Float) = .0025
+        _FogHeight ("Height fog scale", Float) = 6
+        _FogFalloff ("Height fog falloff", Float) = .08
+        _Atmosphere ("Atmosphere amount", Float) = 1
+        _ReflectionStrength ("Reflection strength", Float) = .8
+        _ReflectionThickness ("Reflection thickness", Float) = 2
+        _Wetness ("Surface wetness", Float) = .8
+        _WetGloss ("Wet gloss", Float) = 80
     }
     SubShader
     {
@@ -48,11 +78,12 @@ Shader "TheLastBell/Opening Grade"
         float4 _HazeColor;
         float _SsaoRadius, _SsaoIntensity, _ContactLength, _FxaaStrength;
         float _Drive, _Occlusion, _BloomThreshold, _BloomKnee, _BloomIntensity;
-        float _Exposure, _Tonemap, _Saturation, _Contrast;
+        float _Exposure, _Tonemap, _Saturation, _Contrast, _Vibrance;
         float _Vignette, _Grain, _Aberration, _HazeStrength, _WarmShift;
         float _ReflectionStrength, _ReflectionThickness, _Wetness, _WetGloss;
         float _FogDensity, _FogHeight, _FogFalloff, _SunScatter, _Atmosphere;
-        float _Dof, _FocusDepth, _FocusRange;
+        float _Dof, _FocusDepth, _FocusRange, _Sharpen;
+        int _SsrSteps;
 
         float hash12 (float2 p)
         {
@@ -164,9 +195,9 @@ Shader "TheLastBell/Opening Grade"
                 float3 pos = origin;
                 float thickness = _ReflectionThickness;
 
-                // 40 taps: mobile never executes this pass, so the longer march
-                // costs desktop only and stops reflections dropping out mid-road.
-                for (int tap = 0; tap < 40; tap++)
+                // 40 taps on desktop, 22 on mobile. The tap ceiling is a uniform
+                // so one pass serves both profiles without a shader variant.
+                for (int tap = 0; tap < _SsrSteps; tap++)
                 {
                     pos += stride * (1.0 + tap * .085);
                     float4 clip = mul(unity_CameraProjection, float4(pos, 1));
@@ -183,7 +214,7 @@ Shader "TheLastBell/Opening Grade"
                         // Fade at the screen edge and with distance so the march
                         // cannot paint a hard line where it gave up.
                         float2 edge = smoothstep(0, .12, suv) * smoothstep(0, .12, 1 - suv);
-                        float fade = edge.x * edge.y * saturate(1 - tap / 40.0);
+                        float fade = edge.x * edge.y * saturate(1 - tap / max(1.0, (float)_SsrSteps));
                         float3 hit = texLod(_MainTex, suv).rgb;
                         return half4(hit * fade * wet * _ReflectionStrength, fade * wet);
                     }
@@ -214,7 +245,10 @@ Shader "TheLastBell/Opening Grade"
                 // Henyey-Greenstein stand-in: forward scatter keeps the sun side
                 // of the rain brighter without a second light pass.
                 float phase = .35 + .65 * pow(saturate(dot(dir, sun) * .5 + .5), 2.4);
-                float3 scattering = _SunColor.rgb * phase * _SunScatter + _HazeColor.rgb * .55;
+                // _HazeStrength is the haze colour's weight, not a multiplier of the
+                // finished fog: driving it from the profile used to do nothing at all
+                // because this line ignored it and hard-coded .55.
+                float3 scattering = _SunColor.rgb * phase * _SunScatter + _HazeColor.rgb * _HazeStrength;
 
                 float optical = 0;
                 float travelled = 0;
@@ -424,6 +458,23 @@ Shader "TheLastBell/Opening Grade"
                 // in focus and only the defocused background glows.
                 c += tex2D(_BloomTex, uv).rgb * _BloomIntensity;
 
+                // ---- detail reconstruction ----
+                // The half/quarter-res chain and the FXAA tail both soften fine
+                // structure, which is what made the street read as blurred and
+                // featureless. A light unsharp pass on the linear HDR colour puts
+                // the brickwork, paint and foliage edges back before tonemapping.
+                if (_Sharpen > .001)
+                {
+                    float2 texel = abs(_MainTex_TexelSize.xy);
+                    float3 around = (
+                        tex2D(_MainTex, uv + float2(texel.x, 0)).rgb +
+                        tex2D(_MainTex, uv - float2(texel.x, 0)).rgb +
+                        tex2D(_MainTex, uv + float2(0, texel.y)).rgb +
+                        tex2D(_MainTex, uv - float2(0, texel.y)).rgb) * .25;
+                    c += (c - around) * _Sharpen;
+                    c = max(c, 0);
+                }
+
                 c *= _Exposure;
                 #if defined(UNITY_COLORSPACE_GAMMA)
                 c = saturate(c);
@@ -431,10 +482,19 @@ Shader "TheLastBell/Opening Grade"
                 c = lerp(c, aces(c), _Tonemap);
 
                 float lum = dot(c, float3(.2126, .7152, .0722));
-                c = lerp(lum.xxx, c, _Saturation * lerp(.92, .89, _Drive));
+                // Vibrance: lift the chroma of near-neutral pixels far more than of
+                // already-saturated ones, so a rain-washed street keeps its colour
+                // without the neon look a flat saturation boost gives.
+                float chroma = max(max(c.r, c.g), c.b) - min(min(c.r, c.g), c.b);
+                float vibrance = 1 + _Vibrance * (1 - saturate(chroma * 3.2));
+                c = lerp(lum.xxx, c, _Saturation * vibrance);
                 c = lerp(c, c * c * (3 - 2 * saturate(c)), _Contrast);
-                // Cool the shadows and keep a little warmth in the highlights.
-                c += float3(-.012, .004, .022) * (1 - saturate(lum * 2.2)) * _WarmShift;
+                // Three-way split tone: cold shade against warm light, applied as a
+                // multiplicative tint so black stays black instead of turning milky.
+                float shade = 1 - smoothstep(.02, .36, lum);
+                float light = smoothstep(.20, .80, lum);
+                c *= lerp(float3(1, 1, 1), float3(.87, .97, 1.15), shade * _WarmShift);
+                c *= lerp(float3(1, 1, 1), float3(1.09, 1.0, .89), light * _WarmShift);
                 c *= lerp(float3(1.015, 1.0, .99), float3(.99, 1.0, 1.025), _Drive);
 
                 // ---- ambient occlusion and sun contact shadows ----
@@ -564,6 +624,25 @@ Shader "TheLastBell/Opening Grade"
                 float3 filtered = (tex2D(_MainTex, i.uv + offset * .5).rgb + tex2D(_MainTex, i.uv - offset * .5).rgb) * .5;
                 float lowpass = saturate(1 - contrast / .24);
                 return half4(lerp(filtered, rgb, lowpass * (1 - _FxaaStrength)), 1);
+            }
+            ENDCG
+        }
+
+        // ------------------------------------------------- bloom and glare merge
+        // The anamorphic streak pass overwrote the pyramid, so a desktop frame got
+        // the horizontal flare and lost every soft highlight halo the four-mip
+        // bloom had produced. This additive merge puts both back: the composite
+        // still pays one bloom fetch.
+        Pass
+        {
+            Blend One One
+            CGPROGRAM
+            #pragma target 3.0
+            #pragma vertex vert_img
+            #pragma fragment frag
+            half4 frag (v2f_img i) : SV_Target
+            {
+                return half4(tex2D(_MainTex, i.uv).rgb, 1);
             }
             ENDCG
         }

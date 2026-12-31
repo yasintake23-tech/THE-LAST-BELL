@@ -58,6 +58,30 @@ def driver_passes(text):
     return indices
 
 
+def unused_uniforms(text):
+    """Uniforms the shader declares and then never reads.
+
+    A declared-but-unread uniform is the mirror image of the missing-property bug:
+    the driver tunes it, the shader ignores it, and the picture never changes.
+    Counts exclude the Properties block and the declaration itself, so a live
+    uniform always has at least one read left over.
+    """
+    props = re.search(r"Properties\s*\{(.*?)\n    \}", text, re.S)
+    body = text[props.end():] if props else text
+    # A uniform named only in a comment is still dead; strip comments first so a
+    # "// _Foo does X" note cannot hide the bug it describes.
+    body = re.sub(r"/\*.*?\*/", "", body, flags=re.S)
+    body = re.sub(r"//[^\n]*", "", body)
+    declared = set()
+    for decl in re.findall(r"^\s*(?:float|half|float2|float3|float4|sampler2D|samplerCUBE)\s+([^=;]+);", body, re.M):
+        declared.update(re.findall(r"_\w+", decl))
+    reads = {}
+    for name in declared:
+        # One hit is the declaration line itself.
+        reads[name] = len(re.findall(r"(?<![\w])" + re.escape(name) + r"(?![\w])", body))
+    return sorted(name for name, count in reads.items() if count < 2)
+
+
 def pass_blocks(text):
     """Split the SubShader into pass bodies, ignoring the word inside comments."""
     body = text[text.index("SubShader"):]
@@ -113,6 +137,8 @@ def main():
     print(f"shader passes: {len(blocks)}")
     print(f"driver pass indices: {sorted(indices)}")
     print(f"uniforms declared: {len(uniforms)}  set by driver: {len(driver_sets(driver_text))}")
+    for name in unused_uniforms(shader_text):
+        problems.append(f"{name}: declared in the shader but never read")
     if problems:
         print("\nFAILED", file=sys.stderr)
         for problem in problems:

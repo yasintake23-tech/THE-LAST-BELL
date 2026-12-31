@@ -93,7 +93,16 @@ namespace TheLastBell.Editor
                     if (ti != null)
                     {
                         bool dirty = false;
-                        if (ti.textureShape != TextureImporterShape.TextureCube) { ti.textureShape = TextureImporterShape.TextureCube; dirty = true; }
+                        // Both shipped HDRI files are Poly Haven 2:1
+                        // latitude-longitude panoramas. Forcing them to a cube
+                        // made the skybox sample the wrong panorama region, which
+                        // is what smeared the sky into radial stripes.
+                        if (ti.textureShape != TextureImporterShape.Texture2D) { ti.textureShape = TextureImporterShape.Texture2D; dirty = true; }
+                        if (ti.generateCubemap != TextureImporterGenerateCubemap.None) { ti.generateCubemap = TextureImporterGenerateCubemap.None; dirty = true; }
+                        // A panorama has to wrap horizontally or the seam tears open
+                        // directly behind the camera.
+                        if (ti.wrapMode != TextureWrapMode.Repeat) { ti.wrapMode = TextureWrapMode.Repeat; dirty = true; }
+                        if (ti.sRGBTexture) { ti.sRGBTexture = false; dirty = true; }
                         if (ti.maxTextureSize != 2048) { ti.maxTextureSize = 2048; dirty = true; }
                         var androidSettings = ti.GetPlatformTextureSettings("Android");
                         if (!androidSettings.overridden || androidSettings.format != TextureImporterFormat.ASTC_6x6)
@@ -114,7 +123,13 @@ namespace TheLastBell.Editor
                     {
                         bool isNormal = low.Contains("_nor_gl") || low.Contains("normalgl") || low.Contains("_normal") || low.EndsWith("/metroexpansion/valve/normal.jpg");
                         bool isLinearMask = low.Contains("/metroexpansion/valve/metalsmooth") || low.Contains("/metroexpansion/valve/occlusion") || low.Contains("_metalsmooth") || low.Contains("_ao") || low.Contains("ambientocclusion") || low.Contains("_arm_") || low.Contains("roughness") || low.Contains("metalness") || low.Contains("metallicsmoothness") || (low.Contains("/metro/surfaces/") && low.EndsWith("/height.jpg"));
-                        bool isHero2K = low.Contains("plaster007") || low.Contains("television_02") || low.Contains("festek_albedo") || low.Contains("harputsign") || low.Contains("mascot_") || low.Contains("/metro/metrocab/") || low.Contains("/metro/metromiddle/") || low.Contains("/opening/cracked_wall");
+                        // Hero surfaces are the ones the camera actually lives with:
+                        // the rainy exterior, the telephone room, the academy front and
+                        // the close-up interaction hardware. Everything else stays at
+                        // 1K, which is plenty for corridor dressing seen at 2 m+.
+                        bool isHero2K = low.Contains("plaster007") || low.Contains("television_02") || low.Contains("festek_albedo") || low.Contains("harputsign") || low.Contains("mascot_") || low.Contains("/metro/metrocab/") || low.Contains("/metro/metromiddle/") || low.Contains("/opening/cracked_wall")
+                            || low.Contains("/asset-cache/") || low.Contains("/external/opening/") || low.Contains("/external/facility/") || low.Contains("/external/hdri/")
+                            || low.Contains("/cinematic/district-") || low.Contains("district_tlb_");
 
                         bool dirty = false;
                         var expectedType = isNormal ? TextureImporterType.NormalMap : TextureImporterType.Default;
@@ -141,6 +156,10 @@ namespace TheLastBell.Editor
 
                         int targetMax = isHero2K ? 2048 : 1024;
                         if (ti.maxTextureSize != targetMax) { ti.maxTextureSize = targetMax; dirty = true; }
+                        // Anisotropy is what keeps wet asphalt and pavement from
+                        // smearing into a flat grey wash at grazing angles.
+                        int aniso = isHero2K ? 8 : 4;
+                        if (ti.anisoLevel != aniso) { ti.anisoLevel = aniso; dirty = true; }
 
                         var android = ti.GetPlatformTextureSettings("Android");
                         var targetFmt = (isHero2K || isNormal) ? TextureImporterFormat.ASTC_6x6 : TextureImporterFormat.ASTC_8x8;
@@ -355,18 +374,24 @@ namespace TheLastBell.Editor
         {
             var dict = new Dictionary<string, Material>(StringComparer.OrdinalIgnoreCase);
 
-            // Poly Haven Kloppenheim 07 Pure Sky, photographed overcast night (CC0).
-            var hdrCube = OpeningAsset<Cubemap>("kloppenheim_07_puresky_2k.hdr");
-            Shader skyShader = Shader.Find("Skybox/Cubemap");
-            if (skyShader != null && hdrCube != null)
+            // Poly Haven Kloppenheim 07 Pure Sky (CC0), a 2:1 latitude-longitude
+            // panorama. Importing it as a cube texture sampled every face from the
+            // wrong panorama region, which is what produced the striped sky, so it
+            // stays a 2D panorama and the skybox material does the mapping.
+            var hdrPanorama = OpeningAsset<Texture2D>("kloppenheim_07_puresky_2k.hdr");
+            Shader skyShader = Shader.Find("Skybox/Panoramic");
+            if (skyShader != null && hdrPanorama != null)
             {
                 string skyPath = $"{MAT_DIR}/Mat_Skybox_Opening_Overcast.mat";
                 Material skyMat = AssetDatabase.LoadAssetAtPath<Material>(skyPath);
                 if (skyMat == null) { skyMat = new Material(skyShader); AssetDatabase.CreateAsset(skyMat, skyPath); }
                 skyMat.shader = skyShader;
-                skyMat.SetTexture("_Tex", hdrCube);
-                skyMat.SetColor("_Tint", new Color(.65f,.77f,.91f,1f));
-                skyMat.SetFloat("_Exposure", .47f);
+                skyMat.SetTexture("_MainTex", hdrPanorama);
+                skyMat.SetFloat("_Mapping", 1f);      // Latitude-Longitude Layout
+                skyMat.SetFloat("_ImageType", 0f);    // 360 degrees
+                skyMat.SetFloat("_MirrorOnBack", 0f);
+                skyMat.SetColor("_Tint", new Color(.72f,.80f,.92f,1f));
+                skyMat.SetFloat("_Exposure", .62f);
                 skyMat.SetFloat("_Rotation", 166f);
                 EditorUtility.SetDirty(skyMat);
                 dict["Skybox"] = skyMat;
@@ -858,10 +883,22 @@ namespace TheLastBell.Editor
                 if (mainCam != null) mainCam.clearFlags = CameraClearFlags.Skybox;
             }
 
+            // Ambient is the only indirect term this project can afford (there are no
+            // baked lightmaps), so it has to carry the sky's colour and direction.
+            // The previous values sat so low that every surface read as flat grey:
+            // rain-wet asphalt, plaster and brick all collapsed to the same tone.
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(.135f,.164f,.199f);
-            RenderSettings.ambientEquatorColor = new Color(.088f,.110f,.142f);
-            RenderSettings.ambientGroundColor = new Color(.042f,.052f,.060f);
+            RenderSettings.ambientSkyColor = new Color(.215f,.255f,.315f);
+            RenderSettings.ambientEquatorColor = new Color(.150f,.178f,.220f);
+            RenderSettings.ambientGroundColor = new Color(.075f,.082f,.092f);
+
+            // Specular environment: sample the real panorama at a usable resolution
+            // instead of the default tiny probe, and let it reach full strength so
+            // wet surfaces and metal pick up the sky.
+            RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
+            RenderSettings.defaultReflectionResolution = 256;
+            RenderSettings.reflectionIntensity = .85f;
+            RenderSettings.reflectionBounces = 1;
 
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;

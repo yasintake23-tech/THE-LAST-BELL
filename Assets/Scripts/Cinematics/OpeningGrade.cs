@@ -27,6 +27,58 @@ namespace TheLastBell.Cinematics
         public Vector3 sunDirection = new Vector3(.28f, -.42f, .86f);
         public float fogDensity = .0075f, fogHeight = 0f, fogFalloff = .08f, sunScatter = .55f;
 
+        // A complete set of finishing parameters. Gameplay swaps between an
+        // interior and an exterior profile of this struct every frame, so the
+        // whole look can be interpolated without touching the stage code.
+        public struct Profile
+        {
+            public float occlusion, ssaoRadius, ssaoIntensity, contactLength, fxaa;
+            public float bloomThreshold, bloomKnee, bloomIntensity;
+            public float exposure, tonemap, saturation, vibrance, contrast;
+            public float vignette, grain, aberration, sharpen;
+            public float dof, focusDepth, focusRange;
+            public float wetness, wetGloss, reflectionStrength, reflectionThickness;
+            public float haze, warmShift;
+            public int ssrSteps;
+
+            public static Profile Lerp(Profile a, Profile b, float t)
+            {
+                t = Mathf.Clamp01(t);
+                Profile p = a;
+                p.occlusion = Mathf.Lerp(a.occlusion, b.occlusion, t);
+                p.ssaoRadius = Mathf.Lerp(a.ssaoRadius, b.ssaoRadius, t);
+                p.ssaoIntensity = Mathf.Lerp(a.ssaoIntensity, b.ssaoIntensity, t);
+                p.contactLength = Mathf.Lerp(a.contactLength, b.contactLength, t);
+                p.fxaa = Mathf.Lerp(a.fxaa, b.fxaa, t);
+                p.bloomThreshold = Mathf.Lerp(a.bloomThreshold, b.bloomThreshold, t);
+                p.bloomKnee = Mathf.Lerp(a.bloomKnee, b.bloomKnee, t);
+                p.bloomIntensity = Mathf.Lerp(a.bloomIntensity, b.bloomIntensity, t);
+                p.exposure = Mathf.Lerp(a.exposure, b.exposure, t);
+                p.tonemap = Mathf.Lerp(a.tonemap, b.tonemap, t);
+                p.saturation = Mathf.Lerp(a.saturation, b.saturation, t);
+                p.vibrance = Mathf.Lerp(a.vibrance, b.vibrance, t);
+                p.contrast = Mathf.Lerp(a.contrast, b.contrast, t);
+                p.vignette = Mathf.Lerp(a.vignette, b.vignette, t);
+                p.grain = Mathf.Lerp(a.grain, b.grain, t);
+                p.aberration = Mathf.Lerp(a.aberration, b.aberration, t);
+                p.sharpen = Mathf.Lerp(a.sharpen, b.sharpen, t);
+                p.dof = Mathf.Lerp(a.dof, b.dof, t);
+                p.focusDepth = Mathf.Lerp(a.focusDepth, b.focusDepth, t);
+                p.focusRange = Mathf.Lerp(a.focusRange, b.focusRange, t);
+                p.wetness = Mathf.Lerp(a.wetness, b.wetness, t);
+                p.wetGloss = Mathf.Lerp(a.wetGloss, b.wetGloss, t);
+                p.reflectionStrength = Mathf.Lerp(a.reflectionStrength, b.reflectionStrength, t);
+                p.reflectionThickness = Mathf.Lerp(a.reflectionThickness, b.reflectionThickness, t);
+                p.haze = Mathf.Lerp(a.haze, b.haze, t);
+                p.warmShift = Mathf.Lerp(a.warmShift, b.warmShift, t);
+                p.ssrSteps = Mathf.RoundToInt(Mathf.Lerp(a.ssrSteps, b.ssrSteps, t));
+                return p;
+            }
+        }
+
+        /// <summary>Optional externally driven profile; null keeps the authored cinematic look.</summary>
+        public Profile? overrideProfile;
+
         private Material material;
         private Shader cachedShader;
         private Camera view;
@@ -90,33 +142,71 @@ namespace TheLastBell.Cinematics
             borrowed.Clear();
         }
 
+        /// <summary>Authored cinematic profile for the realtime opening shots.</summary>
+        public Profile CinematicProfile()
+        {
+            var p = new Profile();
+            p.occlusion = mobile ? .26f : .46f;
+            p.bloomThreshold = mobile ? .80f : .76f;
+            p.bloomKnee = .26f;
+            p.bloomIntensity = bloom ? (mobile ? .26f : .52f) : 0f;
+            p.exposure = mobile ? 1.04f : 1.05f;
+            p.tonemap = mobile ? .70f : .78f;
+            p.saturation = mobile ? 1.12f : 1.14f;
+            p.vibrance = mobile ? .38f : .45f;
+            p.contrast = mobile ? .10f : .12f;
+            p.vignette = mobile ? .16f : .26f;
+            // Film grain and fringing are texture; the previous values were heavy
+            // enough to hide the surface detail the shot was rebuilt for.
+            p.grain = mobile ? .004f : .007f;
+            p.aberration = mobile ? .0004f : .0008f;
+            p.sharpen = mobile ? .22f : .34f;
+            p.warmShift = driving ? .55f : .30f;
+            p.dof = !driving && !mobile ? .22f : 0f;
+            p.focusDepth = 1.35f;
+            p.focusRange = 1.6f;
+            p.wetness = wetSurfaces ? (mobile ? .62f : .82f) : 0f;
+            p.wetGloss = mobile ? 48f : 96f;
+            p.reflectionStrength = mobile ? .55f : .95f;
+            p.reflectionThickness = mobile ? 1.4f : 2.6f;
+            p.haze = mobile ? .253f : .319f;
+            p.ssaoRadius = mobile ? .82f : .62f;
+            p.ssaoIntensity = occlusion ? (mobile ? .78f : .95f) : 0f;
+            p.contactLength = mobile ? .22f : .34f;
+            p.fxaa = mobile ? .58f : .72f;
+            p.ssrSteps = mobile ? 22 : 40;
+            return p;
+        }
+
         private void Configure()
         {
-            material.SetFloat("_Drive", driving ? 1 : 0);
-            material.SetFloat("_Occlusion", mobile ? .26f : .46f);
-            material.SetFloat("_BloomThreshold", mobile ? .86f : .76f);
-            material.SetFloat("_BloomKnee", .26f);
-            material.SetFloat("_BloomIntensity", bloom ? (mobile ? .32f : .52f) : 0f);
-            material.SetFloat("_Exposure", mobile ? 1.02f : 1.05f);
-            material.SetFloat("_Tonemap", mobile ? .60f : .78f);
-            material.SetFloat("_Saturation", mobile ? 1.01f : 1.05f);
-            material.SetFloat("_Contrast", mobile ? .07f : .11f);
-            material.SetFloat("_Vignette", mobile ? .20f : .30f);
-            material.SetFloat("_Grain", mobile ? .009f : .016f);
-            material.SetFloat("_Aberration", mobile ? .0008f : .0016f);
-            material.SetFloat("_HazeStrength", mobile ? .46f : .58f);
-            material.SetFloat("_WarmShift", driving ? .55f : .30f);
-            // Interior rack focus; the drive keeps a deep, sharp field.
-            material.SetFloat("_Dof", !driving && !mobile ? .55f : 0f);
-            material.SetFloat("_FocusDepth", 1.35f);
-            material.SetFloat("_FocusRange", 1.6f);
+            Profile p = overrideProfile ?? CinematicProfile();
 
-            // Wet-surface response. Mobile keeps the puddle darkening but uses a
-            // wider, cheaper glint lobe and no depth-marched reflection.
-            material.SetFloat("_Wetness", wetSurfaces ? (mobile ? .55f : .82f) : 0f);
-            material.SetFloat("_WetGloss", mobile ? 48f : 96f);
-            material.SetFloat("_ReflectionStrength", mobile ? .45f : .95f);
-            material.SetFloat("_ReflectionThickness", mobile ? 1.4f : 2.6f);
+            material.SetFloat("_Drive", driving ? 1 : 0);
+            material.SetFloat("_Occlusion", p.occlusion);
+            material.SetFloat("_BloomThreshold", p.bloomThreshold);
+            material.SetFloat("_BloomKnee", p.bloomKnee);
+            material.SetFloat("_BloomIntensity", bloom ? p.bloomIntensity : 0f);
+            material.SetFloat("_Exposure", p.exposure);
+            material.SetFloat("_Tonemap", p.tonemap);
+            material.SetFloat("_Saturation", p.saturation);
+            material.SetFloat("_Vibrance", p.vibrance);
+            material.SetFloat("_Contrast", p.contrast);
+            material.SetFloat("_Vignette", p.vignette);
+            material.SetFloat("_Grain", p.grain);
+            material.SetFloat("_Aberration", p.aberration);
+            material.SetFloat("_Sharpen", p.sharpen);
+            material.SetFloat("_HazeStrength", p.haze);
+            material.SetFloat("_WarmShift", p.warmShift);
+            material.SetFloat("_Dof", p.dof);
+            material.SetFloat("_FocusDepth", p.focusDepth);
+            material.SetFloat("_FocusRange", p.focusRange);
+
+            material.SetFloat("_Wetness", wetSurfaces ? p.wetness : 0f);
+            material.SetFloat("_WetGloss", p.wetGloss);
+            material.SetFloat("_ReflectionStrength", p.reflectionStrength);
+            material.SetFloat("_ReflectionThickness", p.reflectionThickness);
+            material.SetInt("_SsrSteps", Mathf.Max(6, p.ssrSteps));
 
             material.SetFloat("_Atmosphere", atmosphere ? 1f : 0f);
             material.SetFloat("_FogDensity", atmosphere ? fogDensity : 0f);
@@ -126,13 +216,10 @@ namespace TheLastBell.Cinematics
             material.SetVector("_SunDir", sunDirection.normalized);
             material.SetVector("_SunColor", sunColor);
 
-            // Occlusion, contact shadows and edge reconstruction. Mobile keeps the
-            // occlusion at a wider radius so a quarter-res buffer still resolves
-            // furniture contact instead of ringing around it.
-            material.SetFloat("_SsaoRadius", mobile ? .82f : .62f);
-            material.SetFloat("_SsaoIntensity", occlusion ? (mobile ? .72f : .95f) : 0f);
-            material.SetFloat("_ContactLength", mobile ? .22f : .34f);
-            material.SetFloat("_FxaaStrength", mobile ? .58f : .72f);
+            material.SetFloat("_SsaoRadius", p.ssaoRadius);
+            material.SetFloat("_SsaoIntensity", occlusion ? p.ssaoIntensity : 0f);
+            material.SetFloat("_ContactLength", p.contactLength);
+            material.SetFloat("_FxaaStrength", p.fxaa);
 
             var haze = hazeColor; haze.a = 1f;
             material.SetColor("_HazeColor", haze);
@@ -163,11 +250,14 @@ namespace TheLastBell.Cinematics
             }
             material.SetTexture("_AoTex", occlusionTexture);
 
-            // 1 - screen-space reflections, skipped entirely on mobile.
+            // 1 - screen-space reflections. Mobile runs the same pass at quarter
+            // resolution with a short march, so wet streets keep a moving
+            // reflection instead of a probe that pops in chunks.
             Texture reflection = Texture2D.blackTexture;
-            if (reflections && !mobile)
+            if (reflections)
             {
-                var ssr = Acquire(width / 2, height / 2, hdr);
+                int divisor = mobile ? 4 : 2;
+                var ssr = Acquire(Mathf.Max(1, width / divisor), Mathf.Max(1, height / divisor), hdr);
                 Graphics.Blit(source, ssr, material, 1);
                 reflection = ssr;
             }
@@ -206,7 +296,8 @@ namespace TheLastBell.Cinematics
                 {
                     var streak = Acquire(width / 2, height / 2, hdr);
                     Graphics.Blit(chain[0], streak, material, 6);
-                    bloomTexture = streak;
+                    // Additive merge: the streak alone used to replace the pyramid.
+                    Graphics.Blit(streak, chain[0], material, 10);
                 }
             }
             material.SetTexture("_BloomTex", bloomTexture);

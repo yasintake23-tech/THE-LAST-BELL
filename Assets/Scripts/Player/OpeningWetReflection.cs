@@ -17,6 +17,7 @@ namespace TheLastBell.Player
         private RoomAtmosphere atmosphere;
         private RenderTexture target;
         private bool hasReflection;
+        private readonly bool mobile = Application.isMobilePlatform;
         private float nextUpdate, lastUpdate;
         private Vector3 lastPosition;
         private Quaternion lastRotation;
@@ -36,7 +37,7 @@ namespace TheLastBell.Player
                 source = Camera.main;
                 atmosphere = source != null ? source.GetComponent<RoomAtmosphere>() : null;
             }
-            if (source == null || QualitySettings.GetQualityLevel() <= 1)
+            if (source == null)
             {
                 ClearReflection();
                 return;
@@ -50,11 +51,17 @@ namespace TheLastBell.Player
                 return;
             }
 
+            // The mirror has to follow the camera every frame it moves. The old
+            // code refreshed at most twice a second and skipped any update whose
+            // translation stayed under 7 cm, so the reflected buildings slid and
+            // jumped against the pavement instead of tracking the view.
             float now = Time.unscaledTime;
+            bool moved = (pose.position - lastPosition).sqrMagnitude > 1.6e-7f
+                         || Quaternion.Angle(pose.rotation, lastRotation) > .12f;
+            bool idle = mobile ? now - lastUpdate > .5f : now - lastUpdate > .25f;
+            if (hasReflection && !moved && !idle) return;
             if (now < nextUpdate) return;
-            nextUpdate = now + .115f;
-            if (hasReflection && now-lastUpdate < .55f &&
-                (pose.position-lastPosition).sqrMagnitude < .005f && Quaternion.Angle(pose.rotation,lastRotation) < 1.1f) return;
+            nextUpdate = now + (mobile ? .034f : .012f);
             RenderView(source,pose);
             lastUpdate = now;
             lastPosition = pose.position;
@@ -75,7 +82,7 @@ namespace TheLastBell.Player
                 cameraObject.hideFlags = HideFlags.HideAndDontSave;
                 reflection = cameraObject.GetComponent<Camera>();
                 reflection.enabled = false;
-                target = new RenderTexture(384,192,16,RenderTextureFormat.ARGB32)
+                target = new RenderTexture(mobile ? 256 : 512, mobile ? 128 : 256, 16, RenderTextureFormat.ARGB32)
                 {
                     name = "Opening courtyard reflections",
                     filterMode = FilterMode.Bilinear,

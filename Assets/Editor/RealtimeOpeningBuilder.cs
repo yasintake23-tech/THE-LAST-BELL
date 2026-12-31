@@ -177,6 +177,7 @@ namespace TheLastBell.Editor
             var tex=Texture(dir,s.@base,false,false,s.mode=="cutout");if(tex)m.mainTexture=tex;
             tex=Texture(dir,s.normal,true);if(tex){m.SetTexture("_BumpMap",tex);m.EnableKeyword("_NORMALMAP");}
             tex=Texture(dir,s.packed,false,true);if(tex){m.SetTexture("_MetallicGlossMap",tex);if(foliage)m.SetFloat("_UsePacked",1);else if(!wet&&!window){m.SetFloat("_GlossMapScale",1);m.EnableKeyword("_METALLICGLOSSMAP");m.SetTexture("_OcclusionMap",tex);m.SetFloat("_OcclusionStrength",.85f);}}
+            if(dir.EndsWith("/drive"))WeatherFinish(m,s,foliage,wet,window,mirror);
             if(!window&&!wet&&!mirror&&!foliage&&!string.IsNullOrEmpty(s.height)){
                 var height=Texture(dir,s.height,false,true);
                 if(height){m.SetTexture("_ParallaxMap",height);m.SetFloat("_Parallax",ParallaxDepth(s.label));m.EnableKeyword("_PARALLAXMAP");}
@@ -201,6 +202,51 @@ namespace TheLastBell.Editor
             AssetDatabase.CreateAsset(m,dir+"/materials/"+s.id+".mat");
             return m;
         }
+        // The whole street sits under one downpour and one sky. Dried-out imports
+        // were the reason the road rendered as a flat grey ribbon: without a water
+        // film every paved surface kept its dry roughness, so neither the
+        // environment probe nor the screen-space march had anything to reflect.
+        // Skin and cloth needed the opposite treatment, because a Standard shader
+        // with an imported gloss map made hands look like wet rubber.
+        private static void WeatherFinish(Material m,Surface s,bool foliage,bool wet,bool window,bool mirror)
+        {
+            if(foliage||wet||window||mirror||s.mode=="transparent"||s.mode=="cutout")return;
+            string label=(s.label??"").ToLowerInvariant(),id=(s.id??"").ToLowerInvariant();
+            bool skin=label.Contains("skin")||id.Contains("skin")||label.Contains("hand")||label.Contains("face");
+            bool cloth=label.Contains("cloth")||label.Contains("denim")||label.Contains("fabric")
+                ||label.Contains("shirt")||label.Contains("sleeve")||label.Contains("jacket")||label.Contains("trousers");
+            if(skin)
+            {
+                // Skin is a dielectric with a broad, soft lobe and almost no broad
+                // specular: metallic 0, mid gloss, and a restrained normal so the
+                // painted veins stop reading as moulded plastic.
+                m.SetFloat("_Metallic",0f);
+                m.SetFloat("_Glossiness",.34f);
+                m.SetFloat("_GlossMapScale",.40f);
+                m.SetFloat("_BumpScale",.62f);
+                var sc=m.color;
+                m.color=new Color(Mathf.Min(1f,sc.r*1.06f),sc.g,sc.b*.95f,sc.a);
+                return;
+            }
+            if(cloth)
+            {
+                // Weave scatters instead of reflecting: kill the plastic sheen the
+                // imported gloss channel gave denim and corduroy.
+                m.SetFloat("_Metallic",0f);
+                m.SetFloat("_Glossiness",.16f);
+                m.SetFloat("_GlossMapScale",.22f);
+                m.SetFloat("_BumpScale",1.0f);
+                return;
+            }
+            m.SetFloat("_Metallic",Mathf.Min(s.metallic,.08f));
+            m.SetFloat("_Glossiness",Mathf.Clamp01(s.smoothness+.34f));
+            // Multiplier rather than replacement so the scan's own roughness
+            // variation survives underneath the water film.
+            m.SetFloat("_GlossMapScale",1.85f);
+            var c=m.color;
+            m.color=new Color(c.r*.84f,c.g*.86f,c.b*.91f,c.a);
+        }
+
         private static GameObject ImportModel(string path,bool motion,Dictionary<string,Material> materials)
         {
             var imp=AssetImporter.GetAtPath(path) as ModelImporter;
