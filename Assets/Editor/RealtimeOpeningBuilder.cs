@@ -75,7 +75,10 @@ namespace TheLastBell.Editor
         private static GameObject Load(string s)=>AssetDatabase.LoadAssetAtPath<GameObject>(ResourceDir+"/"+ShotName(s)+".prefab");
         private static Color C(float[] a,float alpha=1)=>new Color(a[0],a[1],a[2],alpha);
         private static Color SurfaceColor(float[] a,float alpha=1){var c=C(a,alpha);if(QualitySettings.activeColorSpace==ColorSpace.Gamma){c=c.gamma;c.a=alpha;}return c;}
-        private const int DesktopTextureLimit=2048, MobileTextureLimit=1024;
+        // Authored source maps are 2K/1K. Desktop keeps them at full resolution for
+        // the hero PC profile; mobile streams the same set with a 2K ceiling so ASTC
+        // blocks stay inside the Galaxy A56 texture budget.
+        private const int DesktopTextureLimit=4096, MobileTextureLimit=2048;
         private static Texture2D Texture(string root,string file,bool normal=false,bool packed=false,bool cutout=false,bool linear=false,bool panorama=false)
         {
             if(string.IsNullOrEmpty(file))return null;
@@ -132,6 +135,16 @@ namespace TheLastBell.Editor
             return tokens.Any(t=>CanopyTokens.Contains(t))?3:0;
         }
 
+        private static float ParallaxDepth(string label)
+        {
+            var name=(label??string.Empty).ToLowerInvariant();
+            if(name.Contains("asphalt")||name.Contains("grass")||name.Contains("mud")||name.Contains("terrain"))return .006f;
+            if(name.Contains("brick")||name.Contains("stone")||name.Contains("plaster")||name.Contains("concrete")||name.Contains("roof")||name.Contains("tile"))return .034f;
+            if(name.Contains("wood")||name.Contains("parquet")||name.Contains("plank")||name.Contains("floor"))return .026f;
+            if(name.Contains("metal")||name.Contains("steel")||name.Contains("iron")||name.Contains("rust"))return .018f;
+            return .022f;
+        }
+
         private static Material MakeMaterial(string dir,Surface s)
         {
             // Cutout alone is not enough: fences, nets and laundry are cutouts too. The
@@ -157,7 +170,8 @@ namespace TheLastBell.Editor
             tex=Texture(dir,s.normal,true);if(tex){m.SetTexture("_BumpMap",tex);m.EnableKeyword("_NORMALMAP");}
             tex=Texture(dir,s.packed,false,true);if(tex){m.SetTexture("_MetallicGlossMap",tex);if(foliage)m.SetFloat("_UsePacked",1);else if(!wet&&!window){m.SetFloat("_GlossMapScale",1);m.EnableKeyword("_METALLICGLOSSMAP");m.SetTexture("_OcclusionMap",tex);m.SetFloat("_OcclusionStrength",.85f);}}
             if(!window&&!wet&&!mirror&&!foliage&&!string.IsNullOrEmpty(s.height)){
-                var height=Texture(dir,s.height,false,true);m.SetTexture("_ParallaxMap",height);m.SetFloat("_Parallax",.018f);m.EnableKeyword("_PARALLAXMAP");
+                var height=Texture(dir,s.height,false,true);
+                if(height){m.SetTexture("_ParallaxMap",height);m.SetFloat("_Parallax",ParallaxDepth(s.label));m.EnableKeyword("_PARALLAXMAP");}
             }
             if(!window&&!wet&&!mirror&&s.emissionStrength>.001f){m.SetColor("_EmissionColor",SurfaceColor(s.emission)*s.emissionStrength);m.EnableKeyword("_EMISSION");}
             if(s.mode=="transparent"){
@@ -469,7 +483,7 @@ namespace TheLastBell.Editor
                                 CaptureSequence(shot,camera,"Arrival",26.9f);
                             }
                         }
-                        float[] times=name=="room"?new[]{1f,6f,21.8f}:new[]{1f,10f,15f,23.6f,27f,29.9f};
+                        float[] times=name=="room"?new[]{.4f,1f,6f,13f,21.8f}:new[]{1f,5f,10f,15f,20f,23.6f,27f,29.9f};
                         foreach(float time in times){
                             shot.Sample(time);camera.Render();RenderTexture.active=rt;
                             tex.ReadPixels(new Rect(0,0,1920,1080),0,0);tex.Apply();

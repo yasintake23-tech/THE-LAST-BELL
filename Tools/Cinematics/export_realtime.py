@@ -248,7 +248,7 @@ for i,m in enumerate(list(bpy.data.materials)):
                 bpy.data.images.remove(im)
                 return result
             ori=(rough or metal).image
-            limit=256 if prefix else 1024
+            limit=512 if prefix else 2048
             w=min(limit,ori.size[0]);h=min(limit,ori.size[1])
             if w and h:
                 arr=np.zeros((w*h,4),dtype=np.float32)

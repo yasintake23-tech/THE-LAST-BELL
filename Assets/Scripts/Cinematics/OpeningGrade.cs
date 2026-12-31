@@ -19,6 +19,8 @@ namespace TheLastBell.Cinematics
         public bool reflections = true;
         public bool atmosphere = true;
         public bool wetSurfaces = true;
+        public bool occlusion = true;
+        public bool edgeSmoothing = true;
         public bool anamorphic = true;
         public Color hazeColor = new Color(.30f, .36f, .43f);
         public Color sunColor = new Color(1f, .93f, .84f);
@@ -95,6 +97,14 @@ namespace TheLastBell.Cinematics
             material.SetVector("_SunDir", sunDirection.normalized);
             material.SetVector("_SunColor", sunColor);
 
+            // Occlusion, contact shadows and edge reconstruction. Mobile keeps the
+            // occlusion at a wider radius so a quarter-res buffer still resolves
+            // furniture contact instead of ringing around it.
+            material.SetFloat("_SsaoRadius", mobile ? .82f : .62f);
+            material.SetFloat("_SsaoIntensity", occlusion ? (mobile ? .72f : .95f) : 0f);
+            material.SetFloat("_ContactLength", mobile ? .22f : .34f);
+            material.SetFloat("_FxaaStrength", mobile ? .58f : .72f);
+
             var haze = hazeColor; haze.a = 1f;
             material.SetColor("_HazeColor", haze);
         }
@@ -113,6 +123,16 @@ namespace TheLastBell.Cinematics
             var setup = Acquire(width / (mobile ? 4 : 2), height / (mobile ? 4 : 2), hdr);
             Graphics.Blit(source, setup, material, 0);
             material.SetTexture("_SetupTex", setup);
+
+            // 0b - ambient occlusion and sun contact shadows in one target.
+            Texture occlusionTexture = Texture2D.whiteTexture;
+            if (occlusion)
+            {
+                var ao = Acquire(width / (mobile ? 4 : 2), height / (mobile ? 4 : 2), hdr);
+                Graphics.Blit(source, ao, material, 8);
+                occlusionTexture = ao;
+            }
+            material.SetTexture("_AoTex", occlusionTexture);
 
             // 1 - screen-space reflections, skipped entirely on mobile.
             Texture reflection = Texture2D.blackTexture;
@@ -163,7 +183,17 @@ namespace TheLastBell.Cinematics
             material.SetTexture("_BloomTex", bloomTexture);
 
             // 7 - composite.
-            Graphics.Blit(source, destination, material, 7);
+            if (edgeSmoothing)
+            {
+                var composite = Acquire(width, height, hdr);
+                Graphics.Blit(source, composite, material, 7);
+                // 8 - edge reconstruction on the finished frame.
+                Graphics.Blit(composite, destination, material, 9);
+            }
+            else
+            {
+                Graphics.Blit(source, destination, material, 7);
+            }
             Release();
         }
 

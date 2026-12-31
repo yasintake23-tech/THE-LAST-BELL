@@ -172,6 +172,12 @@ jobs:
           mkdir -p package/stage
           rm -rf "package/stage/THE LAST BELL"
           cp -al "$root" "package/stage/THE LAST BELL" 2>/dev/null || cp -a "$root" "package/stage/THE LAST BELL"
+          # GameCI leaves a second full copy of the player under Windows-x64/ and
+          # Unity's editor backup folder beside it. Neither is part of a shipped
+          # player; dropping them halves the download without touching the
+          # executable, Data folder or UnityPlayer.dll the gate checks below.
+          rm -rf "package/stage/THE LAST BELL/Windows-x64"
+          rm -rf "package/stage/THE LAST BELL/_BackUpThisFolder_ButDontShipItWithYourGame"
           set +e
           (cd package/stage && zip -qr "$archive" "THE LAST BELL")
           status=$?

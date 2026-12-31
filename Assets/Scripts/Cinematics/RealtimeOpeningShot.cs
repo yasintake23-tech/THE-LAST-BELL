@@ -84,9 +84,9 @@ namespace TheLastBell.Cinematics
         private int previousPixelLights;
         private ShadowQuality previousShadows;
         private ShadowResolution previousShadowResolution;
-        private int previousCascades;
+        private int previousCascades, previousAntiAliasing;
         private bool previousRealtimeProbes;
-        private ReflectionProbe streetProbe;
+        private ReflectionProbe streetProbe, roomProbe;
         private GameObject dust;
         private Material dustMaterial;
         private static Texture2D dustTexture;
@@ -106,7 +106,7 @@ namespace TheLastBell.Cinematics
         private RenderTexture mirrorTexture;
         private int previousMask;
         private DepthTextureMode previousDepthMode;
-        private bool previousHdr;
+        private bool previousHdr, previousMsaa;
         private OpeningGrade grade;
         private GameObject rainField;
         private Material rainMaterial;
@@ -163,7 +163,7 @@ namespace TheLastBell.Cinematics
             previousClear=target.clearFlags; previousNear=target.nearClipPlane; previousFar=target.farClipPlane;
             previousFov=target.fieldOfView; previousBackground=target.backgroundColor;
             previousMask=target.cullingMask;previousDepthMode=target.depthTextureMode;
-            previousHdr=target.allowHDR;
+            previousHdr=target.allowHDR;previousMsaa=target.allowMSAA;
             active=true;
             adaptive=mobile && Application.platform==RuntimePlatform.Android && SystemInfo.graphicsDeviceType==GraphicsDeviceType.Vulkan;
             if(adaptive){
@@ -179,6 +179,8 @@ namespace TheLastBell.Cinematics
             QualitySettings.shadowResolution=mobile?ShadowResolution.Medium:ShadowResolution.VeryHigh;
             QualitySettings.shadowDistance=driving?(mobile?28:70):15;
             previousCascades=QualitySettings.shadowCascades;QualitySettings.shadowCascades=driving?(mobile?2:4):1;
+            // Camera allowMSAA only permits MSAA; the quality level selects it.
+            previousAntiAliasing=QualitySettings.antiAliasing;QualitySettings.antiAliasing=mobile?0:4;
             previousRealtimeProbes=QualitySettings.realtimeReflectionProbes;QualitySettings.realtimeReflectionProbes=true;
             // The district surfaces now import at their authored resolution; streaming keeps
             // only the mips each view distance needs resident, so 2K maps stay affordable.
@@ -199,6 +201,9 @@ namespace TheLastBell.Cinematics
             // HDR gives the bloom pass real headroom on the lamps and wet highlights;
             // the mobile profile keeps LDR to stay inside the GLES3 bandwidth budget.
             target.allowHDR=!mobile;
+            // Desktop keeps 4x MSAA under the FXAA pass: MSAA fixes geometry edges
+            // that a post filter cannot reconstruct. Mobile stays on FXAA alone.
+            target.allowMSAA=!mobile;
             grade=target.GetComponent<OpeningGrade>();if(!grade)grade=target.gameObject.AddComponent<OpeningGrade>();
             grade.driving=driving;grade.mobile=mobile;grade.bloom=true;grade.enabled=true;
             // Stage gating per profile: reflections and the anamorphic streak are
@@ -207,7 +212,7 @@ namespace TheLastBell.Cinematics
             grade.wetSurfaces=driving||!mobile;
             grade.fogDensity=mobile?.0105f:.0072f;grade.fogFalloff=.075f;grade.sunScatter=mobile?.45f:.62f;
             if(driving) BindApproach();
-            CreateWeather();CreateInteriorDust();BakeStreetReflection();Sample(0);
+            CreateWeather();CreateInteriorDust();BakeStreetReflection();BakeRoomReflection();ApplyEmissiveGI();Sample(0);
         }
 
         // Dust in the desk-light beam: real particles, not a screen-space overlay.
@@ -297,6 +302,66 @@ namespace TheLastBell.Cinematics
                 RenderSettings.customReflectionTexture=streetProbe.texture;
                 RenderSettings.reflectionIntensity=.9f;
             }
+        }
+
+        // The room is enclosed, so the skybox is the wrong reflection source: a
+        // probe captured from the real interior puts the lamp, the window and the
+        // furniture back into the brass, the glass and the phone handset.
+        private void BakeRoomReflection()
+        {
+            if(driving)return;
+            var bounds=new Bounds();bool any=false;
+            foreach(var r in GetComponentsInChildren<Renderer>(true))
+            {
+                if(!r||!r.enabled||r.GetComponent<ParticleSystemRenderer>())continue;
+                if(!any){bounds=r.bounds;any=true;}else bounds.Encapsulate(r.bounds);
+            }
+            if(!any)return;
+            var go=new GameObject("Opening room reflection");go.transform.SetParent(transform,false);
+            go.transform.position=bounds.center;
+            roomProbe=go.AddComponent<ReflectionProbe>();
+            roomProbe.mode=ReflectionProbeMode.Realtime;
+            roomProbe.refreshMode=ReflectionProbeRefreshMode.ViaScripting;
+            roomProbe.timeSlicingMode=ReflectionProbeTimeSlicingMode.NoTimeSlicing;
+            roomProbe.resolution=mobile?128:256;roomProbe.hdr=!mobile;roomProbe.boxProjection=true;
+            roomProbe.size=bounds.size+Vector3.one*.4f;
+            roomProbe.nearClipPlane=.05f;roomProbe.farClipPlane=60f;
+            roomProbe.clearFlags=ReflectionProbeClearFlags.SolidColor;
+            roomProbe.backgroundColor=new Color(.021f,.026f,.032f);
+            roomProbe.cullingMask=~0;
+            roomProbe.importance=2;
+            roomProbe.RenderProbe();
+            if(roomProbe.texture)
+            {
+                RenderSettings.defaultReflectionMode=DefaultReflectionMode.Custom;
+                RenderSettings.customReflectionTexture=roomProbe.texture;
+                RenderSettings.reflectionIntensity=.85f;
+            }
+        }
+
+        // Real indirect bounce from the practicals that actually emit in this
+        // shot. Unity's dynamic GI takes the emissive surfaces and returns the
+        // coloured light they throw onto walls and furniture; nothing is faked
+        // with an extra invisible light.
+        private void ApplyEmissiveGI()
+        {
+            int fed=0;
+            foreach(var r in GetComponentsInChildren<Renderer>(true))
+            {
+                if(!r)continue;
+                var materials=Application.isPlaying?r.materials:r.sharedMaterials;
+                Color emissive=Color.black;
+                foreach(var m in materials)
+                {
+                    if(!m||!m.HasProperty("_EmissionColor")||!m.IsKeywordEnabled("_EMISSION"))continue;
+                    emissive+=m.GetColor("_EmissionColor");
+                }
+                if(emissive.maxColorComponent<=.01f)continue;
+                DynamicGI.SetEmissive(r,emissive);
+                fed++;
+            }
+            if(fed>0)DynamicGI.UpdateEnvironment();
+            Debug.Log($"[RealtimeOpening] dynamic GI fed {fed} emissive renderers");
         }
 
         // FBX importer can report a different clip duration from the source
@@ -433,7 +498,7 @@ namespace TheLastBell.Cinematics
             RenderSettings.defaultReflectionMode=previousReflectionMode;RenderSettings.customReflectionTexture=previousReflection;RenderSettings.reflectionIntensity=previousReflectionIntensity;
             QualitySettings.pixelLightCount=previousPixelLights;QualitySettings.shadows=previousShadows;
             QualitySettings.shadowDistance=previousShadowDistance;QualitySettings.shadowResolution=previousShadowResolution;
-            QualitySettings.shadowCascades=previousCascades;QualitySettings.realtimeReflectionProbes=previousRealtimeProbes;
+            QualitySettings.shadowCascades=previousCascades;QualitySettings.antiAliasing=previousAntiAliasing;QualitySettings.realtimeReflectionProbes=previousRealtimeProbes;
             if(streetProbe)Release(streetProbe.gameObject);streetProbe=null;
             if(dust)Release(dust);dust=null;
             if(dustMaterial)Release(dustMaterial);dustMaterial=null;
@@ -447,7 +512,7 @@ namespace TheLastBell.Cinematics
             if(grade)grade.enabled=false;
             Release(approach);approach=null;
             Release(rainField);Release(rainMaterial);Release(rainMesh);
-            if(cameraTarget){cameraTarget.cullingMask=previousMask;cameraTarget.depthTextureMode=previousDepthMode;cameraTarget.allowHDR=previousHdr;cameraTarget.clearFlags=previousClear;cameraTarget.nearClipPlane=previousNear;
+            if(cameraTarget){cameraTarget.cullingMask=previousMask;cameraTarget.depthTextureMode=previousDepthMode;cameraTarget.allowHDR=previousHdr;cameraTarget.allowMSAA=previousMsaa;cameraTarget.clearFlags=previousClear;cameraTarget.nearClipPlane=previousNear;
                 cameraTarget.farClipPlane=previousFar;cameraTarget.fieldOfView=previousFov;cameraTarget.backgroundColor=previousBackground;}
         }
         private void OnDestroy()=>End();

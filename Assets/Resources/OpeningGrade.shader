@@ -20,8 +20,13 @@ Shader "TheLastBell/Opening Grade"
         _SsrTex ("Reflections", 2D) = "black" {}
         _FogTex ("Atmosphere", 2D) = "black" {}
         _SetupTex ("Surface", 2D) = "black" {}
+        _AoTex ("Ambient occlusion and contact", 2D) = "white" {}
         _Drive ("Drive", Float) = 0
         _Occlusion ("Contact strength", Float) = .4
+        _SsaoRadius ("AO radius in metres", Float) = .65
+        _SsaoIntensity ("AO intensity", Float) = 1
+        _ContactLength ("Contact shadow reach", Float) = .35
+        _FxaaStrength ("FXAA edge strength", Float) = .72
     }
     SubShader
     {
@@ -30,12 +35,13 @@ Shader "TheLastBell/Opening Grade"
         CGINCLUDE
         #include "UnityCG.cginc"
 
-        sampler2D _MainTex, _BloomTex, _SsrTex, _FogTex, _SetupTex;
+        sampler2D _MainTex, _BloomTex, _SsrTex, _FogTex, _SetupTex, _AoTex;
         sampler2D _CameraDepthTexture, _CameraDepthNormalsTexture;
         float4 _MainTex_TexelSize;
         float4 _SunDir;
         float4 _SunColor;
         float4 _HazeColor;
+        float _SsaoRadius, _SsaoIntensity, _ContactLength, _FxaaStrength;
         float _Drive, _Occlusion, _BloomThreshold, _BloomKnee, _BloomIntensity;
         float _Exposure, _Tonemap, _Saturation, _Contrast;
         float _Vignette, _Grain, _Aberration, _HazeStrength, _WarmShift;
@@ -140,7 +146,9 @@ Shader "TheLastBell/Opening Grade"
                 float3 pos = origin;
                 float thickness = _ReflectionThickness;
 
-                for (int tap = 0; tap < 24; tap++)
+                // 40 taps: mobile never executes this pass, so the longer march
+                // costs desktop only and stops reflections dropping out mid-road.
+                for (int tap = 0; tap < 40; tap++)
                 {
                     pos += stride * (1.0 + tap * .085);
                     float4 clip = mul(unity_CameraProjection, float4(pos, 1));
@@ -157,7 +165,7 @@ Shader "TheLastBell/Opening Grade"
                         // Fade at the screen edge and with distance so the march
                         // cannot paint a hard line where it gave up.
                         float2 edge = smoothstep(0, .12, suv) * smoothstep(0, .12, 1 - suv);
-                        float fade = edge.x * edge.y * saturate(1 - tap / 24.0);
+                        float fade = edge.x * edge.y * saturate(1 - tap / 40.0);
                         float3 hit = tex2D(_MainTex, suv).rgb;
                         return half4(hit * fade * wet * _ReflectionStrength, fade * wet);
                     }
@@ -336,10 +344,12 @@ Shader "TheLastBell/Opening Grade"
                 c.b = tex2D(_MainTex, uv - fringe).b;
 
                 // ---- wet ground: ripple normal, puddle darkening, sun glint ----
+                float2 rippleShift = float2(0, 0);
                 if (wet > .001)
                 {
                     float2 rippleUv = uv * float2(7.0, 26.0) + float2(0, _Time.y * 1.7);
                     float2 ripple = float2(fbm(rippleUv), fbm(rippleUv + 19.3)) * 2 - 1;
+                    rippleShift = ripple * wet * float2(.0055, .0035);
                     float3 surfaceNormal = normalize(normal + float3(ripple.x, 0, ripple.y) * wet * .42);
                     float3 viewPos = viewPosition(uv, eye);
                     float3 worldPos = mul(unity_CameraToWorld, float4(viewPos, 1)).xyz;
@@ -351,7 +361,9 @@ Shader "TheLastBell/Opening Grade"
                 }
 
                 // ---- reflections ----
-                float4 reflection = tex2D(_SsrTex, uv);
+                // Rain ripples displace the reflection so puddles bend the world
+                // instead of behaving like a flat mirror.
+                float4 reflection = tex2D(_SsrTex, uv + rippleShift);
                 c = lerp(c, c * .55 + reflection.rgb, saturate(reflection.a));
 
                 // ---- atmosphere ----
@@ -390,20 +402,13 @@ Shader "TheLastBell/Opening Grade"
                 c += float3(-.012, .004, .022) * (1 - saturate(lum * 2.2)) * _WarmShift;
                 c *= lerp(float3(1.015, 1.0, .99), float3(.99, 1.0, 1.025), _Drive);
 
-                // ---- contact darkening from the depth/normal buffer ----
-                float2 radius = abs(_MainTex_TexelSize.xy) * clamp(12 / max(1, eye), 2, 7);
-                float occ = 0;
-                for (int s = 0; s < 4; s++)
-                {
-                    float2 offset = s == 0 ? float2(radius.x, 0) : s == 1 ? float2(-radius.x, 0)
-                                  : s == 2 ? float2(0, radius.y) : float2(0, -radius.y);
-                    float d; float3 n;
-                    DecodeDepthNormal(tex2D(_CameraDepthNormalsTexture, depthUv(uv + offset)), d, n);
-                    float delta = (depth - d) * _ProjectionParams.z;
-                    occ += smoothstep(.018, .065, delta) * (1 - smoothstep(.17, .48, delta))
-                         * lerp(.55, 1, 1 - saturate(dot(normal, n)));
-                }
-                c *= 1 - saturate(occ * .25 * _Occlusion * (1 - smoothstep(10, 28, eye)));
+                // ---- ambient occlusion and sun contact shadows ----
+                // Both are resolved in one depth/normal pass so the composite only
+                // pays two texture fetches. Red is the horizon-sampled occlusion,
+                // green is the ray-marched contact shadow toward the sun.
+                float4 ao = tex2D(_AoTex, uv);
+                c *= lerp(1.0, ao.r, saturate(_SsaoIntensity));
+                c *= 1 - saturate(ao.g * _Occlusion);
 
                 float vignette = 1 - _Vignette * smoothstep(.16, .88, length(centred) * 1.38);
                 c *= vignette;
@@ -415,6 +420,111 @@ Shader "TheLastBell/Opening Grade"
                 c = saturate(c);
                 #endif
                 return half4(c, 1);
+            }
+            ENDCG
+        }
+
+        // --------------------------------------------------- occlusion + contact
+        // Horizon-based ambient occlusion plus a short ray march toward the sun
+        // for contact shadows. Both read the shared depth/normal buffer at half
+        // resolution and are packed into one RG target.
+        Pass
+        {
+            CGPROGRAM
+            #pragma target 3.0
+            #pragma vertex vert_img
+            #pragma fragment frag
+            #define AO_SAMPLES 10
+
+            half4 frag (v2f_img i) : SV_Target
+            {
+                float depth; float3 normal;
+                DecodeDepthNormal(tex2D(_CameraDepthNormalsTexture, depthUv(i.uv)), depth, normal);
+                normal = normalize(normal);
+                float eye = depth * _ProjectionParams.z;
+                if (eye > _ProjectionParams.z * .995) return half4(1, 0, 0, 1);
+
+                float3 origin = viewPosition(i.uv, eye);
+                // Screen-space basis for the sampling disc.
+                float3 tangent = normalize(cross(normal, float3(0, 1, 0)) + float3(1e-5, 0, 0));
+                float3 bitangent = cross(normal, tangent);
+                float spin = hash12(i.uv * _ScreenParams.xy) * 6.2831;
+
+                float occlusion = 0;
+                for (int s = 0; s < AO_SAMPLES; s++)
+                {
+                    float angle = spin + s * 2.39996;
+                    float radius = sqrt((s + .5) / AO_SAMPLES);
+                    float3 offset = (tangent * cos(angle) + bitangent * sin(angle)) * radius * _SsaoRadius;
+                    float3 probe = origin + offset;
+                    float4 clip = mul(unity_CameraProjection, float4(probe, 1));
+                    if (clip.w <= .01) continue;
+                    float2 suv = depthUv(clip.xy / clip.w * .5 + .5);
+                    if (suv.x < 0 || suv.x > 1 || suv.y < 0 || suv.y > 1) continue;
+                    float sceneEye = LinearEyeDepth(SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture, suv));
+                    // Positive when the sampled surface sits in front of the probe.
+                    float blocked = (sceneEye - (-probe.z)) ;
+                    float range = smoothstep(.02, .08, blocked) * (1 - smoothstep(_SsaoRadius * .8, _SsaoRadius * 1.6, blocked));
+                    occlusion += range;
+                }
+                float ao = saturate(1 - occlusion / AO_SAMPLES * 1.35);
+
+                // Contact shadow: march the short distance a surface shadows itself.
+                float3 sun = normalize(_SunDir.xyz);
+                float contact = 0;
+                float march = _ContactLength / max(eye, .4);
+                for (int c = 1; c <= 4; c++)
+                {
+                    float3 probe = origin + sun * (march * c * .25);
+                    float4 clip = mul(unity_CameraProjection, float4(probe, 1));
+                    if (clip.w <= .01) break;
+                    float2 suv = depthUv(clip.xy / clip.w * .5 + .5);
+                    if (suv.x < 0 || suv.x > 1 || suv.y < 0 || suv.y > 1) break;
+                    float sceneEye = LinearEyeDepth(SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture, suv));
+                    if (sceneEye < -probe.z - .012) contact += (1 - c * .2);
+                }
+                return half4(ao, saturate(contact), 0, 1);
+            }
+            ENDCG
+        }
+
+        // ------------------------------------------------------------------ fxaa
+        // Luma-based edge reconstruction on the finished LDR frame. Runs after the
+        // composite so grain, bloom and grading are not smeared into new edges.
+        Pass
+        {
+            CGPROGRAM
+            #pragma target 3.0
+            #pragma vertex vert_img
+            #pragma fragment frag
+            #define FXAA_SPAN 8.0
+
+            float luma (float2 uv)
+            {
+                return dot(tex2D(_MainTex, uv).rgb, float3(.299, .587, .114));
+            }
+
+            half4 frag (v2f_img i) : SV_Target
+            {
+                float2 texel = abs(_MainTex_TexelSize.xy) * FXAA_SPAN;
+                float3 rgb = tex2D(_MainTex, i.uv).rgb;
+                float lumM = luma(i.uv);
+                float lumN = luma(i.uv + float2(0, texel.y));
+                float lumS = luma(i.uv - float2(0, texel.y));
+                float lumE = luma(i.uv + float2(texel.x, 0));
+                float lumW = luma(i.uv - float2(texel.x, 0));
+                float minimum = min(lumM, min(min(lumN, lumS), min(lumE, lumW)));
+                float maximum = max(lumM, max(max(lumN, lumS), max(lumE, lumW)));
+                float contrast = maximum - minimum;
+                if (contrast < .055) return half4(rgb, 1);
+
+                float2 direction = float2(-((lumN + lumS) - 2 * lumM), (lumE + lumW) - 2 * lumM);
+                direction = max((1e-4).xx, abs(direction)) * sign(direction);
+                float reduction = max((minimum + maximum) * .5 * .16, 1.0 / 128.0);
+                float2 offset = min(abs(direction) * reduction / max(contrast, 1e-4), texel * 2.0) * sign(direction);
+                float3 filtered = (tex2D(_MainTex, i.uv + offset * .5).rgb + tex2D(_MainTex, i.uv - offset * .5).rgb) * .5;
+                float lowpass = saturate(1 - contrast / .24);
+                return half4(lerp(filtered, rgb, lowpass * (1 - _FxaaStrength)), 1);
             }
             ENDCG
         }
