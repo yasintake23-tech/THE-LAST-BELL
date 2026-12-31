@@ -48,9 +48,25 @@ jobs:
       - name: Install display and video runtime
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb libgl1-mesa-dri libgstreamer1.0-0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav
+          sudo apt-get install -y ffmpeg xvfb libgl1-mesa-dri libgstreamer1.0-0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav
+      - name: Decode the shipped MP4 and prepare a temporary Linux VP8 copy
+        run: |
+          set -euo pipefail
+          source=Assets/StreamingAssets/MainMenuBackground.mp4
+          target=menu-qa-build/MenuQA_Data/StreamingAssets
+          cmp "$source" "$target/MainMenuBackground.mp4"
+          ffmpeg -nostdin -xerror -loglevel error -i "$source" -map 0:v:0 -an -c:v libvpx -crf 10 -b:v 6M -deadline realtime -cpu-used 5 -pix_fmt yuv420p -fps_mode passthrough "$RUNNER_TEMP/MenuLinuxQA.webm"
+          frames() { ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of csv=p=0 "$1"; }
+          original=$(frames "$source")
+          [[ "$original" =~ ^[1-9][0-9]*$ && "$original" == "$(frames "$RUNNER_TEMP/MenuLinuxQA.webm")" ]]
+          sudo install -m 644 "$RUNNER_TEMP/MenuLinuxQA.webm" "$target/MenuLinuxQA.webm"
+          echo "Linux QA uses a VP8 copy of all $original video frames. Native MP4 playback requires Windows and Android checks." >> "$GITHUB_STEP_SUMMARY"
       - name: Capture PC and mobile layout screenshots
         run: |
+          export ALSA_CONFIG_PATH="$RUNNER_TEMP/menu-asound.conf"
+          printf '%s\n' 'pcm.!default { type null }' > "$ALSA_CONFIG_PATH"
+          export MESA_SHADER_CACHE_DIR="$RUNNER_TEMP/menu-gl-cache"
+          mkdir -p "$MESA_SHADER_CACHE_DIR"
           set +e
           result=0
           for layout in pc mobile; do

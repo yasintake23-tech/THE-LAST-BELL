@@ -22,6 +22,13 @@ namespace TheLastBell.QA
             PlayerPrefs.DeleteKey(DisplayGamma.ValueKey);
             PlayerPrefs.DeleteKey(DesktopGraphicsSettings.ResolutionPref);
             DisplayGamma.Preview(1);
+            // Linux QA only. The production MP4 stays in both release players.
+            var background = FindAnyObjectByType<VideoPlayer>();
+            if (background)
+            {
+                background.source = VideoSource.Url;
+                background.url = Path.Combine(Application.streamingAssetsPath, "MenuLinuxQA.webm");
+            }
         }
         private IEnumerator Start()
         {
@@ -51,7 +58,7 @@ namespace TheLastBell.QA
             var video = FindAnyObjectByType<VideoPlayer>();
             float deadline = Time.realtimeSinceStartup + 15;
             while (video && !video.isPlaying && Time.realtimeSinceStartup < deadline) yield return null;
-            Check(video && video.isPlaying && video.isLooping, "Original video running and looping");
+            Check(video && video.isPlaying && video.isLooping, "Linux VP8 copy running and looping");
             yield return new WaitForSecondsRealtime(1);
             yield return Capture("03-main-menu");
             menu.OpenCredits();
