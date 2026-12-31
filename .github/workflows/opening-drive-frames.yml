@@ -1,0 +1,210 @@
+name: Opening Drive Unity Frames
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - codex/chapter1-android-polish
+    paths:
+      - '.github/workflows/opening-drive-frames.yml'
+permissions:
+  contents: read
+concurrency:
+  group: opening-drive-frames-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  frames:
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    steps:
+      - name: Checkout repository with Git LFS objects
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          lfs: true
+      - name: Verify Git LFS objects and Unity version
+        run: |
+          set -euo pipefail
+          git lfs install --local
+          git lfs pull
+          git lfs fsck
+          grep -q 'm_EditorVersion: 6000.6.7f1' ProjectSettings/ProjectVersion.txt
+          python3 - <<'PY'
+          import os
+          bad=[]
+          for root, _, files in os.walk('Assets'):
+              for name in files:
+                  p=os.path.join(root,name)
+                  if os.path.getsize(p) <= 512:
+                      try:
+                          if open(p,'rb').read(45).startswith(b'version https://git-lfs.github.com/spec/v1'):
+                              bad.append(p)
+                      except OSError: pass
+          if bad:
+              raise SystemExit('Unresolved LFS pointers: '+', '.join(bad[:10]))
+          print('All checked Assets are real files, not LFS pointers.')
+          PY
+      - name: Check grade shader bindings and frame analysis tooling
+        run: |
+          set -euo pipefail
+          python3 Tools/CI/check_shader_bindings.py
+          python3 -m unittest discover -s Tools/CI -p 'test_*.py' -v
+      - name: Prepare realtime 3D cinematic assets (no video render)
+        uses: ./.github/actions/prepare-opening-runtime
+      - name: Restore Unity Library cache
+        uses: actions/cache/restore@v4
+        with:
+          path: Library
+          key: unity-library-windows-shm-v3-${{ hashFiles('ProjectSettings/ProjectVersion.txt', 'Packages/manifest.json') }}
+          restore-keys: |
+            unity-library-windows-shm-v2-${{ hashFiles('ProjectSettings/ProjectVersion.txt', 'Packages/manifest.json') }}-
+            unity-library-windows-shm-v2-
+      # game-ci/unity-builder v6 has no dockerShmSize input, so the earlier setting was
+      # ignored and Unity 6.6 UDS kept hitting the default 1 GiB tmpfs. Force the flag on
+      # every docker run/create instead (same wrapper the Visual QA workflow uses).
+      - name: Increase Docker shared memory for Unity imports
+        run: |
+          set -euo pipefail
+          real_docker=$(command -v docker)
+          mkdir -p "$RUNNER_TEMP/tlb-docker-bin"
+          cat > "$RUNNER_TEMP/tlb-docker-bin/docker" <<'SH'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          real="${TLB_REAL_DOCKER:?}"
+          if [[ "${1:-}" == run || "${1:-}" == create ]]; then
+            sub="$1"; shift
+            args=()
+            while (($#)); do
+              case "$1" in
+                --shm-size) shift 2 ;;
+                --shm-size=*) shift ;;
+                *) args+=("$1"); shift ;;
+              esac
+            done
+            exec "$real" "$sub" --shm-size=8g "${args[@]}"
+          fi
+          exec "$real" "$@"
+          SH
+          chmod +x "$RUNNER_TEMP/tlb-docker-bin/docker"
+          echo "TLB_REAL_DOCKER=$real_docker" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/tlb-docker-bin" >> "$GITHUB_PATH"
+      # Unity's Bee backend recompiles every unchanged C# assembly when its own
+      # cache is cold. Restoring it across runs is the cheapest incremental-build
+      # win; the Library cache alone does not cover it.
+      - name: Restore Unity Bee / script compilation cache
+        id: cache-bee
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/unity3d/bee
+          key: Bee-Windows-6000.6.7f1-${{ github.sha }}
+          restore-keys: |
+            Bee-Windows-6000.6.7f1-
+      - name: Install temporary drive-only editor entry point
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('Assets/Editor/RealtimeOpeningBuilder.cs')
+          src = p.read_text()
+          start = src.index('public static void CaptureFrames(')
+          end = src.index('public static void ValidateGenerated()', start)
+          section = src[start:end]
+          old = 'foreach(string name in Shots){'
+          assert section.count(old) == 1
+          section = section.replace(old, 'foreach(string name in new[]{"drive"}){')
+          old = 'new[]{1f,5f,10f,15f,20f,23.6f,27f,29.9f}'
+          assert section.count(old) == 1
+          section = section.replace(old, 'new[]{1f,5f,10f,20f,27f,29.9f}')
+          p.write_text(src[:start] + section + src[end:])
+          PY
+          mkdir -p Assets/Editor Logs
+          rm -f Logs/quick-opening-ok.txt Logs/quick-opening-report.txt
+          rm -f Logs/Screenshots/RealtimeOpening_drive*.png
+          cat > Assets/Editor/QuickOpeningFrameCapture.cs <<'CS'
+          using System;
+          using System.IO;
+          using System.Text;
+          using UnityEditor;
+          using UnityEditor.SceneManagement;
+          using UnityEngine;
+          using UnityEngine.Rendering;
+
+          namespace TheLastBell.Editor
+          {
+              public static class QuickOpeningFrameCapture
+              {
+                  public static void Run()
+                  {
+                      int exit = 1;
+                      var report = new StringBuilder();
+                      try
+                      {
+                          if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
+                              throw new Exception("No Unity graphics device for capture");
+                          MobileSetupHelper.ApplyMobileFixes();
+                          ProtagonistAnimationSetup.SetupAll();
+                          Chapter1EnvironmentBuilder.SetupChapter1();
+                          AssetDatabase.SaveAssets();
+                          AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+                          if (!Resources.Load<GameObject>("AcademyExterior"))
+                              throw new Exception("Gameplay academy exterior was not generated");
+                          RealtimeOpeningBuilder.EnsureGenerated();
+                          var shaderReport = TheLastBell.Cinematics.OpeningGrade.ShaderReport();
+                          if (!string.IsNullOrEmpty(shaderReport))
+                              throw new Exception(shaderReport);
+                          EditorSceneManager.OpenScene("Assets/Scenes/OpeningCinematic.unity", OpenSceneMode.Single);
+                          var camera = UnityEngine.Object.FindAnyObjectByType<Camera>(FindObjectsInactive.Include);
+                          if (!camera) throw new Exception("Opening camera missing");
+                          RealtimeOpeningBuilder.CaptureFrames(camera, report);
+                          if (!string.IsNullOrEmpty(RealtimeOpeningBuilder.CaptureProblem))
+                              throw new Exception(RealtimeOpeningBuilder.CaptureProblem);
+                          if (Directory.GetFiles("Logs/Screenshots", "RealtimeOpening_drive*.png").Length != 7)
+                              throw new Exception("Expected 7 native Unity drive screenshots");
+                          File.WriteAllText("Logs/quick-opening-ok.txt", "CAPTURE SUCCESS");
+                          exit = 0;
+                      }
+                      catch (Exception ex) { report.AppendLine(ex.ToString()); Debug.LogException(ex); }
+                      finally
+                      {
+                          Directory.CreateDirectory("Logs");
+                          File.WriteAllText("Logs/quick-opening-report.txt", report.ToString());
+                          Debug.Log(report.ToString());
+                          EditorApplication.Exit(exit);
+                      }
+                  }
+              }
+          }
+          CS
+      - name: Render original Unity screenshots only (no player build)
+        id: capture
+        continue-on-error: true
+        uses: game-ci/unity-builder@v6
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_LICENSING_SERVER: ${{ secrets.UNITY_LICENSING_SERVER }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          unityVersion: auto
+          cliVersion: v0.1.84
+          targetPlatform: StandaloneWindows64
+          buildMethod: TheLastBell.Editor.QuickOpeningFrameCapture.Run
+          manualExit: true
+          allowDirtyBuild: true
+          containerRegistryImageVersion: '4'
+      - name: Upload genuine frames and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: THE-LAST-BELL-Drive-Unity-Frames
+          path: |
+            Logs/Screenshots/RealtimeOpening_drive*.png
+            Logs/quick-opening-report.txt
+            Logs/quick-opening-ok.txt
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Verify capture-only success
+        if: always()
+        run: |
+          test "$(cat Logs/quick-opening-ok.txt)" = "CAPTURE SUCCESS"
+          test "$(find Logs/Screenshots -name 'RealtimeOpening_drive*.png' | wc -l)" -eq 7
