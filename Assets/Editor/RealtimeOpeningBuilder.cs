@@ -256,18 +256,33 @@ namespace TheLastBell.Editor
             var renderers=environment.GetComponentsInChildren<MeshRenderer>(true);
             if(renderers.Length!=data.staticChecks.Length)throw new BuildFailedException("Static FBX renderer count mismatch "+data.shot);
             var byName=renderers.ToDictionary(r=>r.name);
+            var vertices=new List<Vector3>();
             float worst=0;
             foreach(var c in data.staticChecks){
                 if(!byName.TryGetValue(c.name,out var renderer))throw new BuildFailedException("Missing static FBX mesh "+c.name);
-                var mesh=renderer.GetComponent<MeshFilter>().sharedMesh;
+                var filter=renderer.GetComponent<MeshFilter>();
+                var mesh=filter?filter.sharedMesh:null;
+                if(!mesh)throw new BuildFailedException("Missing static FBX mesh data "+c.name);
                 long indices=0;for(int i=0;i<mesh.subMeshCount;i++)indices+=mesh.GetIndexCount(i);
                 // Unity may discard a few degenerate source triangles; never permit added topology.
                 if(indices%3!=0||indices>3L*c.triangles||c.triangles-indices/3>Math.Max(2,c.triangles/200))throw new BuildFailedException($"FBX topology mismatch: {c.name}: {indices/3} vs {c.triangles}");
                 var expected=new Bounds(o+x*c.lo[0]+y*c.lo[1]+z*c.lo[2],Vector3.zero);
                 for(int i=0;i<8;i++)expected.Encapsulate(o+x*((i&1)!=0?c.hi[0]:c.lo[0])+y*((i&2)!=0?c.hi[1]:c.lo[1])+z*((i&4)!=0?c.hi[2]:c.lo[2]));
-                float d=Mathf.Max(Vector3.Distance(expected.min,renderer.bounds.min),Vector3.Distance(expected.max,renderer.bounds.max));
+                // Measure the imported surface itself, the same tight world-space
+                // extent the manifest records; a transformed local box is larger.
+                mesh.GetVertices(vertices);
+                var matrix=renderer.localToWorldMatrix;
+                Vector3 lo=new Vector3(float.MaxValue,float.MaxValue,float.MaxValue);
+                Vector3 hi=new Vector3(float.MinValue,float.MinValue,float.MinValue);
+                for(int i=0;i<vertices.Count;i++){
+                    Vector3 p=matrix.MultiplyPoint3x4(vertices[i]);
+                    lo=new Vector3(Mathf.Min(lo.x,p.x),Mathf.Min(lo.y,p.y),Mathf.Min(lo.z,p.z));
+                    hi=new Vector3(Mathf.Max(hi.x,p.x),Mathf.Max(hi.y,p.y),Mathf.Max(hi.z,p.z));
+                }
+                float d=Mathf.Max(Vector3.Distance(expected.min,lo),Vector3.Distance(expected.max,hi));
                 worst=Mathf.Max(worst,d);
-                if(d>.04f+expected.center.magnitude*.0002f)throw new BuildFailedException($"Static FBX bounds mismatch {c.name}: {d:F3}m");
+                if(d>.04f+expected.center.magnitude*.0002f)
+                    throw new BuildFailedException($"Static FBX bounds mismatch {c.name}: {d:F3}m (expected {expected.min}-{expected.max}, imported {lo}-{hi})");
             }
             Debug.Log($"[RealtimeOpening] {data.shot}: {renderers.Length} static mesh bounds/topology checks passed; worst {worst:F4}m.");
         }

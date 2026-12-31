@@ -544,10 +544,18 @@ bpy.context.view_layer.update()
 max_error=0.
 for o,e in expected.items():max_error=max(max_error,assert_bounds(o,e,'Post-batch geometry'))
 # Compare exact per-mesh actual vertices and triangles before sending FBX.
-# Unity compares imported renderer-local bounds using these calibrated axes.
-def bounds_box(o):
-    vv=[o.matrix_world@Vector(v) for v in o.bound_box]
-    return ([min(v[i] for v in vv) for i in range(3)],[max(v[i] for v in vv) for i in range(3)])
+# Unity measures the imported surface itself, so record the same tight
+# world-space surface extent. An object's local bounding box, once rotated,
+# describes a larger volume than the surface it encloses and would disagree
+# with the imported geometry for every rotated instance.
+def surface_bounds(o):
+    mesh=o.data
+    v=np.empty((len(mesh.vertices),3),np.float32);mesh.vertices.foreach_get('co',v.ravel())
+    t=np.empty((len(mesh.loop_triangles),3),np.int32);mesh.loop_triangles.foreach_get('vertices',t.ravel())
+    points=v[t].reshape(-1,3).astype(np.float64)
+    mat=np.asarray(o.matrix_world,dtype=np.float64)
+    world=points@mat[:3,:3].T+mat[:3,3]
+    return world.min(axis=0),world.max(axis=0)
 # Unity's FBX importer may drop zero-area/sliver polygons (in particular
 # bevels clamped to half a very thin box). Triangulate static exports in
 # Blender, remove only measured sub-micrometre-altitude faces, and keep the
@@ -631,11 +639,11 @@ for mesh,objects in groups.items():
 bpy.context.view_layer.update()
 static_checks=[]
 for o in static:
-    lo,hi=bounds_box(o)
     o.data.calc_loop_triangles()
     count=len(o.data.loop_triangles)
     if not 0<count<=350000:raise RuntimeError(f'Invalid static runtime mesh {o.name}: {count} triangles')
-    static_checks.append(dict(name=o.name,lo=lo,hi=hi,triangles=count))
+    lo,hi=surface_bounds(o)
+    static_checks.append(dict(name=o.name,lo=lo.tolist(),hi=hi.tolist(),triangles=count))
 print('Removed only sub-micrometre static triangle slivers:',removed,flush=True)
 basis=[marker('TLB_STATIC_'+n,Vector(v)) for n,v in [('O',(0,0,0)),('X',(1,0,0)),('Y',(0,1,0)),('Z',(0,0,1))]]
 print('Batched geometry',len(static),len(dynamic),'max world bounds delta',max_error,flush=True)
