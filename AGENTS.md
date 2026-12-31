@@ -710,7 +710,32 @@ Partial V2.1 only. Last source SHA 7507894c06334bc7884b8b70d42d8aa171c1a314 conf
 - NOT verified: this workspace has no Blender, Unity editor or device, so no scene render, import, screenshot, APK/EXE output or frame rate was produced here. `check_environment_density.py` is a local/manual gate documented in `Docs/Cinematics/README.md` and is deliberately not added to the shared build action.
 - Next handoff: run `bash Tools/Cinematics/prepare_realtime.sh` with Blender 4.3+, then `validate_realtime.py`, then the existing Windows/Android CI; judge the new prop spread, facade detail and vegetation on real frames before any art acceptance, and treat gutters/downpipes, per-instance foliage density and true LOD groups as open art-pipeline work rather than completed.
 
-### 2026-12-31 — Cross-manifest merge policy made explicit
+### 2026-12-31 — V0.5 rendering-stack follow-up (sky, probes, texture formats)
+
+- `RealtimeOpeningShot.Begin` now samples the authored pose before baking the two
+  reflection probes, so the probes capture the authored practical/emissive
+  intensities instead of the builder defaults. The drive keeps the pinned storm
+  panorama for its whole length; the courtyard overcast sky only replaces it once
+  `arrival > .55`, which previously happened at t=0 and hid the panorama entirely.
+- `RealtimeOpeningBuilder.Texture` now writes explicit per-platform formats instead
+  of `Automatic`: BC7 at 4096 px ceiling for `Standalone`, ASTC 6x6 at 2048 px for
+  `Android`. `ValidateSurfaceFidelity` additionally fails the build when any drive
+  district surface override is not BC7/ASTC, next to the existing panorama
+  latitude-longitude and resolution gates.
+- `Tools/CI/extract_opening_screenshots.py` frame list now matches every frame the
+  builder actually writes (room `0012/0030/0180/0390/0654/mobile`, drive
+  `0030/0150/0300/0450/0600/0708/0810/0897/mobile`), so the published artifact
+  carries all 15 real Unity captures instead of a stale subset.
+- Build-time items from the owner brief were verified as already present rather than
+  re-implemented: pinned `.asset-cache` restore, `OpeningRuntimeInput` geometry cache
+  keyed by a git source hash, Library + Bee/IL2CPP caches on both platforms, no
+  raster rendering in normal packaging, and the Windows archive already drops
+  GameCI's nested `Windows-x64/` duplicate and `_BackUpThisFolder_ButDontShipItWithYourGame`.
+- Verified locally: `py_compile` on the touched Python, brace/paren balance on the
+  edited C#, `git diff --check`. NOT verified: Unity compile, the 15 real captures,
+  APK/EXE artifacts, on-device Android frame rate and Windows runtime.
+
+## 2026-12-31 — Cross-manifest merge policy made explicit
 - `prepare_assets.py` merges five pinned manifests and 34 keys are pinned twice (mostly `district.json` re-pinned by `district_nature.json`/`district_street.json`). `load_manifest` resolves that with field-level `setdefault`, which was undocumented and looked like accidental shadowing.
 - Measured the real disagreements before choosing a policy: 34 re-pinned assets, all differing only in descriptive fields. `display` is a role in `district.json` (`floor`, `counter`) but a proper name in `district_nature.json` (`Flower Empodium`), and `district_density.py:513` groups assets by it, so taking the later value would shatter role grouping. First-manifest-wins is therefore correct for descriptive fields and is now documented.
 - `mesh_nodes` only ever differs as absent-versus-present, which `setdefault` already resolves correctly; a genuine value clash would mean two different models sharing one cache key, so `STRUCTURAL = ('mesh_nodes', 'bytes')` now raises instead of silently keeping the first. Payload identity (MD5 + size per file) remains a hard error and was unchanged.

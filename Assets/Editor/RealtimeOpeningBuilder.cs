@@ -87,12 +87,15 @@ namespace TheLastBell.Editor
             if(imp==null)throw new BuildFailedException("Missing cinematic texture "+path);
             var type=normal?TextureImporterType.NormalMap:TextureImporterType.Default;
             var android=imp.GetPlatformTextureSettings("Android");
+            var standalone=imp.GetPlatformTextureSettings("Standalone");
             string extension=Path.GetExtension(file).ToLowerInvariant();
             // HDR/EXR panoramas and masks are already linear data; forcing sRGB on them
             // washes the district out and breaks the skybox exposure.
             bool srgb=!packed&&!normal&&!linear&&extension!=".hdr"&&extension!=".exr";
             bool needs=imp.textureType!=type||imp.sRGBTexture!=srgb||imp.maxTextureSize!=DesktopTextureLimit||
                 imp.wrapMode!=(panorama?TextureWrapMode.Clamp:TextureWrapMode.Repeat)||!android.overridden||android.maxTextureSize!=MobileTextureLimit||
+                android.format!=TextureImporterFormat.ASTC_6x6||!standalone.overridden||
+                standalone.format!=TextureImporterFormat.BC7||standalone.maxTextureSize!=DesktopTextureLimit||
                 (cutout&& !imp.mipMapsPreserveCoverage);
             if(needs){
                 imp.textureType=type;
@@ -101,8 +104,13 @@ namespace TheLastBell.Editor
                 imp.wrapMode=panorama?TextureWrapMode.Clamp:TextureWrapMode.Repeat;
                 if(panorama){imp.filterMode=FilterMode.Trilinear;imp.anisoLevel=9;}
                 if(cutout){imp.mipMapsPreserveCoverage=true;imp.alphaTestReferenceValue=.42f;imp.alphaIsTransparency=true;}
-                android.overridden=true;android.maxTextureSize=MobileTextureLimit;android.format=TextureImporterFormat.Automatic;
+                // Explicit per-platform formats: BC7 keeps smooth gradient and normal
+                // detail on the PC hero profile, ASTC 6x6 keeps the same maps inside
+                // the Galaxy A56 texture budget without the Automatic-format drift.
+                android.overridden=true;android.maxTextureSize=MobileTextureLimit;android.format=TextureImporterFormat.ASTC_6x6;
                 imp.SetPlatformTextureSettings(android);
+                standalone.overridden=true;standalone.maxTextureSize=DesktopTextureLimit;standalone.format=TextureImporterFormat.BC7;
+                imp.SetPlatformTextureSettings(standalone);
                 imp.SaveAndReimport();
             }
             return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
@@ -411,7 +419,7 @@ namespace TheLastBell.Editor
             if(!skyImporter||skyImporter.maxTextureSize<DesktopTextureLimit)
                 throw new BuildFailedException("Sky panorama is imported below the authored resolution");
             var checkedPaths=new HashSet<string>();
-            int downsampled=0;
+            int downsampled=0,uncompressed=0;
             foreach(var renderer in shot.district){
                 if(!renderer)continue;
                 foreach(var material in renderer.sharedMaterials){
@@ -421,11 +429,14 @@ namespace TheLastBell.Editor
                     if(!checkedPaths.Add(path))continue;
                     var importer=AssetImporter.GetAtPath(path) as TextureImporter;
                     if(importer!=null&&importer.maxTextureSize<DesktopTextureLimit)downsampled++;
+                    if(importer!=null&&importer.GetPlatformTextureSettings("Standalone").format!=TextureImporterFormat.BC7)uncompressed++;
+                    if(importer!=null&&importer.GetPlatformTextureSettings("Android").format!=TextureImporterFormat.ASTC_6x6)uncompressed++;
                 }
             }
             if(checkedPaths.Count==0)throw new BuildFailedException("Drive district renderers carry no imported surface textures");
             if(downsampled>0)throw new BuildFailedException($"{downsampled}/{checkedPaths.Count} district surface textures are imported below {DesktopTextureLimit}px");
-            Debug.Log($"[RealtimeOpening] drive surface fidelity: {checkedPaths.Count} district textures at {DesktopTextureLimit}px, panorama sampled as latitude-longitude");
+            if(uncompressed>0)throw new BuildFailedException($"{uncompressed} district surface platform overrides are not BC7/ASTC");
+            Debug.Log($"[RealtimeOpening] drive surface fidelity: {checkedPaths.Count} district textures at {DesktopTextureLimit}px BC7/ASTC, panorama sampled as latitude-longitude");
         }
 
         // Deterministic editor evidence. Never use these samples for a device FPS claim.
