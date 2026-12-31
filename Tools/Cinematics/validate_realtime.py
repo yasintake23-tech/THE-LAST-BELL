@@ -4,6 +4,8 @@ import sys
 from pathlib import Path
 root = Path(sys.argv[1])
 inventory=json.loads(Path(__file__).with_name('district.json').read_text())
+nature=json.loads(Path(__file__).with_name('district_nature.json').read_text())
+street=json.loads(Path(__file__).with_name('district_street.json').read_text())
 unique=set()
 for sku,record in inventory.items():
     assert record['license']=='CC0-1.0' and record['authors'] and record['source']=='https://polyhaven.com/a/'+sku
@@ -11,6 +13,8 @@ for sku,record in inventory.items():
     assert digest not in unique,sku
     unique.add(digest)
 assert sum(not record['existing'] for record in inventory.values())>=200
+for sku,record in {**nature,**street}.items():
+    assert record['license']=='CC0-1.0' and record['authors'] and record['source']=='https://polyhaven.com/a/'+sku,sku
 
 for shot, duration in [('room', 36), ('drive', 30)]:
     path = root / shot
@@ -32,14 +36,19 @@ for shot, duration in [('room', 36), ('drive', 30)]:
                 f = path / material[key]
                 assert f.is_file() and f.stat().st_size > 64, f
     used = [m for m in data['materialList'] if m.get('used')]
-    expected={sku for sku,record in inventory.items() if (record['zone']=='room')==(shot=='room')}
-    if shot=='room':expected.add('searsia_lucida')
-    assert set(data['districtChecks'])==expected,expected.symmetric_difference(data['districtChecks'])
+    required={sku for sku,record in inventory.items() if (record['zone']=='room')==(shot=='room')}
+    if shot=='room':required.add('searsia_lucida')
+    # Street and nature layers tag their own specimens with tlb_sku, so the drive
+    # export legitimately carries those pinned SKUs on top of the district set.
+    allowed=set(required) | (set(nature)|set(street) if shot=='drive' else set())
+    actual=set(data['districtChecks'])
+    assert required<=actual, f'{shot}: unplaced district SKUs {sorted(required-actual)}'
+    assert actual<=allowed, f'{shot}: SKUs outside the pinned manifests {sorted(actual-allowed)}'
     for sku,slots in data['districtChecks'].items():
         assert any(m['id'] in slots and m['base'] and m['normal'] for m in used),sku
-    required = ['Scanned damaged aged plaster','Scanned herringbone parquet'] if shot == 'room' else [
+    required_materials = ['Scanned damaged aged plaster','Scanned herringbone parquet'] if shot == 'room' else [
         'Wet asphalt scan','Scanned wet grass and loam','Scanned irregular old stone wall','Scanned dashboard vinyl grain','Scanned steering worn leather grain']
-    for label in required:
+    for label in required_materials:
         assert any(m['label']==label and all(m[k] for k in ('base','normal','packed')) for m in used), f'{shot}: missing used PBR material {label}'
     if shot == 'room':
         assert any(m['mode']=='window' for m in used), 'Room requires translucent animated condensation'
