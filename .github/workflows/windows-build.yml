@@ -85,6 +85,35 @@ jobs:
           restore-keys: |
             unity-library-windows-shm-v2-${{ hashFiles('ProjectSettings/ProjectVersion.txt', 'Packages/manifest.json') }}-
             unity-library-windows-shm-v2-
+      # game-ci/unity-builder v6 has no dockerShmSize input, so the earlier setting was
+      # ignored and Unity 6.6 UDS kept hitting the default 1 GiB tmpfs. Force the flag on
+      # every docker run/create instead (same wrapper the Visual QA workflow uses).
+      - name: Increase Docker shared memory for Unity imports
+        run: |
+          set -euo pipefail
+          real_docker=$(command -v docker)
+          mkdir -p "$RUNNER_TEMP/tlb-docker-bin"
+          cat > "$RUNNER_TEMP/tlb-docker-bin/docker" <<'SH'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          real="${TLB_REAL_DOCKER:?}"
+          if [[ "${1:-}" == run || "${1:-}" == create ]]; then
+            sub="$1"; shift
+            args=()
+            while (($#)); do
+              case "$1" in
+                --shm-size) shift 2 ;;
+                --shm-size=*) shift ;;
+                *) args+=("$1"); shift ;;
+              esac
+            done
+            exec "$real" "$sub" --shm-size=8g "${args[@]}"
+          fi
+          exec "$real" "$@"
+          SH
+          chmod +x "$RUNNER_TEMP/tlb-docker-bin/docker"
+          echo "TLB_REAL_DOCKER=$real_docker" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/tlb-docker-bin" >> "$GITHUB_PATH"
       - name: Build and validate native Windows player
         id: unity-build
         continue-on-error: true
@@ -106,9 +135,6 @@ jobs:
           manualExit: true
           allowDirtyBuild: true
           containerRegistryImageVersion: '4'
-          # Unity 6.6 UDS exhausted the default 1025m tmpfs during FBX import (run 51408887069).
-          # This increases the capacity, not preallocated host RAM.
-          dockerShmSize: 4g
           customParameters: '-windowsBuildPath Builds/Windows-x64 -tlbOpeningReview'
       - name: Surface Unity diagnostics
         if: always()
