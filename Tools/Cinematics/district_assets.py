@@ -50,5 +50,8 @@ def prepare(k):
     bpy.data.libraries.write(str(out),{mesh},path_remap='ABSOLUTE',compress=True)
     print('READY',k,len(mesh.polygons),list(hi-lo),flush=True)
 if __name__=='__main__':
-    selected=sys.argv[sys.argv.index('--')+1:] or list(json.loads((root/'district.json').read_text()))
+    pinned=set()
+    for extra in ('district.json','district_nature.json','district_street.json'):
+        pinned.update(json.loads((root/extra).read_text()))
+    selected=sys.argv[sys.argv.index('--')+1:] or sorted(pinned)
     for k in selected:prepare(k)

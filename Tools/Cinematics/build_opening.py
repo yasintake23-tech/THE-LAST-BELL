@@ -5,6 +5,9 @@ The shot is a production candidate, not a claim of reference-equivalent art.
 """
 import argparse, json, math, random, sys
 from pathlib import Path
+
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+import district_density as DD
 import bpy, bmesh
 from mathutils import Vector, Quaternion, Matrix
 from math import sin, cos, pi
@@ -24,6 +27,7 @@ P.add_argument('--device',choices=['CPU','CUDA','OPTIX','HIP','METAL','ONEAPI'],
 P.add_argument('--no-denoise',action='store_true',help='For Blender builds compiled without OpenImageDenoise')
 A=P.parse_args(sys.argv[sys.argv.index('--')+1:])
 CACHE=Path(__file__).resolve().parent/'.asset-cache'
+SURFACES=json.loads((Path(__file__).resolve().parent/'surfaces.json').read_text())
 ROOT=Path(__file__).resolve().parents[2]; AS=ROOT/'Assets'; MODELS=AS/'Environment/External/Models'; FAC=AS/'Environment/External/Facility'; OPEN=AS/'Environment/External/Opening'; MAT=AS/'Characters/Protagonist/Materials'
 A.out=A.out.resolve(); A.out.mkdir(parents=True,exist_ok=True)
 random.seed(103)
@@ -825,6 +829,19 @@ def drive():
     trim=mat('Window painted trim',(.30,.27,.22),.6,0,9)
     foliage=[mat('Autumn leaf '+str(i),c,.85) for i,c in enumerate([(.12,.21,.055),(.19,.25,.075),(.31,.25,.06),(.23,.16,.052)])]
     bark=mat('Tree bark',(.12,.084,.047),.89,0,18,(3,3,.3))
+    # One PBR set per authored surface, drawn from the pinned 116-set CC0 library.
+    by_role=DD.surface_roles(SURFACES)
+    surface_cache={}
+    def surface(role,index=0,tile=(1,1,1),tone=None,label=None):
+        pool=by_role.get(role) or []
+        if not pool:raise RuntimeError('Surface role has no pinned CC0 set: '+role)
+        asset=pool[index%len(pool)]
+        ident=(asset,tile,tone,label)
+        if ident in surface_cache:return surface_cache[ident]
+        material=poly_scan(label or ('Surface '+role+' '+asset),asset,tile,tone)
+        material['tlb_surface']=asset
+        surface_cache[ident]=material
+        return material
     def path_y(s): return -s
     def cx(s): return -24*(1-cos(min(s,215)/215*pi)) + 1.7*sin(min(s,255)/37)
     def h(s): return 18.0-17.7*sin(min(s,255)/255*pi/2)
@@ -1114,11 +1131,12 @@ def drive():
             if name not in facade:raise RuntimeError('Missing licensed facade part '+name)
             ob=bpy.data.objects.new('Licensed facade '+name,facade[name]);S.collection.objects.link(ob);ob.parent=root
             ob.location=(x,y,z);ob.rotation_euler.z=yaw;ob.scale=(width/3,1,2.8/3)
-    def house(n,loc,w,d,floors,style,detail=True,upper=False):
+    def house(n,loc,w,d,floors,style,detail=True,upper=False,wall=None,roof=None):
         root=empty(n,loc); height=floors*2.8
         embed=max(1.0,loc[2]-min(terrain_height(loc[0]+dx,loc[1]+dy) for dx in (-w/2,w/2) for dy in (-d/2,d/2))+.5)
         if not upper:box('Embedded masonry foundation',(0,0,-embed/2),(w,d,embed),stone,root,bevel=.02)
-        wm=walls[style%len(walls)]
+        wm=wall if wall is not None else walls[style%len(walls)]
+        rf=roof if roof is not None else roofs[style%3]
         box('Masonry plinth',(0,0,.27),(w+.14,d+.14,.54),stone,root)
         box('Residential masonry core',(0,0,height/2+.45),(w-(.50 if detail else 0),d-(.50 if detail else 0),height),wm,root,bevel=.025)
         # Inter-storey plaster bands and stone base detail, exposed eaves.
@@ -1127,12 +1145,12 @@ def drive():
             box('Cornice',(0,0,z),(w+.24,d+.24,.16),concrete,root)
         # Two different realistic roof profiles.
         if style%3==1:
-            box('Parapet roof',(0,0,height+.60),(w+.35,d+.26,.22),roofs[style%3],root)
+            box('Parapet roof',(0,0,height+.60),(w+.35,d+.26,.22),rf,root)
         else:
             ridge=.95 if detail else .65
             for sign in [-1,1]:
                 length=math.sqrt((d/2+.24)**2+ridge**2)
-                box('Sloping tiled roof',(0,sign*(d/4+.08),height+.53+ridge/2),(w+.4,length,.13),roofs[style%3],root,rot=(sign*-math.atan2(ridge,d/2+.24),0,0))
+                box('Sloping tiled roof',(0,sign*(d/4+.08),height+.53+ridge/2),(w+.4,length,.13),rf,root,rot=(sign*-math.atan2(ridge,d/2+.24),0,0))
         nwin=max(2,round(w/2.45))
         if detail:
             for yaw,spanw,depth in ((0,w,d),(pi,w,d),(pi/2,d,w),(-pi/2,d,w)):
@@ -1177,27 +1195,28 @@ def drive():
                     for j in range(5):box('AC vent',(w*.32,-d/2-.304,zz-.10+j*.045),(.45,.012,.009),black,root,bevel=0)
         return root
     # Near road inhabited buildings on left, further downslope on right, then city blocks behind.
+    occupied=[]
     for i,(s,xoff,w,d,f,st) in enumerate([(24,14.5,8.8,7.2,3,0),(47,13,7.4,6.2,2,2),(83,14,11,8,3,1),(115,11.4,8.5,6.5,3,4),(155,13,10,8,4,0),(196,14,8,7,2,2),(75,-29,10,8,2,3),(121,-31,11,8,3,1),(155,-33,8,6,2,4),(199,-29,12,8,3,0)]):
         q=path(s,xoff); q.z=terrain_height(q.x,q.y)+.10
-        ob=house('Street address '+str(i+1),q,w,d,f,st); ob.rotation_euler.z=-pi/2 if xoff>0 else pi/2
+        wall=surface('brick' if i%3==1 else 'plaster-concrete',i,(.9,.9,.9),(.88,.86,.82),'Address %d masonry'%(i+1))
+        roof=surface('roofing',i,(.8,.8,.8),None,'Address %d roof'%(i+1))
+        ob=house('Street address '+str(i+1),q,w,d,f,st,wall=wall,roof=roof); ob.rotation_euler.z=-pi/2 if xoff>0 else pi/2
+        occupied.append((q.x,q.y,max(w,d)*.78))
     for j in range(5):
         for i in range(8):
             x=-66-i*13+(j%2)*4; y=-88-j*29; z=terrain_height(x,y)+.10
-            house('Distant valley block',(x,y,z),random.uniform(6,10),random.uniform(6,9),2+(i+j)%3,(i+j)%5,False)
+            wide=random.uniform(6,10);deep=random.uniform(6,9)
+            house('Distant valley block',(x,y,z),wide,deep,2+(i+j)%3,(i+j)%5,False,
+                  wall=surface('plaster-concrete' if (i+j)%2==0 else 'brick',i+j*3,(1.2,1.2,1),(.86,.84,.80),'Valley block cladding %d'%(i+j)),
+                  roof=surface('roofing',i+j,(1.3,1.3,1),None,'Valley block roofing %d'%(i+j)))
+            occupied.append((x,y,max(wide,deep)*.80))
     rockroot,rockobjs=downloaded_model('rock_moss_set_01','Scanned moss rock template',(0,0,0),None)
     rockmeshes=[o.data for o in rockobjs if o.type=='MESH']
     for o in rockobjs:bpy.data.objects.remove(o,do_unlink=True)
     bpy.data.objects.remove(rockroot,do_unlink=True)
-    for i,station in enumerate(range(-4,238,8)):
-        q=path(station,random.uniform(8.4,10.8));q.z=terrain_height(q.x,q.y)
-        mesh=rockmeshes[i%len(rockmeshes)].copy()
-        low=Vector(tuple(min(v.co[k] for v in mesh.vertices) for k in range(3)))
-        high=Vector(tuple(max(v.co[k] for v in mesh.vertices) for k in range(3)))
-        center=(low+high)/2;center.z=low.z
-        size=random.uniform(.65,1.48)/max(high-low)
-        mesh.transform(Matrix.Scale(size,4)@Matrix.Translation(-center))
-        ob=bpy.data.objects.new('Scanned moss rock roadside',mesh);S.collection.objects.link(ob);ob.location=q;ob.rotation_euler.z=random.uniform(0,2*pi)
-        assert q.x-cx(-q.y)>6.5, 'Rock intersects road corridor'
+    for mesh in rockmeshes:
+        if mesh.users:continue
+        bpy.data.meshes.remove(mesh)
     # Commercially licensed detailed broadleaf mesh, shared (not per-tree copies).
     tree_root,tree_objs=downloaded_model('tree_small_02','Roadside broadleaf source',(0,0,0),(3.3,4.2,5.3))
     bpy.context.view_layer.update();tree_meshes=[o for o in tree_objs if o.type=='MESH']
@@ -1218,18 +1237,16 @@ def drive():
             ob=bpy.data.objects.new(n+' linked mesh',mesh);S.collection.objects.link(ob);ob.parent=root
             # Restore actual source dimensions after mesh data instancing.
             ob.matrix_basis=Matrix.Diagonal((*source_scale,1))@local
-    for i,s in enumerate(range(-3,240,15)):
-        q=path(s,random.uniform(7.4,10.7));q.z+=.48;tree('Roadside broadleaf left',q,random.uniform(.86,1.27),i+100)
-        if i%2==0:
-            q=path(s+7,-15.9);q.z-=1.65;tree('Valley broadleaf right',q,random.uniform(.70,1.12),i+400)
     for i,(station,offset,scale) in enumerate([(5,6.7,1.35),(17,9.3,1.12),(28,-8.8,1.03)]):
         pos=path(station,offset);pos.z-=.20
         tree('Roadside broadleaf foreground',pos,scale,2400+i)
+        occupied.append((pos.x,pos.y,2.6))
     # The licensed broadleaf assets frame the academy approach instead of bare triangular terrain.
     for i,(station,offset,scale) in enumerate([(246,10.5,1.2),(257,12.4,1.32),(267,11.6,1.13),
                                                 (249,-10.8,1.17),(261,-13.6,1.30),(272,-10.5,1.05)]):
         pos=path(station,offset);pos.z-=.16
         tree('Academy approach mature broadleaf',pos,scale,1500+i)
+        occupied.append((pos.x,pos.y,3.1))
     for i,(x,y) in enumerate([(-58,-90),(-73,-125),(-80,-154),(-110,-160),(-120,-190),(-138,-228),(-147,-230),(-165,-256)]):
         tree('Distant trees on slope',(x,y,-1.3),1.2,i+900)
     # Existing authored hillside vegetation, in measured clumps rather than flat green planes.
@@ -1267,6 +1284,32 @@ def drive():
     me=bpy.data.meshes.new('Traffic warning sign'); me.from_pydata(v,[],[(0,1,2)]); o=bpy.data.objects.new('Traffic warning enamel',me); S.collection.objects.link(o); o.parent=sign; me.materials.append(ink); o.modifiers.new('Metal thickness','SOLIDIFY').thickness=.012
     tube('Triangle border',[(-.32,.014,-.25),(.32,.014,-.25),(0,.014,.30)],.023,red,sign,True)
     tube('Curve road pictogram',[(-.06,.021,-.14),(-.06,.021,-.005),(.08,.021,.09),(.08,.021,.18)],.024,black,sign)
+    # Dense, believable street: eight-species tree line, understorey, deadwood, rocks,
+    # drains, poles with catenary cables, benches/bins/signs and ten distinct vehicles.
+    import environment_scene
+    catalog_meshes={}
+    def load_mesh(key):
+        if key not in catalog_meshes:
+            prepared=CACHE/key/'review.blend'
+            if not prepared.exists():
+                raise RuntimeError('Prepared district mesh missing from cache: '+key)
+            with bpy.data.libraries.load(str(prepared),link=False) as (src,dst):
+                dst.meshes=list(src.meshes)
+            catalog_meshes[key]=dst.meshes[0]
+        return catalog_meshes[key]
+    def street_z(x,y):
+        station=-y
+        return h(station) if abs(x-cx(station))<=6.2 else terrain_height(x,y)
+    def street_frame(station):
+        t=tangent(station)
+        return (tuple(path(station)),(-t.y,t.x,0.))
+    density=environment_scene.build(dict(
+        bpy=bpy,S=S,empty=empty,box=box,cylinder=cylinder,sphere=sphere,tube=tube,line=line,
+        mat=mat,poly_scan=poly_scan,load_mesh=load_mesh,Vector=Vector,pi=pi,random=random,
+        seed=103,frame=street_frame,ground=terrain_height,street_z=street_z,tangent=tangent,start=-35.0,
+        end=300.0,road_half=5.9,occupied=occupied,surface=surface))
+    S['tlb_density']=json.dumps(dict(density,surfaces=sorted(
+        {m['tlb_surface'] for m in surface_cache.values() if m.get('tlb_surface')})))
     if A.unity:
         # Blue-hour hillside district. Keep overlooks between staggered shop terraces.
         # Local X follows the shopfront, -Y faces the road. Foundation absorbs grade.
@@ -1309,14 +1352,15 @@ def drive():
             width=(9.8,11.4,10.6)[i%3]
             box('Stepped masonry footing',(0,.5,-.89),(width,6.4,1.78),stone,unit)
             box('Worn paving terrace',(0,.5,-.08),(width+.09,6.46,.16),concrete,unit)
-            box('Shop rear wall',(0,3.41,1.62),(width,.58,3.24),walls[i%5],unit)
+            shop_wall=surface('brick' if i%4==2 else 'plaster-concrete',i*2,(1.1,1.1,1),(.88,.86,.82),'Shopfront %d masonry'%i)
+            box('Shop rear wall',(0,3.41,1.62),(width,.58,3.24),shop_wall,unit)
             for side in (-1,1):
-                box('Shop party wall',(side*(width/2-.14),1,1.61),(.28,4.35,3.22),walls[i%5],unit)
+                box('Shop party wall',(side*(width/2-.14),1,1.61),(.28,4.35,3.22),shop_wall,unit)
                 cylinder('Arcade column',(side*(width/2-.25),-2.05,1.54),.068,3.08,steel,unit,verts=12)
                 box('Painted jamb',(side*2,3.07,1.38),(3.4,.09,2.22),woodDark,unit)
                 for n in range(3):
                     box('Window pane',(side*2+n-1,3,1.51),(.94,.07,1.65),lit if (i+n)%6==0 else window,unit)
-            box('Deep eaves',(0,.65,3.26),(width+.16,6.13,.26),roofs[i%3],unit)
+            box('Deep eaves',(0,.65,3.26),(width+.16,6.13,.26),surface('roofing',i,(.9,.9,.9),None,'Shopfront %d eaves'%i),unit)
             box('Sloped fabric canopy',(0,-1.68,2.95),(width,2.06,.064),canvas,unit,rot=(.21,0,0))
             box('Canvas hem',(0,-2.675,2.63),(width,.05,.24),canvas,unit)
             box('Fascia',(0,-2.45,3.12),(width,.11,.58),woodDark,unit)

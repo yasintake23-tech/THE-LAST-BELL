@@ -90,7 +90,7 @@ namespace TheLastBell.Editor
             if(needs){
                 imp.textureType=type;
                 imp.sRGBTexture=!packed&&!normal;
-                imp.maxTextureSize=desktopLimit;imp.mipmapEnabled=true;imp.anisoLevel=8;
+                imp.maxTextureSize=desktopLimit;imp.mipmapEnabled=true;imp.anisoLevel=8;imp.streamingMipmaps=true;
                 if(cutout){imp.mipMapsPreserveCoverage=true;imp.alphaTestReferenceValue=.42f;imp.alphaIsTransparency=true;}
                 android.overridden=true;android.maxTextureSize=mobileLimit;android.format=TextureImporterFormat.Automatic;
                 imp.SetPlatformTextureSettings(android);
@@ -107,7 +107,7 @@ namespace TheLastBell.Editor
             var m=new Material(shader){name=s.id,enableInstancing=true};
             m.color=SurfaceColor(s.color,s.alpha);
             if(!window&&!wet&&!mirror){if(!foliage)m.SetFloat("_Metallic",s.metallic);m.SetFloat("_Glossiness",s.smoothness);}
-            if(foliage){m.SetFloat("_UsePacked",0);m.SetFloat("_Cutoff",.42f);}
+            if(foliage){m.SetFloat("_UsePacked",0);m.SetFloat("_Cutoff",.42f);m.SetFloat("_WindStrength",.06f);m.SetFloat("_WindSpeed",.62f);m.SetFloat("_WindGround",-1f);m.SetFloat("_WindHeight",11f);}
             var tex=Texture(dir,s.@base,false,false,s.mode=="cutout");if(tex)m.mainTexture=tex;
             tex=Texture(dir,s.normal,true);if(tex){m.SetTexture("_BumpMap",tex);m.EnableKeyword("_NORMALMAP");}
             tex=Texture(dir,s.packed,false,true);if(tex){m.SetTexture("_MetallicGlossMap",tex);if(foliage)m.SetFloat("_UsePacked",1);else if(!wet&&!window){m.SetFloat("_GlossMapScale",1);m.EnableKeyword("_METALLICGLOSSMAP");m.SetTexture("_OcclusionMap",tex);m.SetFloat("_OcclusionStrength",.85f);}}
@@ -196,7 +196,10 @@ namespace TheLastBell.Editor
                 if(name=="drive")foreach(var r in environment.GetComponentsInChildren<Renderer>(true))r.gameObject.layer=reflectionLayer;
                 shot.rain=rain.ToArray();shot.weatherMaterials=weatherMaterials.ToArray();
                 shot.district=environment.GetComponentsInChildren<Renderer>(true).Where(r=>r.name.StartsWith("District_")).ToArray();
-                shot.vegetation=environment.GetComponentsInChildren<Renderer>(true).Where(r=>r.name.Contains("broadleaf")||r.name.Contains("Distant trees")||r.name.Contains("grass clump")).ToArray();
+                Shader foliageShader=Shader.Find("TheLastBell/Opening Courtyard Foliage");
+                shot.vegetation=environment.GetComponentsInChildren<Renderer>(true).Where(r=>
+                    r.name.Contains("broadleaf")||r.name.Contains("Distant trees")||r.name.Contains("grass clump")||
+                    r.sharedMaterials.Any(m=>m&&m.shader==foliageShader)).ToArray();
                 var lights=new List<RealtimeOpeningShot.LightBinding>();
                 foreach(var l in data.lightList){
                     var obj=new GameObject(l.name);obj.transform.SetParent(root.transform,false);

@@ -257,12 +257,14 @@ namespace TheLastBell.Cinematics
                     unit.enabled=sqr<radius*radius;
                     unit.shadowCastingMode=sqr<(mobile?225f:2025f)?ShadowCastingMode.On:ShadowCastingMode.Off;
                 }
-                if(mobile)foreach(var r in vegetation){
+                foreach(var r in vegetation){
                     if(!r)continue;
-                    float range=r.name.Contains("grass")?36:105;
+                    // Small ground cover drops out far sooner than mature canopies.
+                    bool groundCover=r.bounds.size.y<1.6f;
+                    float range=groundCover?(mobile?36:55):(mobile?105:220);
                     float dist=(r.bounds.center-origin).sqrMagnitude;
                     r.enabled=dist<range*range;
-                    r.shadowCastingMode=r.name.Contains("grass")?ShadowCastingMode.Off:ShadowCastingMode.On;
+                    r.shadowCastingMode=groundCover?ShadowCastingMode.Off:ShadowCastingMode.On;
                 }
             }
             if(driving && (lastRain<0 || Mathf.Abs(time-lastRain)>.065f)){

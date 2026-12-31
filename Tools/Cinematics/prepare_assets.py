@@ -3,7 +3,8 @@ import time,urllib.error,hashlib,json,concurrent.futures,urllib.request,urllib.p
 from pathlib import Path
 root=Path(__file__).resolve().parent
 manifest=json.loads((root/'assets_v03.json').read_text())
-manifest.update(json.loads((root/'district.json').read_text()))
+for extra in ('district.json','district_nature.json','district_street.json','surfaces.json'):
+    manifest.update(json.loads((root/extra).read_text()))
 cache=root/'.asset-cache'
 def download(job):
     name,relative,spec=job
@@ -28,7 +29,11 @@ def retry(job):
         except (urllib.error.URLError,TimeoutError,ConnectionError):
             if attempt==3:raise
             time.sleep(2**attempt)
-jobs=[(name,p,spec) for name,a in manifest.items() for p,spec in a['files'].items()]
+jobs=[]
+for name,a in manifest.items():
+    files=a['files']
+    assert isinstance(files,dict),'Unpinned file list for '+name
+    jobs.extend((name,p,spec) for p,spec in files.items())
 with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
     list(pool.map(retry,jobs))
 print('All offline cinematic sources verified.')

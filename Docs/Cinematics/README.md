@@ -119,3 +119,59 @@ the approved timings; owner recordings remain outstanding. Cycles glass,
 indirect light and material nodes are approximated in built-in Unity rendering;
 the result needs actual Unity visual and device performance review. No claim
 of reference-equivalent look is made.
+
+## Environmental density (requirement 8)
+
+The driving shot's environment is generated from three pinned manifests under
+`Tools/Cinematics/`, all Poly Haven CC0 with source URL, MD5 and byte size:
+
+| File | Content |
+| --- | --- |
+| `district_nature.json` | trees, understorey, deadwood, rocks |
+| `district_street.json` | poles, cables, drains, covers, clutter props |
+| `surfaces.json` | 116 PBR surface sets across 27 roles |
+
+`prepare_assets.py` hydrates the cache and rejects a file whose bytes or size do
+not match its record; both `environment_manifest.py --check` (via
+`assert_consistent`) and the manifest writer are all-or-nothing, so a partial
+manifest set can never be committed. No asset is invented or substituted.
+
+Authored content per shot: 8 tree species (fir, pine, three island species,
+jacaranda, two quiver trees) with per-instance rotation, height, foliage tint
+variant and grounded lean; 11 understorey species; 6 deadwood/root types; 8
+rock types; 13 utility poles with 11 catenary spans; 40 kerb drains; 15 access
+covers; 43 roadside props of 24 kinds; 11 vehicles across 10 distinguishable
+body styles spanning wear 0.16–0.91 with unique colours.
+
+Static gates, no Unity or Blender required:
+
+    python3 Tools/Cinematics/check_environment_density.py   # rules, spacing, wiring
+    python3 Tools/Cinematics/test_density_offline.py        # builds the scene graph headless
+
+`check_environment_density.py` also verifies the performance and motion wiring
+below, so a regression there fails the same gate as a density regression.
+
+Performance and motion:
+
+- Wind is a vertex-shader term in `Assets/OpeningCourtyardFoliage.shader`:
+  a three-band gust scaled by world height, so crowns travel further than the
+  base of the same mesh. The material is only assigned to foliage batches, so
+  kerbs and street furniture are unaffected. It costs no CPU and works on
+  batched and instanced geometry. There is no baked wind keyframe animation and
+  no simulation.
+- Generated materials already enable GPU instancing; the shader now declares
+  `multi_compile_instancing` so it is actually honoured.
+- Cinematic textures use mip streaming; district maps stay at 512 px on PC and
+  256 px on Android.
+- Vegetation renderers are resolved by foliage material rather than by name, so
+  the generated density batches are covered. Ground cover under 1.6 m drops out
+  at 55 m (PC) / 36 m (Android); canopies at 220 m / 105 m. Street units use the
+  existing per-cell distance and shadow switch.
+
+Limits: distance-based enable/disable is not authored LOD meshes, and the
+cleanup of unused assets between shots is what bounds memory — there is no
+per-object LOD group chain. The shader wind is an approximation of leaf flutter,
+not a foliage simulation. Nothing here has been measured on a device: FPS,
+memory and the visual balance of the new density still require the real Unity
+build, the desktop/mobile captures and a Galaxy A56 run. This is an authored
+production candidate, not a claim of reference-equivalent AAA art.
