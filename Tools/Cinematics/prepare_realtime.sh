@@ -13,7 +13,34 @@ if [[ -s "$output/source.sha" && "$(cat "$output/source.sha")" = "$stamp" ]]; th
 fi
 rm -f "$output/source.sha"
 python3 Tools/Cinematics/prepare_assets.py
-blender -b -t "$(nproc)" --python-exit-code 1 -P Tools/Cinematics/district_assets.py --
+# Each prepared asset is written atomically, so an interrupted run resumes instead of restarting.
+district_pending() {
+  python3 - <<'PY'
+import json, pathlib
+root = pathlib.Path('Tools/Cinematics')
+keys = set()
+for name in ('district.json', 'district_nature.json', 'district_street.json'):
+    keys |= set(json.loads((root / name).read_text()))
+cache = root / '.asset-cache'
+print(' '.join(sorted(k for k in keys if not (cache / k / 'review.blend').exists())))
+PY
+}
+for attempt in 1 2 3; do
+  pending="$(district_pending)"
+  if [[ -z "$pending" ]]; then
+    break
+  fi
+  echo "District preparation attempt $attempt: $(wc -w <<< "$pending") assets"
+  # shellcheck disable=SC2086
+  if ! blender -b -t "$(nproc)" --python-exit-code 1 -P Tools/Cinematics/district_assets.py -- $pending; then
+    echo "District preparation attempt $attempt stopped early; continuing with the remaining assets" >&2
+  fi
+done
+pending="$(district_pending)"
+if [[ -n "$pending" ]]; then
+  echo "District assets could not be prepared: $pending" >&2
+  exit 1
+fi
 for shot in room drive; do
   mkdir -p "$temp/$shot"
   rm -rf "$output/$shot"
