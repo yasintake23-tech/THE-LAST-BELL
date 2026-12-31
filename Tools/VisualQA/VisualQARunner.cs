@@ -7,6 +7,7 @@ using System.Reflection;
 using UnityEngine;
 using TheLastBell.Gameplay;
 using TheLastBell.Player;
+using TheLastBell.Cinematics;
 using TheLastBell.UI;
 using TheLastBell.Interaction;
 
@@ -24,6 +25,80 @@ namespace TheLastBell.QA
         private int errors;
         private bool video;
         private const BindingFlags Private=BindingFlags.Instance|BindingFlags.NonPublic;
+        private bool reviewArrival;
+        private void Awake()
+        {
+            reviewArrival=Environment.GetEnvironmentVariable("TLB_QA_STAGE")=="arrival";
+            if(reviewArrival)MetroCheckpoint.MarkAcademyArrivalPending();
+        }
+        // Only the disposable Linux QA player runs this path. Capture actual game
+        // frames, including the handoff, without moving the view or gate manually.
+        private IEnumerator Arrival()
+        {
+            Time.captureFramerate=12;
+            Screen.SetResolution(960,540,false);
+            var end=new WaitForEndOfFrame();
+            yield return end;
+            player=FindFirstObjectByType<FirstPersonController>();
+            var director=FindFirstObjectByType<AcademyArrivalDirector>();
+            var panel=FindFirstObjectByType<AcademyArrivalPanel>();
+            var intro=FindFirstObjectByType<SeamlessIntroManager>();
+            var leaf=GameObject.Find("Academy_Gate_Leaf_L");
+            if(!player || !director || !panel || !intro || !leaf || !director.InProgress)
+            {
+                Record("FAIL: missing arrival or early skip"); Finish(1); yield break;
+            }
+            var closed=leaf.transform.position;
+            var targets=new[]{new Vector3(-1.65f,0,-29.95f),new Vector3(6.24f,0,-29.95f),
+                panel.transform.position+Vector3.back*1.30f};
+            var input=player.GetComponent<PlayerInteractor>();
+            int waypoint=0,cable=0;
+            bool requested=false;
+            for(int frame=0;frame<12*55;frame++)
+            {
+                if(frame%12==0)Record($"frame={frame} waypoint={waypoint} cable={cable} at={player.transform.position}");
+                if(frame==0 || frame==24 || frame==120)WriteFrame(Path.Combine(output,$"arrival-{frame}.png"));
+                if(video)WriteVideoFrame(output,frame);
+                if(!director.Connected && (intro.IsIntroFinished || Vector3.Distance(leaf.transform.position,closed)>.001f))
+                { Record("FAIL: gate or chapter advanced before three cable contacts");break; }
+                if(intro.IsIntroFinished)
+                {
+                    bool ok=cable==3 && director.Connected && !director.InProgress &&
+                        !MetroCheckpoint.PendingAcademyArrival && player.AllowMovement &&
+                        player.transform.position.z>-24.68f && Vector3.Distance(leaf.transform.position,closed)>4;
+                    WriteFrame(Path.Combine(output,"parked.png"));
+                    Record($"Parking verified={ok}");
+                    Finish(ok && errors==0 ? 0:1);yield break;
+                }
+                if(!requested && director.CanUsePanel)
+                {
+                    if(waypoint<targets.Length)
+                    {
+                        var delta=Vector3.ProjectOnPlane(targets[waypoint]-player.transform.position,Vector3.up);
+                        if(delta.magnitude<.13f)waypoint++;
+                        else
+                        {
+                            player.AllowMovement=false;
+                            player.SetInteractionHeading(true,Quaternion.LookRotation(delta).eulerAngles.y);
+                            player.MoveForInteraction(Vector3.ClampMagnitude(delta,1.9f*Time.deltaTime),Time.deltaTime);
+                        }
+                    }
+                    else
+                    {
+                        player.SetInteractionHeading(false);player.AllowMovement=true;
+                        requested=true;panel.Interact(input);
+                    }
+                }
+                if(director.ReadyForCable && cable<3)
+                {
+                    WriteFrame(Path.Combine(output,$"connection-{cable+1}.png"));
+                    director.ChooseCable(cable++);
+                }
+                yield return end;
+            }
+            Record("FAIL: arrival did not finish");Finish(1);
+        }
+
         private IEnumerator Start()
         {
             output=Environment.GetEnvironmentVariable("TLB_QA_OUTPUT") ?? Path.Combine(Application.persistentDataPath,"VisualQA");
@@ -40,6 +115,7 @@ namespace TheLastBell.QA
                 Record("FAIL: Null graphics device"); Finish(1); yield break;
             }
             Record("Graphics: "+SystemInfo.graphicsDeviceName+"; "+SystemInfo.graphicsDeviceType);
+            if(reviewArrival){yield return Arrival();yield break;}
             yield return new WaitForSecondsRealtime(2f);
             // Linux disables the touch root before MobileControlsUI.Start can install
             // the real developer menu. Enable it once after the platform startup pass.

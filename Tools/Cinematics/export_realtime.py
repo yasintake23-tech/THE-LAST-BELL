@@ -512,6 +512,7 @@ for mesh,objects in groups.items():
         clean=bpy.data.meshes.new_from_object(proxy.evaluated_get(dg),preserve_all_data_layers=True,depsgraph=dg)
         bpy.data.objects.remove(proxy,do_unlink=True)
     count=0
+    visible={}
     invalid=sliver_triangle_vertices(clean)
     if len(invalid):
         # Use exactly the same double-precision predicate for detection and
@@ -522,7 +523,25 @@ for mesh,objects in groups.items():
         expected_valid=len(clean.polygons)-len(invalid)
         bm=bmesh.new();bm.from_mesh(clean);bm.verts.index_update()
         faces=[f for f in bm.faces if tuple(sorted(v.index for v in f.verts)) in bad_keys]
+        # Bounds of the retained surface, independent of loose vertices or
+        # isolated collapsed islands. Record every valid triangle before deletion.
+        rejected=set(faces)
+        def retained():
+            return sorted((f.material_index,tuple(sorted(tuple(v.co) for v in f.verts)))
+                          for f in bm.faces if f not in rejected)
+        original=retained()
+        if len(original)!=expected_valid:raise RuntimeError('Sliver selection mismatch: '+mesh.name)
+        points=np.asarray([v for _,tri in original for v in tri],dtype=np.float64)
+        for obj in objects:
+            mat=np.asarray(obj.matrix_world,dtype=np.float64)
+            world=points@mat[:3,:3].T+mat[:3,3]
+            visible[obj]=(world.min(axis=0),world.max(axis=0))
         if faces:bmesh.ops.delete(bm,geom=faces,context='FACES')
+        rejected.clear()
+        loose=[v for v in bm.verts if not v.link_faces]
+        if loose:bmesh.ops.delete(bm,geom=loose,context='VERTS')
+        if retained()!=original:raise RuntimeError('Valid face geometry or material changed: '+mesh.name)
+        del original,points,world
         bm.to_mesh(clean);bm.free();clean.update()
         if len(clean.polygons)!=expected_valid:
             raise RuntimeError(f'Static cleanup changed valid face count: {mesh.name}: {len(clean.polygons)} vs {expected_valid}')
@@ -530,7 +549,7 @@ for mesh,objects in groups.items():
     if sliver_triangles(clean):raise RuntimeError('Degenerate runtime geometry remains: '+mesh.name)
     if not clean.polygons:raise RuntimeError('Cleanup removed an entire static mesh: '+mesh.name)
     for o in objects:
-        old_lo,old_hi=bounds_for(o)
+        old_lo,old_hi=visible[o] if o in visible else bounds_for(o)
         o.data=clean
         new_lo,new_hi=bounds_for(o)
         if max(np.max(np.abs(old_lo-new_lo)),np.max(np.abs(old_hi-new_hi)))>.012:

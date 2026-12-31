@@ -44,7 +44,7 @@ jobs:
         run: |
           test -s menu-qa-build/build-ok
           test -s menu-qa-build/MenuQA.x86_64
-          chmod +x menu-qa-build/MenuQA.x86_64
+          sudo chmod +x menu-qa-build/MenuQA.x86_64
       - name: Install display and video runtime
         run: |
           sudo apt-get update

@@ -173,6 +173,40 @@ jobs:
             tail -n 100 "$TLB_QA_OUTPUT/player.log"
           fi
           exit "$status"
+      - name: Record playable academy cable and parking sequence
+        if: always() && steps.preview_build.outcome != 'skipped'
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          TLB_QA_STAGE: arrival
+          TLB_QA_OUTPUT: ${{ github.workspace }}/arrival-output
+          TLB_QA_VIDEO: 'true'
+        run: |
+          set -euo pipefail
+          executable=$(find build -type f -name VisualQA.x86_64 -print -quit)
+          test -x "$executable"
+          mkdir -p "$TLB_QA_OUTPUT" "$RUNNER_TEMP/arrival-config"
+          export XDG_CONFIG_HOME="$RUNNER_TEMP/arrival-config"
+          export ALSA_CONFIG_PATH="$RUNNER_TEMP/tlb-asound.conf"
+          result=0
+          timeout 12m xvfb-run -a -s "-screen 0 960x540x24" "$executable" -force-glcore -screen-width 960 -screen-height 540 -screen-fullscreen 0 -logFile "$TLB_QA_OUTPUT/player.log" || result=$?
+          cd "$TLB_QA_OUTPUT"
+          if test -s frame-00000.jpg; then
+            ffmpeg -nostdin -loglevel error -framerate 12 -i frame-%05d.jpg -c:v libx264 -crf 17 -pix_fmt yuv420p -movflags +faststart arrival.mp4
+          fi
+          test -s arrival.mp4 && test -s parked.png || exit 1
+          grep -q '^Result: 0 ' report.txt
+          exit "$result"
+      - name: Upload academy runtime recording
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TLB-Academy-Gameplay
+          path: |
+            arrival-output/*.mp4
+            arrival-output/*.png
+            arrival-output/*.txt
+            arrival-output/player.log
+          if-no-files-found: warn
       - name: Encode captured frames
         if: always()
         run: |

@@ -160,3 +160,9 @@ Additional commercial-use and redistribution-permitted [Poly Haven CC0](https://
 | [asphalt_02](https://polyhaven.com/a/asphalt_02) | Rob Tuytel | Wet asphalt |
 | [fabric_leather_01](https://polyhaven.com/a/fabric_leather_01) | Rob Tuytel | Dashboard grain |
 | [damaged_plaster](https://polyhaven.com/a/damaged_plaster) | Amal Kumar | Wall plaster |
+
+### 2026-12-31 — Hillside shops, roadside and study
+
+[District inventory](Tools/Cinematics/district.json) lists 222 distinct model IDs with the original Poly Haven asset links, artists, file URLs, sizes, publisher MD5 values and placement groups. All 222 are [CC0 1.0](https://polyhaven.com/license). The ten entries marked existing are excluded from the new-source count. A second instance of the same plant outside the study window adds no new ID. Source archives stay in the ignored cache. The build processes meshes, UVs and PBR maps for redistribution with the game. The SHA of a game commit pins the inventory. Downloaded content is checked before Blender opens it. These counts describe sources and do not certify artistic quality or camera visibility.
+
+AfterHours.ogg is original instrumental menu music generated with OpenAI Sound for this project, edited for a continuous 44-second loop. It contains no imported game soundtrack. The pre-existing menu background movie and story recordings retain their original credits.
