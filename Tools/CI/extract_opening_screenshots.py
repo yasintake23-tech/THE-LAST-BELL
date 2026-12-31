@@ -14,7 +14,7 @@ from pathlib import Path
 NAMES = tuple(
     f"RealtimeOpening_{shot}_{frame}.png"
     for shot, frames in (("room", ("0030", "0180", "0654", "mobile")),
-                         ("drive", ("0030", "0450", "0855", "mobile")))
+                         ("drive", ("0030", "0300", "0450", "0708", "0810", "0897", "mobile")))
     for frame in frames
 )
 

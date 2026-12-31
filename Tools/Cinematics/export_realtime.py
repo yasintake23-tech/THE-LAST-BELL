@@ -4,7 +4,7 @@ and one animated FBX with original skin, camera markers and rigid motion.
 Only supported material inputs are translated; unsupported Cycles optics are
 deliberately approximated by Unity's forward PBR material system.
 """
-import argparse, hashlib, json, math, sys
+import argparse, hashlib, json, math, os, sys
 from collections import defaultdict
 from pathlib import Path
 import bpy
@@ -97,6 +97,17 @@ cam=s.camera
 assert cam and cam.type=='CAMERA'
 assert len(rig.pose.bones)>=60
 camera_fov=math.degrees(2*math.atan(math.tan(cam.data.angle_x/2)*9/16))
+
+def write_manifest(path,payload):
+    """All-or-nothing manifest write: a killed export must never leave a truncated
+    manifest that Unity would parse into a silently incomplete scene."""
+    path=Path(path)
+    tmp=path.with_suffix(path.suffix+'.tmp')
+    with tmp.open('w',encoding='utf-8') as out:
+        out.write(json.dumps(payload,ensure_ascii=False,indent=2)+'\n')
+        out.flush()
+        os.fsync(out.fileno())
+    os.replace(tmp,path)
 
 def marker(name,world,parent=None):
     o=bpy.data.objects.new(name,None);s.collection.objects.link(o)
@@ -677,5 +688,5 @@ export('motion.fbx',animset,True)
 result=dict(version=2,shot=a.shot,duration=duration,fov=camera_fov,
     districtChecks=district_checks,materialList=materials,lightList=lights,sky=sky,staticChecks=static_checks,geometryMaxError=max_error,
     staticRenderers=len(static),dynamicRenderers=len(dynamic),bones=len(rig.pose.bones))
-(out/'manifest.json').write_text(json.dumps(result,ensure_ascii=False,indent=2)+'\n')
+write_manifest(out/'manifest.json',result)
 print('Realtime export succeeded:',a.shot, 'static',len(static),'motion',len(dynamic),flush=True)

@@ -84,6 +84,8 @@ namespace TheLastBell.Cinematics
         private int previousPixelLights;
         private ShadowQuality previousShadows;
         private ShadowResolution previousShadowResolution;
+        private bool previousStreamingActive;
+        private int previousStreamingBudget;
         private Material previousSky;
         private bool previousFog;
         private float previousFogDensity;
@@ -149,6 +151,7 @@ namespace TheLastBell.Cinematics
             previousReflectionMode=RenderSettings.defaultReflectionMode;previousReflection=RenderSettings.customReflectionTexture;previousReflectionIntensity=RenderSettings.reflectionIntensity;
             previousPixelLights=QualitySettings.pixelLightCount;previousShadows=QualitySettings.shadows;
             previousShadowDistance=QualitySettings.shadowDistance;previousShadowResolution=QualitySettings.shadowResolution;
+            previousStreamingActive=QualitySettings.streamingMipmapsActive;previousStreamingBudget=QualitySettings.streamingMipmapsMemoryBudget;
             previousFogColor=RenderSettings.fogColor; previousFogDensity=RenderSettings.fogDensity;previousFogMode=RenderSettings.fogMode;
             previousClear=target.clearFlags; previousNear=target.nearClipPlane; previousFar=target.farClipPlane;
             previousFov=target.fieldOfView; previousBackground=target.backgroundColor;
@@ -167,6 +170,10 @@ namespace TheLastBell.Cinematics
             QualitySettings.shadows=ShadowQuality.All;
             QualitySettings.shadowResolution=mobile?ShadowResolution.Medium:ShadowResolution.VeryHigh;
             QualitySettings.shadowDistance=driving?(mobile?28:70):15;
+            // The district surfaces now import at their authored resolution; streaming keeps
+            // only the mips each view distance needs resident, so 2K maps stay affordable.
+            QualitySettings.streamingMipmapsActive=true;
+            QualitySettings.streamingMipmapsMemoryBudget=mobile?384:1024;
             if(reflection){RenderSettings.defaultReflectionMode=DefaultReflectionMode.Custom;RenderSettings.customReflectionTexture=reflection;RenderSettings.reflectionIntensity=.8f;}
             RenderSettings.skybox=sky;
             RenderSettings.fog=driving; RenderSettings.fogMode=FogMode.ExponentialSquared;
@@ -304,6 +311,8 @@ namespace TheLastBell.Cinematics
             RenderSettings.defaultReflectionMode=previousReflectionMode;RenderSettings.customReflectionTexture=previousReflection;RenderSettings.reflectionIntensity=previousReflectionIntensity;
             QualitySettings.pixelLightCount=previousPixelLights;QualitySettings.shadows=previousShadows;
             QualitySettings.shadowDistance=previousShadowDistance;QualitySettings.shadowResolution=previousShadowResolution;
+            QualitySettings.streamingMipmapsActive=previousStreamingActive;
+            QualitySettings.streamingMipmapsMemoryBudget=previousStreamingBudget;
             RenderSettings.skybox=previousSky;RenderSettings.fog=previousFog;RenderSettings.fogColor=previousFogColor;
             RenderSettings.fogDensity=previousFogDensity;RenderSettings.fogMode=previousFogMode;
             if(mirrorMaterials!=null)foreach(var m in mirrorMaterials)if(m)m.mainTexture=null;

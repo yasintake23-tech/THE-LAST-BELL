@@ -75,7 +75,8 @@ namespace TheLastBell.Editor
         private static GameObject Load(string s)=>AssetDatabase.LoadAssetAtPath<GameObject>(ResourceDir+"/"+ShotName(s)+".prefab");
         private static Color C(float[] a,float alpha=1)=>new Color(a[0],a[1],a[2],alpha);
         private static Color SurfaceColor(float[] a,float alpha=1){var c=C(a,alpha);if(QualitySettings.activeColorSpace==ColorSpace.Gamma){c=c.gamma;c.a=alpha;}return c;}
-        private static Texture2D Texture(string root,string file,bool normal=false,bool packed=false,bool cutout=false)
+        private const int DesktopTextureLimit=2048, MobileTextureLimit=1024;
+        private static Texture2D Texture(string root,string file,bool normal=false,bool packed=false,bool cutout=false,bool linear=false)
         {
             if(string.IsNullOrEmpty(file))return null;
             string path=root+"/"+file;
@@ -83,16 +84,20 @@ namespace TheLastBell.Editor
             if(imp==null)throw new BuildFailedException("Missing cinematic texture "+path);
             var type=normal?TextureImporterType.NormalMap:TextureImporterType.Default;
             var android=imp.GetPlatformTextureSettings("Android");
-            bool district=Path.GetFileName(file).StartsWith("district-");
-            int desktopLimit=district?512:2048, mobileLimit=district?256:1024;
-            bool needs=imp.textureType!=type||imp.sRGBTexture!=(!packed&&!normal)||imp.maxTextureSize!=desktopLimit||
-                !android.overridden||android.maxTextureSize!=mobileLimit||(cutout&& !imp.mipMapsPreserveCoverage);
+            string extension=Path.GetExtension(file).ToLowerInvariant();
+            // HDR/EXR panoramas and masks are already linear data; forcing sRGB on them
+            // washes the district out and breaks the skybox exposure.
+            bool srgb=!packed&&!normal&&!linear&&extension!=".hdr"&&extension!=".exr";
+            bool needs=imp.textureType!=type||imp.sRGBTexture!=srgb||imp.maxTextureSize!=DesktopTextureLimit||
+                imp.wrapMode!=TextureWrapMode.Repeat||!android.overridden||android.maxTextureSize!=MobileTextureLimit||
+                (cutout&& !imp.mipMapsPreserveCoverage);
             if(needs){
                 imp.textureType=type;
-                imp.sRGBTexture=!packed&&!normal;
-                imp.maxTextureSize=desktopLimit;imp.mipmapEnabled=true;imp.anisoLevel=8;imp.streamingMipmaps=true;
+                imp.sRGBTexture=srgb;
+                imp.maxTextureSize=DesktopTextureLimit;imp.mipmapEnabled=true;imp.anisoLevel=8;imp.streamingMipmaps=true;
+                imp.wrapMode=TextureWrapMode.Repeat;
                 if(cutout){imp.mipMapsPreserveCoverage=true;imp.alphaTestReferenceValue=.42f;imp.alphaIsTransparency=true;}
-                android.overridden=true;android.maxTextureSize=mobileLimit;android.format=TextureImporterFormat.Automatic;
+                android.overridden=true;android.maxTextureSize=MobileTextureLimit;android.format=TextureImporterFormat.Automatic;
                 imp.SetPlatformTextureSettings(android);
                 imp.SaveAndReimport();
             }
@@ -217,7 +222,12 @@ namespace TheLastBell.Editor
                     var shader=Shader.Find("Skybox/Panoramic");
                     if(!shader)throw new BuildFailedException("Missing sky shader");
                     var sky=new Material(shader){name="OpeningSky"};
-                    sky.SetTexture("_MainTex",Texture(dir,data.sky));sky.SetFloat("_Exposure",.65f);
+                    // A 2:1 Poly Haven panorama must be sampled as latitude-longitude.
+                    // Leaving the layout implicit made Unity take the spheremap path and
+                    // smeared the sky into radial streaks converging on the view axis.
+                    sky.SetTexture("_MainTex",Texture(dir,data.sky,false,false,false,true));
+                    sky.SetFloat("_Mapping",1f);sky.SetFloat("_ImageType",0f);
+                    sky.SetFloat("_Exposure",.65f);sky.SetFloat("_Rotation",0f);
                     AssetDatabase.CreateAsset(sky,dir+"/materials/Sky.mat");shot.sky=sky;
                     string reflectionPath=dir+"/textures/Reflection"+Path.GetExtension(data.sky);
                     File.Copy(dir+"/"+data.sky,reflectionPath,true);
@@ -225,10 +235,15 @@ namespace TheLastBell.Editor
                     var reflectionImporter=(TextureImporter)AssetImporter.GetAtPath(reflectionPath);
                     reflectionImporter.textureShape=TextureImporterShape.TextureCube;
                     reflectionImporter.generateCubemap=TextureImporterGenerateCubemap.AutoCubemap;
-                    reflectionImporter.mipmapEnabled=true;reflectionImporter.maxTextureSize=512;
+                    reflectionImporter.sRGBTexture=false;
+                    reflectionImporter.mipmapEnabled=true;reflectionImporter.maxTextureSize=1024;
                     reflectionImporter.SaveAndReimport();
                     shot.reflection=AssetDatabase.LoadAssetAtPath<Cubemap>(reflectionPath);
                     if(!shot.reflection)throw new BuildFailedException("Cinematic reflection cubemap import failed");
+                    // Bind the generated cubemap to the shader's cube slot as well, so the sky
+                    // stays correct even if the material ever falls back to the cubemap path.
+                    sky.SetTexture("_Tex",shot.reflection);
+                    EditorUtility.SetDirty(sky);
                 }
                 if(name=="room"){
                     shot.cordStart=Marker(motion,"TLB_CORD_START");shot.cordEnd=Marker(motion,"TLB_CORD_END");
@@ -311,7 +326,38 @@ namespace TheLastBell.Editor
             shot.SampleAuthoredPose(0);
             if(delta<1 || (name=="room"&&(movement>.03f||receiverMovement<.1f)) || (name=="drive"&&(movement<250||shot.rain.Length==0)))
                 throw new BuildFailedException($"Opening motion invalid: {name}; travel={movement:F3}, finger={delta:F3}, receiver={receiverMovement:F3}, rain={shot.rain.Length}");
+            ValidateSurfaceFidelity(shot,name);
             Debug.Log($"[RealtimeOpening] {name}: clip {shot.clip.length:F2}s / authored {shot.duration:F2}s, camera travel {movement:F2}m, finger rotation {delta:F1}deg, receiver travel {receiverMovement:F2}m, rain bindings {shot.rain.Length}");
+        }
+
+        // Guards the two defects that flattened the drive: a panorama sampled as a
+        // spheremap, and environment maps silently downsampled to 512/256px.
+        private static void ValidateSurfaceFidelity(RealtimeOpeningShot shot,string name)
+        {
+            if(name!="drive")return;
+            if(!shot.sky)throw new BuildFailedException("Drive skybox material is missing");
+            if(Mathf.Abs(shot.sky.GetFloat("_Mapping")-1f)>.001f||Mathf.Abs(shot.sky.GetFloat("_ImageType"))>.001f)
+                throw new BuildFailedException("Drive skybox does not sample the panorama as latitude-longitude");
+            var skyTexture=shot.sky.mainTexture as Texture2D;
+            var skyImporter=skyTexture?AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(skyTexture)) as TextureImporter:null;
+            if(!skyImporter||skyImporter.maxTextureSize<DesktopTextureLimit)
+                throw new BuildFailedException("Sky panorama is imported below the authored resolution");
+            var checkedPaths=new HashSet<string>();
+            int downsampled=0;
+            foreach(var renderer in shot.district){
+                if(!renderer)continue;
+                foreach(var material in renderer.sharedMaterials){
+                    var texture=material?material.mainTexture as Texture2D:null;
+                    if(!texture)continue;
+                    string path=AssetDatabase.GetAssetPath(texture);
+                    if(!checkedPaths.Add(path))continue;
+                    var importer=AssetImporter.GetAtPath(path) as TextureImporter;
+                    if(importer!=null&&importer.maxTextureSize<DesktopTextureLimit)downsampled++;
+                }
+            }
+            if(checkedPaths.Count==0)throw new BuildFailedException("Drive district renderers carry no imported surface textures");
+            if(downsampled>0)throw new BuildFailedException($"{downsampled}/{checkedPaths.Count} district surface textures are imported below {DesktopTextureLimit}px");
+            Debug.Log($"[RealtimeOpening] drive surface fidelity: {checkedPaths.Count} district textures at {DesktopTextureLimit}px, panorama sampled as latitude-longitude");
         }
 
         // Deterministic editor evidence. Never use these samples for a device FPS claim.
