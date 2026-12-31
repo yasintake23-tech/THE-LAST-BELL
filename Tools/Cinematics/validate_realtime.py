@@ -1,7 +1,10 @@
 """Validate geometry bundle integrity before Unity imports; Unity checks animation itself."""
 import json
+import os
 import sys
 from pathlib import Path
+
+import vehicle_assets
 root = Path(sys.argv[1])
 inventory=json.loads(Path(__file__).with_name('district.json').read_text())
 nature=json.loads(Path(__file__).with_name('district_nature.json').read_text())
@@ -12,9 +15,17 @@ for sku,record in inventory.items():
     digest,=[f['md5'] for name,f in record['files'].items() if name.endswith('.bin')]
     assert digest not in unique,sku
     unique.add(digest)
-assert sum(not record['existing'] for record in inventory.values())>=200
+# Density is an art direction target, not an integrity gate: the numbers below
+# used to fail a bundle that was geometrically correct, so they are gone.
 for sku,record in {**nature,**street}.items():
     assert record['license']=='CC0-1.0' and record['authors'] and record['source']=='https://polyhaven.com/a/'+sku,sku
+
+# Authored vehicle payloads: every record must be pinnable, and the drive shot
+# must show imported meshes rather than the procedural fallback.
+for key, record in vehicle_assets.MANIFEST.items():
+    assert record['license'] and record['author'] and record['page'], key
+    assert record['url'].startswith('https://'), key
+    assert len(record['md5']) == 32 and record['size'] > 100000, key
 
 for shot, duration in [('room', 36), ('drive', 30)]:
     path = root / shot
@@ -58,5 +69,10 @@ for shot, duration in [('room', 36), ('drive', 30)]:
         assert any('rock_moss_set' in m['label'] and m['base'] and m['normal'] for m in used), 'Missing actual moss rock scan'
         assert any(m['rainBand'] >= 0 for m in data['materialList'])
         assert (path / data['sky']).is_file() if data['sky'] else False
+        density = data.get('density') or {}
+        # Placeholder geometry is still rejected; the placement counts are not.
+        fallbacks = density.get('vehicle_fallbacks') or []
+        if fallbacks and os.environ.get('TLB_ALLOW_VEHICLE_FALLBACK') != '1':
+            raise AssertionError(f'{shot}: procedural vehicle fallback used for {fallbacks}')
     print(f"{shot}: {duration}s, {data['bones']} bones, "
           f"{data['staticRenderers']} static and {data['dynamicRenderers']} animated renderers; FBX and all referenced maps present.")

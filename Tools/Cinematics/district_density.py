@@ -37,6 +37,8 @@ UNDERSTOREY = [
 ] + WILDFLOWERS
 # Individual fallen leaves scattered over the litter carpets.
 LEAVES = ['dry_quiver_leaf']
+# Ground-hugging tufts for the dense verge; pinned, not procedurally painted.
+GRASS = ['grass_bermuda_01']
 # Already licensed in the project before this pass; not re-downloaded.
 REUSED = {'tree_small_02'}
 
@@ -71,6 +73,10 @@ VEHICLES = [
          wheelbase=2.68, wheel=.31, colour=(.72, .58, .10), wear=.58),
     dict(id='derelict_fastback', style='fastback', length=4.98, width=1.82, height=1.32,
          wheelbase=2.78, wheel=.30, colour=(.44, .40, .33), wear=.88),
+    dict(id='hatch_3door', style='hatch3', length=3.78, width=1.64, height=1.40,
+         wheelbase=2.40, wheel=.28, colour=(.16, .28, .22), wear=.62),
+    dict(id='box_van_old', style='boxvan', length=5.40, width=1.98, height=2.30,
+         wheelbase=3.05, wheel=.33, colour=(.55, .56, .52), wear=.78),
 ]
 
 # Side silhouette per body style in metres of (y along the car, z above ground).
@@ -104,6 +110,12 @@ PROFILES = {
     'fastback': [(-2.48, .32), (-2.46, .52), (-2.30, .70), (-1.70, .80), (-.60, .86),
                  (.35, .84), (1.20, .76), (1.90, .62), (2.30, .44), (2.28, .26),
                  (-2.40, .26), (-2.48, .32)],
+    'hatch3': [(-1.88, .32), (-1.85, .56), (-1.70, .70), (-1.10, .78), (-.10, .84),
+               (.85, .82), (1.30, .74), (1.60, .58), (1.78, .34), (1.70, .24),
+               (-1.76, .24), (-1.88, .32)],
+    'boxvan': [(-2.70, .36), (-2.68, .92), (-2.60, 1.70), (-2.10, 2.06), (1.05, 2.08),
+               (1.95, 1.94), (2.35, 1.50), (2.55, .86), (2.44, .30), (-2.58, .30),
+               (-2.70, .36)],
 }
 # Cabin (greenhouse) bands per style: y front, y rear, roof height, tumblehome.
 CABINS = {
@@ -112,11 +124,26 @@ CABINS = {
     'van': (-2.10, .40, 2.12, .05), 'truck': (-2.95, -1.72, 2.78, .08),
     'pickup': (-1.05, .30, 1.80, .09), 'minibus': (-2.60, 1.30, 2.42, .06),
     'suv': (-1.16, .86, 1.78, .09), 'fastback': (-.55, .95, 1.26, .13),
+    'hatch3': (-1.18, 1.02, 1.36, .10), 'boxvan': (-2.05, 1.15, 2.26, .05),
 }
 
 
 def rng(seed):
     return random.Random(seed)
+
+
+GOLDEN_ANGLE = 2.399963229728653
+TAU = 6.283185307179586
+
+
+def wind_phase(index, offset=0.0, jitter=0.0):
+    """Spread wind phases by the golden angle instead of drawing them freely.
+
+    Independent uniform draws occasionally land two adjacent plants within a
+    hundredth of a radian and they visibly breathe in lockstep. A golden-angle
+    sequence keeps every neighbour's phase apart while staying irregular.
+    """
+    return (offset + index * GOLDEN_ANGLE + jitter) % TAU
 
 
 def bands(start, end, spacing, seed):
@@ -155,6 +182,8 @@ def vegetation_plan(frame, start, end, road_half, seed, ground=None, keep_out=No
     species = species_cycle(seed)
     trees, understorey, debris, rocks = [], [], [], []
     cursor = 0
+    # One shared counter keeps tree, shrub and grass wind phases from colliding.
+    wind_index = 0
     # (lateral offset from the kerb, spacing, acceptance, scale bias, lod)
     lanes = ((road_half + 3.0, 9.5, 5.4, .72, 1.00, 'near'),
              (road_half + 9.5, 27.0, 7.6, .80, 1.10, 'mid'),
@@ -181,10 +210,12 @@ def vegetation_plan(frame, start, end, road_half, seed, ground=None, keep_out=No
                                   height=round(min(20.0, entry['height'] * bias *
                                                    random_.uniform(.82, 1.19)), 3),
                                   tint=round(random_.uniform(-entry['tint'], entry['tint']), 4),
-                                  wind=dict(phase=round(random_.uniform(0., 6.2832), 3),
+                                  wind=dict(phase=round(wind_phase(wind_index,
+                                                                  jitter=random_.uniform(-.02, .02)), 3),
                                             amplitude=round(random_.uniform(.45, 1.1) / bias, 3),
                                             frequency=round(random_.uniform(.5, .95), 3)),
                                   lod=lod))
+                wind_index += 1
     for side in sides:
         # Clumped understorey along the shoulder and under the tree line.
         for base in bands(start, end, 6.4, seed + 91 + side):
@@ -202,9 +233,35 @@ def vegetation_plan(frame, start, end, road_half, seed, ground=None, keep_out=No
                                         yaw=random_.uniform(0., 360.),
                                         height=round(entry['height'] * random_.uniform(.7, 1.4), 3),
                                         tint=round(random_.uniform(-.09, .09), 4),
-                                        wind=dict(phase=round(random_.uniform(0., 6.2832), 3),
+                                        wind=dict(phase=round(wind_phase(wind_index, 1.1,
+                                                                        random_.uniform(-.02, .02)), 3),
                                                   amplitude=round(random_.uniform(.5, 1.2), 3),
                                                   frequency=round(random_.uniform(.8, 1.4), 3))))
+                wind_index += 1
+    # Dense grass tufts along both shoulders. Hundreds of separate clumps read as
+    # a broken verge at walking distance; one stretched carpet never does.
+    grass = []
+    for side in sides:
+        for base in bands(start, end, 1.30, seed + 313 + side):
+            if random_.random() > .86:
+                continue
+            lane = random_.uniform(road_half + .12, road_half + 5.2) * side
+            x, y, z = frame_point(frame, base + random_.uniform(-.42, .42), lane)
+            if ground is not None:
+                z = ground(x, y)
+                if z is None:
+                    continue
+            if keep_out and keep_out(x, y):
+                continue
+            grass.append(dict(asset=GRASS[0], x=x, y=y, z=z,
+                              yaw=random_.uniform(0., 360.),
+                              height=round(random_.uniform(.16, .36), 3),
+                              tint=round(random_.uniform(-.12, .12), 4),
+                              wind=dict(phase=round(wind_phase(wind_index, 2.3,
+                                                              random_.uniform(-.02, .02)), 3),
+                                        amplitude=round(random_.uniform(.6, 1.3), 3),
+                                        frequency=round(random_.uniform(1.1, 1.9), 3))))
+            wind_index += 1
     for tree in trees:
         if random_.random() > .30:
             continue
@@ -270,7 +327,7 @@ def vegetation_plan(frame, start, end, road_half, seed, ground=None, keep_out=No
                          size=round(radius * 2, 3),
                          tint=round(random_.uniform(-.10, .12) * 20) / 20,
                          tree=tree['asset']))
-    return dict(trees=trees, understorey=understorey, debris=debris, rocks=rocks,
+    return dict(trees=trees, understorey=understorey, grass=grass, debris=debris, rocks=rocks,
                 litter=litter, leaves=leaves, moss=moss)
 
 
@@ -313,6 +370,37 @@ ROADSIDE = ['fire_hydrant', 'metal_trash_can', 'modular_street_seating',
             'old_tyre', 'rusted_wheel_rim_01', 'rusted_wheel_rim_02']
 
 
+PROP_COOLDOWN = 5
+
+
+def prop_sequence(count, seed, catalogue=ROADSIDE, cooldown=PROP_COOLDOWN):
+    """Shuffled catalogue passes with a cooldown, so props never form a cycle.
+
+    A plain ``index % len(catalogue)`` order repeats the same short sequence
+    along the whole street and every prop always follows the same predecessor,
+    which reads as a placed row. Each pass here is reshuffled and any prop still
+    inside the cooldown window is deferred to the next pass.
+    """
+    items = sorted(catalogue)
+    if not items or count <= 0:
+        return []
+    cooldown = max(0, min(cooldown, len(items) - 1))
+    random_ = rng(seed ^ 0x9E3779B9)
+    picks, recent = [], []
+    while len(picks) < count:
+        bag = items[:]
+        random_.shuffle(bag)
+        for asset in bag:
+            if len(picks) >= count:
+                break
+            if asset in recent:
+                continue
+            picks.append(asset)
+            recent.append(asset)
+            del recent[:max(0, len(recent) - cooldown)]
+    return picks
+
+
 def street_plan(frame, start, end, road_half, seed, ground=None, keep_out=None):
     """Poles with sagging spans, kerb drainage, covers and roadside clutter."""
     random_ = rng(seed ^ 0x5717E)
@@ -351,8 +439,9 @@ def street_plan(frame, start, end, road_half, seed, ground=None, keep_out=None):
                 continue
         covers.append(dict(asset='water_manhole_cover', x=x, y=y, z=z + .012,
                            yaw=round(random_.uniform(0, 360), 2), scale=1.0))
-    index = 0
-    for s in bands(start, end, 6.5, seed + 311):
+    bands_ = bands(start, end, 6.5, seed + 311)
+    sequence = iter(prop_sequence(len(bands_), seed))
+    for s in bands_:
         if random_.random() > .74:
             continue
         side = -1 if random_.random() < .5 else 1
@@ -364,16 +453,16 @@ def street_plan(frame, start, end, road_half, seed, ground=None, keep_out=None):
                 continue
         if keep_out and keep_out(x, y):
             continue
-        props.append(dict(asset=ROADSIDE[index % len(ROADSIDE)], x=x, y=y, z=z,
+        props.append(dict(asset=next(sequence), x=x, y=y, z=z,
                           yaw=round(random_.uniform(0, 360), 2),
                           scale=round(random_.uniform(.88, 1.12), 4)))
-        index += 1
     return dict(poles=poles, spans=spans, drains=drains, covers=covers, props=props)
 
 def vehicle_plan(frame, seed, kerb, court):
     """Ten distinct bodies: kerbside, a works truck and an overgrown side court."""
     random_ = rng(seed ^ 0xCA45)
-    slots = [kerb, court, kerb, kerb, court, kerb, court, kerb, court, court, court]
+    slots = [kerb, court, kerb, kerb, court, kerb, court, kerb, court, court, court,
+             kerb, court]
     vehicles = []
     for index, style in enumerate(VEHICLES):
         s, lane = slots[index](index, random_)
@@ -382,10 +471,24 @@ def vehicle_plan(frame, seed, kerb, court):
         ahead = frame_point(frame, s + .6, lane)
         behind = frame_point(frame, s - .6, lane)
         heading = math.degrees(math.atan2(ahead[0] - behind[0], ahead[1] - behind[1]))
+        # The authored silhouette is rescaled once here so the lofted body, its
+        # greenhouse and every fitted part share one metre space.
+        profile = PROFILES[style['style']]
+        native_length = max(p[0] for p in profile) - min(p[0] for p in profile)
+        cabin = CABINS[style['style']]
+        fy = style['length'] / native_length
+        fz = style['height'] / cabin[2]
+        scaled_profile = [(y * fy, z * fz) for y, z in profile]
         vehicles.append(dict(id=style['id'], style=style['style'],
                              length=style['length'], width=style['width'],
                              height=style['height'], wheelbase=style['wheelbase'],
-                             wheel=style['wheel'], x=x, y=y, z=z,
+                             wheel=style['wheel'],
+                             profile=scaled_profile,
+                             cabin=(cabin[0] * fy, cabin[1] * fy, cabin[2] * fz, cabin[3]),
+                             sill=round(min(z for _, z in scaled_profile), 4),
+                             tyre_width=round(.19 + style['wheel'] * .12, 3),
+                             length_scale=1.0, height_scale=1.0,
+                             x=x, y=y, z=z,
                              yaw=round(heading + random_.uniform(-4.5, 4.5), 2),
                              colour=[round(c * random_.uniform(.86, 1.12), 3)
                                      for c in style['colour']],

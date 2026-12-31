@@ -10,6 +10,11 @@ runs:
         set -euo pipefail
         key=$({ git ls-files -s -- Assets/Environment/External Assets/Characters/Protagonist Tools/Cinematics; sha256sum Tools/Cinematics/prepare_realtime.sh; } | sha256sum | cut -d' ' -f1)
         echo "key=$key" >> "$GITHUB_OUTPUT"
+    - name: Cache verified source downloads
+      uses: actions/cache@v4
+      with:
+        path: Tools/Cinematics/.asset-cache
+        key: opening-sources-${{ hashFiles('Tools/Cinematics/assets_v03.json', 'Tools/Cinematics/district.json', 'Tools/Cinematics/district_nature.json', 'Tools/Cinematics/vehicle_assets.py') }}
     - name: Cache generated 3D geometry and textures
       id: cache
       uses: actions/cache/restore@v4

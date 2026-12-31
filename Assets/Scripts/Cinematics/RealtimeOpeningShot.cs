@@ -84,8 +84,14 @@ namespace TheLastBell.Cinematics
         private int previousPixelLights;
         private ShadowQuality previousShadows;
         private ShadowResolution previousShadowResolution;
+        private int previousCascades;
+        private bool previousRealtimeProbes;
+        private ReflectionProbe streetProbe;
+        private GameObject dust;
+        private Material dustMaterial;
+        private static Texture2D dustTexture;
         private bool previousStreamingActive;
-        private int previousStreamingBudget;
+        private float previousStreamingBudget;
         private Material previousSky;
         private bool previousFog;
         private float previousFogDensity;
@@ -100,6 +106,7 @@ namespace TheLastBell.Cinematics
         private RenderTexture mirrorTexture;
         private int previousMask;
         private DepthTextureMode previousDepthMode;
+        private bool previousHdr;
         private OpeningGrade grade;
         private GameObject rainField;
         private Material rainMaterial;
@@ -156,6 +163,7 @@ namespace TheLastBell.Cinematics
             previousClear=target.clearFlags; previousNear=target.nearClipPlane; previousFar=target.farClipPlane;
             previousFov=target.fieldOfView; previousBackground=target.backgroundColor;
             previousMask=target.cullingMask;previousDepthMode=target.depthTextureMode;
+            previousHdr=target.allowHDR;
             active=true;
             adaptive=mobile && Application.platform==RuntimePlatform.Android && SystemInfo.graphicsDeviceType==GraphicsDeviceType.Vulkan;
             if(adaptive){
@@ -170,6 +178,8 @@ namespace TheLastBell.Cinematics
             QualitySettings.shadows=ShadowQuality.All;
             QualitySettings.shadowResolution=mobile?ShadowResolution.Medium:ShadowResolution.VeryHigh;
             QualitySettings.shadowDistance=driving?(mobile?28:70):15;
+            previousCascades=QualitySettings.shadowCascades;QualitySettings.shadowCascades=driving?(mobile?2:4):1;
+            previousRealtimeProbes=QualitySettings.realtimeReflectionProbes;QualitySettings.realtimeReflectionProbes=true;
             // The district surfaces now import at their authored resolution; streaming keeps
             // only the mips each view distance needs resident, so 2K maps stay affordable.
             QualitySettings.streamingMipmapsActive=true;
@@ -186,9 +196,107 @@ namespace TheLastBell.Cinematics
             foreach(var binding in lights)
                 if(binding.light && mobile && binding.street) binding.light.shadows=LightShadows.None;
             target.depthTextureMode|=DepthTextureMode.DepthNormals;
-            grade=target.GetComponent<OpeningGrade>();if(!grade)grade=target.gameObject.AddComponent<OpeningGrade>();grade.driving=driving;grade.mobile=mobile;grade.enabled=true;
+            // HDR gives the bloom pass real headroom on the lamps and wet highlights;
+            // the mobile profile keeps LDR to stay inside the GLES3 bandwidth budget.
+            target.allowHDR=!mobile;
+            grade=target.GetComponent<OpeningGrade>();if(!grade)grade=target.gameObject.AddComponent<OpeningGrade>();
+            grade.driving=driving;grade.mobile=mobile;grade.bloom=true;grade.enabled=true;
+            // Stage gating per profile: reflections and the anamorphic streak are
+            // desktop-only, the atmosphere march runs everywhere at quarter res.
+            grade.reflections=!mobile;grade.atmosphere=true;grade.anamorphic=!mobile;
+            grade.wetSurfaces=driving||!mobile;
+            grade.fogDensity=mobile?.0105f:.0072f;grade.fogFalloff=.075f;grade.sunScatter=mobile?.45f:.62f;
             if(driving) BindApproach();
-            CreateWeather();Sample(0);
+            CreateWeather();CreateInteriorDust();BakeStreetReflection();Sample(0);
+        }
+
+        // Dust in the desk-light beam: real particles, not a screen-space overlay.
+        private void CreateInteriorDust()
+        {
+            if(driving)return;
+            Vector3 focus=transform.position;
+            foreach(var b in lights) if(b.light&&!b.street&&b.light.type!=LightType.Directional){focus=b.origin.position;break;}
+            dust=new GameObject("Opening interior dust");dust.transform.SetParent(transform,false);
+            dust.transform.position=focus+Vector3.down*.25f;
+            var ps=dust.AddComponent<ParticleSystem>();
+            var main=ps.main;main.loop=true;main.playOnAwake=true;
+            main.startLifetime=new ParticleSystem.MinMaxCurve(9f,16f);
+            main.startSpeed=new ParticleSystem.MinMaxCurve(.01f,.05f);
+            main.startSize=new ParticleSystem.MinMaxCurve(.004f,.013f);
+            main.startColor=new ParticleSystem.MinMaxGradient(new Color(.86f,.8f,.7f,.55f));
+            main.startRotation=new ParticleSystem.MinMaxCurve(0f,6.283f);
+            main.maxParticles=mobile?70:220;
+            main.simulationSpace=ParticleSystemSimulationSpace.World;
+            var em=ps.emission;em.rateOverTime=mobile?6f:18f;
+            var shape=ps.shape;shape.shapeType=ParticleSystemShapeType.Box;
+            shape.scale=new Vector3(3.4f,1.5f,4.6f);shape.randomDirectionAmount=1f;
+            var noise=ps.noise;noise.enabled=true;noise.strength=.06f;noise.frequency=.12f;noise.scrollSpeed=.05f;
+            var vel=ps.velocityOverLifetime;vel.enabled=true;vel.space=ParticleSystemSimulationSpace.World;
+            vel.x=new ParticleSystem.MinMaxCurve(-.012f,.012f);
+            vel.y=new ParticleSystem.MinMaxCurve(-.006f,.010f);
+            vel.z=new ParticleSystem.MinMaxCurve(-.012f,.012f);
+            var col=ps.colorOverLifetime;col.enabled=true;
+            var g=new Gradient();
+            g.SetKeys(new[]{new GradientColorKey(Color.white,0f),new GradientColorKey(Color.white,1f)},
+                new[]{new GradientAlphaKey(0f,0f),new GradientAlphaKey(.5f,.25f),
+                      new GradientAlphaKey(.45f,.75f),new GradientAlphaKey(0f,1f)});
+            col.color=new ParticleSystem.MinMaxGradient(g);
+            var r=dust.GetComponent<ParticleSystemRenderer>();
+            r.renderMode=ParticleSystemRenderMode.Billboard;
+            r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;r.receiveShadows=false;
+            var shader=Shader.Find("Legacy Shaders/Particles/Additive");
+            if(shader){dustMaterial=new Material(shader){mainTexture=DustTexture()};r.material=dustMaterial;}
+            ps.Play();
+        }
+
+        private static Texture2D DustTexture()
+        {
+            if(dustTexture)return dustTexture;
+            const int n=32;
+            dustTexture=new Texture2D(n,n,TextureFormat.RGBA32,false){wrapMode=TextureWrapMode.Clamp};
+            var px=new Color32[n*n];
+            for(int y=0;y<n;y++)for(int x=0;x<n;x++)
+            {
+                float dx=(x+.5f)/n*2f-1f,dy=(y+.5f)/n*2f-1f;
+                float a=Mathf.Clamp01(1f-Mathf.Sqrt(dx*dx+dy*dy));
+                byte v=(byte)(a*a*255f);
+                px[y*n+x]=new Color32(255,255,255,v);
+            }
+            dustTexture.SetPixels32(px);dustTexture.Apply(false,true);
+            return dustTexture;
+        }
+
+        // One probe baked from the real district replaces the skybox-only
+        // reflection, so wet asphalt, car paint and glazing mirror the street
+        // instead of a flat sky. Mobile keeps the imported cubemap.
+        private void BakeStreetReflection()
+        {
+            if(!driving||mobile)return;
+            var bounds=new Bounds();bool any=false;
+            if(district!=null)foreach(var r in district)
+            {
+                if(!r)continue;
+                if(!any){bounds=r.bounds;any=true;}else bounds.Encapsulate(r.bounds);
+            }
+            if(!any)return;
+            var go=new GameObject("Opening street reflection");go.transform.SetParent(transform,false);
+            go.transform.position=bounds.center+Vector3.up*4f;
+            streetProbe=go.AddComponent<ReflectionProbe>();
+            streetProbe.mode=ReflectionProbeMode.Realtime;
+            streetProbe.refreshMode=ReflectionProbeRefreshMode.ViaScripting;
+            streetProbe.timeSlicingMode=ReflectionProbeTimeSlicingMode.NoTimeSlicing;
+            streetProbe.resolution=256;streetProbe.hdr=true;streetProbe.boxProjection=true;
+            streetProbe.size=new Vector3(bounds.size.x+48,Mathf.Max(32,bounds.size.y+18),bounds.size.z+48);
+            streetProbe.importance=1;streetProbe.nearClipPlane=.1f;streetProbe.farClipPlane=420f;
+            streetProbe.clearFlags=ReflectionProbeClearFlags.Skybox;
+            streetProbe.cullingMask=~0;
+            streetProbe.RenderProbe();
+            if(streetProbe.texture)
+            {
+                RenderSettings.defaultReflectionMode=DefaultReflectionMode.Custom;
+                RenderSettings.customReflectionTexture=streetProbe.texture;
+                RenderSettings.reflectionIntensity=.9f;
+            }
         }
 
         // FBX importer can report a different clip duration from the source
@@ -228,11 +336,25 @@ namespace TheLastBell.Cinematics
                 b.light.enabled=!b.street || (b.light.transform.position-origin).sqrMagnitude<(mobile?25f*25f:42f*42f);
                 float pulse=!reduced && b.flash?Triangle(time,21.8f,.9f):0;
                 b.light.intensity=b.intensity*(1+.45f*pulse);
+                // A practical bulb is never perfectly steady; a slow ripple keeps
+                // the interior from reading as a flat CG render.
+                if(!driving && !b.street && b.light.type!=LightType.Directional)
+                    b.light.intensity=b.intensity*(1+.035f*Mathf.Sin(time*7.3f)+.02f*Mathf.Sin(time*17.1f));
                 if(driving && b.light.type==LightType.Directional){
                     b.light.transform.rotation=Quaternion.Slerp(b.light.transform.rotation,approach.transform.rotation*Quaternion.Euler(45,-18,0),arrival);
                     b.light.color=Color.Lerp(new Color(1,.82f,.64f),new Color(.72f,.75f,.81f),arrival);
                     b.light.intensity=Mathf.Lerp(b.intensity,.60f,arrival);
                     b.light.shadowStrength=Mathf.Lerp(.86f,.58f,arrival);
+                }
+            }
+            if(grade){
+                grade.hazeColor=RenderSettings.fogColor;
+                // The grade scatters and glints along the authored sun, so the
+                // direction has to follow the real directional light.
+                foreach(var b in lights) if(b.light && b.light.type==LightType.Directional){
+                    grade.sunDirection=(-b.light.transform.forward).normalized;
+                    grade.sunColor=b.light.color*Mathf.Clamp(b.light.intensity*.9f,.25f,1.6f);
+                    break;
                 }
             }
             if(rainField){rainField.transform.SetPositionAndRotation(origin,cameraTarget.transform.rotation);rainMaterial.SetFloat("_RainTime",time);}
@@ -311,6 +433,10 @@ namespace TheLastBell.Cinematics
             RenderSettings.defaultReflectionMode=previousReflectionMode;RenderSettings.customReflectionTexture=previousReflection;RenderSettings.reflectionIntensity=previousReflectionIntensity;
             QualitySettings.pixelLightCount=previousPixelLights;QualitySettings.shadows=previousShadows;
             QualitySettings.shadowDistance=previousShadowDistance;QualitySettings.shadowResolution=previousShadowResolution;
+            QualitySettings.shadowCascades=previousCascades;QualitySettings.realtimeReflectionProbes=previousRealtimeProbes;
+            if(streetProbe)Release(streetProbe.gameObject);streetProbe=null;
+            if(dust)Release(dust);dust=null;
+            if(dustMaterial)Release(dustMaterial);dustMaterial=null;
             QualitySettings.streamingMipmapsActive=previousStreamingActive;
             QualitySettings.streamingMipmapsMemoryBudget=previousStreamingBudget;
             RenderSettings.skybox=previousSky;RenderSettings.fog=previousFog;RenderSettings.fogColor=previousFogColor;
@@ -321,7 +447,7 @@ namespace TheLastBell.Cinematics
             if(grade)grade.enabled=false;
             Release(approach);approach=null;
             Release(rainField);Release(rainMaterial);Release(rainMesh);
-            if(cameraTarget){cameraTarget.cullingMask=previousMask;cameraTarget.depthTextureMode=previousDepthMode;cameraTarget.clearFlags=previousClear;cameraTarget.nearClipPlane=previousNear;
+            if(cameraTarget){cameraTarget.cullingMask=previousMask;cameraTarget.depthTextureMode=previousDepthMode;cameraTarget.allowHDR=previousHdr;cameraTarget.clearFlags=previousClear;cameraTarget.nearClipPlane=previousNear;
                 cameraTarget.farClipPlane=previousFar;cameraTarget.fieldOfView=previousFov;cameraTarget.backgroundColor=previousBackground;}
         }
         private void OnDestroy()=>End();

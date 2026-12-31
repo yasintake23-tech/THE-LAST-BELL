@@ -139,7 +139,9 @@ interrupted pin leaves the previous file intact and a substituted or truncated
 download can never be recorded.
 
 `prepare_assets.py` hydrates the cache and rejects a file whose bytes or size do
-not match its record; both `environment_manifest.py --check` (via
+not match its record; `python3 Tools/Cinematics/prepare_assets.py --audit` prints
+the cross-manifest merge without downloading, so a key pinned by two manifests
+and its differing descriptive fields are visible instead of silently resolved; both `environment_manifest.py --check` (via
 `assert_consistent`) and the manifest writer are all-or-nothing, so a partial
 manifest set can never be committed. No asset is invented or substituted.
 

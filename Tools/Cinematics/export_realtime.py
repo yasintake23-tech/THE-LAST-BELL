@@ -685,7 +685,8 @@ export('environment.fbx',static+basis,False)
 for o in list(s.objects):
     if o not in animset:bpy.data.objects.remove(o,do_unlink=True)
 export('motion.fbx',animset,True)
-result=dict(version=2,shot=a.shot,duration=duration,fov=camera_fov,
+density=json.loads(s.get('tlb_density','{}') or '{}')
+result=dict(version=2,shot=a.shot,duration=duration,fov=camera_fov,density=density,
     districtChecks=district_checks,materialList=materials,lightList=lights,sky=sky,staticChecks=static_checks,geometryMaxError=max_error,
     staticRenderers=len(static),dynamicRenderers=len(dynamic),bones=len(rig.pose.bones))
 write_manifest(out/'manifest.json',result)

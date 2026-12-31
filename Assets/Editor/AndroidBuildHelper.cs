@@ -357,12 +357,20 @@ namespace TheLastBell.Editor
 
             // 4. C++ Compiler Configuration = Release
             PlayerSettings.SetIl2CppCompilerConfiguration(androidTarget, Il2CppCompilerConfiguration.Release);
+            // OptimizeSize üretilen C++ hacmini ve derleme süresini küçültür. Cihazda
+            // çalışma zamanı ölçümü YAPILMADI; FPS gerilemesi görülürse OptimizeSpeed'e
+            // dönmek tek satırlık bir değişikliktir.
+            PlayerSettings.SetIl2CppCodeGeneration(androidTarget, Il2CppCodeGeneration.OptimizeSize);
 
             // 5. Hedef Mimari = ARM64
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
 
             // 6. Google Play App Bundle (AAB) yerine doğrudan APK (.apk) çıktısı al
             EditorUserBuildSettings.buildAppBundle = false;
+
+            // 6a. Sembol paketi (.symbols.zip) yalnızca çökme analizi için gerekir;
+            // üretilmemesi IL2CPP sonrası paketleme süresini kısaltır.
+            EditorUserBuildSettings.androidCreateSymbols = AndroidCreateSymbols.Disabled;
 
             // 6b. VideoPlayer + RenderTexture Android uyumluluğu için OpenGLES3 kullan
             PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);

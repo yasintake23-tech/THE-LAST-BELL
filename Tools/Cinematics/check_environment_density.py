@@ -134,6 +134,14 @@ def check_plans():
         problems.append(f"Only {len(plan['understorey'])} understorey clumps")
     if any(u['height'] > 3.2 for u in plan['understorey']):
         problems.append('Understorey contains overgrown specimens')
+    if len(plan['grass']) < 300:
+        problems.append(f"Only {len(plan['grass'])} grass tufts on the verge")
+    if any(not .12 <= tuft['height'] <= .40 for tuft in plan['grass']):
+        problems.append('Grass tufts leave a believable height range')
+    if len({round(tuft['yaw'] / 12) for tuft in plan['grass']}) < 20:
+        problems.append('Grass tufts share too few rotations')
+    if {tuft['asset'] for tuft in plan['grass']} - set(DD.GRASS):
+        problems.append('Grass tufts use an unpinned model')
     if len({d['asset'] for d in plan['debris']}) < 5:
         problems.append('Too little deadwood variety')
     if len(plan['rocks']) < 35:
@@ -186,6 +194,37 @@ def check_plans():
         problems.append('Roadside clutter uses too few distinct props')
     if len(street['props']) < 40:
         problems.append(f"Only {len(street['props'])} roadside props")
+    # Props must not march down the street in a repeating catalogue order.
+    placed = [prop['asset'] for prop in street['props']]
+    window = DD.PROP_COOLDOWN
+    for index in range(len(placed) - window):
+        if len(set(placed[index:index + window])) < window:
+            problems.append(f'Roadside props repeat within {window} placements '
+                            f'at index {index}')
+            break
+    counts = {}
+    for asset in placed:
+        counts[asset] = counts.get(asset, 0) + 1
+    if max(counts.values()) > max(2, len(placed) * .18):
+        problems.append('One prop type dominates the roadside: '
+                        + max(counts, key=counts.get))
+    for asset in counts:
+        spots = [(p['x'], p['y']) for p in street['props'] if p['asset'] == asset]
+        for i, a in enumerate(spots):
+            for b in spots[i + 1:]:
+                if math.hypot(a[0] - b[0], a[1] - b[1]) < 20.0:
+                    problems.append(f'{asset} repeats within 20 m of itself')
+                    break
+            else:
+                continue
+            break
+    legacy = [DD.ROADSIDE[i % len(DD.ROADSIDE)] for i in range(len(placed))]
+    if placed == legacy:
+        problems.append('Roadside props still follow the fixed catalogue cycle')
+    if placed != [prop['asset'] for prop in
+                  DD.street_plan(straight_frame, -35.0, 300.0, 5.9, 103,
+                                 flat_ground)['props']]:
+        problems.append('Roadside prop sequence is not reproducible for one seed')
 
     kerb = lambda index, random_: (12.0 + index * 26.0, 6.6)
     court = lambda index, random_: (150.0 + index * 7.0, 16.5)
@@ -247,6 +286,12 @@ def check_litter_geometry():
     return problems
 
 
+def layer_source():
+    """The environment layer is two files; every scan must read the same pair."""
+    return ((HERE / 'environment_scene.py').read_text()
+            + (HERE / 'vehicle_models.py').read_text())
+
+
 def drawn_roles(builder, layer):
     """Roles that actually reach the shot, by role lookup or by a direct pinned scan."""
     by_asset = {asset: role for role, assets in DD.surface_roles(SURFACES).items()
@@ -266,7 +311,8 @@ def check_builder():
     """The plans only matter if the shot builder actually calls them."""
     problems = []
     builder = (HERE / 'build_opening.py').read_text()
-    layer = (HERE / 'environment_scene.py').read_text()
+    # Scan both files, otherwise a role drawn only by a vehicle looks undrawn.
+    layer = layer_source()
     for required in ('import district_density as DD',
                      'by_role=DD.surface_roles(SURFACES)',
                      'density=environment_scene.build(',
@@ -292,6 +338,16 @@ def check_builder():
     for glazing in ('Laminated car glazing', 'Factory tinted glazing', 'Sun hazed glazing'):
         if glazing not in layer:
             problems.append('Vehicle glazing family is missing: ' + glazing)
+    for module, required in (('environment_scene.py', 'import vehicle_models as VM'),
+                             ('environment_scene.py', 'VM.build(vehicle_ctx, spec)'),
+                             ('vehicle_models.py', 'def body_geometry('),
+                             ('vehicle_models.py', 'def cabin_geometry('),
+                             ('vehicle_models.py', 'arch_lift(')):
+        if required not in (HERE / module).read_text():
+            problems.append(f'{module} is missing: ' + required)
+    for call in ("plant(item, 'grass', 'grass')", "density['grass'].append("):
+        if call not in layer:
+            problems.append('environment_scene.py is missing: ' + call)
     for detail in ('Leaf litter carpet', 'Fallen leaf ', 'Moss patch '):
         if detail not in layer:
             problems.append('environment_scene.py does not place ' + detail.strip())
@@ -346,6 +402,62 @@ def check_timing():
     return problems
 
 
+def check_wind():
+    """Wind is only natural if every plant carries its own phase and the envelope
+    matches the plant's own span instead of one shared tree-sized number."""
+    problems = []
+    plan, _, _ = check_plans()[1:]
+    for group, low, high in (('trees', .3, 1.2), ('understorey', .3, 1.3), ('grass', .3, 1.3)):
+        items = plan[group]
+        if not items:
+            problems.append(f'{group} has no wind-animated instances')
+            continue
+        phases = []
+        for item in items:
+            wind = item.get('wind')
+            if not isinstance(wind, dict) or set(wind) < {'phase', 'amplitude', 'frequency'}:
+                problems.append(f'{group} instance lacks authored wind data')
+                break
+            if not 0 <= wind['phase'] < 2 * math.pi:
+                problems.append(f'{group} wind phase outside one cycle: {wind["phase"]}')
+            if not low <= wind['amplitude'] <= high:
+                problems.append(f'{group} wind amplitude out of range: {wind["amplitude"]}')
+            if not .25 <= wind['frequency'] <= 2.2:
+                problems.append(f'{group} wind frequency out of range: {wind["frequency"]}')
+            phases.append(wind['phase'])
+        else:
+            bins = [0] * 12
+            for phase in phases:
+                bins[int(phase / (2 * math.pi) * 12) % 12] += 1
+            if sum(1 for b in bins if b) < 10:
+                problems.append(f'{group} wind phases cluster into {bins}')
+            if len({round(p, 3) for p in phases}) < len(phases) * .9:
+                problems.append(f'{group} wind phases are not individually varied')
+            # Neighbours within 1.5 m must not breathe in lockstep.
+            for i, a in enumerate(items):
+                for b in items[i + 1:i + 6]:
+                    if math.hypot(a['x'] - b['x'], a['y'] - b['y']) < 1.5:
+                        if abs(a['wind']['phase'] - b['wind']['phase']) < .02:
+                            problems.append(f'{group} neighbours share a wind phase')
+                            break
+    root = HERE.parents[1]
+    builder = (root / 'Assets/Editor/RealtimeOpeningBuilder.cs').read_text()
+    for required in ('private static int PlantClass(string label)',
+                     'RigidTokens', 'GroundTokens', 'ShrubTokens', 'CanopyTokens',
+                     'int plant=PlantClass(s.label)',
+                     'float span=plant==1?.55f:plant==2?1.7f:11f'):
+        if required not in builder:
+            problems.append('RealtimeOpeningBuilder.cs lacks the plant-scaled wind envelope: ' + required)
+    if 'has no wind-animated vegetation' not in builder:
+        problems.append('Drive shot does not fail the build when no plant reaches the wind shader')
+    shader = (root / 'Assets/OpeningCourtyardFoliage.shader').read_text()
+    if '(v.vertex.y - _WindGround)' not in shader:
+        problems.append('Foliage wind weight is not measured from the plant base')
+    if '(world.y - _WindGround)' in shader:
+        problems.append('Foliage wind weight still uses absolute world height')
+    return problems
+
+
 def main():
     problems, roles = check_manifests()
     problems += check_plans()[0]
@@ -353,6 +465,7 @@ def main():
     problems += check_litter_geometry()
     problems += check_timing()
     problems += check_runtime()
+    problems += check_wind()
     if problems:
         print('ENVIRONMENT DENSITY FAILED')
         for problem in problems:
@@ -371,7 +484,7 @@ def main():
     print(f'street: {len(street["poles"])} poles, {len(street["spans"])} cable spans, '
           f'{len(street["drains"])} kerb drains, {len(street["covers"])} covers, '
           f'{len(street["props"])} props of {len({p["asset"] for p in street["props"]})} kinds')
-    layer = (HERE / 'environment_scene.py').read_text()
+    layer = layer_source()
     builder = (HERE / 'build_opening.py').read_text()
     reached = drawn_roles(builder, layer)
     print('surface roles reaching the shot: '

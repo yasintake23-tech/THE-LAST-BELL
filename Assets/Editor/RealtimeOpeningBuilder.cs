@@ -76,7 +76,7 @@ namespace TheLastBell.Editor
         private static Color C(float[] a,float alpha=1)=>new Color(a[0],a[1],a[2],alpha);
         private static Color SurfaceColor(float[] a,float alpha=1){var c=C(a,alpha);if(QualitySettings.activeColorSpace==ColorSpace.Gamma){c=c.gamma;c.a=alpha;}return c;}
         private const int DesktopTextureLimit=2048, MobileTextureLimit=1024;
-        private static Texture2D Texture(string root,string file,bool normal=false,bool packed=false,bool cutout=false,bool linear=false)
+        private static Texture2D Texture(string root,string file,bool normal=false,bool packed=false,bool cutout=false,bool linear=false,bool panorama=false)
         {
             if(string.IsNullOrEmpty(file))return null;
             string path=root+"/"+file;
@@ -89,13 +89,14 @@ namespace TheLastBell.Editor
             // washes the district out and breaks the skybox exposure.
             bool srgb=!packed&&!normal&&!linear&&extension!=".hdr"&&extension!=".exr";
             bool needs=imp.textureType!=type||imp.sRGBTexture!=srgb||imp.maxTextureSize!=DesktopTextureLimit||
-                imp.wrapMode!=TextureWrapMode.Repeat||!android.overridden||android.maxTextureSize!=MobileTextureLimit||
+                imp.wrapMode!=(panorama?TextureWrapMode.Clamp:TextureWrapMode.Repeat)||!android.overridden||android.maxTextureSize!=MobileTextureLimit||
                 (cutout&& !imp.mipMapsPreserveCoverage);
             if(needs){
                 imp.textureType=type;
                 imp.sRGBTexture=srgb;
                 imp.maxTextureSize=DesktopTextureLimit;imp.mipmapEnabled=true;imp.anisoLevel=8;imp.streamingMipmaps=true;
-                imp.wrapMode=TextureWrapMode.Repeat;
+                imp.wrapMode=panorama?TextureWrapMode.Clamp:TextureWrapMode.Repeat;
+                if(panorama){imp.filterMode=FilterMode.Trilinear;imp.anisoLevel=9;}
                 if(cutout){imp.mipMapsPreserveCoverage=true;imp.alphaTestReferenceValue=.42f;imp.alphaIsTransparency=true;}
                 android.overridden=true;android.maxTextureSize=MobileTextureLimit;android.format=TextureImporterFormat.Automatic;
                 imp.SetPlatformTextureSettings(android);
@@ -103,16 +104,55 @@ namespace TheLastBell.Editor
             }
             return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         }
+        // 0 = not a plant, 1 = ground cover, 2 = shrub/understorey, 3 = canopy.
+        // Labels are matched token by token: substring tests put the sodium lamp on the
+        // wind shader because "street" contains "tree".
+        private static readonly HashSet<string> RigidTokens=new HashSet<string>{
+            "fence","fencing","chain","netting","net","mesh","grill","cloth","flag","awning",
+            "glazing","glass","wiper","wipers","cable","cord","wire","litter","debris",
+            "trunk","trunks","stump","stumps","root","roots","rock","rocks","boulder","boulders",
+            "stone","stones","bark","lamp","post","pole","sign","bench","bin","instrument"};
+        private static readonly HashSet<string> GroundTokens=new HashSet<string>{
+            "grass","tuft","tufts","clump","clumps","weed","weeds","moss","flower","flowers",
+            "dandelion","seedling","clover","fern","ferns"};
+        private static readonly HashSet<string> ShrubTokens=new HashSet<string>{
+            "shrub","shrubs","bush","bushes","understorey","understory","nettle","periwinkle",
+            "ivy","sapling","saplings","hedge","plant","plants"};
+        private static readonly HashSet<string> CanopyTokens=new HashSet<string>{
+            "leaves","leaf","foliage","frond","fronds","needles","canopy","tree","trees",
+            "branch","branches","fir","pine","spruce","conifer","jacaranda","quiver","island"};
+
+        private static int PlantClass(string label)
+        {
+            var tokens=(label??string.Empty).ToLowerInvariant()
+                .Split(new[]{' ','_','-','.','/','\\','(',')','[',']','|',':'},StringSplitOptions.RemoveEmptyEntries);
+            if(tokens.Any(t=>RigidTokens.Contains(t)))return 0;
+            if(tokens.Any(t=>GroundTokens.Contains(t)))return 1;
+            if(tokens.Any(t=>ShrubTokens.Contains(t)))return 2;
+            return tokens.Any(t=>CanopyTokens.Contains(t))?3:0;
+        }
+
         private static Material MakeMaterial(string dir,Surface s)
         {
-            bool foliage=s.mode=="cutout"&&(s.label.Contains("leaves")||s.label.Contains("grass blade"));
+            // Cutout alone is not enough: fences, nets and laundry are cutouts too. The
+            // plant class drives both the wind shader and its height envelope, because a
+            // 20 cm tuft and a 15 m canopy must flex over their own span.
+            int plant=PlantClass(s.label);
+            bool foliage=s.mode=="cutout"&&plant>0;
             bool mirror=s.mode=="mirror", window=s.mode=="window", wet=s.label=="Wet asphalt scan";
             Shader shader=mirror?Resources.Load<Shader>("OpeningMirror"):Shader.Find(window?"TheLastBell/Cinematic Rain Glass":wet?"TheLastBell/Cinematic Wet Road":foliage?"TheLastBell/Opening Courtyard Foliage":"Standard");
             if(!shader)throw new BuildFailedException("Built-in Standard shader unavailable.");
             var m=new Material(shader){name=s.id,enableInstancing=true};
             m.color=SurfaceColor(s.color,s.alpha);
             if(!window&&!wet&&!mirror){if(!foliage)m.SetFloat("_Metallic",s.metallic);m.SetFloat("_Glossiness",s.smoothness);}
-            if(foliage){m.SetFloat("_UsePacked",0);m.SetFloat("_Cutoff",.42f);m.SetFloat("_WindStrength",.06f);m.SetFloat("_WindSpeed",.62f);m.SetFloat("_WindGround",-1f);m.SetFloat("_WindHeight",11f);}
+            if(foliage){
+                // _WindHeight is the plant's own span in object space: the shader weights
+                // sway by vertex height above the pivot, so these values are metres of plant.
+                float span=plant==1?.55f:plant==2?1.7f:11f, sway=plant==1?.03f:plant==2?.06f:.12f, rate=plant==1?1.25f:plant==2?.9f:.62f;
+                m.SetFloat("_UsePacked",0);m.SetFloat("_Cutoff",.42f);
+                m.SetFloat("_WindStrength",sway);m.SetFloat("_WindSpeed",rate);
+                m.SetFloat("_WindGround",0f);m.SetFloat("_WindHeight",span);
+            }
             var tex=Texture(dir,s.@base,false,false,s.mode=="cutout");if(tex)m.mainTexture=tex;
             tex=Texture(dir,s.normal,true);if(tex){m.SetTexture("_BumpMap",tex);m.EnableKeyword("_NORMALMAP");}
             tex=Texture(dir,s.packed,false,true);if(tex){m.SetTexture("_MetallicGlossMap",tex);if(foliage)m.SetFloat("_UsePacked",1);else if(!wet&&!window){m.SetFloat("_GlossMapScale",1);m.EnableKeyword("_METALLICGLOSSMAP");m.SetTexture("_OcclusionMap",tex);m.SetFloat("_OcclusionStrength",.85f);}}
@@ -158,6 +198,15 @@ namespace TheLastBell.Editor
             if(data==null||data.version!=2||data.bones<60||data.staticRenderers<1||data.dynamicRenderers<1)
                 throw new BuildFailedException("Invalid opening manifest "+name);
             var mats=data.materialList.ToDictionary(s=>s.id,s=>MakeMaterial(dir,s));
+            // A dense street must actually reach the wind shader. If the plant classifier
+            // misses every canopy and ground-cover surface, the trees silently fall back to
+            // Standard and the whole street reads as painted statues.
+            if(name=="drive"){
+                var classes=data.materialList.Where(s=>s.mode=="cutout").GroupBy(s=>PlantClass(s.label)).ToDictionary(g=>g.Key,g=>g.Count());
+                if(!classes.ContainsKey(1)||!classes.ContainsKey(3))
+                    throw new BuildFailedException("Drive shot has no wind-animated vegetation: "+string.Join(" | ",
+                        data.materialList.Where(s=>s.mode=="cutout").Select(s=>s.label).Distinct().Take(40)));
+            }
             var surfaces=data.materialList.ToDictionary(s=>s.id);
             var env=ImportModel(dir+"/environment.fbx",false,mats);
             var model=ImportModel(dir+"/motion.fbx",true,mats);
@@ -225,7 +274,9 @@ namespace TheLastBell.Editor
                     // A 2:1 Poly Haven panorama must be sampled as latitude-longitude.
                     // Leaving the layout implicit made Unity take the spheremap path and
                     // smeared the sky into radial streaks converging on the view axis.
-                    sky.SetTexture("_MainTex",Texture(dir,data.sky,false,false,false,true));
+                    // A latitude-longitude panorama must clamp vertically; Repeat
+                    // wraps the poles and reads as a torn sky at the zenith.
+                    sky.SetTexture("_MainTex",Texture(dir,data.sky,false,false,false,true,true));
                     sky.SetFloat("_Mapping",1f);sky.SetFloat("_ImageType",0f);
                     sky.SetFloat("_Exposure",.65f);sky.SetFloat("_Rotation",0f);
                     AssetDatabase.CreateAsset(sky,dir+"/materials/Sky.mat");shot.sky=sky;
@@ -236,7 +287,10 @@ namespace TheLastBell.Editor
                     reflectionImporter.textureShape=TextureImporterShape.TextureCube;
                     reflectionImporter.generateCubemap=TextureImporterGenerateCubemap.AutoCubemap;
                     reflectionImporter.sRGBTexture=false;
-                    reflectionImporter.mipmapEnabled=true;reflectionImporter.maxTextureSize=1024;
+                    reflectionImporter.mipmapEnabled=true;reflectionImporter.maxTextureSize=DesktopTextureLimit;
+                    // HDR cubemaps band badly under BC6H/BC7 at 512px, which is what
+                    // made the reflected sky look smeared on the wet road.
+                    reflectionImporter.textureCompression=TextureImporterCompression.Uncompressed;
                     reflectionImporter.SaveAndReimport();
                     shot.reflection=AssetDatabase.LoadAssetAtPath<Cubemap>(reflectionPath);
                     if(!shot.reflection)throw new BuildFailedException("Cinematic reflection cubemap import failed");
