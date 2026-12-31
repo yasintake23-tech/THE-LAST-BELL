@@ -398,14 +398,25 @@ Shader "TheLastBell/Opening Grade"
                 if (_Dof > .001)
                 {
                     float coc = smoothstep(.12, 1.0, saturate(abs(eye - _FocusDepth) / max(.05, _FocusRange))) * _Dof;
-                    float2 br = abs(_MainTex_TexelSize.xy) * clamp(20 / max(1, eye), 2, 9) * coc;
-                    float3 blur = tex2D(_MainTex, uv + float2(br.x, 0)).rgb
-                                + tex2D(_MainTex, uv - float2(br.x, 0)).rgb
-                                + tex2D(_MainTex, uv + float2(0, br.y)).rgb
-                                + tex2D(_MainTex, uv - float2(0, br.y)).rgb
-                                + tex2D(_MainTex, uv + br * .7).rgb
-                                + tex2D(_MainTex, uv - br * .7).rgb;
-                    c = lerp(c, blur / 6, coc);
+                    // A 4-tap cross at this radius reads as a double image on the
+                    // window mullions, so the blur is a Vogel spiral: 16 taps fill
+                    // the aperture disc evenly and the centre is weighted up so
+                    // in-focus edges keep their bite.
+                    float2 texel = abs(_MainTex_TexelSize.xy);
+                    float radius = coc * 26.0;
+                    float spin = hash12(uv * 91.7) * 6.2831;
+                    float3 blur = 0;
+                    float total = 0;
+                    for (int tap = 0; tap < 16; tap++)
+                    {
+                        float r = sqrt((tap + .5) / 16.0);
+                        float a = spin + tap * 2.39996;
+                        float2 offset = float2(cos(a), sin(a)) * r * radius * texel;
+                        float weight = 1.0 - .55 * r;
+                        blur += tex2D(_MainTex, uv + offset).rgb * weight;
+                        total += weight;
+                    }
+                    c = lerp(c, blur / max(total, 1e-4), coc);
                 }
 
                 // ---- bloom and glare ----
@@ -486,8 +497,12 @@ Shader "TheLastBell/Opening Grade"
                     float2 suv = depthUv(clip.xy / clip.w * .5 + .5);
                     if (suv.x < 0 || suv.x > 1 || suv.y < 0 || suv.y > 1) continue;
                     float sceneEye = sceneEyeDepth(suv);
-                    // Positive when the sampled surface sits in front of the probe.
-                    float blocked = (sceneEye - (-probe.z)) ;
+                    // Positive when the sampled surface sits in front of the probe,
+                    // i.e. when it really blocks the hemisphere. The contact march
+                    // below already tests this way round; this loop had the sign
+                    // reversed, so it darkened silhouettes against open background
+                    // and left every real crease bright.
+                    float blocked = (-probe.z) - sceneEye;
                     float range = smoothstep(.02, .08, blocked) * (1 - smoothstep(_SsaoRadius * .8, _SsaoRadius * 1.6, blocked));
                     occlusion += range;
                 }

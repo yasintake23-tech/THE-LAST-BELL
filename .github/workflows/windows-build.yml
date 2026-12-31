@@ -74,6 +74,11 @@ jobs:
               raise SystemExit('Unresolved LFS pointers: '+', '.join(bad[:10]))
           print('All checked Assets are real files, not LFS pointers.')
           PY
+      - name: Check grade shader bindings and frame analysis tooling
+        run: |
+          set -euo pipefail
+          python3 Tools/CI/check_shader_bindings.py
+          python3 -m unittest discover -s Tools/CI -p 'test_*.py' -v
       - name: Prepare realtime 3D cinematic assets (no video render)
         uses: ./.github/actions/prepare-opening-runtime
       - name: Restore Unity Library cache
