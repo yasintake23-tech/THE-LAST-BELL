@@ -1108,13 +1108,15 @@ namespace TheLastBell.Editor
                 main.startSpeed = new ParticleSystem.MinMaxCurve(8.3f,9.8f);
                 main.startSize = new ParticleSystem.MinMaxCurve(.011f,.022f);
                 main.startColor = new Color(.63f,.72f,.83f,.36f);
-                main.maxParticles = 950;
+                // Keep the courtyard within VerificationSuite's mobile particle budget.
+                main.maxParticles = 620;
                 main.simulationSpace = ParticleSystemSimulationSpace.World;
                 var shape = rain.shape;
                 shape.shapeType = ParticleSystemShapeType.Box;
                 shape.scale = new Vector3(28.8f, 46f, 0.08f);
                 var emission = rain.emission;
-                emission.rateOverTime = 1350f;
+                // At the longest lifetime (.63 s), 960/s stays below the 620 cap.
+                emission.rateOverTime = 960f;
                 var renderer = rain.GetComponent<ParticleSystemRenderer>();
                 renderer.renderMode = ParticleSystemRenderMode.Stretch;
                 renderer.lengthScale = 4.7f;

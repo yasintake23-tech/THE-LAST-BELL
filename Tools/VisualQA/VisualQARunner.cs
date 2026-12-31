@@ -29,7 +29,15 @@ namespace TheLastBell.QA
         private void Awake()
         {
             reviewArrival=Environment.GetEnvironmentVariable("TLB_QA_STAGE")=="arrival";
-            if(reviewArrival)MetroCheckpoint.MarkAcademyArrivalPending();
+            if(reviewArrival)
+                MetroCheckpoint.MarkAcademyArrivalPending();
+            else
+            {
+                // The anchor review starts from a completed entrance in memory only.
+                // The separate arrival run must still exercise the full cable sequence.
+                DeveloperTestSession.Begin();
+                HattesProgress.Commit(AcademyArrivalDirector.CompletedFlag);
+            }
         }
         // Only the disposable Linux QA player runs this path. Capture actual game
         // frames, including the handoff, without moving the view or gate manually.
