@@ -212,7 +212,10 @@ namespace TheLastBell.Cinematics
             grade.wetSurfaces=driving||!mobile;
             grade.fogDensity=mobile?.0105f:.0072f;grade.fogFalloff=.075f;grade.sunScatter=mobile?.45f:.62f;
             if(driving) BindApproach();
-            CreateWeather();CreateInteriorDust();BakeStreetReflection();BakeRoomReflection();ApplyEmissiveGI();Sample(0);
+            // Sample the authored pose first: the probes bake the lighting and emissive
+            // state at t=0, so they must not capture pre-sample intensities.
+            CreateWeather();CreateInteriorDust();Sample(0);
+            BakeStreetReflection();BakeRoomReflection();ApplyEmissiveGI();
         }
 
         // Dust in the desk-light beam: real particles, not a screen-space overlay.
@@ -389,7 +392,9 @@ namespace TheLastBell.Cinematics
                 RenderSettings.ambientGroundColor=Color.Lerp(new Color(.105f,.11f,.10f),new Color(.042f,.052f,.06f),arrival);
                 RenderSettings.fogColor=Color.Lerp(new Color(.39f,.43f,.48f),new Color(.095f,.127f,.153f),arrival);
                 RenderSettings.fogDensity=Mathf.Lerp(mobile?.0045f:.0032f,.013f,arrival);
-                if(arrivalSky && RenderSettings.skybox!=arrivalSky)RenderSettings.skybox=arrivalSky;
+                // Keep the photographed storm panorama for the drive itself; the
+                // courtyard overcast sky only takes over once the car reaches it.
+                if(arrivalSky && arrival>.55f && RenderSettings.skybox!=arrivalSky)RenderSettings.skybox=arrivalSky;
             }
             foreach(var b in lights)
             {
