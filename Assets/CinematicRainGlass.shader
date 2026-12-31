@@ -19,7 +19,7 @@ Shader "TheLastBell/Cinematic Rain Glass"
             float _RainTime;
             struct appdata { float4 vertex:POSITION; float2 uv:TEXCOORD0; };
             struct v2f { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; };
-            v2f vert(appdata v) { v2f o; o.pos=UnityObjectToClipPos(v.vertex);o.uv=v.uv;return o; }
+            v2f vert(appdata v) { v2f o; o.pos=UnityObjectToClipPos(v.vertex);o.uv=mul(unity_ObjectToWorld,v.vertex).xy;return o; }
             float hash(float2 p) { return frac(sin(dot(p,float2(127.1,311.7)))*43758.5453); }
             float runoff(float2 uv, float scale) {
                 float2 grid=uv*float2(scale,scale*.19);
@@ -50,9 +50,12 @@ Shader "TheLastBell/Cinematic Rain Glass"
                 frost+=.16*hash(floor(uv*390));
                 #endif
                 r+=bead*.44;
-                float fog=.29+.28*frost-.13*saturate(r);
+                // World-space variation avoids repeating one sheet of rain on every pane.
+                float fog=.44+.35*frost-.19*saturate(r);
+                float2 haze=(uv-float2(0,1.96))*float2(.6,1.3);
+                float scatter=exp2(-dot(haze,haze));
                 fixed3 c=lerp(_Color.rgb*.66,float3(.66,.79,.86),saturate(r)*.79);
-                return fixed4(c,saturate(_Color.a*fog/.4+r*.38));
+                return fixed4(c+float3(.045,.079,.115)*scatter*frost,saturate(_Color.a*fog/.4+r*.38));
             }
             ENDCG
         }

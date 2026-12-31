@@ -112,7 +112,7 @@ namespace TheLastBell.Cinematics
                 var go=new GameObject("Opening live rear reflection");go.transform.SetParent(transform,false);
                 mirrorCamera=go.AddComponent<Camera>();mirrorCamera.enabled=false;
                 mirrorCamera.cullingMask=1<<layer;mirrorCamera.clearFlags=CameraClearFlags.Skybox;
-                mirrorCamera.nearClipPlane=.15f;mirrorCamera.farClipPlane=mobile?100:180;mirrorCamera.fieldOfView=48;mirrorCamera.aspect=2f;mirrorCamera.allowMSAA=false;mirrorCamera.allowHDR=false;
+                mirrorCamera.nearClipPlane=.15f;mirrorCamera.farClipPlane=mobile?100:180;mirrorCamera.fieldOfView=55;mirrorCamera.aspect=2f;mirrorCamera.allowMSAA=false;mirrorCamera.allowHDR=false;
                 mirrorTexture=new RenderTexture(mobile?256:512,mobile?128:256,16,RenderTextureFormat.ARGB32);
                 mirrorCamera.targetTexture=mirrorTexture;
                 foreach(var m in mirrorMaterials)if(m)m.mainTexture=mirrorTexture;
@@ -230,7 +230,9 @@ namespace TheLastBell.Cinematics
             }
             if(rainField){rainField.transform.SetPositionAndRotation(origin,cameraTarget.transform.rotation);rainMaterial.SetFloat("_RainTime",time);}
             if(mirrorCamera&&(lastMirror<0||Mathf.Abs(time-lastMirror)>(mobile?.22f:.13f))){
-                lastMirror=time;mirrorCamera.transform.SetPositionAndRotation(origin-dir.normalized*2.2f,Quaternion.LookRotation(-dir,up));
+                lastMirror=time;
+                var rear=Quaternion.LookRotation(-dir,up)*Quaternion.Euler(6f,0,0);
+                mirrorCamera.transform.SetPositionAndRotation(origin-dir.normalized*2.2f,rear);
                 // Restore the driving camera target after the offscreen pass.
                 var previousRT=RenderTexture.active;
                 try { mirrorCamera.Render(); } finally { RenderTexture.active=previousRT; }
@@ -269,8 +271,17 @@ namespace TheLastBell.Cinematics
                 // changes on actual 3D drop meshes, not a full-screen overlay.
                 foreach(var r in rain){
                     if(!r.renderer)continue;
-                    float frame=Mathf.Repeat(time*30-r.band*2,54);
-                    float cleared=frame<4?Mathf.Lerp(1,.07f,frame/4):frame<15?Mathf.Lerp(.07f,.29f,(frame-4)/11):Mathf.Lerp(.29f,1,Mathf.Clamp01((frame-15)/33));
+                    // Invert the blade sine arc for both passes. Beads above the
+                    // physical travel limit remain on the glass during each cycle.
+                    float angle=(r.band+.5f)*Mathf.PI/24f;
+                    float cleared=1f;
+                    if(angle<1.02f){
+                        const float cycle=1.8f, sweep=cycle*.68f;
+                        float outward=sweep*Mathf.Asin(angle/1.02f)/Mathf.PI;
+                        float inward=sweep-outward;
+                        float age=Mathf.Min(Mathf.Repeat(time-outward,cycle),Mathf.Repeat(time-inward,cycle));
+                        cleared=Mathf.Lerp(.055f,1f,Mathf.SmoothStep(0,1,age/.91f));
+                    }
                     Color c=r.color;c.a*=cleared;
                     r.renderer.GetPropertyBlock(rainBlock,r.slot);rainBlock.SetColor("_Color",c);
                     r.renderer.SetPropertyBlock(rainBlock,r.slot);

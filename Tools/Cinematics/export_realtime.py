@@ -12,6 +12,73 @@ import bmesh
 import numpy as np
 from mathutils import Matrix, Vector
 
+def separate_leaf_backs(mesh):
+    # Some scans model both sides of a leaf with the same three indices.
+    # FBX import validates this as a duplicate even with opposite winding/UVs.
+    # Detach each extra side before cleanup, preserving both textured faces.
+    tri=np.empty((len(mesh.loop_triangles),3),np.int32)
+    mesh.loop_triangles.foreach_get('vertices',tri.ravel())
+    _,first=np.unique(np.sort(tri,axis=1).view('V12'),return_index=True)
+    if len(first)==len(tri):return
+    assert len(mesh.polygons)==len(tri)
+    bm=bmesh.new();bm.from_mesh(mesh)
+    original=len(bm.faces)
+    for _ in range(8):
+        seen=set();extra=[]
+        bm.verts.index_update()
+        for face in bm.faces:
+            key=tuple(sorted(v.index for v in face.verts))
+            if key in seen:extra.append(face)
+            seen.add(key)
+        if not extra:break
+        bmesh.ops.split(bm,geom=extra)
+    else:raise RuntimeError('Could not isolate two-sided leaves: '+mesh.name)
+    assert len(bm.faces)==original==len(tri)
+    bm.to_mesh(mesh);bm.free();mesh.update()
+    print('Isolated leaf back faces',mesh.name,original-len(first),flush=True)
+
+def fit_driver_skin(scene, body, wheel):
+    """Fit only the exported driving skin to the closed grip, leaving rig keys intact."""
+    scene.frame_set(37)
+    rig=body.find_armature()
+    pose=body.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    local=wheel.matrix_world.inverted()
+    to_wheel=local@pose.matrix_world
+    bind=rig.matrix_world.inverted()@body.matrix_world
+    weights={}
+    for group in body.vertex_groups:
+        bone=rig.pose.bones.get(group.name)
+        if bone and bone.bone.use_deform:
+            weights[group.index]=(local@rig.matrix_world@bone.matrix@bone.bone.matrix_local.inverted()@bind).to_3x3()
+    edits=[]
+    for v in body.data.vertices:
+        if not any('Hand' in body.vertex_groups[g.group].name and g.weight>.05 for g in v.groups):
+            continue
+        p=to_wheel@pose.data.vertices[v.index].co
+        normal=p-Vector((p.x,0,p.z)).normalized()*.205
+        gap=normal.length-.023
+        if gap>.042: continue
+        # Feather thumb opposition toward the pad and ease compression around
+        # the rim. Transform each displacement through the blended skin basis.
+        thumb=sum(g.weight for g in v.groups if 'HandThumb' in body.vertex_groups[g.group].name)
+        approach=.0064 if any(body.vertex_groups[g.group].name.startswith("LeftHandThumb") for g in v.groups) else .0058
+        shift=max(0,-gap-.00045)-thumb*approach*max(0,min(1,(.042-gap)/.023))
+        shift=max(shift,-gap-.00045)
+        if abs(shift)<.00001: continue
+        basis=Matrix.Identity(3)*0
+        total=0
+        for g in v.groups:
+            if g.group in weights:
+                basis+=weights[g.group]*g.weight
+                total+=g.weight
+        if total:
+            edits.append((v.index,basis.inverted()@(normal.normalized()*(shift*total))))
+    for i,offset in edits:
+        body.data.vertices[i].co+=offset
+    body.data.update()
+    scene.frame_set(1)
+    print('Driver contact vertices',len(edits),flush=True)
+
 p=argparse.ArgumentParser()
 p.add_argument('--shot',choices=('room','drive'),required=True)
 p.add_argument('--out',type=Path,required=True)
@@ -20,6 +87,8 @@ out=a.out.resolve();out.mkdir(parents=True,exist_ok=True)
 texdir=out/'textures';texdir.mkdir(exist_ok=True)
 s=bpy.context.scene;s.frame_set(1)
 bpy.context.view_layer.update()
+if a.shot=='drive':
+    fit_driver_skin(s,bpy.data.objects['AvatarBody'],bpy.data.objects['Steering wheel pivot'])
 duration=36 if a.shot=='room' else 30
 geo_types={'MESH','CURVE','FONT','SURFACE'}
 initial=[o for o in s.objects if o.type in geo_types and not o.hide_render]
@@ -97,6 +166,9 @@ def texture(img):
 
 # Record material mapping prior to replacing names so FBX material remapping
 # cannot be confused by punctuation, duplicated names, Turkish glyph names etc.
+for instance in initial:
+    if instance.get("tlb_sku"):
+        separate_leaf_backs(instance.data)
 used_materials={m for o in initial for m in o.data.materials if m}
 fallback=bpy.data.materials.new('Runtime neutral surface')
 fallback.diffuse_color=(.24,.24,.24,1)
