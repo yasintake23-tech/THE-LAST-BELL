@@ -198,9 +198,14 @@ jobs:
         uses: actions/cache@v4
         with:
           path: Library
-          key: unity-library-${{ runner.os }}-${{ hashFiles('**/ProjectSettings/ProjectVersion.txt', '**/Packages/manifest.json') }}-${{ github.run_id }}
+          # No run_id in the key: saving a fresh multi-gigabyte entry every run
+          # evicted the previous one from the repository cache budget, so restores
+          # silently missed and every build paid a full reimport. One immutable
+          # entry per Unity version and package manifest keeps a warm Library;
+          # bump the epoch to force a cold import.
+          key: unity-library-${{ runner.os }}-v3-${{ hashFiles('**/ProjectSettings/ProjectVersion.txt', '**/Packages/manifest.json') }}
           restore-keys: |
-            unity-library-${{ runner.os }}-${{ hashFiles('**/ProjectSettings/ProjectVersion.txt', '**/Packages/manifest.json') }}-
+            unity-library-${{ runner.os }}-v3-
             unity-library-${{ runner.os }}-
 
       - name: Restore Unity Bee / IL2CPP incremental cache

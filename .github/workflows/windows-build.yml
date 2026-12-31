@@ -81,7 +81,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: Library
-          key: unity-library-windows-shm-v2-${{ hashFiles('ProjectSettings/ProjectVersion.txt', 'Packages/manifest.json') }}-${{ github.run_id }}
+          key: unity-library-windows-shm-v3-${{ hashFiles('ProjectSettings/ProjectVersion.txt', 'Packages/manifest.json') }}
           restore-keys: |
             unity-library-windows-shm-v2-${{ hashFiles('ProjectSettings/ProjectVersion.txt', 'Packages/manifest.json') }}-
             unity-library-windows-shm-v2-
@@ -114,6 +114,17 @@ jobs:
           chmod +x "$RUNNER_TEMP/tlb-docker-bin/docker"
           echo "TLB_REAL_DOCKER=$real_docker" >> "$GITHUB_ENV"
           echo "$RUNNER_TEMP/tlb-docker-bin" >> "$GITHUB_PATH"
+      # Unity's Bee backend recompiles every unchanged C# assembly when its own
+      # cache is cold. Restoring it across runs is the cheapest incremental-build
+      # win; the Library cache alone does not cover it.
+      - name: Restore Unity Bee / script compilation cache
+        id: cache-bee
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/unity3d/bee
+          key: Bee-Windows-6000.6.7f1-${{ github.sha }}
+          restore-keys: |
+            Bee-Windows-6000.6.7f1-
       - name: Build and validate native Windows player
         id: unity-build
         continue-on-error: true
@@ -143,6 +154,14 @@ jobs:
           echo "Unity step outcome: ${{ steps.unity-build.outcome }}"
           find Logs Builds -maxdepth 4 -type f -printf '%s %p\n' 2>/dev/null | sort -rn | head -80 || true
           grep -RIn -m 20 -E 'error CS|BuildFailed|Exception|FAILED|failed|/dev/shm|Pool pressure|Failed to allocate|Caught fatal signal' Logs 2>/dev/null || true
+      - name: Save Unity Bee / script compilation cache
+        if: always()
+        uses: actions/cache/save@v4
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          path: ~/.cache/unity3d/bee
+          key: Bee-Windows-6000.6.7f1-${{ github.sha }}
       - name: Verify and package Windows player
         id: package
         if: always()

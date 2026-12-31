@@ -14,6 +14,16 @@ on:
         required: false
         default: ''
         type: string
+      frames:
+        description: Comma-separated frame file names (blank = the current builder list)
+        required: false
+        default: ''
+        type: string
+      min_frames:
+        description: Minimum number of real 1080p frames required
+        required: false
+        default: '4'
+        type: string
 
 permissions:
   contents: read
@@ -32,6 +42,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SOURCE_RUN_ID: ${{ inputs.source_run_id }}
           SOURCE_SHA: ${{ inputs.source_sha }}
+          SOURCE_FRAMES: ${{ inputs.frames }}
+          MIN_FRAMES: ${{ inputs.min_frames }}
         run: python3 Tools/CI/extract_opening_screenshots.py
       - name: Upload original screenshots only
         uses: actions/upload-artifact@v4

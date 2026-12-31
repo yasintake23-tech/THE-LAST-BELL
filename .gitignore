@@ -121,3 +121,6 @@ Tools/Cinematics/__pycache__/
 /OpeningRuntimeInput/
 /Assets/GeneratedOpening/
 /Assets/GeneratedOpening.meta
+
+Tools/CI/__pycache__/
+*.pyc

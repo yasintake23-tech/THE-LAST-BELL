@@ -388,15 +388,16 @@ Shader "TheLastBell/Opening Grade"
                 float4 fog = tex2D(_FogTex, uv);
                 c = c * lerp(1.0, fog.a, _Atmosphere) + fog.rgb * _Atmosphere;
 
-                // ---- bloom and glare ----
-                c += tex2D(_BloomTex, uv).rgb * _BloomIntensity;
-
                 // ---- interior depth of field ----
                 // The room shot racks focus on the phone receiver; the window and
                 // the street behind it fall into a soft bokeh. Zero when driving.
+                // depth is the normalised 0..1 buffer value while _FocusDepth is in
+                // metres, so the circle of confusion is measured from eye depth;
+                // comparing the two directly resolved to the same ~.5 blur for every
+                // pixel and cost the room shot all of its detail.
                 if (_Dof > .001)
                 {
-                    float coc = smoothstep(.12, 1.0, saturate(abs(depth - _FocusDepth) / max(.05, _FocusRange))) * _Dof;
+                    float coc = smoothstep(.12, 1.0, saturate(abs(eye - _FocusDepth) / max(.05, _FocusRange))) * _Dof;
                     float2 br = abs(_MainTex_TexelSize.xy) * clamp(20 / max(1, eye), 2, 9) * coc;
                     float3 blur = tex2D(_MainTex, uv + float2(br.x, 0)).rgb
                                 + tex2D(_MainTex, uv - float2(br.x, 0)).rgb
@@ -406,6 +407,11 @@ Shader "TheLastBell/Opening Grade"
                                 + tex2D(_MainTex, uv - br * .7).rgb;
                     c = lerp(c, blur / 6, coc);
                 }
+
+                // ---- bloom and glare ----
+                // After the lens blur so window highlights stay crisp where they are
+                // in focus and only the defocused background glows.
+                c += tex2D(_BloomTex, uv).rgb * _BloomIntensity;
 
                 c *= _Exposure;
                 #if defined(UNITY_COLORSPACE_GAMMA)

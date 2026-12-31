@@ -53,27 +53,37 @@ class RangeFile(io.RawIOBase):
         self.pos += n
         return data
 
-def extract(z, output):
+def extract(z, output, frames=None, minimum=4):
+    """Copy every matching Unity PNG; require real frames but tolerate older frame sets.
+
+    The builder's frame list has changed over time, so a historical artifact must
+    still be extractable while a run that produced no usable frame is still an error.
+    """
+    wanted = tuple(frames) if frames else NAMES
     output.mkdir(parents=True, exist_ok=True)
     infos = {}
     for info in z.infolist():
-        if info.filename.startswith("Logs/Screenshots/") and Path(info.filename).name in NAMES:
-            name = Path(info.filename).name
+        name = Path(info.filename).name
+        if info.filename.startswith("Logs/Screenshots/") and name in wanted:
             if name in infos:
                 raise ValueError(f"Duplicate source screenshot: {name}")
             infos[name] = info
-    missing = set(NAMES)-infos.keys()
+    missing = [name for name in wanted if name not in infos]
     if missing:
-        raise ValueError(f"Unity capture missing: {sorted(missing)}")
-    for name in NAMES:
-        info=infos[name]
+        print(f"note: this artifact does not carry {sorted(missing)}", flush=True)
+    if len(infos) < minimum:
+        raise ValueError(f"Unity capture missing: only {len(infos)} of the expected frames were found ({sorted(infos)})")
+    for name in wanted:
+        info = infos.get(name)
+        if info is None:
+            continue
         if not 1000 <= info.file_size <= 30*1024*1024:
             raise ValueError(f"Unexpected PNG size: {name}")
-        data=z.read(info)
-        if data[:8] != b"\x89PNG\r\n\x1a\n" or data[12:16]!=b"IHDR" or struct.unpack(">II", data[16:24]) != (1920,1080):
+        data = z.read(info)
+        if data[:8] != b"\x89PNG\r\n\x1a\n" or data[12:16] != b"IHDR" or struct.unpack(">II", data[16:24]) != (1920, 1080):
             raise ValueError(f"Not a valid 1080p PNG header: {name}")
         (output/name).write_bytes(data)
-        print(f"Extracted original Unity screenshot {name} ({len(data)} bytes)",flush=True)
+        print(f"Extracted original Unity screenshot {name} ({len(data)} bytes)", flush=True)
 
 WINDOWS_WORKFLOW = "Windows PC Build & Validation"
 PACKAGE_ARTIFACT = "THE-LAST-BELL-Windows-x64"
@@ -129,9 +139,11 @@ def main():
     if not url.startswith("https://"):
         raise ValueError("Artifact redirect must use HTTPS")
     output=Path("OpeningScreenshots")
+    frames=[f.strip() for f in os.environ.get("SOURCE_FRAMES","").split(",") if f.strip()]
+    minimum=int(os.environ.get("MIN_FRAMES","4"))
     try:
         with RangeFile(url) as remote, zipfile.ZipFile(remote) as archive:
-            extract(archive,output)
+            extract(archive,output,frames or None,minimum)
     except (OSError,zipfile.BadZipFile):
         print("Byte ranges unavailable; downloading source archive on runner.",flush=True)
         with tempfile.TemporaryFile() as tmp:
@@ -139,7 +151,7 @@ def main():
                 shutil.copyfileobj(response,tmp,1024*1024)
             tmp.seek(0)
             with zipfile.ZipFile(tmp) as archive:
-                extract(archive,output)
+                extract(archive,output,frames or None,minimum)
     (output/"SOURCE.txt").write_text(f"Original Unity 1920x1080 PNGs, no image generation or editing.\nCommit {sha}\nRun {run_id}\nArtifact {artifact_id}\n")
 
 if __name__=="__main__":
