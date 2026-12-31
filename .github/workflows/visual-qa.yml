@@ -16,6 +16,8 @@ on:
     paths:
       - '.github/workflows/visual-qa.yml'
       - 'Tools/VisualQA/**'
+      - 'Assets/Editor/Chapter1EnvironmentBuilder*.cs'
+      - 'Assets/Scripts/Cinematics/AcademyArrival*.cs'
 permissions:
   contents: read
 concurrency:
@@ -106,6 +108,7 @@ jobs:
           while IFS= read -r line; do echo "::error::tail: ${line:0:380}"; done \
             < <(tail -n 8 "$log" | grep -v '^[[:space:]]*$' || true)
       - name: Verify successful Unity player output
+        id: verified_player
         env:
           BUILD_STEP_OUTCOME: ${{ steps.preview_build.outcome }}
         run: |
@@ -174,7 +177,7 @@ jobs:
           fi
           exit "$status"
       - name: Record playable academy cable and parking sequence
-        if: always() && steps.preview_build.outcome != 'skipped'
+        if: always() && steps.verified_player.outcome == 'success'
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
           TLB_QA_STAGE: arrival

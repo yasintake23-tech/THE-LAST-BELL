@@ -729,7 +729,22 @@ namespace TheLastBell.Editor
                         t.name.StartsWith("School_FrontFacade_") || t.name.StartsWith("Courtyard_") ||
                         t.name.StartsWith("Path_Cobble_");
                     if (!exteriorPart || t.name=="Courtyard_ArrivedCar") continue;
-                    var mesh = t.GetComponent<MeshFilter>()?.sharedMesh;
+                    // Legacy TextMesh drives its own renderer without a MeshFilter.
+                    // Unity editor missing components are not CLR-null.
+                    if (!t.TryGetComponent<MeshFilter>(out var filter))
+                    {
+                        if (t.TryGetComponent<TextMesh>(out var lettering))
+                        {
+                            var label = CopyNode(t).gameObject;
+                            EditorUtility.CopySerialized(lettering,label.AddComponent<TextMesh>());
+                            var ink = label.GetComponent<MeshRenderer>();
+                            ink.sharedMaterials = renderer.sharedMaterials;
+                            ink.shadowCastingMode = renderer.shadowCastingMode;
+                            ink.receiveShadows = renderer.receiveShadows;
+                        }
+                        continue;
+                    }
+                    var mesh = filter.sharedMesh;
                     if (!mesh || !EditorUtility.IsPersistent(mesh)) continue;
                     var lod = t.GetComponentInParent<LODGroup>();
                     if (lod && lod.lodCount>0 && !lod.GetLODs()[0].renderers.Contains(renderer)) continue;

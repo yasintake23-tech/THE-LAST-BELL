@@ -1276,12 +1276,13 @@ def drive():
             zones.setdefault(data['zone'],[]).append(k)
         zones.pop('room')
         for i,k in enumerate(zones.pop('bahce')):
-            station=6+i*4.61
-            if station>221:station=10+(i%40)*4.61
-            verge=i%3
-            q=path(station,[4.88,7.82,-7.31][verge])
-            q.z-=[.045,.20,.21][verge]
-            limit=1.04 if verge==0 else 1.86
+            # The short specimens used to sit behind the opaque retaining wall.
+            # Keep them on the soil shoulder, clear of the asphalt and wall cap.
+            station=23.4 if i==0 else 6+i*4.61
+            verge=1 if i==0 else i%3
+            q=path(station,[4.88,4.89,-7.31][verge])
+            q.z-=[.045,.044,.21][verge]
+            limit=[1.04,.94,1.86][verge]
             place_scan(k,q,(limit,limit,2.7),.21*sin(i)+pi/2)
         for i,k in enumerate(zones.pop('sokak')):
             if k=='covered_car':
