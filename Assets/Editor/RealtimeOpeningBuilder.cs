@@ -95,25 +95,31 @@ namespace TheLastBell.Editor
             // HDR/EXR panoramas and masks are already linear data; forcing sRGB on them
             // washes the district out and breaks the skybox exposure.
             bool srgb=!packed&&!normal&&!linear&&extension!=".hdr"&&extension!=".exr";
+            // Radiance/EXR sky data cannot be streamed: on a cold Library the import
+            // fails with "Texture could not be created" and the shot is left with no
+            // sky at all. It also has no ASTC encoding, so it keeps Automatic format.
+            bool sky=extension==".hdr"||extension==".exr";
             bool needs=imp.textureType!=type||imp.sRGBTexture!=srgb||imp.maxTextureSize!=DesktopTextureLimit||
                 imp.wrapMode!=(panorama?TextureWrapMode.Clamp:TextureWrapMode.Repeat)||!android.overridden||android.maxTextureSize!=MobileTextureLimit||
                 android.format!=TextureImporterFormat.ASTC_6x6||!standalone.overridden||
                 standalone.format!=TextureImporterFormat.BC7||standalone.maxTextureSize!=DesktopTextureLimit||
-                (cutout&& !imp.mipMapsPreserveCoverage);
+                (sky&&imp.streamingMipmaps)||(cutout&& !imp.mipMapsPreserveCoverage);
             if(needs){
                 imp.textureType=type;
                 imp.sRGBTexture=srgb;
-                imp.maxTextureSize=DesktopTextureLimit;imp.mipmapEnabled=true;imp.anisoLevel=8;imp.streamingMipmaps=true;
+                imp.maxTextureSize=DesktopTextureLimit;imp.mipmapEnabled=true;imp.anisoLevel=8;imp.streamingMipmaps=!sky;
                 imp.wrapMode=panorama?TextureWrapMode.Clamp:TextureWrapMode.Repeat;
                 if(panorama){imp.filterMode=FilterMode.Trilinear;imp.anisoLevel=9;}
                 if(cutout){imp.mipMapsPreserveCoverage=true;imp.alphaTestReferenceValue=.42f;imp.alphaIsTransparency=true;}
                 // Explicit per-platform formats: BC7 keeps smooth gradient and normal
                 // detail on the PC hero profile, ASTC 6x6 keeps the same maps inside
                 // the Galaxy A56 texture budget without the Automatic-format drift.
-                android.overridden=true;android.maxTextureSize=MobileTextureLimit;android.format=TextureImporterFormat.ASTC_6x6;
-                imp.SetPlatformTextureSettings(android);
-                standalone.overridden=true;standalone.maxTextureSize=DesktopTextureLimit;standalone.format=TextureImporterFormat.BC7;
-                imp.SetPlatformTextureSettings(standalone);
+                if(!sky){
+                    android.overridden=true;android.maxTextureSize=MobileTextureLimit;android.format=TextureImporterFormat.ASTC_6x6;
+                    imp.SetPlatformTextureSettings(android);
+                    standalone.overridden=true;standalone.maxTextureSize=DesktopTextureLimit;standalone.format=TextureImporterFormat.BC7;
+                    imp.SetPlatformTextureSettings(standalone);
+                }
                 imp.SaveAndReimport();
             }
             return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
@@ -400,6 +406,7 @@ namespace TheLastBell.Editor
                     reflectionImporter.generateCubemap=TextureImporterGenerateCubemap.AutoCubemap;
                     reflectionImporter.sRGBTexture=false;
                     reflectionImporter.mipmapEnabled=true;reflectionImporter.maxTextureSize=DesktopTextureLimit;
+                    reflectionImporter.streamingMipmaps=false;
                     // HDR cubemaps band badly under BC6H/BC7 at 512px, which is what
                     // made the reflected sky look smeared on the wet road.
                     reflectionImporter.textureCompression=TextureImporterCompression.Uncompressed;
@@ -508,6 +515,8 @@ namespace TheLastBell.Editor
             var skyImporter=skyTexture?AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(skyTexture)) as TextureImporter:null;
             if(!skyImporter||skyImporter.maxTextureSize<DesktopTextureLimit)
                 throw new BuildFailedException("Sky panorama is imported below the authored resolution");
+            if(skyImporter.streamingMipmaps)
+                throw new BuildFailedException("Sky panorama is imported with streaming mipmaps, which fails on a cold Library");
             var checkedPaths=new HashSet<string>();
             int downsampled=0,uncompressed=0;
             foreach(var renderer in shot.district){

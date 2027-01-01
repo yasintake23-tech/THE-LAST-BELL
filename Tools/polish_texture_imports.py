@@ -31,7 +31,15 @@ ANISOTROPY = 9
 MIN_SIZE = 512
 
 
+# A Radiance/OpenEXR panorama is imported as a single 2:1 sky texture. Streaming
+# mipmaps on that import fails on a cold Library ("Texture could not be created"),
+# which leaves the shot with no sky at all, so those files keep their own settings.
+PANORAMA_SUFFIXES = (".hdr.meta", ".exr.meta")
+
+
 def rewrite(meta: pathlib.Path, apply: bool) -> bool:
+    if meta.name.lower().endswith(PANORAMA_SUFFIXES):
+        return False
     text = meta.read_text()
     if "TextureImporter:" not in text:
         return False

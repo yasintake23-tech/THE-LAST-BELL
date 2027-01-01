@@ -374,7 +374,7 @@ def check_runtime():
     builder = (root / 'Assets/Editor/RealtimeOpeningBuilder.cs').read_text()
     for required in ('m.SetFloat("_WindStrength"', 'm.SetFloat("_WindSpeed"',
                      'Shader foliageShader=Shader.Find("TheLastBell/Opening Courtyard Foliage")',
-                     'm.shader==foliageShader', 'imp.streamingMipmaps=true'):
+                     'm.shader==foliageShader', 'imp.streamingMipmaps=!sky'):
         if required not in builder:
             problems.append('RealtimeOpeningBuilder.cs is missing: ' + required)
     shot = (root / 'Assets/Scripts/Cinematics/RealtimeOpeningShot.cs').read_text()

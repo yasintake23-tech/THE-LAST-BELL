@@ -9,6 +9,9 @@ namespace TheLastBell.Editor
     public static partial class Chapter1EnvironmentBuilder
     {
         private const string OpeningAssets = "Assets/Environment/External/Opening/";
+        // The sky panorama keeps its authored 2K pixels; the ceiling only has to
+        // exceed the source so no importer pass can silently halve it.
+        private const int OpeningSkyLimit = 4096;
         private const string OpeningWeathering = "Weathering/";
         private const float OpeningWallFace = -.25f;
         internal static readonly Vector3 OpeningSpawn = new Vector3(0f,.02f,-15.02f);

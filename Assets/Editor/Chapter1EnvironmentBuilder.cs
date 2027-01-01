@@ -94,25 +94,27 @@ namespace TheLastBell.Editor
                     {
                         bool dirty = false;
                         // Both shipped HDRI files are Poly Haven 2:1
-                        // latitude-longitude panoramas. Forcing them to a cube
-                        // made the skybox sample the wrong panorama region, which
-                        // is what smeared the sky into radial stripes.
+                        // latitude-longitude panoramas sampled by Skybox/Panoramic
+                        // with _Mapping=1, so they stay 2D: forcing them to a cube
+                        // made the shader read the wrong region of every face.
                         if (ti.textureShape != TextureImporterShape.Texture2D) { ti.textureShape = TextureImporterShape.Texture2D; dirty = true; }
                         if (ti.generateCubemap != TextureImporterGenerateCubemap.None) { ti.generateCubemap = TextureImporterGenerateCubemap.None; dirty = true; }
-                        // A panorama has to wrap horizontally or the seam tears open
-                        // directly behind the camera.
-                        if (ti.wrapMode != TextureWrapMode.Repeat) { ti.wrapMode = TextureWrapMode.Repeat; dirty = true; }
+                        if (ti.seamlessCubemap) { ti.seamlessCubemap = false; dirty = true; }
                         if (ti.sRGBTexture) { ti.sRGBTexture = false; dirty = true; }
-                        if (ti.maxTextureSize != 2048) { ti.maxTextureSize = 2048; dirty = true; }
-                        var androidSettings = ti.GetPlatformTextureSettings("Android");
-                        if (!androidSettings.overridden || androidSettings.format != TextureImporterFormat.ASTC_6x6)
-                        {
-                            androidSettings.overridden = true;
-                            androidSettings.maxTextureSize = 2048;
-                            androidSettings.format = TextureImporterFormat.ASTC_6x6;
-                            ti.SetPlatformTextureSettings(androidSettings);
-                            dirty = true;
-                        }
+                        // Streaming mipmaps on a Radiance panorama fail on a cold
+                        // Library with "Texture could not be created"; the import
+                        // then produces no sky at all, which is what stopped the
+                        // opening build. Keep the full mip chain resident instead.
+                        if (ti.streamingMipmaps) { ti.streamingMipmaps = false; dirty = true; }
+                        if (!ti.mipmapEnabled) { ti.mipmapEnabled = true; dirty = true; }
+                        // Skybox/Panoramic clamps vertically: Repeat wraps the poles
+                        // and tears the sky open at the zenith.
+                        if (ti.wrapMode != TextureWrapMode.Clamp) { ti.wrapMode = TextureWrapMode.Clamp; dirty = true; }
+                        if (ti.maxTextureSize != OpeningSkyLimit) { ti.maxTextureSize = OpeningSkyLimit; dirty = true; }
+                        // No forced ASTC override: Unity has no ASTC encoding for
+                        // Radiance/float sky data, and the override itself was one of
+                        // the paths that failed to create the texture. Automatic
+                        // format keeps the panorama importable on every target.
                         if (dirty) ti.SaveAndReimport();
                     }
                 }
