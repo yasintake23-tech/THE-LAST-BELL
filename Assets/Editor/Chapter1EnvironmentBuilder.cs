@@ -379,7 +379,7 @@ namespace TheLastBell.Editor
             // panorama. Importing it as a cube texture sampled every face from the
             // wrong panorama region, which is what produced the striped sky, so it
             // stays a 2D panorama and the skybox material does the mapping.
-            var hdrPanorama = OpeningAsset<Texture2D>("kloppenheim_07_puresky_2k.hdr");
+            var hdrPanorama = OpeningPanorama("kloppenheim_07_puresky_2k.hdr");
             Shader skyShader = Shader.Find("Skybox/Panoramic");
             if (skyShader != null && hdrPanorama != null)
             {

@@ -388,18 +388,32 @@ namespace TheLastBell.Editor
                     // cloud structure and a warm break on the horizon, which is what the
                     // wet road mirrors and what separates sky from street value.
                     bool storm=(data.shot=="drive");
-                    var stormSky=storm?AssetDatabase.LoadAssetAtPath<Texture2D>(StormPanorama):null;
+                    // The storm panorama is imported through a generated copy rather
+                    // than straight from Assets/Environment: a re-serialised Radiance
+                    // .meta makes the editor report "Texture could not be created", and
+                    // the copy goes through the exact importer settings that are proven
+                    // to decode sky data on a cold Library.
                     // A silent fallback here shipped the exact flat grey wash this asset
-                    // replaced, so a missing/failed import must stop the build instead.
-                    if(storm&&!stormSky)throw new BuildFailedException("Missing storm panorama: "+StormPanorama);
-                    sky.SetTexture("_MainTex",stormSky?stormSky:Texture(dir,data.sky,false,false,false,true,true));
+                    // replaced, so a failed import must stop the build instead.
+                    string stormPath=null;
+                    Texture2D skyTexture;
+                    if(storm){
+                        stormPath=dir+"/textures/StormPanorama.hdr";
+                        File.Copy(StormPanorama,stormPath,true);
+                        AssetDatabase.ImportAsset(stormPath,ImportAssetOptions.ForceSynchronousImport);
+                        skyTexture=Texture(dir,"textures/StormPanorama.hdr",false,false,false,true,true);
+                        if(!skyTexture)throw new BuildFailedException("Missing storm panorama: "+StormPanorama);
+                    }else{
+                        skyTexture=Texture(dir,data.sky,false,false,false,true,true);
+                    }
+                    sky.SetTexture("_MainTex",skyTexture);
                     sky.SetFloat("_Mapping",1f);sky.SetFloat("_ImageType",0f);
                     sky.SetFloat("_Rotation",0f);
                     if(sky.HasProperty("_Tint"))sky.SetColor("_Tint",storm?new Color(.82f,.86f,.95f,1f):new Color(.78f,.82f,.90f,1f));
                     if(sky.HasProperty("_Exposure"))sky.SetFloat("_Exposure",storm?.60f:.65f);
                     AssetDatabase.CreateAsset(sky,dir+"/materials/Sky.mat");shot.sky=sky;
                     string reflectionPath=dir+"/textures/Reflection"+Path.GetExtension(data.sky);
-                    File.Copy(stormSky?StormPanorama:dir+"/"+data.sky,reflectionPath,true);
+                    File.Copy(storm?stormPath:dir+"/"+data.sky,reflectionPath,true);
                     AssetDatabase.ImportAsset(reflectionPath,ImportAssetOptions.ForceSynchronousImport);
                     var reflectionImporter=(TextureImporter)AssetImporter.GetAtPath(reflectionPath);
                     reflectionImporter.textureShape=TextureImporterShape.TextureCube;

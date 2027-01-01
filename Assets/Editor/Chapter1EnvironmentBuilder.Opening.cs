@@ -40,6 +40,49 @@ namespace TheLastBell.Editor
             return asset;
         }
 
+        // Radiance skies are the one asset class the editor can refuse outright:
+        // a re-serialised .meta makes the importer report "Texture could not be
+        // created" and the whole opening build aborts. A generated copy with the
+        // exact settings the cinematic builder proved imports on every target, so
+        // the sky falls back to that copy instead of failing the build.
+        private static Texture2D OpeningPanorama(string file)
+        {
+            string path = OpeningAssets+file;
+            var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (texture != null) return texture;
+
+            const string cacheDir = "Assets/GeneratedOpening/shared";
+            string cache = cacheDir+"/"+file;
+            if (!AssetDatabase.IsValidFolder("Assets/GeneratedOpening"))
+                AssetDatabase.CreateFolder("Assets", "GeneratedOpening");
+            if (!AssetDatabase.IsValidFolder(cacheDir))
+                AssetDatabase.CreateFolder("Assets/GeneratedOpening", "shared");
+            System.IO.File.Copy(path, cache, true);
+            AssetDatabase.ImportAsset(cache, ImportAssetOptions.ForceSynchronousImport);
+            var importer = AssetImporter.GetAtPath(cache) as TextureImporter;
+            if (importer != null)
+            {
+                importer.textureShape = TextureImporterShape.Texture2D;
+                importer.generateCubemap = TextureImporterGenerateCubemap.None;
+                importer.textureType = TextureImporterType.Default;
+                importer.sRGBTexture = false;
+                importer.mipmapEnabled = true;
+                importer.streamingMipmaps = false;
+                importer.wrapMode = TextureWrapMode.Clamp;
+                importer.filterMode = FilterMode.Trilinear;
+                importer.anisoLevel = 9;
+                importer.maxTextureSize = OpeningSkyLimit;
+                importer.SaveAndReimport();
+            }
+            texture = AssetDatabase.LoadAssetAtPath<Texture2D>(cache);
+            if (texture == null)
+                throw new InvalidOperationException("Missing licensed opening panorama: "+file+
+                    " (source import and generated copy both failed)");
+            Debug.LogWarning("[Chapter1EnvironmentBuilder] "+file+
+                " imported from the generated copy: the checked-in .meta was rejected by this editor.");
+            return texture;
+        }
+
         private static Material OpeningShaderMaterial(string name, string shaderName)
         {
             var shader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/" + shaderName + ".shader");
