@@ -133,7 +133,12 @@ namespace TheLastBell.Player
                 }
             }
             float blend = 1f - Mathf.Exp(-3.5f * Time.unscaledDeltaTime);
-            RenderSettings.fogColor = Color.Lerp(RenderSettings.fogColor, interior ? color * .24f : color, blend);
+            bool belowGround = interior && (!hasEntrancePlane || IsBelowEntrance(view));
+            // A camera inside the entrance corridor can still see the real sky
+            // and daylight through an open door. Only underground spaces need
+            // a black clearing background. Preserve authored indoor ambient.
+            RenderSettings.fogColor = Color.Lerp(RenderSettings.fogColor,
+                interior && belowGround ? color * .24f : outdoorFog, blend);
             if (appliedInterior != interior)
             {
                 appliedInterior = interior;
@@ -146,12 +151,13 @@ namespace TheLastBell.Player
                 // boundary, so a real interior environment is available to fill.
                 RenderSettings.reflectionIntensity = interior ? (Application.isMobilePlatform ? .55f : .78f) : reflection;
                 ApplyShadowBudget();
-                if (moon != null) moon.enabled = !interior && moonInitiallyEnabled;
-                if (viewCamera != null)
-                {
-                    viewCamera.clearFlags = interior ? CameraClearFlags.SolidColor : originalClear;
-                    viewCamera.backgroundColor = interior ? Color.black : originalBackground;
-                }
+            }
+            if (moon != null) moon.enabled = !belowGround && moonInitiallyEnabled;
+            if (viewCamera != null)
+            {
+                viewCamera.clearFlags = interior && belowGround ? CameraClearFlags.SolidColor :
+                    (RenderSettings.skybox != null ? CameraClearFlags.Skybox : originalClear);
+                viewCamera.backgroundColor = interior && belowGround ? Color.black : originalBackground;
             }
             // Low indirect light only in explicitly authored playable zones.
             // Avoid perfectly black shadowed surfaces without adding another
@@ -175,7 +181,8 @@ namespace TheLastBell.Player
                 ChooseDustPractical(view);
             }
             else if (!practicalDust) dustPractical = null;
-            RenderSettings.fogDensity = Mathf.Lerp(RenderSettings.fogDensity, density * FogDensityScale, blend);
+            float targetDensity = interior && !belowGround ? Mathf.Min(density, outdoorDensity) : density;
+            RenderSettings.fogDensity = Mathf.Lerp(RenderSettings.fogDensity, targetDensity * FogDensityScale, blend);
             UpdateDust(practicalDust);
         }
 

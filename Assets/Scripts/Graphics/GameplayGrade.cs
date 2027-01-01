@@ -89,7 +89,7 @@ namespace TheLastBell.Graphics
             if (grade == null) grade = gameObject.AddComponent<OpeningGrade>();
             grade.driving = false;
             grade.mobile = IsMobile;
-            grade.reflections = true;
+            grade.reflections = !IsMobile;
             grade.atmosphere = true;
             grade.bloom = true;
             grade.occlusion = true;
@@ -144,15 +144,17 @@ namespace TheLastBell.Graphics
                 GradeProfile.Exterior(IsMobile, reduced),
                 blend);
             grade.mobile = IsMobile;
-            grade.reflections = true;
+            grade.reflections = !IsMobile && !reduced;
+            grade.atmosphere = !interior && !(IsMobile && reduced);
             grade.anamorphic = !IsMobile && !reduced;
+            grade.wetSurfaces = !IsMobile;
 
             // The grade owns the atmospheric haze; Unity's own fog is left to the
             // zone authoring so visibility inside a room is unchanged.
             grade.hazeColor = Color.Lerp(RenderSettings.fogColor * 1.25f, RenderSettings.fogColor, .35f);
             grade.fogDensity = interior ? (IsMobile ? .0013f : .0016f) : (IsMobile ? .0026f : .0032f);
             grade.fogFalloff = .08f;
-            grade.sunScatter = interior ? .18f : (IsMobile ? .40f : .52f);
+            grade.sunScatter = interior ? .10f : (IsMobile ? .25f : .40f);
             grade.sunColor = new Color(1f, .93f, .84f);
             // The haze has to know where the light comes from, or the forward
             // scattering term is painted into the wrong half of the sky.
@@ -303,26 +305,26 @@ namespace TheLastBell.Graphics
             p.ssaoRadius = mobile ? .86f : .70f;
             p.ssaoIntensity = mobile ? (reduced ? .62f : .82f) : .95f;
             p.contactLength = mobile ? .24f : .35f;
-            p.fxaa = mobile ? .60f : .72f;
-            p.bloomThreshold = mobile ? .82f : .74f;
+            p.fxaa = mobile ? .38f : .55f;
+            p.bloomThreshold = mobile ? 1.15f : 1.05f;
             p.bloomKnee = .28f;
-            p.bloomIntensity = mobile ? .22f : .40f;
+            p.bloomIntensity = mobile ? .10f : .22f;
             // Deliberately below the cinematic exposure: gameplay has no authored
             // shot composition, and the indoor zones were tuned under Gamma before the
             // project moved to Linear, so this stays conservative until a device pass.
-            p.exposure = mobile ? 1.10f : 1.12f;
+            p.exposure = mobile ? 1.02f : 1.07f;
             p.tonemap = mobile ? .74f : .82f;
             p.saturation = mobile ? 1.18f : 1.24f;
             p.vibrance = mobile ? .42f : .55f;
             p.contrast = mobile ? .11f : .14f;
             p.vignette = mobile ? .14f : .22f;
-            p.grain = mobile ? .004f : .006f;
-            p.aberration = mobile ? .0004f : .0006f;
-            p.sharpen = mobile ? .26f : .40f;
+            p.grain = 0f;
+            p.aberration = 0f;
+            p.sharpen = mobile ? .12f : .16f;
             p.dof = 0f;
             p.focusDepth = 2f;
             p.focusRange = 8f;
-            p.wetness = mobile ? .70f : .85f;
+            p.wetness = mobile ? 0f : .50f;
             p.wetGloss = mobile ? 56f : 96f;
             p.reflectionStrength = mobile ? .60f : .95f;
             p.reflectionThickness = mobile ? 1.6f : 2.6f;
@@ -342,23 +344,23 @@ namespace TheLastBell.Graphics
             p.ssaoRadius = mobile ? .78f : .56f;
             p.ssaoIntensity = mobile ? (reduced ? .72f : .92f) : 1.05f;
             p.contactLength = mobile ? .22f : .30f;
-            p.fxaa = mobile ? .58f : .72f;
-            p.bloomThreshold = mobile ? .86f : .70f;
+            p.fxaa = mobile ? .30f : .50f;
+            p.bloomThreshold = mobile ? 1.20f : 1.05f;
             p.bloomKnee = .32f;
-            p.bloomIntensity = mobile ? .18f : .30f;
-            p.exposure = mobile ? 1.06f : 1.08f;
+            p.bloomIntensity = mobile ? .07f : .16f;
+            p.exposure = mobile ? 1.02f : 1.06f;
             p.tonemap = mobile ? .76f : .84f;
             p.saturation = mobile ? 1.10f : 1.16f;
             p.vibrance = mobile ? .28f : .34f;
             p.contrast = mobile ? .12f : .16f;
             p.vignette = mobile ? .18f : .26f;
-            p.grain = mobile ? .004f : .007f;
-            p.aberration = mobile ? .0003f : .0005f;
-            p.sharpen = mobile ? .28f : .46f;
+            p.grain = 0f;
+            p.aberration = 0f;
+            p.sharpen = mobile ? .08f : .12f;
             p.dof = 0f;
             p.focusDepth = 2f;
             p.focusRange = 8f;
-            p.wetness = mobile ? .12f : .18f;
+            p.wetness = 0f;
             p.wetGloss = mobile ? 40f : 64f;
             p.reflectionStrength = mobile ? .25f : .35f;
             p.reflectionThickness = 1.2f;

@@ -140,6 +140,19 @@ Shader "TheLastBell/Opening Grade"
             return float3(ndc.x * tanHalf * aspect * eye, ndc.y * tanHalf * eye, -eye);
         }
 
+        // World-space puddle mask: no swimming screen-space noise and no wet
+        // highlights on walls, glass, UI or sky. Depth is in metres.
+        float surfaceWet(float2 uv, float eye, float3 viewNormal)
+        {
+            if (_Wetness < .001 || eye >= _ProjectionParams.z * .995 || eye <= .001) return 0;
+            float3 worldNormal = normalize(mul((float3x3)unity_CameraToWorld, viewNormal));
+            float up = smoothstep(.70, .96, worldNormal.y);
+            if (up < .001) return 0;
+            float3 world = mul(unity_CameraToWorld, float4(viewPosition(uv, eye), 1)).xyz;
+            float basin = valueNoise(world.xz * .19);
+            return up * smoothstep(.32, .72, basin) * _Wetness;
+        }
+
         float3 aces (float3 x)
         {
             const float a = 2.51, b = .03, c = 2.43, d = .59, e = .14;
@@ -158,12 +171,9 @@ Shader "TheLastBell/Opening Grade"
             {
                 float depth = 0; float3 normal = float3(0, 0, 1);
                 DecodeDepthNormal(tex2D(_CameraDepthNormalsTexture, depthUv(i.uv)), depth, normal);
-                float eye = depth * _ProjectionParams.z;
-                float up = saturate(normal.y);
-                // Large-scale puddling on flat ground, fine speckle on everything
-                // else: the mask the composite and the reflections both read.
-                float basin = fbm(i.uv * float2(5.0, 2.4) + float2(3.1, 7.7));
-                float wet = saturate(up * up * (basin * 1.35 - .18)) * _Wetness;
+                float eye = sceneEyeDepth(depthUv(i.uv));
+                float up = saturate(mul((float3x3)unity_CameraToWorld, normal).y);
+                float wet = surfaceWet(i.uv, eye, normal);
                 float lum = dot(tex2D(_MainTex, i.uv).rgb, float3(.2126, .7152, .0722));
                 return half4(saturate(eye / max(_ProjectionParams.z, 1)), up, wet, saturate(lum));
             }
@@ -180,20 +190,19 @@ Shader "TheLastBell/Opening Grade"
             half4 frag (v2f_img i) : SV_Target
             {
                 float4 setup = tex2D(_SetupTex, i.uv);
-                float wet = setup.b;
-                if (wet < .02) return half4(0, 0, 0, 0);
-
-                float eye = setup.r * _ProjectionParams.z;
+                float eye = sceneEyeDepth(depthUv(i.uv));
+                if (eye >= _ProjectionParams.z * .995 || setup.b < .02) return half4(0, 0, 0, 0);
                 float depth = 0; float3 normal = float3(0, 0, 1);
                 DecodeDepthNormal(tex2D(_CameraDepthNormalsTexture, depthUv(i.uv)), depth, normal);
                 normal = normalize(normal);
-
-                float3 origin = viewPosition(i.uv, eye) + normal * .02;
+                float wet = surfaceWet(i.uv, eye, normal);
+                if (wet < .02) return half4(0, 0, 0, 0);
+                float3 origin = viewPosition(i.uv, eye) + normal * .04;
                 float3 incident = normalize(origin);
                 float3 ray = reflect(incident, normal);
                 float3 stride = ray * .55;
                 float3 pos = origin;
-                float thickness = _ReflectionThickness;
+                float thickness = min(_ReflectionThickness, .12 + eye * .018);
 
                 // 40 taps on desktop, 22 on mobile. The bound has to be a compile
                 // time constant: a dynamic loop count is rejected by the shader
@@ -218,14 +227,14 @@ Shader "TheLastBell/Opening Grade"
                     // sample comes from the mirrored row on D3D.
                     float sceneEye = sceneEyeDepth(depthUv(suv));
                     float delta = sceneEye + pos.z;
-                    if (delta > .02 && delta < thickness)
+                    if (sceneEye < _ProjectionParams.z * .995 && delta > .02 && delta < thickness)
                     {
                         // Fade at the screen edge and with distance so the march
                         // cannot paint a hard line where it gave up.
                         float2 edge = smoothstep(0, .12, suv) * smoothstep(0, .12, 1 - suv);
                         float fade = edge.x * edge.y * saturate(1 - tap / max(1.0, (float)_SsrSteps));
-                        float3 hit = texLod(_MainTex, suv).rgb;
-                        return half4(hit * fade * wet * _ReflectionStrength, fade * wet);
+                        float3 hit = max(texLod(_MainTex, suv).rgb, 0);
+                        return half4(hit * saturate(_ReflectionStrength), fade * wet);
                     }
                 }
                 return half4(0, 0, 0, 0);
@@ -391,37 +400,44 @@ Shader "TheLastBell/Opening Grade"
                 float edge = dot(centred, centred);
 
                 float4 setup = tex2D(_SetupTex, uv);
-                float eye = setup.r * _ProjectionParams.z;
-                float wet = setup.b;
-
+                float eye = sceneEyeDepth(depthUv(uv));
                 float depth = 0; float3 normal = float3(0, 0, 1);
                 DecodeDepthNormal(tex2D(_CameraDepthNormalsTexture, depthUv(uv)), depth, normal);
+                float wet = surfaceWet(uv, eye, normal);
+                // Reject low-resolution effects across foreground/background edges.
+                float agreement = 1 - smoothstep(.06, .28, abs(setup.r * _ProjectionParams.z - eye) / max(eye, 1.0));
+                float solid = eye < _ProjectionParams.z * .995 ? 1.0 : 0.0;
 
                 // Lateral chromatic fringing only grows towards the frame edge.
                 float2 fringe = centred * edge * _Aberration;
-                float3 c;
-                c.r = tex2D(_MainTex, uv + fringe).r;
-                c.g = tex2D(_MainTex, uv).g;
-                c.b = tex2D(_MainTex, uv - fringe).b;
+                float3 raw = tex2D(_MainTex, uv).rgb;
+                float3 c = raw;
+                if (_Aberration > .00001)
+                {
+                    c.r = tex2D(_MainTex, uv + fringe).r;
+                    c.b = tex2D(_MainTex, uv - fringe).b;
+                }
 
                 // ---- wet ground: ripple normal, puddle darkening, sun glint ----
                 float2 rippleShift = float2(0, 0);
                 if (wet > .001)
                 {
-                    float2 rippleUv = uv * float2(7.0, 26.0) + float2(0, _Time.y * 1.7);
-                    float2 ripple = float2(fbm(rippleUv), fbm(rippleUv + 19.3)) * 2 - 1;
-                    rippleShift = ripple * wet * float2(.0055, .0035);
-                    float3 surfaceNormal = normalize(normal + float3(ripple.x, 0, ripple.y) * wet * .42);
                     float3 viewPos = viewPosition(uv, eye);
                     float3 worldPos = mul(unity_CameraToWorld, float4(viewPos, 1)).xyz;
+                    float2 rippleUv = worldPos.xz * .85 + float2(0, _Time.y * .9);
+                    float2 ripple = float2(valueNoise(rippleUv), valueNoise(rippleUv + 19.3)) * 2 - 1;
+                    rippleShift = ripple * wet * float2(.0018, .0012);
+                    float3 worldNormal = normalize(mul((float3x3)unity_CameraToWorld, normal));
+                    float3 surfaceNormal = normalize(worldNormal + float3(ripple.x, 0, ripple.y) * wet * .09);
                     float3 toEye = normalize(_WorldSpaceCameraPos - worldPos);
                     float3 halfVector = normalize(normalize(_SunDir.xyz) + toEye);
-                    float glint = pow(saturate(dot(surfaceNormal, halfVector)), _WetGloss) * wet;
+                    float fresnel = .04 + .96 * pow(1 - saturate(dot(surfaceNormal, toEye)), 5);
+                    float glint = pow(saturate(dot(surfaceNormal, halfVector)), _WetGloss) * wet * fresnel;
                     // Wet asphalt is far darker than the dry scan it is built from: the
                     // water film absorbs the diffuse and returns the light as specular,
                     // so a .70 floor kept the road reading as pale concrete under rain.
-                    c *= lerp(1.0, .56, wet * .78);
-                    c += _SunColor.rgb * glint * 1.1;
+                    c *= lerp(1.0, .76, wet * .65);
+                    c += min(_SunColor.rgb * glint * .45, .18);
                 }
 
                 // ---- reflections ----
@@ -430,11 +446,12 @@ Shader "TheLastBell/Opening Grade"
                 float4 reflection = tex2D(_SsrTex, uv + rippleShift);
                 // A reflected building is as bright as the sky it stands against, so the
                 // blend keeps more of the mirrored value than of the surface underneath.
-                c = lerp(c, c * .40 + reflection.rgb * 1.08, saturate(reflection.a));
+                c = lerp(c, reflection.rgb, saturate(reflection.a * wet * agreement * .55));
 
                 // ---- atmosphere ----
                 float4 fog = tex2D(_FogTex, uv);
-                c = c * lerp(1.0, fog.a, _Atmosphere) + fog.rgb * _Atmosphere;
+                float fogWeight = _Atmosphere * agreement;
+                c = c * lerp(1.0, fog.a, fogWeight) + fog.rgb * fogWeight;
 
                 // ---- interior depth of field ----
                 // The room shot racks focus on the phone receiver; the window and
@@ -485,8 +502,11 @@ Shader "TheLastBell/Opening Grade"
                         tex2D(_MainTex, uv - float2(texel.x, 0)).rgb +
                         tex2D(_MainTex, uv + float2(0, texel.y)).rgb +
                         tex2D(_MainTex, uv - float2(0, texel.y)).rgb) * .25;
-                    c += (c - around) * _Sharpen;
-                    c = max(c, 0);
+                    // Compare raw neighbours with the raw centre, never with
+                    // tonemapped/fogged/reflected colour: that amplifies lighting
+                    // discontinuities into white speckles and duplicate glyphs.
+                    float3 detail = clamp(raw - around, -.045, .045);
+                    c = max(c + detail * _Sharpen * agreement, 0);
                 }
 
                 c *= _Exposure;
@@ -516,8 +536,8 @@ Shader "TheLastBell/Opening Grade"
                 // pays two texture fetches. Red is the horizon-sampled occlusion,
                 // green is the ray-marched contact shadow toward the sun.
                 float4 ao = tex2D(_AoTex, uv);
-                c *= lerp(1.0, ao.r, saturate(_SsaoIntensity));
-                c *= 1 - saturate(ao.g * _Occlusion);
+                c *= lerp(1.0, ao.r, saturate(_SsaoIntensity) * agreement * solid);
+                c *= 1 - saturate(ao.g * _Occlusion) * agreement * solid;
 
                 float vignette = 1 - _Vignette * smoothstep(.16, .88, length(centred) * 1.38);
                 c *= vignette;
@@ -543,21 +563,27 @@ Shader "TheLastBell/Opening Grade"
             #pragma target 3.0
             #pragma vertex vert_img
             #pragma fragment frag
+            #if defined(SHADER_API_MOBILE)
+            #define AO_SAMPLES 6
+            #else
             #define AO_SAMPLES 10
+            #endif
 
             half4 frag (v2f_img i) : SV_Target
             {
                 float depth = 0; float3 normal = float3(0, 0, 1);
                 DecodeDepthNormal(tex2D(_CameraDepthNormalsTexture, depthUv(i.uv)), depth, normal);
                 normal = normalize(normal);
-                float eye = depth * _ProjectionParams.z;
+                float eye = sceneEyeDepth(depthUv(i.uv));
                 if (eye > _ProjectionParams.z * .995) return half4(1, 0, 0, 1);
 
                 float3 origin = viewPosition(i.uv, eye);
                 // Screen-space basis for the sampling disc.
                 float3 tangent = normalize(cross(normal, float3(0, 1, 0)) + float3(1e-5, 0, 0));
                 float3 bitangent = cross(normal, tangent);
-                float spin = hash12(i.uv * _ScreenParams.xy) * 6.2831;
+                // Fixed angular pattern avoids stochastic noise crawling across
+                // terminal text, wall textures and thin silhouette edges.
+                float spin = .618;
 
                 float occlusion = 0;
                 for (int s = 0; s < AO_SAMPLES; s++)
@@ -583,9 +609,9 @@ Shader "TheLastBell/Opening Grade"
                 float ao = saturate(1 - occlusion / AO_SAMPLES * 1.35);
 
                 // Contact shadow: march the short distance a surface shadows itself.
-                float3 sun = normalize(_SunDir.xyz);
+                float3 sun = normalize(mul((float3x3)unity_WorldToCamera, _SunDir.xyz));
                 float contact = 0;
-                float march = _ContactLength / max(eye, .4);
+                float march = _ContactLength;
                 for (int contactStep = 1; contactStep <= 4; contactStep++)
                 {
                     float3 probe = origin + sun * (march * contactStep * .25);
@@ -610,7 +636,7 @@ Shader "TheLastBell/Opening Grade"
             #pragma target 3.0
             #pragma vertex vert_img
             #pragma fragment frag
-            #define FXAA_SPAN 8.0
+            #define FXAA_SPAN 1.0
 
             float luma (float2 uv)
             {
@@ -631,13 +657,14 @@ Shader "TheLastBell/Opening Grade"
                 float contrast = maximum - minimum;
                 if (contrast < .055) return half4(rgb, 1);
 
-                float2 direction = float2(-((lumN + lumS) - 2 * lumM), (lumE + lumW) - 2 * lumM);
-                direction = max(float2(1e-4, 1e-4), abs(direction)) * sign(direction);
-                float reduction = max((minimum + maximum) * .5 * .16, 1.0 / 128.0);
-                float2 offset = min(abs(direction) * reduction / max(contrast, 1e-4), texel * 2.0) * sign(direction);
-                float3 filtered = (tex2D(_MainTex, i.uv + offset * .5).rgb + tex2D(_MainTex, i.uv - offset * .5).rgb) * .5;
-                float lowpass = saturate(1 - contrast / .24);
-                return half4(lerp(filtered, rgb, lowpass * (1 - _FxaaStrength)), 1);
+                // Only the immediate pixel neighbourhood participates. Limit
+                // the blend to a subpixel pair and preserve high-contrast text.
+                float2 axis = abs(lumN - lumS) > abs(lumE - lumW)
+                    ? float2(0, texel.y) : float2(texel.x, 0);
+                float3 filtered = .5 * (tex2D(_MainTex, i.uv + axis * .5).rgb +
+                                        tex2D(_MainTex, i.uv - axis * .5).rgb);
+                float strength = saturate(_FxaaStrength) * .5 * (1 - smoothstep(.18, .6, contrast));
+                return half4(lerp(rgb, filtered, strength), 1);
             }
             ENDCG
         }

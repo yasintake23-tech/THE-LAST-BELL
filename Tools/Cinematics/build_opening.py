@@ -1198,15 +1198,16 @@ def drive():
         return root
     # Near road inhabited buildings on left, further downslope on right, then city blocks behind.
     occupied=[]
-    for i,(s,xoff,w,d,f,st) in enumerate([(24,14.5,8.8,7.2,3,0),(47,13,7.4,6.2,2,2),(83,14,11,8,3,1),(115,11.4,8.5,6.5,3,4),(155,13,10,8,4,0),(196,14,8,7,2,2),(75,-29,10,8,2,3),(121,-31,11,8,3,1),(155,-33,8,6,2,4),(199,-29,12,8,3,0)]):
+    for i,(s,xoff,w,d,f,st) in enumerate([(24,14.5,8.8,7.2,2,0),(83,14,11,8,2,1),(155,13,10,8,2,0),(196,14,8,7,2,2),(75,-29,10,8,2,3),(155,-33,8,6,2,4)]):
         q=path(s,xoff); q.z=terrain_height(q.x,q.y)+.10
         wall=surface('brick' if i%3==1 else 'plaster-concrete',i,(.9,.9,.9),(.88,.86,.82),'Address %d masonry'%(i+1))
         roof=surface('roofing',i,(.8,.8,.8),None,'Address %d roof'%(i+1))
         ob=house('Street address '+str(i+1),q,w,d,f,st,wall=wall,roof=roof); ob.rotation_euler.z=-pi/2 if xoff>0 else pi/2
         occupied.append((q.x,q.y,max(w,d)*.78))
-    for j in range(5):
-        for i in range(8):
-            x=-66-i*13+(j%2)*4; y=-88-j*29; z=terrain_height(x,y)+.10
+    # Sparse distant roofs provide depth without a second dense city.
+    for j in range(2):
+        for i in range(4):
+            x=-66-i*24+(j%2)*4; y=-105-j*65; z=terrain_height(x,y)+.10
             wide=random.uniform(6,10);deep=random.uniform(6,9)
             house('Distant valley block',(x,y,z),wide,deep,2+(i+j)%3,(i+j)%5,False,
                   wall=surface('plaster-concrete' if (i+j)%2==0 else 'brick',i+j*3,(1.2,1.2,1),(.86,.84,.80),'Valley block cladding %d'%(i+j)),
@@ -1262,8 +1263,8 @@ def drive():
         meshes=[(o.data,g.matrix_world.inverted()@o.matrix_world) for o in go if o.type=='MESH']
         for o in go:bpy.data.objects.remove(o,do_unlink=True)
         bpy.data.objects.remove(g,do_unlink=True)
-        for j,s in enumerate(range(-8,276,3)):
-            for offset in [6.3,7.1,-6.05,-7.8]:
+        for j,s in enumerate(range(-8,276,6)):
+            for offset in [6.3,-6.05]:
                 pos=path(s+random.uniform(-.3,.3),offset);pos.z-=.12
                 for mesh,local in meshes:
                     ob=bpy.data.objects.new('Roadside grass clump linked',mesh);S.collection.objects.link(ob);ob.matrix_basis=Matrix.Translation(pos)@Matrix.Rotation(random.uniform(0,6.28),4,'Z')@Matrix.Scale(random.uniform(.7,1.08),4)@local
@@ -1286,8 +1287,8 @@ def drive():
     me=bpy.data.meshes.new('Traffic warning sign'); me.from_pydata(v,[],[(0,1,2)]); o=bpy.data.objects.new('Traffic warning enamel',me); S.collection.objects.link(o); o.parent=sign; me.materials.append(ink); o.modifiers.new('Metal thickness','SOLIDIFY').thickness=.012
     tube('Triangle border',[(-.32,.014,-.25),(.32,.014,-.25),(0,.014,.30)],.023,red,sign,True)
     tube('Curve road pictogram',[(-.06,.021,-.14),(-.06,.021,-.005),(.08,.021,.09),(.08,.021,.18)],.024,black,sign)
-    # Dense, believable street: eight-species tree line, understorey, deadwood, rocks,
-    # drains, poles with catenary cables, benches/bins/signs and ten distinct vehicles.
+    # Quiet roadside: species-mixed woodland, grass, rocks, drains and utility lines.
+    # Cars and unrelated roadside furniture are excluded by the selected profile.
     import environment_scene
     street_meshes={}
     def load_mesh(key):
@@ -1309,95 +1310,12 @@ def drive():
         bpy=bpy,S=S,empty=empty,box=box,cylinder=cylinder,sphere=sphere,tube=tube,line=line,
         mat=mat,poly_scan=poly_scan,load_mesh=load_mesh,Vector=Vector,pi=pi,random=random,
         seed=103,frame=street_frame,ground=terrain_height,street_z=street_z,tangent=tangent,start=-35.0,
-        end=300.0,road_half=5.9,occupied=occupied,surface=surface))
+        end=300.0,road_half=5.9,occupied=occupied,surface=surface,quiet_drive=True))
     S['tlb_density']=json.dumps(dict(density,surfaces=sorted(
         {m['tlb_surface'] for m in surface_cache.values() if m.get('tlb_surface')})))
-    if A.unity:
-        # Blue-hour hillside district. Keep overlooks between staggered shop terraces.
-        # Local X follows the shopfront, -Y faces the road. Foundation absorbs grade.
-        inventory=json.loads((CACHE.parent/'district.json').read_text())
-        zones={}
-        for k,data in inventory.items():
-            zones.setdefault(data['zone'],[]).append(k)
-        zones.pop('room')
-        for i,k in enumerate(zones.pop('bahce')):
-            # The short specimens used to sit behind the opaque retaining wall.
-            # Keep them on the soil shoulder, clear of the asphalt and wall cap.
-            station=23.4 if i==0 else 6+i*4.61
-            verge=1 if i==0 else i%3
-            q=path(station,[4.88,4.89,-7.31][verge])
-            q.z-=[.045,.044,.21][verge]
-            limit=[1.04,.94,1.86][verge]
-            place_scan(k,q,(limit,limit,2.7),.21*sin(i)+pi/2)
-        for i,k in enumerate(zones.pop('sokak')):
-            if k=='covered_car':
-                q=path(210,6.45);q.z-=.17
-                place_scan(k,q,(2,4.6,1.6),.04)
-            elif k=='water_manhole_cover':
-                q=path(217,-2.9);q.z+=.004
-                place_scan(k,q,(.69,.69,.055))
-            else:
-                q=path(9+i*11,-5.32);q.z+=.10
-                place_scan(k,q,(1.46,.57,1.75),pi/2)
-        names={'dekor':'KONAK  •  MOBİLYA','mefrusat':'AHŞAP ATÖLYESİ','antika':'ESKİCİ',
-               'tamir':'TAMİR','oto':'OTO SERVİS','ziraat':'TARIM MARKET','elektronik':'RADYO  •  TV',
-               'temizlik':'NALBUR','lokanta':'ÇAY EVİ','manav':'SEBZE  •  MEYVE','vitrin':'BİT PAZARI',
-               'zanaat':'EL SANATLARI','hirdavat':'HIRDAVAT','kirtasiye':'KIRTASİYE','firin':'FIRIN'}
-        paint=[mat('Faded canvas '+str(i),c,.83) for i,c in enumerate([(.18,.042,.032),(.046,.115,.095),(.09,.106,.15)])]
-        for i,(zone,stock) in enumerate(zones.items()):
-            station=34+190*i/max(1,len(zones)-1)
-            q=path(station,-10.6-.54*sin(i*4.1))
-            q.z+=.46
-            unit=empty('Çarşı / '+zone,q)
-            unit.rotation_euler.z=pi/2+math.atan2(tangent(station).x,-tangent(station).y)
-            canvas=paint[i%3]
-            width=(9.8,11.4,10.6)[i%3]
-            box('Stepped masonry footing',(0,.5,-.89),(width,6.4,1.78),stone,unit)
-            box('Worn paving terrace',(0,.5,-.08),(width+.09,6.46,.16),concrete,unit)
-            shop_wall=surface('brick' if i%4==2 else 'plaster-concrete',i*2,(1.1,1.1,1),(.88,.86,.82),'Shopfront %d masonry'%i)
-            box('Shop rear wall',(0,3.41,1.62),(width,.58,3.24),shop_wall,unit)
-            for side in (-1,1):
-                box('Shop party wall',(side*(width/2-.14),1,1.61),(.28,4.35,3.22),shop_wall,unit)
-                cylinder('Arcade column',(side*(width/2-.25),-2.05,1.54),.068,3.08,steel,unit,verts=12)
-                box('Painted jamb',(side*2,3.07,1.38),(3.4,.09,2.22),woodDark,unit)
-                for n in range(3):
-                    box('Window pane',(side*2+n-1,3,1.51),(.94,.07,1.65),lit if (i+n)%6==0 else window,unit)
-            box('Deep eaves',(0,.65,3.26),(width+.16,6.13,.26),surface('roofing',i,(.9,.9,.9),None,'Shopfront %d eaves'%i),unit)
-            box('Sloped fabric canopy',(0,-1.68,2.95),(width,2.06,.064),canvas,unit,rot=(.21,0,0))
-            box('Canvas hem',(0,-2.675,2.63),(width,.05,.24),canvas,unit)
-            box('Fascia',(0,-2.45,3.12),(width,.11,.58),woodDark,unit)
-            text('Shop lettering',names[zone],(0,-2.516,3.14),.49,paper,unit)
-            if i%3==1:
-                home=house('Upper residence',q+Vector((0,0,3.4)),width-.12,5.5,2,i%5,upper=True)
-                home.rotation_euler.z=unit.rotation_euler.z
-            # Separate low counter objects from full-height furniture. Rows face the street.
-            rows={}
-            for k in stock:
-                rows.setdefault(inventory[k]['display'],[]).append(k)
-            row=0
-            for display in ('counter','floor'):
-                items=rows.get(display,[])
-                capacity=17 if display=='counter' else 6
-                count=math.ceil(len(items)/capacity)
-                for j in range(count):
-                    section=items[j::count]
-                    depth=-1.94+row*1.33
-                    span=width-1.30
-                    height=.86 if display=='counter' else 0
-                    if height:
-                        span=min(span,max(1.4,len(section)*.57))
-                        box('Market counter',(0,depth,.43),(span,.87,.86),wood,unit)
-                    pitch=span/len(section)
-                    for n,k in enumerate(section):
-                        place_scan(k,((n+.5)*pitch-span*.5,depth,height),
-                               (pitch*.89,.77 if height else 1.18,1.32 if height else 2.34),.023*sin(n+i),unit)
-                    row+=1
-            assert row<=4,zone
-        stock_skus=set(inventory)-{k for k,v in inventory.items() if v['zone']=='room'}
-        missing=sorted(stock_skus-placed_skus)
-        if missing:
-            raise ValueError('Incomplete district placement, %d unplaced: %s'
-                             % (len(missing),' '.join(missing)))
+    # Owner-approved quiet roadside: no parked cars, loaded market stock or
+    # unrelated decorative props. The licensed catalog stays available to future
+    # chapters and the room continues using its original inventory.
     if not A.unity:
         # Monumental academy entrance. Match the actual gameplay portal proportions, not a small plaque.
         gatepos=path(275,-1.65); gz=gatepos.z

@@ -24,6 +24,7 @@ def build(ctx):
     tube, line, mat = ctx['tube'], ctx['line'], ctx['mat']
     pi = math.pi
 
+    quiet = ctx.get('quiet_drive', False)
     occupied = list(ctx['occupied'])
     density = dict(trees=[], understorey=[], grass=[], debris=[], rocks=[], vehicles=[],
                    props=[], poles=0, spans=0, drains=0, covers=0, surfaces=[],
@@ -74,7 +75,7 @@ def build(ctx):
     def court(index, random__):
         return 132.0 + index * 8.5, 12.6 + random__.uniform(-.7, .7)
 
-    vehicles = DD.vehicle_plan(frame, ctx['seed'], kerb, court)
+    vehicles = [] if quiet else DD.vehicle_plan(frame, ctx['seed'], kerb, court)
     vehicle_ctx = dict(ctx, **vehicle_materials)
     for spec in vehicles:
         # Hull and greenhouse silhouettes live with the plan so the checker can
@@ -157,7 +158,7 @@ def build(ctx):
             x, y, z = DD.frame_point(frame, s, (road_half - .30) * side)
             box('Kerbside gully', (x, y, z + .02), (.34, 1.05, .10), gutter, bevel=.012,
                 rot=(0, 0, math.atan2(ctx['tangent'](s).x, -ctx['tangent'](s).y)))
-    for prop in street['props']:
+    for prop in ([] if quiet else street['props']):
         obj = ctx['bpy'].data.objects.new('Roadside ' + prop['asset'], ctx['load_mesh'](prop['asset']))
         ctx['S'].collection.objects.link(obj)
         obj['tlb_sku'] = prop['asset']
@@ -228,20 +229,30 @@ def build(ctx):
 
     vegetation = DD.vegetation_plan(frame, start, end, road_half, ctx['seed'], ground,
                                     lambda x, y: blocked(x, y, 2.2))
-    for item in vegetation['trees']:
+    # Keep every species at least once, with deterministic thinning of the
+    # rest. Prefer the near trees, and avoid costly invisible far canopy meshes.
+    def thin(items, stride):
+        seen = set()
+        for index, item in enumerate(items):
+            asset = item['asset']
+            if asset not in seen or index % stride == 0:
+                seen.add(asset)
+                yield item
+
+    for item in (thin(vegetation['trees'], 2) if quiet else vegetation['trees']):
         # Keep the Academy approach clear of the gate piers and parking court.
         if -item['y'] > 258 and abs(item['lateral']) < 15:
             continue
         plant(item, 'tree', 'tree')
         occupied.append((item['x'], item['y'], 1.6))
         density['trees'].append(item['asset'])
-    for item in vegetation['understorey']:
+    for item in (thin(vegetation['understorey'], 3) if quiet else vegetation['understorey']):
         plant(item, 'understorey', 'understorey')
         density['understorey'].append(item['asset'])
-    for item in vegetation['grass']:
+    for item in (vegetation['grass'][::2] if quiet else vegetation['grass']):
         plant(item, 'grass', 'grass')
         density['grass'].append(item['asset'])
-    for item in vegetation['debris']:
+    for item in ([] if quiet else vegetation['debris']):
         obj = ctx['bpy'].data.objects.new('Fallen timber ' + item['asset'],
                                           ctx['load_mesh'](item['asset']))
         ctx['S'].collection.objects.link(obj)
@@ -251,7 +262,7 @@ def build(ctx):
                               math.radians(item['yaw']))
         obj.scale = (item['scale'],) * 3
         density['debris'].append(item['asset'])
-    for item in vegetation['rocks']:
+    for item in (thin(vegetation['rocks'], 3) if quiet else vegetation['rocks']):
         obj = ctx['bpy'].data.objects.new('Scattered boulder ' + item['asset'],
                                           ctx['load_mesh'](item['asset']))
         ctx['S'].collection.objects.link(obj)
@@ -277,12 +288,12 @@ def build(ctx):
         ctx['S'].collection.objects.link(obj)
         return obj
 
-    for index, patch in enumerate(vegetation['litter']):
+    for index, patch in enumerate(vegetation['litter'][::5] if quiet else vegetation['litter']):
         ground_cover('Leaf litter carpet %d' % index, patch,
                      ctx['surface']('litter', index, (2.2, 2.2, 1),
                                     (1. + patch['tint'],) * 3, 'Fallen leaf litter'))
         density['litter'].append(index)
-    for item in vegetation['leaves']:
+    for item in ([] if quiet else vegetation['leaves']):
         obj = ctx['bpy'].data.objects.new('Fallen leaf ' + item['asset'],
                                           ctx['load_mesh'](item['asset']))
         ctx['S'].collection.objects.link(obj)
@@ -294,15 +305,16 @@ def build(ctx):
         density['leaves'].append(item['asset'])
 
     # Moss on the damp ground under the canopies, using the pinned moss scans.
-    for index, patch in enumerate(vegetation['moss']):
+    for index, patch in enumerate(vegetation['moss'][::4] if quiet else vegetation['moss']):
         ground_cover('Moss patch %d' % index, patch,
                      ctx['surface']('moss', index, (3.4, 3.4, 1),
                                     (1. + patch['tint'],) * 3, 'Moss on damp ground'))
         density['moss'].append(index)
 
-    density['treeSpecies'] = sorted({item['asset'] for item in vegetation['trees']})
+    density['treeSpecies'] = sorted(set(density['trees']))
     density['treeLods'] = sorted({item['lod'] for item in vegetation['trees']})
     density['vehicleStyles'] = sorted({spec['style'] for spec in vehicles})
+    density['quiet_drive'] = quiet
     density['counts'] = dict(trees=len(density['trees']), understorey=len(density['understorey']),
                              grass=len(density['grass']),
                              debris=len(density['debris']), rocks=len(density['rocks']),

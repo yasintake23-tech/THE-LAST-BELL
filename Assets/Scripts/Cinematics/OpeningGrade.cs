@@ -177,13 +177,13 @@ namespace TheLastBell.Cinematics
             p.vignette = mobile ? .18f : .28f;
             // Film grain and fringing are texture; the previous values were heavy
             // enough to hide the surface detail the shot was rebuilt for.
-            p.grain = mobile ? .004f : .006f;
-            p.aberration = mobile ? .00012f : .00018f;
+            p.grain = driving ? 0f : (mobile ? .002f : .004f);
+            p.aberration = driving ? 0f : (mobile ? 0f : .00012f);
             // Unsharp at .34 turned one-pixel texture noise and the thin scanned
             // foliage into white sparkle, and the overshoot fed the bloom halo.
             // Detail reconstruction now only restores the contrast the half-res
             // reflection and quarter-res atmosphere passes removed.
-            p.sharpen = mobile ? .07f : .11f;
+            p.sharpen = driving ? .12f : (mobile ? .07f : .11f);
             p.warmShift = driving ? .55f : .30f;
             p.dof = !driving && !mobile ? .22f : 0f;
             p.focusDepth = 1.35f;
@@ -192,11 +192,11 @@ namespace TheLastBell.Cinematics
             p.wetGloss = mobile ? 56f : 118f;
             p.reflectionStrength = mobile ? .60f : 1.05f;
             p.reflectionThickness = mobile ? 1.4f : 2.6f;
-            p.haze = mobile ? .245f : .300f;
+            p.haze = driving ? .16f : (mobile ? .245f : .300f);
             p.ssaoRadius = mobile ? .82f : .62f;
             p.ssaoIntensity = occlusion ? (mobile ? .78f : .95f) : 0f;
             p.contactLength = mobile ? .22f : .34f;
-            p.fxaa = mobile ? .58f : .72f;
+            p.fxaa = mobile ? .40f : .55f;
             p.ssrSteps = mobile ? 22 : 40;
             return p;
         }
@@ -206,7 +206,7 @@ namespace TheLastBell.Cinematics
             Profile p = overrideProfile ?? CinematicProfile();
 
             material.SetFloat("_Drive", driving ? 1 : 0);
-            material.SetFloat("_Occlusion", p.occlusion);
+            material.SetFloat("_Occlusion", occlusion ? p.occlusion : 0f);
             material.SetFloat("_BloomThreshold", p.bloomThreshold);
             material.SetFloat("_BloomKnee", p.bloomKnee);
             material.SetFloat("_BloomIntensity", bloom ? p.bloomIntensity : 0f);
@@ -267,7 +267,7 @@ namespace TheLastBell.Cinematics
             Texture occlusionTexture = Texture2D.whiteTexture;
             if (occlusion)
             {
-                var ao = Acquire(width / (mobile ? 4 : 2), height / (mobile ? 4 : 2), hdr);
+                var ao = Acquire(width / (mobile ? 4 : 2), height / (mobile ? 4 : 2), mobile ? RenderTextureFormat.ARGB32 : hdr);
                 UnityEngine.Graphics.Blit(source, ao, material, 8);
                 occlusionTexture = ao;
             }
@@ -300,15 +300,16 @@ namespace TheLastBell.Cinematics
             Texture bloomTexture = Texture2D.blackTexture;
             if (bloom)
             {
-                int mips = mobile ? 3 : 4;
+                int mips = mobile ? (driving ? 2 : 3) : 4;
+                var bloomFormat = mobile && driving ? RenderTextureFormat.ARGB32 : hdr;
                 var chain = new RenderTexture[mips];
                 int w = width / 2, h = height / 2;
-                chain[0] = Acquire(w, h, hdr);
+                chain[0] = Acquire(w, h, bloomFormat);
                 UnityEngine.Graphics.Blit(source, chain[0], material, 3);
                 for (int i = 1; i < mips; i++)
                 {
                     w = Mathf.Max(1, w / 2); h = Mathf.Max(1, h / 2);
-                    chain[i] = Acquire(w, h, hdr);
+                    chain[i] = Acquire(w, h, bloomFormat);
                     UnityEngine.Graphics.Blit(chain[i - 1], chain[i], material, 4);
                 }
                 for (int i = mips - 2; i >= 0; i--)
@@ -328,7 +329,7 @@ namespace TheLastBell.Cinematics
             // 7 - composite.
             if (edgeSmoothing)
             {
-                var composite = Acquire(width, height, hdr);
+                var composite = Acquire(width, height, mobile ? RenderTextureFormat.ARGB32 : hdr);
                 UnityEngine.Graphics.Blit(source, composite, material, 7);
                 // 8 - edge reconstruction on the finished frame.
                 UnityEngine.Graphics.Blit(composite, destination, material, 9);

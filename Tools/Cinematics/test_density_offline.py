@@ -411,3 +411,18 @@ for mesh in cover:
 assert created['prims'].get('tube') and created['prims'].get('cylinder')
 assert created['prims'].get('sphere'), 'no vegetation or damage spheres were built'
 print('OFFLINE DENSITY SCENE OK')
+
+
+# The shipped driving scene now deliberately chooses a quiet roadside. Keep the
+# dense library test above, and separately exercise the actual new policy.
+dense = result
+before_objects = len(created['objects'])
+quiet = environment_scene.build(dict(ctx, quiet_drive=True))
+assert quiet['quiet_drive'] is True
+assert quiet['vehicles'] == quiet['vehicleStyles'] == quiet['vehicle_fallbacks'] == []
+assert quiet['props'] == quiet['debris'] == quiet['leaves'] == []
+assert len(quiet['treeSpecies']) >= 6 and quiet['grass']
+assert 0 < len(quiet['trees']) < len(dense['trees'])
+assert 0 < len(quiet['grass']) < len(dense['grass'])
+assert len(created['objects']) - before_objects < before_objects
+print('QUIET DRIVE POLICY OK:', quiet['counts'])

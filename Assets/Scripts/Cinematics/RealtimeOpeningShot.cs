@@ -52,7 +52,7 @@ namespace TheLastBell.Cinematics
             elapsed+=dt;windowFrames++;
             if(elapsed<1.2f)return;
             float average=elapsed/windowFrames;
-            float next=Mathf.Clamp(scale+(average>.019f?-.05f:average<.0172f?.025f:0),.80f,1f);
+            float next=Mathf.Clamp(scale+(average>.019f?-.025f:average<.0172f?.025f:0),driving?.90f:.80f,1f);
             if(!Mathf.Approximately(scale,next)){
                 scale=next;
                 ScalableBufferManager.ResizeBuffers(savedWidth*scale,savedHeight*scale);
@@ -122,15 +122,15 @@ namespace TheLastBell.Cinematics
                 var go=new GameObject("Opening live rear reflection");go.transform.SetParent(transform,false);
                 mirrorCamera=go.AddComponent<Camera>();mirrorCamera.enabled=false;
                 mirrorCamera.cullingMask=1<<layer;mirrorCamera.clearFlags=CameraClearFlags.Skybox;
-                mirrorCamera.nearClipPlane=.15f;mirrorCamera.farClipPlane=mobile?100:180;mirrorCamera.fieldOfView=55;mirrorCamera.aspect=2f;mirrorCamera.allowMSAA=false;mirrorCamera.allowHDR=false;
-                mirrorTexture=new RenderTexture(mobile?256:512,mobile?128:256,16,RenderTextureFormat.ARGB32);
+                mirrorCamera.nearClipPlane=.15f;mirrorCamera.farClipPlane=mobile?65:180;mirrorCamera.fieldOfView=55;mirrorCamera.aspect=2f;mirrorCamera.allowMSAA=false;mirrorCamera.allowHDR=false;
+                mirrorTexture=new RenderTexture(mobile?192:512,mobile?96:256,16,RenderTextureFormat.ARGB32);
                 mirrorCamera.targetTexture=mirrorTexture;
                 foreach(var m in mirrorMaterials)if(m)m.mainTexture=mirrorTexture;
             }
             var shader=Resources.Load<Shader>("OpeningRainField");if(!shader||!shader.isSupported)return;
             rainField=new GameObject("Moving three-dimensional rain");rainField.transform.SetParent(transform,false);
             rainMesh=new Mesh{name="Opening rainfall ribbons"};
-            int count=mobile?420:900;
+            int count=mobile?240:900;
             var verts=new Vector3[count*4];var uv=new Vector2[count*4];var uvSeed=new Vector2[count*4];var indices=new int[count*6];
             var rng=new System.Random(28473);
             for(int i=0;i<count;i++){
@@ -176,7 +176,7 @@ namespace TheLastBell.Cinematics
             RenderSettings.ambientSkyColor=driving?new Color(.25f,.29f,.34f):new Color(.20f,.23f,.28f);
             RenderSettings.ambientEquatorColor=driving?new Color(.16f,.17f,.18f):new Color(.12f,.13f,.15f);
             RenderSettings.ambientGroundColor=driving?new Color(.105f,.11f,.10f):new Color(.065f,.052f,.041f);
-            QualitySettings.pixelLightCount=Mathf.Max(previousPixelLights,mobile?2:4);
+            QualitySettings.pixelLightCount=driving&&mobile?2:Mathf.Max(previousPixelLights,mobile?2:4);
             QualitySettings.shadows=ShadowQuality.All;
             QualitySettings.shadowResolution=mobile?ShadowResolution.Medium:ShadowResolution.VeryHigh;
             QualitySettings.shadowDistance=driving?(mobile?28:70):15;
@@ -198,7 +198,7 @@ namespace TheLastBell.Cinematics
             RenderSettings.fogColor=new Color(.415f,.455f,.505f); RenderSettings.fogDensity=mobile?.0072f:.0058f;
             target.clearFlags=sky?CameraClearFlags.Skybox:CameraClearFlags.SolidColor;
             target.backgroundColor=new Color(.035f,.048f,.065f);
-            target.nearClipPlane=.035f;target.farClipPlane=driving?(mobile?320:650):25;target.fieldOfView=verticalFov;
+            target.nearClipPlane=driving?.065f:.035f;target.farClipPlane=driving?(mobile?320:650):25;target.fieldOfView=verticalFov;
             rainBlock=new MaterialPropertyBlock();
             if (cord) { cordPositions=new Vector3[mobile?121:241];cord.positionCount=cordPositions.Length; }
             foreach(var binding in lights)
@@ -214,9 +214,9 @@ namespace TheLastBell.Cinematics
             grade.driving=driving;grade.mobile=mobile;grade.bloom=true;grade.enabled=true;
             // Stage gating per profile: reflections and the anamorphic streak are
             // desktop-only, the atmosphere march runs everywhere at quarter res.
-            grade.reflections=!mobile;grade.atmosphere=true;grade.anamorphic=!mobile;
-            grade.wetSurfaces=driving||!mobile;
-            grade.fogDensity=mobile?.0105f:.0072f;grade.fogFalloff=.075f;grade.sunScatter=mobile?.45f:.62f;
+            grade.reflections=!mobile;grade.atmosphere=!mobile||!driving;grade.anamorphic=!mobile;
+            grade.wetSurfaces=!mobile;
+            grade.fogDensity=driving?.0035f:(mobile?.0105f:.0072f);grade.fogFalloff=.075f;grade.sunScatter=mobile?.45f:.62f;
             if(driving) BindApproach();
             // Sample the authored pose first: the probes bake the lighting and emissive
             // state at t=0, so they must not capture pre-sample intensities.
@@ -407,7 +407,7 @@ namespace TheLastBell.Cinematics
                 RenderSettings.ambientEquatorColor=Color.Lerp(new Color(.16f,.17f,.18f),new Color(.088f,.11f,.142f),arrival);
                 RenderSettings.ambientGroundColor=Color.Lerp(new Color(.105f,.11f,.10f),new Color(.042f,.052f,.06f),arrival);
                 RenderSettings.fogColor=Color.Lerp(new Color(.39f,.43f,.48f),new Color(.095f,.127f,.153f),arrival);
-                RenderSettings.fogDensity=Mathf.Lerp(mobile?.0045f:.0032f,.013f,arrival);
+                RenderSettings.fogDensity=Mathf.Lerp(mobile?.0032f:.0028f,.0075f,arrival);
                 // Keep the photographed storm panorama for the drive itself; the
                 // courtyard overcast sky only takes over once the car reaches it.
                 if(arrivalSky && arrival>.55f && RenderSettings.skybox!=arrivalSky)RenderSettings.skybox=arrivalSky;
@@ -444,7 +444,7 @@ namespace TheLastBell.Cinematics
                 }
             }
             if(rainField){rainField.transform.SetPositionAndRotation(origin,cameraTarget.transform.rotation);rainMaterial.SetFloat("_RainTime",time);}
-            if(mirrorCamera&&(lastMirror<0||Mathf.Abs(time-lastMirror)>(mobile?.22f:.13f))){
+            if(mirrorCamera&&(lastMirror<0||Mathf.Abs(time-lastMirror)>(mobile?.48f:.13f))){
                 lastMirror=time;
                 var rear=Quaternion.LookRotation(-dir,up)*Quaternion.Euler(6f,0,0);
                 mirrorCamera.transform.SetPositionAndRotation(origin-dir.normalized*2.2f,rear);
@@ -465,7 +465,7 @@ namespace TheLastBell.Cinematics
             if(driving && (lastVegetation<0 || Mathf.Abs(time-lastVegetation)>.3f)){
                 lastVegetation=time;
                 // Small props are batched separately from architectural shells.
-                float radius=mobile?38:85;
+                float radius=mobile?32:85;
                 if(district!=null)foreach(var unit in district){
                     if(!unit)continue;
                     float sqr=unit.bounds.SqrDistance(origin);
@@ -479,7 +479,7 @@ namespace TheLastBell.Cinematics
                     float range=groundCover?(mobile?36:55):(mobile?105:220);
                     float dist=(r.bounds.center-origin).sqrMagnitude;
                     r.enabled=dist<range*range;
-                    r.shadowCastingMode=groundCover?ShadowCastingMode.Off:ShadowCastingMode.On;
+                    r.shadowCastingMode=groundCover||(mobile&&dist>24f*24f)?ShadowCastingMode.Off:ShadowCastingMode.On;
                 }
             }
             if(driving && (lastRain<0 || Mathf.Abs(time-lastRain)>.065f)){

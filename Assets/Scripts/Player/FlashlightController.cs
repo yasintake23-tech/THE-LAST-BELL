@@ -16,7 +16,7 @@ namespace TheLastBell.Player
         [SerializeField] private Texture spotCookie;
         [SerializeField] private float baseIntensity = 4.2f;
         private float BeamIntensity => cinematicAim ? Mathf.Max(5.1f, baseIntensity * 1.32f) :
-            Mathf.Lerp(Mathf.Max(3.1f, baseIntensity * .86f), baseIntensity * .72f, undergroundMix)
+            Mathf.Lerp(Mathf.Clamp(baseIntensity * .58f, 1.6f, 2.7f), Mathf.Clamp(baseIntensity * .52f, 1.4f, 2.4f), undergroundMix)
             * (isPhysicsDropped ? 1f : proximityOutput);
         private static Texture2D softBeamCookie;
         [SerializeField] private bool isOn = true;
@@ -201,9 +201,9 @@ namespace TheLastBell.Player
 
             flashlightLight.type = LightType.Spot;
             flashlightLight.renderMode = LightRenderMode.ForcePixel;
-            flashlightLight.range = Application.isMobilePlatform ? 27f : 32f;
+            flashlightLight.range = Application.isMobilePlatform ? 23f : 28f;
             flashlightLight.spotAngle = 74f;
-            flashlightLight.innerSpotAngle = 30f;
+            flashlightLight.innerSpotAngle = 22f;
             flashlightLight.intensity = BeamIntensity;
             flashlightLight.shadows = LightShadows.Soft;
             flashlightLight.shadowResolution = Application.isMobilePlatform
@@ -229,7 +229,7 @@ namespace TheLastBell.Player
                 for (int x = 0; x < size; x++)
                 {
                     float r = new Vector2((x + .5f) / size * 2f - 1f, (y + .5f) / size * 2f - 1f).magnitude;
-                    float weight = (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.12f, .98f, r)));
+                    float weight = (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.06f, .96f, r)));
                     byte v = (byte)Mathf.RoundToInt(weight * 255f);
                     pixels[y * size + x] = new Color32(v, v, v, v);
                 }
@@ -298,7 +298,7 @@ namespace TheLastBell.Player
                 // Minimum 55% output at <=1.25 m, authored intensity at 4 m.
                 // Do not interpret a saturated hit buffer as a measured distance.
                 targetProximityOutput = count == beamHits.Length ? 1f :
-                    Mathf.Lerp(.55f, 1f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.25f, 4f, nearest)));
+                    Mathf.Lerp(.40f, 1f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.25f, 4f, nearest)));
             }
             proximityOutput = Mathf.Lerp(proximityOutput, targetProximityOutput, 1f - Mathf.Exp(-6f * Time.deltaTime));
         }

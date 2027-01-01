@@ -192,6 +192,11 @@ fallback=bpy.data.materials.new('Runtime neutral surface')
 fallback.diffuse_color=(.24,.24,.24,1)
 materials=[];projection={}
 for i,m in enumerate(list(bpy.data.materials)):
+    # Runtime windshield timing still consumes the authored rain-band records.
+    # Other unused drive materials cannot affect any visible mesh; don't bake
+    # their maps or ship them in the generated Resources prefab.
+    if a.shot=='drive' and m not in used_materials and m!=fallback and 'Windshield water sweep sector' not in m.name:
+        continue
     old=m.name;ident=f'TLBMat{i:04d}'
     prefix="district-" if old.startswith("PH_") and a.shot=="drive" else ""
     bs=next((n for n in m.node_tree.nodes if n.type=='BSDF_PRINCIPLED'),None) if m.use_nodes else None

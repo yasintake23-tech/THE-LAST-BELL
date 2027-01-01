@@ -47,10 +47,11 @@ for shot, duration in [('room', 36), ('drive', 30)]:
                 f = path / material[key]
                 assert f.is_file() and f.stat().st_size > 64, f
     used = [m for m in data['materialList'] if m.get('used')]
-    required={sku for sku,record in inventory.items() if (record['zone']=='room')==(shot=='room')}
+    # The owner replaced the stock-filled city with a quiet natural roadside.
+    # Keep the full room SKU gate; for drive require actual road infrastructure
+    # and allow only pinned nature/street specimens, not the removed market stock.
+    required={sku for sku,record in inventory.items() if record['zone']=='room'} if shot=='room' else {'water_manhole_cover','modular_electricity_poles'}
     if shot=='room':required.add('searsia_lucida')
-    # Street and nature layers tag their own specimens with tlb_sku, so the drive
-    # export legitimately carries those pinned SKUs on top of the district set.
     allowed=set(required) | (set(nature)|set(street) if shot=='drive' else set())
     actual=set(data['districtChecks'])
     assert required<=actual, f'{shot}: unplaced district SKUs {sorted(required-actual)}'
@@ -70,6 +71,10 @@ for shot, duration in [('room', 36), ('drive', 30)]:
         assert any(m['rainBand'] >= 0 for m in data['materialList'])
         assert (path / data['sky']).is_file() if data['sky'] else False
         density = data.get('density') or {}
+        assert density.get('quiet_drive') is True, 'Drive must use the quiet roadside profile'
+        assert not density.get('vehicles') and not density.get('vehicleStyles') and not density.get('props'), 'Removed roadside vehicles or clutter returned'
+        assert 'covered_car' not in actual, 'Covered parked vehicle returned'
+        assert len(density.get('treeSpecies', [])) >= 6 and density.get('grass'), 'Missing varied roadside vegetation'
         # Placeholder geometry is still rejected; the placement counts are not.
         fallbacks = density.get('vehicle_fallbacks') or []
         if fallbacks and os.environ.get('TLB_ALLOW_VEHICLE_FALLBACK') != '1':
