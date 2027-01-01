@@ -99,7 +99,6 @@ namespace TheLastBell.Editor
                         // made the shader read the wrong region of every face.
                         if (ti.textureShape != TextureImporterShape.Texture2D) { ti.textureShape = TextureImporterShape.Texture2D; dirty = true; }
                         if (ti.generateCubemap != TextureImporterGenerateCubemap.None) { ti.generateCubemap = TextureImporterGenerateCubemap.None; dirty = true; }
-                        if (ti.seamlessCubemap) { ti.seamlessCubemap = false; dirty = true; }
                         if (ti.sRGBTexture) { ti.sRGBTexture = false; dirty = true; }
                         // Streaming mipmaps on a Radiance panorama fail on a cold
                         // Library with "Texture could not be created"; the import
