@@ -73,12 +73,24 @@ namespace TheLastBell.Editor
                 // Identical production scene generation and Android settings to the release flow.
                 Phase("Android settings");
                 AndroidBuildHelper.ConfigureAndroidSettings();
-                Phase("Mobile setup");
-                MobileSetupHelper.ApplyMobileFixes();
-                Phase("Character animation setup");
-                ProtagonistAnimationSetup.SetupAll();
-                Phase("Chapter environment generation");
-                Chapter1EnvironmentBuilder.SetupChapter1();
+                string setupKey=File.ReadAllText(".tlb-fast-inputs/setup.key").Trim();
+                if(string.IsNullOrEmpty(setupKey))throw new InvalidOperationException("Missing setup checkpoint key");
+                bool reused=File.Exists(".tlb-fast-inputs/setup-restored") &&
+                    File.ReadAllText(".tlb-fast-inputs/setup-restored").Trim()==setupKey;
+                if(reused){
+                    Phase("Mobile/animation/chapter checkpoint hit");
+                }else{
+                    Phase("Mobile setup");
+                    MobileSetupHelper.ApplyMobileFixes();
+                    Phase("Character animation setup");
+                    ProtagonistAnimationSetup.SetupAll();
+                    Phase("Chapter environment generation");
+                    Chapter1EnvironmentBuilder.SetupChapter1();
+                }
+                EditorSceneManager.SaveOpenScenes();
+                AssetDatabase.SaveAssets();
+                AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+                File.WriteAllText("Logs/ci-fast-setup-complete.txt",token+"|"+setupKey);
                 // Chapter authoring can retain several gigabytes of imported
                 // texture/mesh objects. Release editor-only unused objects before
                 // opening imports, without changing the shipped assets or settings.
@@ -125,9 +137,27 @@ namespace TheLastBell.Editor
                 AndroidBuildHelper.WriteReportFile("Logs/ci-validation-report.txt", report.ToString());
                 Phase("Version and signing");
                 ApplyGameCiVersionAndSigning();
+                // Keep public Gradle dependency/transform cache under Library,
+                // which is persisted by CI; never cache APK/signing credentials.
+                string gradleHome=Path.GetFullPath("Library/TLBFastGradle");
+                Directory.CreateDirectory(gradleHome);
+                Environment.SetEnvironmentVariable("GRADLE_USER_HOME",gradleHome);
                 Phase("BuildPlayer");
                 if (!AndroidBuildHelper.BuildAndroidAPK(false))
                     throw new InvalidOperationException("Android BuildPlayer failed");
+                string apk=Path.GetFullPath(Arg("-customBuildPath"));
+                if(!apk.EndsWith(".apk",StringComparison.OrdinalIgnoreCase))
+                    apk=Path.Combine(apk,"TheLastBell.apk");
+                var file=new FileInfo(apk);
+                if(!file.Exists||file.Length<=0)
+                    throw new InvalidOperationException("BuildPlayer reported success but APK file is missing");
+                // GameCI can fail during post-build/license cleanup after Unity
+                // successfully builds. Keep an independent workspace copy before
+                // that wrapper runs, and only then attest this exact invocation.
+                Directory.CreateDirectory("CIOutput");
+                File.Copy(apk,"CIOutput/TheLastBell.apk",true);
+                if(new FileInfo("CIOutput/TheLastBell.apk").Length!=file.Length)
+                    throw new InvalidOperationException("Independent APK staging size mismatch");
                 File.WriteAllText("Logs/ci-fast-success.txt", token);
                 Phase("APK complete");
                 exit = 0;

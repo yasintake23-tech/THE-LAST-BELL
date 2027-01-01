@@ -52,10 +52,12 @@ namespace TheLastBell.Editor
             }
             string stamp=File.Exists(Input+"/source.sha")?File.ReadAllText(Input+"/source.sha").Trim():"";
             string stampPath=Destination+"/input.stamp";
-            if(stamp.Length>0&&File.Exists(stampPath)&&File.ReadAllText(stampPath)==stamp&&Shots.All(s=>Load(s)!=null)){
+            bool checkpoint=Application.isBatchMode&&EditorUserBuildSettings.activeBuildTarget==BuildTarget.Android&&
+                Environment.GetCommandLineArgs().Contains("-tlbFastToken")&&Directory.Exists(".tlb-fast-inputs");
+            if(!checkpoint&&stamp.Length>0&&File.Exists(stampPath)&&File.ReadAllText(stampPath)==stamp&&Shots.All(s=>Load(s)!=null)){
                 ValidateGenerated();return;
             }
-            if(Directory.Exists(Destination))AssetDatabase.DeleteAsset(Destination);
+            if(!checkpoint&&Directory.Exists(Destination))AssetDatabase.DeleteAsset(Destination);
             Directory.CreateDirectory(ResourceDir);
             bool lowMemory=Application.isBatchMode && EditorUserBuildSettings.activeBuildTarget==BuildTarget.Android;
             // Import one shot at a time. The old cold refresh imported both full
@@ -63,6 +65,25 @@ namespace TheLastBell.Editor
             // before BuildPlayer (exit 137). Keep the exact same files and formats.
             foreach(string shot in Shots){
                 string src=Input+"/"+shot,dst=Destination+"/"+shot;
+                string shotKey="", marker="Library/TLBFastCheckpoint/"+shot+".stamp";
+                if(checkpoint){
+                    shotKey=File.ReadAllText(".tlb-fast-inputs/"+shot+".key").Trim();
+                    if(string.IsNullOrEmpty(shotKey))throw new BuildFailedException("Missing shot checkpoint key: "+shot);
+                    if(File.Exists(marker)&&File.ReadAllText(marker).Trim()==shotKey&&Load(shot)!=null){
+                        try{
+                            ValidateGeneratedShot(shot);
+                            Debug.Log("TLB OPENING PHASE: "+shot+" checkpoint hit");
+                            if(lowMemory)ReleaseEditorImportMemory();
+                            continue;
+                        }catch(Exception e){
+                            Debug.LogWarning("Opening checkpoint rejected: "+shot+" "+e.Message);
+                        }
+                    }
+                    if(File.Exists(marker))File.Delete(marker);
+                    AssetDatabase.DeleteAsset(ResourceDir+"/"+ShotName(shot)+".prefab");
+                    if(Directory.Exists(dst))AssetDatabase.DeleteAsset(dst);
+                    if(File.Exists(stampPath))File.Delete(stampPath);
+                }
                 Directory.CreateDirectory(dst+"/textures");Directory.CreateDirectory(dst+"/materials");
                 Debug.Log("TLB OPENING PHASE: "+shot+" texture import");
                 int copied=0;
@@ -86,6 +107,12 @@ namespace TheLastBell.Editor
                 Debug.Log("TLB OPENING PHASE: "+shot+" material/prefab authoring");
                 BuildShot(shot);
                 AssetDatabase.SaveAssets();
+                if(checkpoint){
+                    ValidateGeneratedShot(shot);
+                    Directory.CreateDirectory(Path.GetDirectoryName(marker));
+                    File.WriteAllText(marker,shotKey);
+                    Debug.Log("TLB OPENING PHASE: "+shot+" checkpoint saved");
+                }
                 if(lowMemory)ReleaseEditorImportMemory();
                 Debug.Log("TLB OPENING PHASE: "+shot+" complete");
             }
@@ -722,14 +749,19 @@ namespace TheLastBell.Editor
             }
         }
 
+        private static void ValidateGeneratedShot(string name)
+        {
+            var prefab=Load(name);
+            if(!prefab)throw new BuildFailedException("Mandatory realtime opening prefab not generated: "+name);
+            var instance=UnityEngine.Object.Instantiate(prefab);
+            try{ValidateEnvironment(instance.transform.Find("Environment").gameObject,JsonUtility.FromJson<Manifest>(File.ReadAllText(Input+"/"+name+"/manifest.json")));ValidateShot(instance.GetComponent<RealtimeOpeningShot>(),name);}
+            finally{UnityEngine.Object.DestroyImmediate(instance);}
+        }
+
         public static void ValidateGenerated()
         {
             foreach(string name in Shots){
-                var prefab=Load(name);
-                if(!prefab)throw new BuildFailedException("Mandatory realtime opening prefab not generated: "+name);
-                var instance=UnityEngine.Object.Instantiate(prefab);
-                try{ValidateEnvironment(instance.transform.Find("Environment").gameObject,JsonUtility.FromJson<Manifest>(File.ReadAllText(Input+"/"+name+"/manifest.json")));ValidateShot(instance.GetComponent<RealtimeOpeningShot>(),name);}
-                finally{UnityEngine.Object.DestroyImmediate(instance);}
+                ValidateGeneratedShot(name);
                 if(Application.isBatchMode && EditorUserBuildSettings.activeBuildTarget==BuildTarget.Android)
                     ReleaseEditorImportMemory();
             }

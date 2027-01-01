@@ -37,6 +37,7 @@ on:
       - '.gitattributes'
       - '.github/workflows/android-build.yml'
       - 'Tools/CI/FastAndroidBuild.cs'
+      - 'Tools/CI/fast_checkpoint.py'
       - 'Tools/Cinematics/**'
       - '.github/actions/prepare-opening-runtime/**'
   pull_request:
@@ -48,6 +49,7 @@ on:
       - 'ProjectSettings/**'
       - '.github/workflows/android-build.yml'
       - 'Tools/CI/FastAndroidBuild.cs'
+      - 'Tools/CI/fast_checkpoint.py'
       - 'Tools/Cinematics/**'
       - '.github/actions/prepare-opening-runtime/**'
 
@@ -256,6 +258,14 @@ jobs:
       - name: Check restored Library and generated opening
         run: |
           set -euo pipefail
+          if [[ "${{ inputs.build_mode }}" != "build" && "${{ inputs.build_mode }}" != "validate-only" ]]; then
+            python3 Tools/CI/fast_checkpoint.py prepare
+            if [[ -d Library ]]; then du -sh Library; fi
+            mkdir -p Library
+            df -h "$GITHUB_WORKSPACE"
+            exit 0
+          fi
+          # Release mode retains the existing full-generation policy.
           # Never reuse generated prefabs from different Blender input or editor code.
           stamp=$( { cat OpeningRuntimeInput/source.sha; sha256sum Assets/Editor/RealtimeOpeningBuilder.cs Assets/Editor/Chapter1EnvironmentBuilder*.cs; } | sha256sum | cut -d' ' -f1 )
           if [[ ! -f .ci-opening-cache-stamp || "$(cat .ci-opening-cache-stamp)" != "$stamp" ]]; then
@@ -400,12 +410,13 @@ jobs:
         run: |
           mkdir -p Assets/Editor Logs
           cp Tools/CI/FastAndroidBuild.cs Assets/Editor/FastAndroidBuild.cs
-          rm -f Logs/ci-fast-success.txt Logs/ci-build-report.txt Logs/ci-fast-phase.txt
-          rm -rf build/Android
+          rm -f Logs/ci-fast-success.txt Logs/ci-build-report.txt Logs/ci-fast-phase.txt Logs/ci-fast-setup-complete.txt
+          rm -rf build/Android CIOutput
 
       - name: Fast APK — prepare, validate and build in one Unity session
         if: ${{ inputs.build_mode != 'build' && inputs.build_mode != 'validate-only' }}
         id: unity-fast
+        continue-on-error: true
         uses: game-ci/unity-builder@v6
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
@@ -473,12 +484,31 @@ jobs:
           set -euo pipefail
           if [[ "${{ inputs.build_mode }}" != "build" ]]; then
             expected="${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}"
-            if [[ "${{ steps.unity-fast.outcome }}" != "success" ]]; then
-              echo "::error::Unity Fast APK failed (see diagnostic artifact)"
-              exit 1
-            fi
             test -f Logs/ci-fast-success.txt && test "$(cat Logs/ci-fast-success.txt)" = "$expected" || { echo "::error::Fresh Fast Build attestation missing; last phase: $(cat Logs/ci-fast-phase.txt 2>/dev/null || echo 'before entry point')"; exit 1; }
             grep -q "^Result: Succeeded" Logs/ci-build-report.txt || { echo "::error::Unity build report does not attest success"; exit 1; }
+            # Trust only the staged current-invocation APK, not the wrapper's exit
+            # status and never an old cached APK. Unity #216 finished but GameCI
+            # failed during postprocessing, causing publication to be skipped.
+            test -s CIOutput/TheLastBell.apk || { echo "::error::Independent APK staging missing"; exit 1; }
+            python3 - <<'PY'
+          import zipfile
+          p = "CIOutput/TheLastBell.apk"
+          with zipfile.ZipFile(p) as z:
+              for name in ("AndroidManifest.xml", "lib/arm64-v8a/libil2cpp.so", "lib/arm64-v8a/libunity.so"):
+                  if z.getinfo(name).file_size <= 0:
+                      raise RuntimeError("Empty APK entry: " + name)
+              if not any(n.startswith("assets/bin/Data/") for n in z.namelist()):
+                  raise RuntimeError("Missing Unity player data")
+              bad = z.testzip()
+              if bad is not None:
+                  raise RuntimeError("Corrupt APK entry: " + bad)
+          print("APK ZIP, manifest, IL2CPP ARM64 libraries and Unity data verified")
+          PY
+            mkdir -p build/Android
+            mv -f CIOutput/TheLastBell.apk build/Android/TheLastBell.apk
+            if [[ "${{ steps.unity-fast.outcome }}" != "success" ]]; then
+              echo "::notice::GameCI wrapper returned an error after Unity built a freshly attested and verified APK."
+            fi
           fi
           echo "=== Build Directory Contents ==="
           ls -lh build/Android/
@@ -524,6 +554,11 @@ jobs:
           path: build/Android/*.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Capture completed Fast setup checkpoint
+        if: ${{ always() && !cancelled() && inputs.build_mode != 'build' && inputs.build_mode != 'validate-only' }}
+        continue-on-error: true
+        run: python3 Tools/CI/fast_checkpoint.py capture "${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}"
 
       - name: Collect narrow Unity failure diagnostics
         if: always()
