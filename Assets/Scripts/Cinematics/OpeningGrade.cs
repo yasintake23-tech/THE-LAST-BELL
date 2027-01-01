@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
-// The project owns a TheLastBell.Graphics namespace, which wins simple-name
-// lookup inside TheLastBell.* and hides UnityEngine.Graphics.
-using Graphics = UnityEngine.Graphics;
+// The project owns a TheLastBell.Graphics namespace. It wins simple-name lookup
+// inside TheLastBell.* (even over a file-scope using alias), so every call below
+// is fully qualified.
 
 namespace TheLastBell.Cinematics
 {
@@ -243,7 +243,7 @@ namespace TheLastBell.Cinematics
         private void OnRenderImage(RenderTexture source, RenderTexture destination)
         {
             EnsureMaterial();
-            if (!material) { Graphics.Blit(source, destination); return; }
+            if (!material) { UnityEngine.Graphics.Blit(source, destination); return; }
             Configure();
 
             int width = source.width, height = source.height;
@@ -252,7 +252,7 @@ namespace TheLastBell.Cinematics
 
             // 0 - surface setup: half res on desktop, quarter on mobile.
             var setup = Acquire(width / (mobile ? 4 : 2), height / (mobile ? 4 : 2), hdr);
-            Graphics.Blit(source, setup, material, 0);
+            UnityEngine.Graphics.Blit(source, setup, material, 0);
             material.SetTexture("_SetupTex", setup);
 
             // 0b - ambient occlusion and sun contact shadows in one target.
@@ -260,7 +260,7 @@ namespace TheLastBell.Cinematics
             if (occlusion)
             {
                 var ao = Acquire(width / (mobile ? 4 : 2), height / (mobile ? 4 : 2), hdr);
-                Graphics.Blit(source, ao, material, 8);
+                UnityEngine.Graphics.Blit(source, ao, material, 8);
                 occlusionTexture = ao;
             }
             material.SetTexture("_AoTex", occlusionTexture);
@@ -273,7 +273,7 @@ namespace TheLastBell.Cinematics
             {
                 int divisor = mobile ? 4 : 2;
                 var ssr = Acquire(Mathf.Max(1, width / divisor), Mathf.Max(1, height / divisor), hdr);
-                Graphics.Blit(source, ssr, material, 1);
+                UnityEngine.Graphics.Blit(source, ssr, material, 1);
                 reflection = ssr;
             }
             material.SetTexture("_SsrTex", reflection);
@@ -283,7 +283,7 @@ namespace TheLastBell.Cinematics
             if (atmosphere)
             {
                 var volume = Acquire(width / 4, height / 4, hdr);
-                Graphics.Blit(source, volume, material, 2);
+                UnityEngine.Graphics.Blit(source, volume, material, 2);
                 fog = volume;
             }
             material.SetTexture("_FogTex", fog);
@@ -296,23 +296,23 @@ namespace TheLastBell.Cinematics
                 var chain = new RenderTexture[mips];
                 int w = width / 2, h = height / 2;
                 chain[0] = Acquire(w, h, hdr);
-                Graphics.Blit(source, chain[0], material, 3);
+                UnityEngine.Graphics.Blit(source, chain[0], material, 3);
                 for (int i = 1; i < mips; i++)
                 {
                     w = Mathf.Max(1, w / 2); h = Mathf.Max(1, h / 2);
                     chain[i] = Acquire(w, h, hdr);
-                    Graphics.Blit(chain[i - 1], chain[i], material, 4);
+                    UnityEngine.Graphics.Blit(chain[i - 1], chain[i], material, 4);
                 }
                 for (int i = mips - 2; i >= 0; i--)
-                    Graphics.Blit(chain[i + 1], chain[i], material, 5);
+                    UnityEngine.Graphics.Blit(chain[i + 1], chain[i], material, 5);
                 bloomTexture = chain[0];
 
                 if (anamorphic && !mobile)
                 {
                     var streak = Acquire(width / 2, height / 2, hdr);
-                    Graphics.Blit(chain[0], streak, material, 6);
+                    UnityEngine.Graphics.Blit(chain[0], streak, material, 6);
                     // Additive merge: the streak alone used to replace the pyramid.
-                    Graphics.Blit(streak, chain[0], material, 10);
+                    UnityEngine.Graphics.Blit(streak, chain[0], material, 10);
                 }
             }
             material.SetTexture("_BloomTex", bloomTexture);
@@ -321,13 +321,13 @@ namespace TheLastBell.Cinematics
             if (edgeSmoothing)
             {
                 var composite = Acquire(width, height, hdr);
-                Graphics.Blit(source, composite, material, 7);
+                UnityEngine.Graphics.Blit(source, composite, material, 7);
                 // 8 - edge reconstruction on the finished frame.
-                Graphics.Blit(composite, destination, material, 9);
+                UnityEngine.Graphics.Blit(composite, destination, material, 9);
             }
             else
             {
-                Graphics.Blit(source, destination, material, 7);
+                UnityEngine.Graphics.Blit(source, destination, material, 7);
             }
             Release();
         }

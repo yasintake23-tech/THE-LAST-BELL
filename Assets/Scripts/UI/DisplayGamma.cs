@@ -1,7 +1,7 @@
 using UnityEngine;
-// The project owns a TheLastBell.Graphics namespace, which wins simple-name
-// lookup inside TheLastBell.* and hides UnityEngine.Graphics.
-using Graphics = UnityEngine.Graphics;
+// The project owns a TheLastBell.Graphics namespace. It wins simple-name lookup
+// inside TheLastBell.* (even over a file-scope using alias), so every call below
+// is fully qualified.
 
 namespace TheLastBell.UI
 {
@@ -40,15 +40,15 @@ namespace TheLastBell.UI
         private Material effect;
         private void OnRenderImage(RenderTexture source, RenderTexture destination)
         {
-            if (Mathf.Approximately(Value, 1f)) { Graphics.Blit(source, destination); return; }
+            if (Mathf.Approximately(Value, 1f)) { UnityEngine.Graphics.Blit(source, destination); return; }
             if (!effect)
             {
                 var shader = Resources.Load<Shader>("PremiumMenu/DisplayGamma");
                 if (shader && shader.isSupported) effect = new Material(shader);
             }
-            if (!effect) { Graphics.Blit(source, destination); return; }
+            if (!effect) { UnityEngine.Graphics.Blit(source, destination); return; }
             effect.SetFloat("_Gamma", Value);
-            Graphics.Blit(source, destination, effect);
+            UnityEngine.Graphics.Blit(source, destination, effect);
         }
         private void OnDestroy() { if (effect) Destroy(effect); }
     }
