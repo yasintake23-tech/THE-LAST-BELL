@@ -137,6 +137,7 @@ namespace TheLastBell.Cinematics
             if (!failed) return string.Empty;
             return text.Length == 0 ? "shader reports an error with no message" : text.ToString();
         }
+#endif
 
         private RenderTexture Acquire(int width, int height, RenderTextureFormat format)
         {
