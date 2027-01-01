@@ -437,6 +437,7 @@ jobs:
           unityLicensingServer: ${{ secrets.UNITY_LICENSING_SERVER }}
 
       - name: Verify APK output & write summary
+        id: verify-apk
         if: ${{ inputs.build_mode != 'validate-only' }}
         run: |
           set -euo pipefail
@@ -578,7 +579,7 @@ jobs:
             Assets/GeneratedOpening
             Assets/GeneratedOpening.meta
             .ci-opening-cache-stamp
-          key: ${{ (steps.unity-fast.outcome == 'success' && success() || inputs.build_mode == 'build' && success()) && steps.library-key.outputs.key || format('{0}partial-{1}-{2}', steps.library-key.outputs.prefix, github.run_id, github.run_attempt) }}
+          key: ${{ steps.verify-apk.outcome == 'success' && steps.library-key.outputs.key || format('{0}partial-{1}-{2}', steps.library-key.outputs.prefix, github.run_id, github.run_attempt) }}
 
       - name: Save Unity Bee / IL2CPP cache
         if: ${{ always() && !cancelled() && steps.cache-candidates.outputs.bee == 'true' && steps.cache-bee.outputs.cache-hit != 'true' }}
