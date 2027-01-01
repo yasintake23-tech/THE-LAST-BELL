@@ -79,6 +79,13 @@ namespace TheLastBell.Editor
                 ProtagonistAnimationSetup.SetupAll();
                 Phase("Chapter environment generation");
                 Chapter1EnvironmentBuilder.SetupChapter1();
+                // Chapter authoring can retain several gigabytes of imported
+                // texture/mesh objects. Release editor-only unused objects before
+                // opening imports, without changing the shipped assets or settings.
+                AssetDatabase.SaveAssets();
+                EditorUtility.UnloadUnusedAssetsImmediate(true);
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
                 Phase("Realtime opening generation");
                 RealtimeOpeningBuilder.EnsureGenerated();
                 Phase("Save and refresh");

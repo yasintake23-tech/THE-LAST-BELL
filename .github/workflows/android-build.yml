@@ -193,6 +193,34 @@ jobs:
         if: steps.disk-capacity.outputs.needs_cleanup == 'true'
         uses: jlumbroso/free-disk-space@v1.3.1
 
+      - name: Add emergency swap for Unity memory spikes
+        run: |
+          set -euo pipefail
+          free -h
+          available_kib=$(df -Pk "$RUNNER_TEMP" | awk 'NR == 2 {print $4}')
+          # Swap is a last-resort safety net, not a substitute for RAM.
+          # Keep at least 45 GiB for Android import, IL2CPP and APK packaging.
+          swap_gib=0
+          if (( available_kib >= 60*1024*1024 )); then swap_gib=12
+          elif (( available_kib >= 53*1024*1024 )); then swap_gib=8
+          fi
+          if (( swap_gib > 0 )); then
+            swapfile="$RUNNER_TEMP/tlb-unity.swap"
+            if sudo fallocate -l "${swap_gib}G" "$swapfile" &&
+               sudo chmod 600 "$swapfile" &&
+               sudo mkswap "$swapfile" &&
+               sudo swapon "$swapfile"; then
+              echo "::notice::Added ${swap_gib} GiB emergency swap"
+            else
+              sudo rm -f "$swapfile"
+              echo "::warning::Runner cannot enable extra swap"
+            fi
+          else
+            echo "::warning::Insufficient disk headroom for additional swap"
+          fi
+          free -h
+          swapon --show || true
+
       - name: Prepare realtime 3D cinematic assets (no video render)
         uses: ./.github/actions/prepare-opening-runtime
 
@@ -235,6 +263,8 @@ jobs:
           fi
           echo "$stamp" > .ci-opening-cache-stamp
           if [[ -d Library ]]; then du -sh Library; else echo "::notice::Cold Unity Library (no prior cache)"; fi
+          # Give GameCI a real host-mounted cache directory even on the first run.
+          mkdir -p Library
           df -h "$GITHUB_WORKSPACE"
 
       - name: Increase Docker shared memory for Unity imports
@@ -390,7 +420,7 @@ jobs:
           containerRegistryImageVersion: '4'
           buildMethod: TheLastBell.Editor.FastAndroidBuild.Run
           manualExit: true
-          customParameters: -tlbFastToken ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          customParameters: -job-worker-count 2 -tlbFastToken ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           androidExportType: androidPackage
           buildName: TheLastBell
           buildsPath: build
@@ -513,7 +543,7 @@ jobs:
           if not raw.exists():
               print("No Docker stdout captured")
               raise SystemExit(0)
-          pattern = re.compile(r'error CS\d+|error:|exception|fatal|aborting|build failed|out of memory|no space left|killed|SIGTERM|TLB FAST PHASE', re.I)
+          pattern = re.compile(r'error CS\d+|error:|exception|fatal|aborting|build failed|out of memory|no space left|killed|SIGTERM|TLB FAST PHASE|TLB OPENING PHASE', re.I)
           secret_keys = ("UNITY_EMAIL", "UNITY_PASSWORD", "UNITY_SERIAL", "UNITY_LICENSE", "ANDROID_KEYSTORE_PASS", "ANDROID_KEYALIAS_PASS", "GITHUB_TOKEN", "ANDROID_KEYSTORE_BASE64")
           secrets = [os.environ.get(k, "") for k in secret_keys]
           lines = []
@@ -557,11 +587,21 @@ jobs:
           if [[ ! -s Assets/GeneratedOpening/input.stamp || ! -s Assets/GeneratedOpening/Resources/GeneratedOpening/Room.prefab || ! -s Assets/GeneratedOpening/Resources/GeneratedOpening/Drive.prefab ]]; then
             rm -f .ci-opening-cache-stamp
           fi
-          if [[ -d Library/Artifacts && -s Library/ArtifactDB && -s Library/SourceAssetDB ]]; then
-            du -sh Library
-            echo "library=true" >> "$GITHUB_OUTPUT"
+          # Unity 6.6 uses VirtualArtifacts/DataStore in addition to older
+          # ArtifactDB layouts. Do not reject an actual nonempty import cache
+          # just because the legacy database filenames are absent.
+          if [[ -d Library ]]; then
+            ls -la Library | head -60 || true
+            kib=$(du -sk Library 2>/dev/null | cut -f1 || true)
+            echo "Library size: ${kib:-0} KiB"
+            if [[ "$kib" =~ ^[0-9]+$ ]] && (( kib >= 1024 )); then
+              echo "library=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "::warning::Library exists but has no meaningful cached data"
+            fi
           else
-            echo "::warning::No usable Unity Library database to save"
+            echo "::warning::Unity Library directory not present on runner after Unity exit"
+            ls -la "$GITHUB_WORKSPACE" | head -50 || true
           fi
           if [[ -d "$HOME/.cache/unity3d/bee" ]] && [[ -n "$(ls -A "$HOME/.cache/unity3d/bee")" ]]; then
             du -sh "$HOME/.cache/unity3d/bee"
@@ -571,7 +611,7 @@ jobs:
       - name: Save Android Unity Library even after failed APK
         if: ${{ always() && !cancelled() && steps.cache-candidates.outputs.library == 'true' && steps.cache-library.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v4
-        timeout-minutes: 12
+        timeout-minutes: 18
         continue-on-error: true
         with:
           path: |

@@ -57,18 +57,50 @@ namespace TheLastBell.Editor
             }
             if(Directory.Exists(Destination))AssetDatabase.DeleteAsset(Destination);
             Directory.CreateDirectory(ResourceDir);
+            bool lowMemory=Application.isBatchMode && EditorUserBuildSettings.activeBuildTarget==BuildTarget.Android;
+            // Import one shot at a time. The old cold refresh imported both full
+            // texture trees AND both animated FBXs together; Android CI was killed
+            // before BuildPlayer (exit 137). Keep the exact same files and formats.
             foreach(string shot in Shots){
                 string src=Input+"/"+shot,dst=Destination+"/"+shot;
                 Directory.CreateDirectory(dst+"/textures");Directory.CreateDirectory(dst+"/materials");
-                foreach(string file in Directory.GetFiles(src+"/textures"))File.Copy(file,dst+"/textures/"+Path.GetFileName(file),true);
+                Debug.Log("TLB OPENING PHASE: "+shot+" texture import");
+                int copied=0;
+                foreach(string file in Directory.GetFiles(src+"/textures").OrderBy(p=>p,StringComparer.Ordinal)){
+                    File.Copy(file,dst+"/textures/"+Path.GetFileName(file),true);
+                    if(lowMemory && ++copied%48==0){
+                        AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+                        ReleaseEditorImportMemory();
+                    }
+                }
+                // Import the textures before FBXs, so large model and texture
+                // decoding allocations do not all peak in the same refresh.
+                if(lowMemory){
+                    AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+                    ReleaseEditorImportMemory();
+                }
+                Debug.Log("TLB OPENING PHASE: "+shot+" geometry import");
                 File.Copy(src+"/environment.fbx",dst+"/environment.fbx",true);
                 File.Copy(src+"/motion.fbx",dst+"/motion.fbx",true);
+                AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+                Debug.Log("TLB OPENING PHASE: "+shot+" material/prefab authoring");
+                BuildShot(shot);
+                AssetDatabase.SaveAssets();
+                if(lowMemory)ReleaseEditorImportMemory();
+                Debug.Log("TLB OPENING PHASE: "+shot+" complete");
             }
-            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-            foreach(string shot in Shots)BuildShot(shot);
             File.WriteAllText(stampPath,stamp);
             AssetDatabase.SaveAssets();AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             ValidateGenerated();
+        }
+
+        private static void ReleaseEditorImportMemory()
+        {
+            // Editor-only; preserve assets referenced from C# while releasing
+            // obsolete import intermediates. No runtime texture downsizing.
+            EditorUtility.UnloadUnusedAssetsImmediate(true);
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
         }
 
         private static string ShotName(string s)=>s=="room"?"Room":"Drive";
@@ -303,7 +335,16 @@ namespace TheLastBell.Editor
             var data=JsonUtility.FromJson<Manifest>(File.ReadAllText(Input+"/"+name+"/manifest.json"));
             if(data==null||data.version!=2||data.bones<60||data.staticRenderers<1||data.dynamicRenderers<1)
                 throw new BuildFailedException("Invalid opening manifest "+name);
-            var mats=data.materialList.ToDictionary(s=>s.id,s=>MakeMaterial(dir,s));
+            var mats=new Dictionary<string,Material>();
+            bool lowMemory=Application.isBatchMode && EditorUserBuildSettings.activeBuildTarget==BuildTarget.Android;
+            foreach(var surface in data.materialList){
+                mats.Add(surface.id,MakeMaterial(dir,surface));
+                if(lowMemory && mats.Count%32==0){
+                    AssetDatabase.SaveAssets();
+                    ReleaseEditorImportMemory();
+                    Debug.Log("TLB OPENING PHASE: "+name+" materials "+mats.Count+"/"+data.materialList.Length);
+                }
+            }
             // A dense street must actually reach the wind shader. If the plant classifier
             // misses every canopy and ground-cover surface, the trees silently fall back to
             // Standard and the whole street reads as painted statues.
@@ -689,6 +730,8 @@ namespace TheLastBell.Editor
                 var instance=UnityEngine.Object.Instantiate(prefab);
                 try{ValidateEnvironment(instance.transform.Find("Environment").gameObject,JsonUtility.FromJson<Manifest>(File.ReadAllText(Input+"/"+name+"/manifest.json")));ValidateShot(instance.GetComponent<RealtimeOpeningShot>(),name);}
                 finally{UnityEngine.Object.DestroyImmediate(instance);}
+                if(Application.isBatchMode && EditorUserBuildSettings.activeBuildTarget==BuildTarget.Android)
+                    ReleaseEditorImportMemory();
             }
         }
     }
