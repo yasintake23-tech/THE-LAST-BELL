@@ -79,6 +79,9 @@ namespace TheLastBell.Editor
         // the hero PC profile; mobile streams the same set with a 2K ceiling so ASTC
         // blocks stay inside the Galaxy A56 texture budget.
         private const int DesktopTextureLimit=4096, MobileTextureLimit=2048;
+        // A real approaching-storm panorama replaces the tinted clear-sky stand-in
+        // for the drive shot; the room keeps its authored evening sky.
+        private const string StormPanorama="Assets/Environment/External/Opening/approaching_storm_2k.hdr";
         private static Texture2D Texture(string root,string file,bool normal=false,bool packed=false,bool cutout=false,bool linear=false,bool panorama=false)
         {
             if(string.IsNullOrEmpty(file))return null;
@@ -373,19 +376,24 @@ namespace TheLastBell.Editor
                     // smeared the sky into radial streaks converging on the view axis.
                     // A latitude-longitude panorama must clamp vertically; Repeat
                     // wraps the poles and reads as a torn sky at the zenith.
-                    sky.SetTexture("_MainTex",Texture(dir,data.sky,false,false,false,true,true));
+                    // The exported drive panorama is a clear evening "puresky" that had to
+                    // be tinted down to a flat grey wash to stand in for rain. A real
+                    // approaching-storm panorama replaces it for the drive only: genuine
+                    // cloud structure and a warm break on the horizon, which is what the
+                    // wet road mirrors and what separates sky from street value.
+                    bool storm=(data.shot=="drive");
+                    var stormSky=storm?AssetDatabase.LoadAssetAtPath<Texture2D>(StormPanorama):null;
+                    // A silent fallback here shipped the exact flat grey wash this asset
+                    // replaced, so a missing/failed import must stop the build instead.
+                    if(storm&&!stormSky)throw new BuildFailedException("Missing storm panorama: "+StormPanorama);
+                    sky.SetTexture("_MainTex",stormSky?stormSky:Texture(dir,data.sky,false,false,false,true,true));
                     sky.SetFloat("_Mapping",1f);sky.SetFloat("_ImageType",0f);
                     sky.SetFloat("_Rotation",0f);
-                    // The pinned panorama is a clear evening "puresky". Rain shots need an
-                    // overcast ceiling, so the drive shot is authored toward it instead of
-                    // sampling a blue clear sky directly: slate tint, low sky exposure and
-                    // the shot's own haze carry the cloud band into the horizon.
-                    bool storm=(data.shot=="drive");
-                    if(sky.HasProperty("_Tint"))sky.SetColor("_Tint",storm?new Color(.56f,.60f,.68f,1f):new Color(.78f,.82f,.90f,1f));
-                    sky.SetFloat("_Exposure",storm?.46f:.65f);
+                    if(sky.HasProperty("_Tint"))sky.SetColor("_Tint",storm?new Color(.82f,.86f,.95f,1f):new Color(.78f,.82f,.90f,1f));
+                    if(sky.HasProperty("_Exposure"))sky.SetFloat("_Exposure",storm?.60f:.65f);
                     AssetDatabase.CreateAsset(sky,dir+"/materials/Sky.mat");shot.sky=sky;
                     string reflectionPath=dir+"/textures/Reflection"+Path.GetExtension(data.sky);
-                    File.Copy(dir+"/"+data.sky,reflectionPath,true);
+                    File.Copy(stormSky?StormPanorama:dir+"/"+data.sky,reflectionPath,true);
                     AssetDatabase.ImportAsset(reflectionPath,ImportAssetOptions.ForceSynchronousImport);
                     var reflectionImporter=(TextureImporter)AssetImporter.GetAtPath(reflectionPath);
                     reflectionImporter.textureShape=TextureImporterShape.TextureCube;
@@ -531,7 +539,9 @@ namespace TheLastBell.Editor
             Directory.CreateDirectory(folder);
             var oldTarget=camera.targetTexture;
             var oldActive=RenderTexture.active;
-            var target=RenderTexture.GetTemporary(768,432,24,RenderTextureFormat.ARGB32);
+            // The player renders the shot with MSAA on; a single-sample capture
+            // render target would show aliasing the shipped frame does not have.
+            var target=RenderTexture.GetTemporary(768,432,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Default,Mathf.Max(1,QualitySettings.antiAliasing));
             var pixels=new Texture2D(768,432,TextureFormat.RGB24,false);
             try{
                 camera.targetTexture=target;
@@ -594,6 +604,9 @@ namespace TheLastBell.Editor
             var originalTarget=camera.targetTexture;
             var previousActive=RenderTexture.active;
             var rt=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);
+            // Match the shipped MSAA level so the published stills are the frames the
+            // player actually produces, not a harder-aliased version of them.
+            rt.antiAliasing=Mathf.Max(1,QualitySettings.antiAliasing);
             var tex=new Texture2D(1920,1080,TextureFormat.RGB24,false);
             try{
                 camera.targetTexture=rt;

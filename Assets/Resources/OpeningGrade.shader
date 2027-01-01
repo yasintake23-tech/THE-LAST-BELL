@@ -408,15 +408,20 @@ Shader "TheLastBell/Opening Grade"
                     float3 toEye = normalize(_WorldSpaceCameraPos - worldPos);
                     float3 halfVector = normalize(normalize(_SunDir.xyz) + toEye);
                     float glint = pow(saturate(dot(surfaceNormal, halfVector)), _WetGloss) * wet;
-                    c *= lerp(1.0, .70, wet * .55);
-                    c += _SunColor.rgb * glint * .9;
+                    // Wet asphalt is far darker than the dry scan it is built from: the
+                    // water film absorbs the diffuse and returns the light as specular,
+                    // so a .70 floor kept the road reading as pale concrete under rain.
+                    c *= lerp(1.0, .56, wet * .78);
+                    c += _SunColor.rgb * glint * 1.1;
                 }
 
                 // ---- reflections ----
                 // Rain ripples displace the reflection so puddles bend the world
                 // instead of behaving like a flat mirror.
                 float4 reflection = tex2D(_SsrTex, uv + rippleShift);
-                c = lerp(c, c * .55 + reflection.rgb, saturate(reflection.a));
+                // A reflected building is as bright as the sky it stands against, so the
+                // blend keeps more of the mirrored value than of the surface underneath.
+                c = lerp(c, c * .40 + reflection.rgb * 1.08, saturate(reflection.a));
 
                 // ---- atmosphere ----
                 float4 fog = tex2D(_FogTex, uv);

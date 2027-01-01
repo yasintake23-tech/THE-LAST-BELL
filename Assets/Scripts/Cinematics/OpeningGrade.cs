@@ -1,5 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
+// The project owns a TheLastBell.Graphics namespace, which wins simple-name
+// lookup inside TheLastBell.* and hides UnityEngine.Graphics.
+using Graphics = UnityEngine.Graphics;
 
 namespace TheLastBell.Cinematics
 {
@@ -147,33 +150,41 @@ namespace TheLastBell.Cinematics
         {
             var p = new Profile();
             p.occlusion = mobile ? .26f : .46f;
-            p.bloomThreshold = mobile ? .80f : .76f;
-            p.bloomKnee = .26f;
-            p.bloomIntensity = bloom ? (mobile ? .26f : .52f) : 0f;
+            // .76 sat under the unsharp overshoot on every bright edge, so bloom was
+            // ringing a white halo around wipers, fences and the canopy silhouette -
+            // the "salt" the owner saw was bloom fuzz, not rain. Only genuine HDR
+            // highlights (lamps, wet glints, sky break) clear .92.
+            p.bloomThreshold = mobile ? .95f : .92f;
+            p.bloomKnee = .22f;
+            p.bloomIntensity = bloom ? (mobile ? .22f : .38f) : 0f;
             // The real 9a2d4f8 capture set measured luma 45-64/255, saturation
             // ~10/100, 0.0% clipped highlights and 0.0% crushed blacks: the shots
             // were underexposed and nearly monochrome while holding plenty of
             // headroom. The measured frames are the calibration, not a guess.
-            p.exposure = driving ? (mobile ? 1.22f : 1.30f) : (mobile ? 1.16f : 1.26f);
-            p.tonemap = mobile ? .70f : .78f;
-            p.saturation = mobile ? 1.26f : 1.32f;
-            p.vibrance = mobile ? .44f : .54f;
-            p.contrast = mobile ? .13f : .16f;
-            p.vignette = mobile ? .16f : .26f;
+            p.exposure = driving ? (mobile ? 1.16f : 1.22f) : (mobile ? 1.16f : 1.26f);
+            p.tonemap = mobile ? .80f : .86f;
+            p.saturation = mobile ? 1.28f : 1.36f;
+            p.vibrance = mobile ? .46f : .56f;
+            p.contrast = mobile ? .18f : .24f;
+            p.vignette = mobile ? .18f : .28f;
             // Film grain and fringing are texture; the previous values were heavy
             // enough to hide the surface detail the shot was rebuilt for.
-            p.grain = mobile ? .004f : .007f;
-            p.aberration = mobile ? .0004f : .0008f;
-            p.sharpen = mobile ? .22f : .34f;
+            p.grain = mobile ? .004f : .006f;
+            p.aberration = mobile ? .00012f : .00018f;
+            // Unsharp at .34 turned one-pixel texture noise and the thin scanned
+            // foliage into white sparkle, and the overshoot fed the bloom halo.
+            // Detail reconstruction now only restores the contrast the half-res
+            // reflection and quarter-res atmosphere passes removed.
+            p.sharpen = mobile ? .07f : .11f;
             p.warmShift = driving ? .55f : .30f;
             p.dof = !driving && !mobile ? .22f : 0f;
             p.focusDepth = 1.35f;
             p.focusRange = 1.6f;
-            p.wetness = wetSurfaces ? (mobile ? .62f : .82f) : 0f;
-            p.wetGloss = mobile ? 48f : 96f;
-            p.reflectionStrength = mobile ? .55f : .95f;
+            p.wetness = wetSurfaces ? (mobile ? .70f : .90f) : 0f;
+            p.wetGloss = mobile ? 56f : 118f;
+            p.reflectionStrength = mobile ? .60f : 1.05f;
             p.reflectionThickness = mobile ? 1.4f : 2.6f;
-            p.haze = mobile ? .253f : .319f;
+            p.haze = mobile ? .245f : .300f;
             p.ssaoRadius = mobile ? .82f : .62f;
             p.ssaoIntensity = occlusion ? (mobile ? .78f : .95f) : 0f;
             p.contactLength = mobile ? .22f : .34f;

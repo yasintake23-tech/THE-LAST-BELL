@@ -180,8 +180,9 @@ namespace TheLastBell.Cinematics
             QualitySettings.shadowResolution=mobile?ShadowResolution.Medium:ShadowResolution.VeryHigh;
             QualitySettings.shadowDistance=driving?(mobile?28:70):15;
             previousCascades=QualitySettings.shadowCascades;QualitySettings.shadowCascades=driving?(mobile?2:4):1;
-            // Camera allowMSAA only permits MSAA; the quality level selects it.
-            previousAntiAliasing=QualitySettings.antiAliasing;QualitySettings.antiAliasing=mobile?0:4;
+            // Camera allowMSAA only permits MSAA; the quality level selects it. 8x keeps
+            // the thin scanned foliage and wiper silhouettes from sparking at 1080p.
+            previousAntiAliasing=QualitySettings.antiAliasing;QualitySettings.antiAliasing=mobile?0:8;
             previousRealtimeProbes=QualitySettings.realtimeReflectionProbes;QualitySettings.realtimeReflectionProbes=true;
             // The district surfaces now import at their authored resolution; streaming keeps
             // only the mips each view distance needs resident, so 2K maps stay affordable.
@@ -189,8 +190,11 @@ namespace TheLastBell.Cinematics
             QualitySettings.streamingMipmapsMemoryBudget=mobile?384:1024;
             if(reflection){RenderSettings.defaultReflectionMode=DefaultReflectionMode.Custom;RenderSettings.customReflectionTexture=reflection;RenderSettings.reflectionIntensity=.8f;}
             RenderSettings.skybox=sky;
+            // Exponential-squared at .0032 left the district with no aerial
+            // perspective at all: a building 60 m away kept full contrast against
+            // one 200 m away, which is what made the street read as a flat backdrop.
             RenderSettings.fog=driving; RenderSettings.fogMode=FogMode.ExponentialSquared;
-            RenderSettings.fogColor=new Color(.39f,.43f,.48f); RenderSettings.fogDensity=mobile?.0045f:.0032f;
+            RenderSettings.fogColor=new Color(.415f,.455f,.505f); RenderSettings.fogDensity=mobile?.0072f:.0058f;
             target.clearFlags=sky?CameraClearFlags.Skybox:CameraClearFlags.SolidColor;
             target.backgroundColor=new Color(.035f,.048f,.065f);
             target.nearClipPlane=.035f;target.farClipPlane=driving?(mobile?320:650):25;target.fieldOfView=verticalFov;

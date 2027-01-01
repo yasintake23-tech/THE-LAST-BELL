@@ -191,3 +191,19 @@ onto the street.
 Cache archives stay outside `Assets/` and are not redistributed; the build
 processes meshes, UVs and PBR maps into the game. These counts describe verified
 sources, not artistic quality, camera visibility or device performance.
+
+### 2026-12-31 — Drive-shot storm HDRI
+
+| Asset | Author | License | Source | Local file |
+| --- | --- | --- | --- | --- |
+| [approaching_storm](https://polyhaven.com/a/approaching_storm) 2K HDR | Greg Zaal / Poly Haven | [CC0 1.0](https://polyhaven.com/license), commercial use and redistribution allowed | [download](https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/approaching_storm_2k.hdr) | `Assets/Environment/External/Opening/approaching_storm_2k.hdr` |
+
+Byte-identical to the publisher file: 6,388,690 bytes, MD5
+`ba38ced7364a37bdf46235b2d76011b0`, Radiance `-Y 1024 +X 2048`. Verified against
+`https://api.polyhaven.com/files/approaching_storm` on 2026-12-31. It replaces the
+clear-evening `kloppenheim_07_puresky` panorama **for the drive shot only**; the
+room keeps its authored evening sky. The committed `.meta` imports it as a linear
+2D latlong panorama (sRGB off, clamp, 4096 cap) because `Skybox/Panoramic` samples
+it with `_Mapping = 1`. `RealtimeOpeningBuilder` now fails the build when the drive
+shot cannot load it, instead of silently shipping the tinted grey stand-in.
+

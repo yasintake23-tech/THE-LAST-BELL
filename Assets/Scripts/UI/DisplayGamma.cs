@@ -1,4 +1,7 @@
 using UnityEngine;
+// The project owns a TheLastBell.Graphics namespace, which wins simple-name
+// lookup inside TheLastBell.* and hides UnityEngine.Graphics.
+using Graphics = UnityEngine.Graphics;
 
 namespace TheLastBell.UI
 {
