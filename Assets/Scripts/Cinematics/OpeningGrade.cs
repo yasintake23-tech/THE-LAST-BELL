@@ -157,7 +157,7 @@ namespace TheLastBell.Cinematics
         public Profile CinematicProfile()
         {
             var p = new Profile();
-            p.occlusion = mobile ? .26f : .46f;
+            p.occlusion = driving ? (mobile ? .16f : .28f) : 0f;
             // .76 sat under the unsharp overshoot on every bright edge, so bloom was
             // ringing a white halo around wipers, fences and the canopy silhouette -
             // the "salt" the owner saw was bloom fuzz, not rain. Only genuine HDR
@@ -171,10 +171,10 @@ namespace TheLastBell.Cinematics
             // headroom. The measured frames are the calibration, not a guess.
             p.exposure = driving ? (mobile ? 1.16f : 1.22f) : (mobile ? 1.16f : 1.26f);
             p.tonemap = mobile ? .80f : .86f;
-            p.saturation = mobile ? 1.28f : 1.36f;
-            p.vibrance = mobile ? .46f : .56f;
-            p.contrast = mobile ? .18f : .24f;
-            p.vignette = mobile ? .18f : .28f;
+            p.saturation = mobile ? 1.20f : 1.28f;
+            p.vibrance = mobile ? .32f : .42f;
+            p.contrast = mobile ? .10f : .15f;
+            p.vignette = mobile ? .12f : .20f;
             // Film grain and fringing are texture; the previous values were heavy
             // enough to hide the surface detail the shot was rebuilt for.
             p.grain = driving ? 0f : (mobile ? .002f : .004f);
@@ -193,9 +193,9 @@ namespace TheLastBell.Cinematics
             p.reflectionStrength = mobile ? .60f : 1.05f;
             p.reflectionThickness = mobile ? 1.4f : 2.6f;
             p.haze = driving ? .16f : (mobile ? .245f : .300f);
-            p.ssaoRadius = mobile ? .82f : .62f;
-            p.ssaoIntensity = occlusion ? (mobile ? .78f : .95f) : 0f;
-            p.contactLength = mobile ? .22f : .34f;
+            p.ssaoRadius = driving ? .58f : .38f;
+            p.ssaoIntensity = occlusion ? (mobile ? .48f : .65f) : 0f;
+            p.contactLength = driving ? (mobile ? .16f : .24f) : 0f;
             p.fxaa = mobile ? .40f : .55f;
             p.ssrSteps = mobile ? 22 : 40;
             return p;
@@ -267,7 +267,8 @@ namespace TheLastBell.Cinematics
             Texture occlusionTexture = Texture2D.whiteTexture;
             if (occlusion)
             {
-                var ao = Acquire(width / (mobile ? 4 : 2), height / (mobile ? 4 : 2), mobile ? RenderTextureFormat.ARGB32 : hdr);
+                // Half float B stores normalized eye depth for the edge-aware resolve.
+                var ao = Acquire(width / (mobile ? 4 : 2), height / (mobile ? 4 : 2), hdr);
                 UnityEngine.Graphics.Blit(source, ao, material, 8);
                 occlusionTexture = ao;
             }

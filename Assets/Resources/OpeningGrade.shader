@@ -521,8 +521,9 @@ Shader "TheLastBell/Opening Grade"
                 // without the neon look a flat saturation boost gives.
                 float chroma = max(max(c.r, c.g), c.b) - min(min(c.r, c.g), c.b);
                 float vibrance = 1 + _Vibrance * (1 - saturate(chroma * 3.2));
-                c = lerp(lum.xxx, c, _Saturation * vibrance);
-                c = lerp(c, c * c * (3 - 2 * saturate(c)), _Contrast);
+                c = max(lerp(lum.xxx, c, _Saturation * vibrance), 0);
+                float3 curve = saturate(c);
+                c = lerp(c, curve * curve * (3 - 2 * curve) + max(c - 1, 0), _Contrast);
                 // Three-way split tone: cold shade against warm light, applied as a
                 // multiplicative tint so black stays black instead of turning milky.
                 float shade = 1 - smoothstep(.02, .36, lum);
@@ -536,8 +537,14 @@ Shader "TheLastBell/Opening Grade"
                 // pays two texture fetches. Red is the horizon-sampled occlusion,
                 // green is the ray-marched contact shadow toward the sun.
                 float4 ao = tex2D(_AoTex, uv);
-                c *= lerp(1.0, ao.r, saturate(_SsaoIntensity) * agreement * solid);
-                c *= 1 - saturate(ao.g * _Occlusion) * agreement * solid;
+                // Reject the AO sample against its own depth, not a separately
+                // filtered setup buffer. Keep broad shadows in the real lights.
+                float aoTolerance = min(.35, .06 + eye * .012);
+                float aoAgreement = 1 - smoothstep(aoTolerance, aoTolerance * 2,
+                    abs(ao.b * _ProjectionParams.z - eye));
+                float aoShade = lerp(1.0, clamp(ao.r, .65, 1.0), saturate(_SsaoIntensity));
+                float contactShade = 1 - saturate(ao.g * _Occlusion);
+                c *= lerp(1.0, max(.74, aoShade * contactShade), aoAgreement * solid);
 
                 float vignette = 1 - _Vignette * smoothstep(.16, .88, length(centred) * 1.38);
                 c *= vignette;
@@ -575,11 +582,12 @@ Shader "TheLastBell/Opening Grade"
                 DecodeDepthNormal(tex2D(_CameraDepthNormalsTexture, depthUv(i.uv)), depth, normal);
                 normal = normalize(normal);
                 float eye = sceneEyeDepth(depthUv(i.uv));
-                if (eye > _ProjectionParams.z * .995) return half4(1, 0, 0, 1);
+                if (eye >= _ProjectionParams.z * .995 || eye <= .001) return half4(1, 0, 1, 1);
 
                 float3 origin = viewPosition(i.uv, eye);
                 // Screen-space basis for the sampling disc.
-                float3 tangent = normalize(cross(normal, float3(0, 1, 0)) + float3(1e-5, 0, 0));
+                float3 axis = abs(normal.y) > .9 ? float3(1, 0, 0) : float3(0, 1, 0);
+                float3 tangent = normalize(cross(normal, axis));
                 float3 bitangent = cross(normal, tangent);
                 // Fixed angular pattern avoids stochastic noise crawling across
                 // terminal text, wall textures and thin silhouette edges.
@@ -603,26 +611,30 @@ Shader "TheLastBell/Opening Grade"
                     // reversed, so it darkened silhouettes against open background
                     // and left every real crease bright.
                     float blocked = (-probe.z) - sceneEye;
-                    float range = smoothstep(.02, .08, blocked) * (1 - smoothstep(_SsaoRadius * .8, _SsaoRadius * 1.6, blocked));
-                    occlusion += range;
+                    float3 sampleDelta = viewPosition(clip.xy / clip.w * .5 + .5, sceneEye) - origin;
+                    float range = smoothstep(.035, .10, blocked) * (1 - smoothstep(_SsaoRadius * .35, _SsaoRadius * .85, length(sampleDelta)));
+                    occlusion += range * smoothstep(.025, .10, dot(sampleDelta, normal));
                 }
-                float ao = saturate(1 - occlusion / AO_SAMPLES * 1.35);
+                float ao = max(.65, 1 - occlusion / AO_SAMPLES * .85);
 
                 // Contact shadow: march the short distance a surface shadows itself.
                 float3 sun = normalize(mul((float3x3)unity_WorldToCamera, _SunDir.xyz));
                 float contact = 0;
                 float march = _ContactLength;
+                if (_Occlusion > .001 && march > .001 && dot(normal, sun) > .06)
                 for (int contactStep = 1; contactStep <= 4; contactStep++)
                 {
-                    float3 probe = origin + sun * (march * contactStep * .25);
+                    float3 probe = origin + normal * .025 + sun * (march * contactStep * .25);
                     float4 clip = mul(unity_CameraProjection, float4(probe, 1));
                     if (clip.w <= .01) break;
                     float2 suv = depthUv(clip.xy / clip.w * .5 + .5);
                     if (suv.x < 0 || suv.x > 1 || suv.y < 0 || suv.y > 1) break;
                     float sceneEye = sceneEyeDepth(suv);
-                    if (sceneEye < -probe.z - .012) contact += (1 - contactStep * .2);
+                    float hitDepth = -probe.z - sceneEye;
+                    float thickness = min(.12, march * .6);
+                    contact = max(contact, smoothstep(.025, .05, hitDepth) * (1 - smoothstep(.06, max(.061, thickness), hitDepth)) * (1 - contactStep * .16));
                 }
-                return half4(ao, saturate(contact), 0, 1);
+                return half4(ao, saturate(contact), saturate(eye / _ProjectionParams.z), 1);
             }
             ENDCG
         }

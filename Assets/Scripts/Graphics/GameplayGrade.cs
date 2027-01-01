@@ -134,7 +134,7 @@ namespace TheLastBell.Graphics
                 // Indoor and outdoor reflections are different worlds: a room must
                 // not mirror the skybox through its ceiling, and the courtyard must
                 // not mirror a black room. Re-capture on the crossing itself.
-                LocalReflectionProbe.Request(interior, interior ? .62f : .40f);
+                LocalReflectionProbe.Request(interior, interior ? .70f : .46f);
                 GradeBudget.RefreshShadowBudget(interior);
             }
             blend = Mathf.MoveTowards(blend, interior ? 0f : 1f, Mathf.Max(.05f, blendSpeed) * dt);
@@ -158,7 +158,15 @@ namespace TheLastBell.Graphics
             grade.sunColor = new Color(1f, .93f, .84f);
             // The haze has to know where the light comes from, or the forward
             // scattering term is painted into the wrong half of the sky.
-            if (ResolveSun()) grade.sunDirection = -sun.transform.forward;
+            bool liveSun = ResolveSun() && sun.isActiveAndEnabled && sun.intensity > .02f;
+            if (liveSun) grade.sunDirection = -sun.transform.forward;
+            else
+            {
+                var profile = grade.overrideProfile.Value;
+                profile.occlusion = 0f;
+                profile.contactLength = 0f;
+                grade.overrideProfile = profile;
+            }
 
         }
 
@@ -301,10 +309,10 @@ namespace TheLastBell.Graphics
         public static OpeningGrade.Profile Exterior(bool mobile, bool reduced)
         {
             var p = new OpeningGrade.Profile();
-            p.occlusion = mobile ? .30f : .52f;
-            p.ssaoRadius = mobile ? .86f : .70f;
-            p.ssaoIntensity = mobile ? (reduced ? .62f : .82f) : .95f;
-            p.contactLength = mobile ? .24f : .35f;
+            p.occlusion = mobile ? .18f : .30f;
+            p.ssaoRadius = mobile ? .58f : .62f;
+            p.ssaoIntensity = mobile ? (reduced ? .40f : .55f) : .70f;
+            p.contactLength = mobile ? .16f : .24f;
             p.fxaa = mobile ? .38f : .55f;
             p.bloomThreshold = mobile ? 1.15f : 1.05f;
             p.bloomKnee = .28f;
@@ -340,10 +348,12 @@ namespace TheLastBell.Graphics
         public static OpeningGrade.Profile Interior(bool mobile, bool reduced)
         {
             var p = new OpeningGrade.Profile();
-            p.occlusion = mobile ? .38f : .66f;
-            p.ssaoRadius = mobile ? .78f : .56f;
-            p.ssaoIntensity = mobile ? (reduced ? .72f : .92f) : 1.05f;
-            p.contactLength = mobile ? .22f : .30f;
+            // Roofed interiors are lit by authored lamps; a fake sun contact
+            // shadow in these rooms draws black halos around furniture.
+            p.occlusion = 0f;
+            p.ssaoRadius = mobile ? .36f : .42f;
+            p.ssaoIntensity = mobile ? (reduced ? .32f : .46f) : .60f;
+            p.contactLength = 0f;
             p.fxaa = mobile ? .30f : .50f;
             p.bloomThreshold = mobile ? 1.20f : 1.05f;
             p.bloomKnee = .32f;
@@ -352,8 +362,8 @@ namespace TheLastBell.Graphics
             p.tonemap = mobile ? .76f : .84f;
             p.saturation = mobile ? 1.10f : 1.16f;
             p.vibrance = mobile ? .28f : .34f;
-            p.contrast = mobile ? .12f : .16f;
-            p.vignette = mobile ? .18f : .26f;
+            p.contrast = mobile ? .07f : .10f;
+            p.vignette = mobile ? .11f : .17f;
             p.grain = 0f;
             p.aberration = 0f;
             p.sharpen = mobile ? .08f : .12f;

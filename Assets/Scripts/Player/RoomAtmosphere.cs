@@ -149,7 +149,7 @@ namespace TheLastBell.Player
                 // which flattened every glass, brass and wet-floor highlight to a
                 // dull wash. The camera-local probe is re-rendered on the same
                 // boundary, so a real interior environment is available to fill.
-                RenderSettings.reflectionIntensity = interior ? (Application.isMobilePlatform ? .55f : .78f) : reflection;
+                RenderSettings.reflectionIntensity = interior ? (Application.isMobilePlatform ? .64f : .86f) : reflection;
                 ApplyShadowBudget();
             }
             if (moon != null) moon.enabled = !belowGround && moonInitiallyEnabled;
@@ -165,7 +165,7 @@ namespace TheLastBell.Player
             // Authored fills below .16 read as flat grey because the ambient term is
             // the only indirect source these rooms have. Lift only the zones that
             // asked for bounce; a protected zero-fill cinematic zone stays zero.
-            float fill = interior ? (indirectFill <= .001f ? 0f : Mathf.Clamp(indirectFill * 1.7f, .16f, .34f)) : 1f;
+            float fill = interior ? (indirectFill <= .001f ? 0f : Mathf.Clamp(indirectFill * 2.05f, .20f, .41f)) : 1f;
             // Gameplay bounce is a restrained three-band palette. Warm rooms
             // reflect their plaster/concrete tone, cool rooms retain a steel tint.
             // Authored zero-fill cinematic zones remain exactly black in the ambient term.
@@ -192,8 +192,8 @@ namespace TheLastBell.Player
         {
             bool roofed = zone.HasValue || appliedInterior == true;
             float intensity = zone.HasValue
-                ? interiorWarmth(zone.Value) * .35f + .30f
-                : (roofed ? .55f : .35f);
+                ? interiorWarmth(zone.Value) * .35f + .36f
+                : (roofed ? .63f : .42f);
             TheLastBell.Graphics.LocalReflectionProbe.Request(roofed, intensity);
         }
 

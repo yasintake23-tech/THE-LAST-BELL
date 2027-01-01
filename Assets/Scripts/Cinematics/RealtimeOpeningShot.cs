@@ -174,8 +174,8 @@ namespace TheLastBell.Cinematics
             }
             RenderSettings.ambientMode=AmbientMode.Trilight;
             RenderSettings.ambientSkyColor=driving?new Color(.25f,.29f,.34f):new Color(.20f,.23f,.28f);
-            RenderSettings.ambientEquatorColor=driving?new Color(.16f,.17f,.18f):new Color(.12f,.13f,.15f);
-            RenderSettings.ambientGroundColor=driving?new Color(.105f,.11f,.10f):new Color(.065f,.052f,.041f);
+            RenderSettings.ambientEquatorColor=driving?new Color(.16f,.17f,.18f):new Color(.16f,.17f,.19f);
+            RenderSettings.ambientGroundColor=driving?new Color(.105f,.11f,.10f):new Color(.095f,.080f,.069f);
             QualitySettings.pixelLightCount=driving&&mobile?2:Mathf.Max(previousPixelLights,mobile?2:4);
             QualitySettings.shadows=ShadowQuality.All;
             QualitySettings.shadowResolution=mobile?ShadowResolution.Medium:ShadowResolution.VeryHigh;
@@ -189,7 +189,7 @@ namespace TheLastBell.Cinematics
             // only the mips each view distance needs resident, so 2K maps stay affordable.
             QualitySettings.streamingMipmapsActive=true;
             QualitySettings.streamingMipmapsMemoryBudget=mobile?384:1024;
-            if(reflection){RenderSettings.defaultReflectionMode=DefaultReflectionMode.Custom;RenderSettings.customReflectionTexture=reflection;RenderSettings.reflectionIntensity=.8f;}
+            if(reflection){RenderSettings.defaultReflectionMode=DefaultReflectionMode.Custom;RenderSettings.customReflectionTexture=reflection;RenderSettings.reflectionIntensity=.9f;}
             RenderSettings.skybox=sky;
             // Exponential-squared at .0032 left the district with no aerial
             // perspective at all: a building 60 m away kept full contrast against
@@ -339,12 +339,13 @@ namespace TheLastBell.Cinematics
             roomProbe.backgroundColor=new Color(.021f,.026f,.032f);
             roomProbe.cullingMask=~0;
             roomProbe.importance=2;
+            roomProbe.intensity=1.08f;
             roomProbe.RenderProbe();
             if(roomProbe.texture)
             {
                 RenderSettings.defaultReflectionMode=DefaultReflectionMode.Custom;
                 RenderSettings.customReflectionTexture=roomProbe.texture;
-                RenderSettings.reflectionIntensity=.85f;
+                RenderSettings.reflectionIntensity=.93f;
             }
         }
 
