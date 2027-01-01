@@ -195,10 +195,19 @@ Shader "TheLastBell/Opening Grade"
                 float3 pos = origin;
                 float thickness = _ReflectionThickness;
 
-                // 40 taps on desktop, 22 on mobile. The tap ceiling is a uniform
-                // so one pass serves both profiles without a shader variant.
-                for (int tap = 0; tap < _SsrSteps; tap++)
+                // 40 taps on desktop, 22 on mobile. The bound has to be a compile
+                // time constant: a dynamic loop count is rejected by the shader
+                // model 3.0 targets this pass compiles to on D3D.
+                #if defined(SHADER_API_MOBILE)
+                const int tapCount = 22;
+                #else
+                const int tapCount = 40;
+                #endif
+                for (int tap = 0; tap < tapCount; tap++)
                 {
+                    // The reduced mobile profiles ask for fewer taps than the
+                    // platform ceiling; stop rather than march the full budget.
+                    if (tap >= _SsrSteps) return half4(0, 0, 0, 0);
                     pos += stride * (1.0 + tap * .085);
                     float4 clip = mul(unity_CameraProjection, float4(pos, 1));
                     if (clip.w <= .01) break;

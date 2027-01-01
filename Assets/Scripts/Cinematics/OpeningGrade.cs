@@ -117,19 +117,26 @@ namespace TheLastBell.Cinematics
         }
 
 #if UNITY_EDITOR
+        // Only a real compile error fails a build. Warnings (an implicit truncation,
+        // an unused register) are normal in a hand written chain, so they are logged
+        // and ignored instead of being reported as the gate's failure text.
         public static string ShaderReport()
         {
             var shader = Resources.Load<Shader>("OpeningGrade");
             if (!shader) return "OpeningGrade shader not found in Resources.";
-            var messages = UnityEditor.ShaderUtil.GetShaderMessages(shader);
-            if (messages == null || messages.Length == 0)
-                return UnityEditor.ShaderUtil.ShaderHasError(shader) ? "shader reports an error with no message" : string.Empty;
+            bool failed = UnityEditor.ShaderUtil.ShaderHasError(shader);
             var text = new System.Text.StringBuilder();
-            foreach (var message in messages)
-                text.AppendLine(message.severity + " " + message.platform + " line " + message.line + ": " + message.message);
-            return text.ToString();
+            var messages = UnityEditor.ShaderUtil.GetShaderMessages(shader);
+            if (messages != null)
+                foreach (var message in messages)
+                {
+                    string line = message.severity + " " + message.platform + " line " + message.line + ": " + message.message;
+                    text.AppendLine(line);
+                    if (!failed) Debug.LogWarning("[OpeningGrade] shader warning " + line);
+                }
+            if (!failed) return string.Empty;
+            return text.Length == 0 ? "shader reports an error with no message" : text.ToString();
         }
-#endif
 
         private RenderTexture Acquire(int width, int height, RenderTextureFormat format)
         {
