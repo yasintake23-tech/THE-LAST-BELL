@@ -504,21 +504,23 @@ jobs:
                   raise RuntimeError("Corrupt APK entry: " + bad)
           print("APK ZIP, manifest, IL2CPP ARM64 libraries and Unity data verified")
           PY
-            mkdir -p build/Android
-            mv -f CIOutput/TheLastBell.apk build/Android/TheLastBell.apk
+            # Publish the verified file in place. #217 proved the APK was good,
+            # but moving it into GameCI's root-owned build directory failed.
+            APK_FILE=CIOutput/TheLastBell.apk
             if [[ "${{ steps.unity-fast.outcome }}" != "success" ]]; then
               echo "::notice::GameCI wrapper returned an error after Unity built a freshly attested and verified APK."
             fi
+          else
+            echo "=== Build Directory Contents ==="
+            ls -lh build/Android/
+            APK_FILE=$(find build/Android -maxdepth 1 -type f -name "*.apk" -print -quit)
           fi
-          echo "=== Build Directory Contents ==="
-          ls -lh build/Android/
-
-          APK_FILE=$(find build/Android -maxdepth 1 -type f -name "*.apk" | head -n 1 || true)
           if [[ -z "$APK_FILE" || ! -s "$APK_FILE" ]]; then
-            echo "::error::No non-empty APK file was generated under build/Android/"
+            echo "::error::No non-empty APK file was found for publication"
             exit 1
           fi
 
+          echo "apk_path=$APK_FILE" >> "$GITHUB_OUTPUT"
           APK_SIZE=$(du -h "$APK_FILE" | cut -f1)
           APK_BYTES=$(wc -c < "$APK_FILE")
           APK_SHA256=$(sha256sum "$APK_FILE" | awk '{print $1}')
@@ -551,7 +553,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: TheLastBell-Android-APK
-          path: build/Android/*.apk
+          path: ${{ inputs.build_mode == 'build' && 'build/Android/*.apk' || steps.verify-apk.outputs.apk_path }}
+          compression-level: 0
           if-no-files-found: error
           retention-days: 30
 
@@ -607,6 +610,20 @@ jobs:
             build/Android/*.txt
           if-no-files-found: ignore
           retention-days: 14
+
+      - name: Normalize Fast Gradle cache permissions
+        if: ${{ always() && !cancelled() && inputs.build_mode != 'build' && inputs.build_mode != 'validate-only' }}
+        run: |
+          set -euo pipefail
+          if [[ -d Library/TLBFastGradle ]]; then
+            # The Unity Docker container owns these files as another UID.
+            # Daemon logs, sockets and locks are process-local, not reusable
+            # dependencies. #217 tar failed on this directory after build.
+            sudo rm -rf -- Library/TLBFastGradle/daemon
+            sudo chown -R "$(id -u):$(id -g)" Library/TLBFastGradle
+            chmod -R u+rwX Library/TLBFastGradle
+            echo "Gradle dependency and transform cache is readable by the runner"
+          fi
 
       - name: Inspect cache candidates
         id: cache-candidates
