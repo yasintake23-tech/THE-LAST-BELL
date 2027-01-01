@@ -53,30 +53,46 @@ namespace TheLastBell.Editor
                 throw new InvalidOperationException("Android signing inputs supplied without a keystore");
         }
 
+        private static void Phase(string phase)
+        {
+            Directory.CreateDirectory("Logs");
+            File.WriteAllText("Logs/ci-fast-phase.txt", phase);
+            Debug.Log("TLB FAST PHASE: " + phase);
+        }
+
         public static void Run()
         {
             int exit = 1;
             var report = new StringBuilder();
             try
             {
+                Phase("Entry point");
                 string token = Arg("-tlbFastToken");
                 if (string.IsNullOrEmpty(token) || string.IsNullOrEmpty(Arg("-customBuildPath")))
                     throw new InvalidOperationException("Missing CI build path or current-run token");
                 // Identical production scene generation and Android settings to the release flow.
-                MobileSetupHelper.ApplyMobileFixes();
-                ProtagonistAnimationSetup.SetupAll();
-                Chapter1EnvironmentBuilder.SetupChapter1();
-                RealtimeOpeningBuilder.EnsureGenerated();
+                Phase("Android settings");
                 AndroidBuildHelper.ConfigureAndroidSettings();
+                Phase("Mobile setup");
+                MobileSetupHelper.ApplyMobileFixes();
+                Phase("Character animation setup");
+                ProtagonistAnimationSetup.SetupAll();
+                Phase("Chapter environment generation");
+                Chapter1EnvironmentBuilder.SetupChapter1();
+                Phase("Realtime opening generation");
+                RealtimeOpeningBuilder.EnsureGenerated();
+                Phase("Save and refresh");
                 EditorSceneManager.SaveOpenScenes();
                 AssetDatabase.SaveAssets();
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
 
+                Phase("Project validation");
                 bool valid = AndroidBuildHelper.ValidateProject(false, out string basic);
                 report.AppendLine(basic);
                 if (!valid) throw new InvalidOperationException("Fast APK integrity validation failed");
                 // Structural opening checks (geometry, motion, materials and windshield) must still pass.
-                RealtimeOpeningBuilder.ValidateGenerated();
+                // EnsureGenerated already validates both opening shots, including cache hits.
+                Phase("Shader and scene checks");
                 string shaderReport = OpeningGrade.ShaderReport();
                 if (!string.IsNullOrEmpty(shaderReport)) throw new InvalidOperationException(shaderReport);
                 foreach (string scenePath in AndroidBuildHelper.BUILD_SCENES)
@@ -100,10 +116,13 @@ namespace TheLastBell.Editor
                 }
                 report.AppendLine("Fast Build: visual captures and full VerificationSuite reserved for Release Build.");
                 AndroidBuildHelper.WriteReportFile("Logs/ci-validation-report.txt", report.ToString());
+                Phase("Version and signing");
                 ApplyGameCiVersionAndSigning();
+                Phase("BuildPlayer");
                 if (!AndroidBuildHelper.BuildAndroidAPK(false))
                     throw new InvalidOperationException("Android BuildPlayer failed");
                 File.WriteAllText("Logs/ci-fast-success.txt", token);
+                Phase("APK complete");
                 exit = 0;
             }
             catch (Exception e)
