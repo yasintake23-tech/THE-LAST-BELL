@@ -4,11 +4,12 @@ on:
   workflow_dispatch:
     inputs:
       build_mode:
-        description: 'Execution mode (full APK build or Unity validation only)'
+        description: 'Fast APK (default), release APK with full visual QA, or validation only'
         required: false
-        default: 'build'
+        default: 'fast'
         type: choice
         options:
+          - fast
           - build
           - validate-only
       clean_library_cache:
@@ -35,6 +36,7 @@ on:
       - 'ProjectSettings/**'
       - '.gitattributes'
       - '.github/workflows/android-build.yml'
+      - 'Tools/CI/FastAndroidBuild.cs'
       - 'Tools/Cinematics/**'
       - '.github/actions/prepare-opening-runtime/**'
   pull_request:
@@ -45,6 +47,7 @@ on:
       - 'Packages/**'
       - 'ProjectSettings/**'
       - '.github/workflows/android-build.yml'
+      - 'Tools/CI/FastAndroidBuild.cs'
       - 'Tools/Cinematics/**'
       - '.github/actions/prepare-opening-runtime/**'
 
@@ -203,10 +206,38 @@ jobs:
           # silently missed and every build paid a full reimport. One immutable
           # entry per Unity version and package manifest keeps a warm Library;
           # bump the epoch to force a cold import.
-          key: unity-library-${{ runner.os }}-v3-${{ hashFiles('**/ProjectSettings/ProjectVersion.txt', '**/Packages/manifest.json') }}
+          key: unity-library-${{ runner.os }}-v4-${{ hashFiles('**/ProjectSettings/ProjectVersion.txt', '**/Packages/manifest.json') }}
           restore-keys: |
+            unity-library-${{ runner.os }}-v4-
             unity-library-${{ runner.os }}-v3-
             unity-library-${{ runner.os }}-
+
+      - name: Increase Docker shared memory for Unity imports
+        run: |
+          set -euo pipefail
+          real_docker=$(command -v docker)
+          mkdir -p "$RUNNER_TEMP/tlb-docker-bin"
+          cat > "$RUNNER_TEMP/tlb-docker-bin/docker" <<'SH'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          real="${TLB_REAL_DOCKER:?}"
+          if [[ "${1:-}" == run || "${1:-}" == create ]]; then
+            sub="$1"; shift
+            args=()
+            while (($#)); do
+              case "$1" in
+                --shm-size) shift 2 ;;
+                --shm-size=*) shift ;;
+                *) args+=("$1"); shift ;;
+              esac
+            done
+            exec "$real" "$sub" --shm-size=8g "${args[@]}"
+          fi
+          exec "$real" "$@"
+          SH
+          chmod +x "$RUNNER_TEMP/tlb-docker-bin/docker"
+          echo "TLB_REAL_DOCKER=$real_docker" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/tlb-docker-bin" >> "$GITHUB_PATH"
 
       - name: Restore Unity Bee / IL2CPP incremental cache
         id: cache-bee
@@ -224,6 +255,7 @@ jobs:
           rm -f Logs/ci-validation-report.txt Logs/ci-validation-success.txt
 
       - name: Validate Unity project (compile, mobile setup, realtime opening & scene check)
+        if: ${{ inputs.build_mode == 'build' || inputs.build_mode == 'validate-only' }}
         id: unity-validate
         continue-on-error: true
         uses: game-ci/unity-builder@v6
@@ -238,7 +270,6 @@ jobs:
           cliVersion: v0.1.79
           targetPlatform: Android
           containerRegistryImageVersion: '4'
-          dockerShmSize: 4g
           buildMethod: TheLastBell.Editor.AndroidBuildHelper.ValidateProjectBatch
           manualExit: true
           customParameters: -tlbValidationToken ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -246,7 +277,7 @@ jobs:
           unityLicensingServer: ${{ secrets.UNITY_LICENSING_SERVER }}
 
       - name: Publish & enforce validation report
-        if: always()
+        if: ${{ always() && (inputs.build_mode == 'build' || inputs.build_mode == 'validate-only') }}
         run: |
           # GameCI validates APK output even for a validation-only method. The
           # actual Unity success is proven by two PASS results and a fresh token
@@ -275,7 +306,7 @@ jobs:
           fi
 
       - name: Build Android APK (Unity 6000.6.7f1 + IL2CPP + ARM64)
-        if: ${{ inputs.build_mode != 'validate-only' }}
+        if: ${{ inputs.build_mode == 'build' }}
         id: unity-build
         continue-on-error: true
         uses: game-ci/unity-builder@v6
@@ -290,7 +321,6 @@ jobs:
           cliVersion: v0.1.79
           targetPlatform: Android
           containerRegistryImageVersion: '4'
-          dockerShmSize: 4g
           androidExportType: androidPackage
           buildName: TheLastBell
           buildsPath: build
@@ -303,14 +333,53 @@ jobs:
           allowDirtyBuild: true
           unityLicensingServer: ${{ secrets.UNITY_LICENSING_SERVER }}
 
+      - name: Install fast-build editor entry point (CI only)
+        if: ${{ inputs.build_mode != 'build' && inputs.build_mode != 'validate-only' }}
+        run: |
+          mkdir -p Assets/Editor Logs
+          cp Tools/CI/FastAndroidBuild.cs Assets/Editor/FastAndroidBuild.cs
+          rm -f Logs/ci-fast-success.txt Logs/ci-build-report.txt
+          rm -rf build/Android
+
+      - name: Fast APK — prepare, validate and build in one Unity session
+        if: ${{ inputs.build_mode != 'build' && inputs.build_mode != 'validate-only' }}
+        id: unity-fast
+        continue-on-error: true
+        uses: game-ci/unity-builder@v6
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          unityVersion: auto
+          cliVersion: v0.1.79
+          targetPlatform: Android
+          containerRegistryImageVersion: '4'
+          buildMethod: TheLastBell.Editor.FastAndroidBuild.Run
+          manualExit: true
+          customParameters: -tlbFastToken ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          androidExportType: androidPackage
+          buildName: TheLastBell
+          buildsPath: build
+          androidSymbolType: none
+          androidKeystoreName: ${{ secrets.ANDROID_KEYSTORE_NAME }}
+          androidKeystoreBase64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          androidKeystorePass: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          androidKeyaliasName: ${{ secrets.ANDROID_KEYALIAS_NAME }}
+          androidKeyaliasPass: ${{ secrets.ANDROID_KEYALIAS_PASS }}
+          allowDirtyBuild: true
+          unityLicensingServer: ${{ secrets.UNITY_LICENSING_SERVER }}
+
       - name: Check Google Maven availability before retry
-        if: ${{ inputs.build_mode != 'validate-only' && steps.unity-build.outcome == 'failure' }}
+        if: ${{ inputs.build_mode == 'build' && steps.unity-build.outcome == 'failure' }}
         run: |
           curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 5 --connect-timeout 15 --max-time 45 \
             'https://dl.google.com/dl/android/maven2/com/android/tools/build/gradle/9.1.1/gradle-9.1.1.pom' -o /tmp/tlb-agp.pom || echo "::warning::Google Maven still unreachable from runner; retrying Unity build anyway."
 
       - name: Retry Android APK build after transient failure
-        if: ${{ inputs.build_mode != 'validate-only' && steps.unity-build.outcome == 'failure' }}
+        if: ${{ inputs.build_mode == 'build' && steps.unity-build.outcome == 'failure' }}
         id: unity-build-retry
         uses: game-ci/unity-builder@v6
         env:
@@ -324,7 +393,6 @@ jobs:
           cliVersion: v0.1.79
           targetPlatform: Android
           containerRegistryImageVersion: '4'
-          dockerShmSize: 4g
           androidExportType: androidPackage
           buildName: TheLastBell
           buildsPath: build
@@ -341,6 +409,11 @@ jobs:
         if: ${{ inputs.build_mode != 'validate-only' }}
         run: |
           set -euo pipefail
+          if [[ "${{ inputs.build_mode }}" != "build" ]]; then
+            expected="${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}"
+            test -f Logs/ci-fast-success.txt && test "$(cat Logs/ci-fast-success.txt)" = "$expected" || { echo "::error::Fresh Fast Build attestation missing"; exit 1; }
+            grep -q "^Result: Succeeded" Logs/ci-build-report.txt || { echo "::error::Unity build report does not attest success"; exit 1; }
+          fi
           echo "=== Build Directory Contents ==="
           ls -lh build/Android/
 
@@ -359,13 +432,14 @@ jobs:
             echo ""
             echo "| Metric | Value |"
             echo "| --- | --- |"
+            echo "| Mode | ${{ inputs.build_mode || 'fast' }} |"
             echo "| Unity Version | \`6000.6.7f1\` |"
             echo "| Target Platform | Android (IL2CPP + ARM64) |"
             echo "| APK File | \`$(basename "$APK_FILE")\` |"
             echo "| Size | ${APK_SIZE} (${APK_BYTES} bytes) |"
             echo "| SHA-256 | \`${APK_SHA256}\` |"
-            echo "| Build Version | \`${{ steps.unity-build-retry.outputs.buildVersion || steps.unity-build.outputs.buildVersion }}\` |"
-            echo "| Android Version Code | \`${{ steps.unity-build-retry.outputs.androidVersionCode || steps.unity-build.outputs.androidVersionCode }}\` |"
+            echo "| Build Version | \`${{ steps.unity-fast.outputs.buildVersion || steps.unity-build-retry.outputs.buildVersion || steps.unity-build.outputs.buildVersion }}\` |"
+            echo "| Android Version Code | \`${{ steps.unity-fast.outputs.androidVersionCode || steps.unity-build-retry.outputs.androidVersionCode || steps.unity-build.outputs.androidVersionCode }}\` |"
           } >> "$GITHUB_STEP_SUMMARY"
 
           if [[ -f Logs/ci-build-report.txt ]]; then
