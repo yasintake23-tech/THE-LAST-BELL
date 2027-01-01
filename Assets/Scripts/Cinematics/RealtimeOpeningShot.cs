@@ -116,8 +116,9 @@ namespace TheLastBell.Cinematics
         {
             if(!driving)return;
             int layer=LayerMask.NameToLayer("OpeningReflection");
+            // The district lives on this layer. Never make its visibility depend on mirror support.
+            if(layer>=0)cameraTarget.cullingMask|=1<<layer;
             if(layer>=0&&mirrorMaterials!=null&&mirrorMaterials.Length>0&&SystemInfo.graphicsDeviceType!=GraphicsDeviceType.Null){
-                cameraTarget.cullingMask|=1<<layer;
                 var go=new GameObject("Opening live rear reflection");go.transform.SetParent(transform,false);
                 mirrorCamera=go.AddComponent<Camera>();mirrorCamera.enabled=false;
                 mirrorCamera.cullingMask=1<<layer;mirrorCamera.clearFlags=CameraClearFlags.Skybox;

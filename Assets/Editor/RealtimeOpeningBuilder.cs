@@ -343,7 +343,7 @@ namespace TheLastBell.Editor
                         slots[i]=material;
                         var surface=surfaces[material.name];
                         if(surface.mode=="mirror")mirrors.Add(material);
-                        if(surface.mode=="window"||surface.label=="Wet asphalt scan")weatherMaterials.Add(material);
+                        if(surface.mode=="window"||WiperGlass(surface)||surface.label=="Wet asphalt scan")weatherMaterials.Add(material);
                         if(surface.rainBand>=0)rain.Add(new RealtimeOpeningShot.RainBinding{renderer=renderer,slot=i,band=surface.rainBand,color=material.color});
                     }
                     renderer.sharedMaterials=slots;
@@ -511,10 +511,20 @@ namespace TheLastBell.Editor
                     throw new BuildFailedException("Collapsed camera basis "+name);
             }
             shot.SampleAuthoredPose(0);
-            if(delta<1 || (name=="room"&&(movement>.03f||receiverMovement<.1f)) || (name=="drive"&&(movement<250||shot.rain.Length==0)))
+            // Procedural windshield rain replaces sub-millimetre Cycles droplet meshes.
+            // Require the real renderer-bound material and runtime timeline binding.
+            bool hasWiperGlass = shot.weatherMaterials.Any(m=>m && m.shader &&
+                m.shader.name=="TheLastBell/Cinematic Rain Glass" &&
+                m.HasProperty("_RainTime") && m.HasProperty("_WipeStrength") &&
+                m.HasProperty("_WiperPeriod") && m.GetFloat("_WipeStrength")>.9f &&
+                m.GetFloat("_WiperPeriod")>0f &&
+                shot.GetComponentsInChildren<Renderer>(true).Any(r=>r.sharedMaterials.Contains(m)));
+            if(name=="drive"&&!hasWiperGlass)
+                throw new BuildFailedException("Drive windshield missing animated rain glass / wiper timeline binding");
+            if(delta<1 || (name=="room"&&(movement>.03f||receiverMovement<.1f)) || (name=="drive"&&movement<250))
                 throw new BuildFailedException($"Opening motion invalid: {name}; travel={movement:F3}, finger={delta:F3}, receiver={receiverMovement:F3}, rain={shot.rain.Length}");
             ValidateSurfaceFidelity(shot,name);
-            Debug.Log($"[RealtimeOpening] {name}: clip {shot.clip.length:F2}s / authored {shot.duration:F2}s, camera travel {movement:F2}m, finger rotation {delta:F1}deg, receiver travel {receiverMovement:F2}m, rain bindings {shot.rain.Length}");
+            Debug.Log($"[RealtimeOpening] {name}: clip {shot.clip.length:F2}s / authored {shot.duration:F2}s, camera travel {movement:F2}m, finger rotation {delta:F1}deg, receiver travel {receiverMovement:F2}m, legacy rain bindings {shot.rain.Length}, procedural wiper glass={hasWiperGlass}");
         }
 
         // Guards the two defects that flattened the drive: a panorama sampled as a

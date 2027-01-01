@@ -3,6 +3,11 @@ name: Windows PC Build & Validation
 on:
   workflow_dispatch:
     inputs:
+      motion_review:
+        description: 'Optional 90-frame cinematic motion review (slower)'
+        required: false
+        default: false
+        type: boolean
       clean_library_cache:
         description: 'Unity Library önbelleğini temizden oluştur'
         required: false
@@ -151,7 +156,7 @@ jobs:
           manualExit: true
           allowDirtyBuild: true
           containerRegistryImageVersion: '4'
-          customParameters: '-windowsBuildPath Builds/Windows-x64 -tlbOpeningReview'
+          customParameters: "-windowsBuildPath Builds/Windows-x64 ${{ inputs.motion_review && '-tlbOpeningReview' || '' }}"
       - name: Surface Unity diagnostics
         if: always()
         run: |

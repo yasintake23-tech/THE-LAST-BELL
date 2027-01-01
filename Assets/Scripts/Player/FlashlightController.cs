@@ -15,8 +15,10 @@ namespace TheLastBell.Player
         [SerializeField] private Light flashlightLight;
         [SerializeField] private Texture spotCookie;
         [SerializeField] private float baseIntensity = 4.2f;
-        private float BeamIntensity => Mathf.Lerp(Mathf.Max(5.1f, baseIntensity * 1.32f),
-            baseIntensity, cinematicAim ? 0f : undergroundMix) * (cinematicAim || isPhysicsDropped ? 1f : proximityOutput);
+        private float BeamIntensity => cinematicAim ? Mathf.Max(5.1f, baseIntensity * 1.32f) :
+            Mathf.Lerp(Mathf.Max(3.1f, baseIntensity * .86f), baseIntensity * .72f, undergroundMix)
+            * (isPhysicsDropped ? 1f : proximityOutput);
+        private static Texture2D softBeamCookie;
         [SerializeField] private bool isOn = true;
 
         [Header("--- Montaj & Kamera Takibi (Sway) ---")]
@@ -184,7 +186,7 @@ namespace TheLastBell.Player
             if (audioSource == null) audioSource = GetComponent<AudioSource>();
             playerInventory = GetComponentInParent<PlayerInventory>();
             var view = Camera.main;
-            if (view != null) atmosphere = view.GetComponent<RoomAtmosphere>();
+            if (view != null) atmosphere = view.GetComponentInParent<RoomAtmosphere>();
 
             if (flashlightLight != null)
             {
@@ -201,7 +203,7 @@ namespace TheLastBell.Player
             flashlightLight.renderMode = LightRenderMode.ForcePixel;
             flashlightLight.range = Application.isMobilePlatform ? 27f : 32f;
             flashlightLight.spotAngle = 74f;
-            flashlightLight.innerSpotAngle = 36f;
+            flashlightLight.innerSpotAngle = 30f;
             flashlightLight.intensity = BeamIntensity;
             flashlightLight.shadows = LightShadows.Soft;
             flashlightLight.shadowResolution = Application.isMobilePlatform
@@ -211,10 +213,30 @@ namespace TheLastBell.Player
             flashlightLight.shadowNormalBias = 0.15f;
             flashlightLight.shadowNearPlane = 0.12f;
             flashlightLight.color = new Color(1.0f, 0.96f, 0.88f, 1.0f);
-            if (spotCookie != null)
+            // A continuous radial penumbra, rather than a hard projected circle.
+            if (!softBeamCookie)
             {
-                flashlightLight.cookie = spotCookie;
+                const int size = 128;
+                softBeamCookie = new Texture2D(size, size, TextureFormat.RGBA32, true, true)
+                {
+                    name = "Soft physical flashlight beam",
+                    wrapMode = TextureWrapMode.Clamp,
+                    filterMode = FilterMode.Bilinear,
+                    hideFlags = HideFlags.HideAndDontSave
+                };
+                var pixels = new Color32[size * size];
+                for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float r = new Vector2((x + .5f) / size * 2f - 1f, (y + .5f) / size * 2f - 1f).magnitude;
+                    float weight = (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.12f, .98f, r)));
+                    byte v = (byte)Mathf.RoundToInt(weight * 255f);
+                    pixels[y * size + x] = new Color32(v, v, v, v);
+                }
+                softBeamCookie.SetPixels32(pixels);
+                softBeamCookie.Apply(true, true);
             }
+            flashlightLight.cookie = softBeamCookie;
 
             // A Unity cylinder is two units long before scaling. The barrel's authored scale puts its cap at 0.12 m.
             if (flashlightLight.transform.parent == transform && flashlightLight.name == "SpotLight")
@@ -250,7 +272,7 @@ namespace TheLastBell.Player
         {
             // Preserve authored cinematics, distant navigation, battery behavior
             // and dropped-torch light. Near indoor surfaces alone get less glare.
-            if (cinematicAim || isPhysicsDropped || undergroundMix < .5f || !isOn ||
+            if (cinematicAim || isPhysicsDropped || (undergroundMix < .5f && (atmosphere == null || !atmosphere.IsInterior)) || !isOn ||
                 flashlightLight == null || !flashlightLight.enabled)
             {
                 targetProximityOutput = 1f;
