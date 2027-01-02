@@ -20,9 +20,7 @@ Shader "TheLastBell/Opening Mirror"
             }
             fixed4 frag(MirrorVaryings i):SV_Target {
                 float2 uv=i.uv;
-                float2 centre=lerp(float2(.50,.48),float2(.715,.415),i.side);
-                float2 span=lerp(float2(.77,.405),float2(.49,.52),i.side);
-                fixed3 c=tex2D(_MainTex,centre+(float2(1-uv.x,uv.y)-.5)*span).rgb;
+                fixed3 c=tex2D(_MainTex,float2(1-uv.x,uv.y)).rgb;
                 float edge=smoothstep(.0,.045,min(min(uv.x,1-uv.x),min(uv.y,1-uv.y)));
                 return fixed4(c*_Color.rgb*lerp(.58,1,edge),1);
             }

@@ -403,10 +403,10 @@ namespace TheLastBell.Editor
                 }
                 // Keep the original two modeled fixtures. Broad, overlapping
                 // beams lift the aisle and walls without doubling pixel lights.
-                var front = lightBank(room,new Vector3(-.67f,height,-length*.30f),5.7f,9.0f,108f,false);
-                var rear = lightBank(room,new Vector3(.72f,height,-length*.75f),5.2f,8.8f,102f,true);
-                front.innerSpotAngle=65f;
-                rear.innerSpotAngle=60f;
+                var front = lightBank(room,new Vector3(-.67f,height,-length*.30f),1.85f,9.8f,112f,false);
+                var rear = lightBank(room,new Vector3(.72f,height,-length*.75f),1.65f,9.5f,108f,true);
+                front.innerSpotAngle=48f;
+                rear.innerSpotAngle=46f;
                 front.color=index==1 ? new Color(.98f,.88f,.72f) : new Color(.83f,.92f,1f);
                 rear.color=index==2 ? new Color(.79f,.90f,1f) : new Color(.94f,.94f,.84f);
                 // Existing licensed alarm housings, mounted by mesh bounds on

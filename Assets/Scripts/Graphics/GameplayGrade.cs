@@ -151,8 +151,8 @@ namespace TheLastBell.Graphics
 
             // The grade owns the atmospheric haze; Unity's own fog is left to the
             // zone authoring so visibility inside a room is unchanged.
-            grade.hazeColor = Color.Lerp(RenderSettings.fogColor * 1.25f, RenderSettings.fogColor, .35f);
-            grade.fogDensity = interior ? (IsMobile ? .0013f : .0016f) : (IsMobile ? .0026f : .0032f);
+            grade.hazeColor = interior ? Color.Lerp(RenderSettings.fogColor*.55f,new Color(.034f,.040f,.049f),.55f) : RenderSettings.fogColor;
+            grade.fogDensity = interior ? (IsMobile ? .00075f : .0010f) : (IsMobile ? .0026f : .0032f);
             grade.fogFalloff = .08f;
             grade.sunScatter = interior ? .10f : (IsMobile ? .25f : .40f);
             grade.sunColor = new Color(1f, .93f, .84f);

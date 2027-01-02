@@ -48,7 +48,7 @@ Shader "TheLastBell/Opening Wet Asphalt"
             half dampMargin = smoothstep(.39,.57,1-wide);
             o.Albedo = gravel * lerp(.98,.65,max(pool,dampMargin*.62));
             o.Occlusion = lerp(.65,1,tex2D(_OcclusionMap, i.uv_MainTex).g);
-            o.Smoothness = saturate(1-rough*.85 + pool*.27);
+            o.Smoothness = saturate(1-rough*.95 + pool*.18);
             o.Metallic = 0;
             o.Normal = normalize(lerp(UnpackNormal(tex2D(_BumpMap,i.uv_MainTex)),
                 half3(0,0,1), pool*.80));
@@ -69,7 +69,7 @@ Shader "TheLastBell/Opening Wet Asphalt"
                 half eyeAngle = abs(normalize(toEye).y);
                 half fresnel = (1-eyeAngle)*(1-eyeAngle);
                 fixed3 mirror = tex2D(_YardReflection,saturate(uv)).rgb;
-                o.Emission = mirror * (_YardReflectionWeight*edge*pool*fresnel*.69);
+                o.Emission = mirror * (_YardReflectionWeight*edge*pool*fresnel*.75);
             }
         }
         ENDCG

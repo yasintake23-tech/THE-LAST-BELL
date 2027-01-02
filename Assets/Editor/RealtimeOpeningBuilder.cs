@@ -312,6 +312,7 @@ namespace TheLastBell.Editor
                 // painted veins stop reading as moulded plastic.
                 m.SetFloat("_Metallic",0f);
                 m.SetFloat("_Glossiness",.34f);
+                m.DisableKeyword("_METALLICGLOSSMAP");
                 m.SetFloat("_GlossMapScale",.40f);
                 m.SetFloat("_BumpScale",.62f);
                 var sc=m.color;
@@ -324,17 +325,28 @@ namespace TheLastBell.Editor
                 // imported gloss channel gave denim and corduroy.
                 m.SetFloat("_Metallic",0f);
                 m.SetFloat("_Glossiness",.16f);
+                m.DisableKeyword("_METALLICGLOSSMAP");
                 m.SetFloat("_GlossMapScale",.22f);
                 m.SetFloat("_BumpScale",1.0f);
                 return;
             }
-            m.SetFloat("_Metallic",Mathf.Min(s.metallic,.08f));
-            m.SetFloat("_Glossiness",Mathf.Clamp01(s.smoothness+.34f));
-            // Multiplier rather than replacement so the scan's own roughness
-            // variation survives underneath the water film.
-            m.SetFloat("_GlossMapScale",1.85f);
-            var c=m.color;
-            m.color=new Color(c.r*.84f,c.g*.86f,c.b*.91f,c.a);
+            // Preserve the authored material response; rain must not lacquer every surface.
+            bool paint=label.Contains("sedan source paint");
+            bool cabin=label.Contains("dash")||label.Contains("cabin")||label.Contains("rubber")||
+                label.Contains("sedan source interior")||label.Contains("sedan source black")||label.Contains("leather")||
+                label.Contains("roof lining");
+            if(paint||cabin)
+            {
+                m.DisableKeyword("_METALLICGLOSSMAP");
+                m.SetFloat("_Metallic",paint?.24f:0f);
+                m.SetFloat("_Glossiness",paint?.48f:.18f);
+                m.SetFloat("_BumpScale",.55f);
+                if(paint) { m.mainTexture=null; m.color=new Color(.055f,.057f,.061f,1f); }
+                return;
+            }
+            m.SetFloat("_Metallic",Mathf.Clamp01(s.metallic));
+            m.SetFloat("_Glossiness",Mathf.Clamp01(s.smoothness+.035f));
+            m.SetFloat("_GlossMapScale",.88f);
         }
 
         private static GameObject ImportModel(string path,bool motion,Dictionary<string,Material> materials)

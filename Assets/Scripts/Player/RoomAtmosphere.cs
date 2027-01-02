@@ -80,7 +80,9 @@ namespace TheLastBell.Player
             originalPixels = QualitySettings.pixelLightCount;
             originalShadowDistance = QualitySettings.shadowDistance;
             foreach (var lamp in practicals)
-                if (lamp != null && lamp.type != LightType.Directional) lamp.renderMode = LightRenderMode.ForcePixel;
+                if (lamp != null && lamp.type != LightType.Directional)
+                    lamp.renderMode = lamp.name=="Transit_Tube_Practical" && lamp.shadows==LightShadows.None
+                        ? LightRenderMode.Auto : LightRenderMode.ForcePixel;
             // Only the dragging scene uses the dedicated weak-light dust pass.
             practicals = Array.FindAll(practicals, lamp => lamp != null && lamp.type == LightType.Spot &&
                 lamp.name.StartsWith("Weak_Industrial_Practical_", StringComparison.Ordinal));
@@ -138,7 +140,7 @@ namespace TheLastBell.Player
             // and daylight through an open door. Only underground spaces need
             // a black clearing background. Preserve authored indoor ambient.
             RenderSettings.fogColor = Color.Lerp(RenderSettings.fogColor,
-                interior && belowGround ? color * .24f : outdoorFog, blend);
+                interior ? color * .18f : outdoorFog, blend);
             if (appliedInterior != interior)
             {
                 appliedInterior = interior;
@@ -165,13 +167,13 @@ namespace TheLastBell.Player
             // Authored fills below .16 read as flat grey because the ambient term is
             // the only indirect source these rooms have. Lift only the zones that
             // asked for bounce; a protected zero-fill cinematic zone stays zero.
-            float fill = interior ? (indirectFill <= .001f ? 0f : Mathf.Clamp(indirectFill * 2.05f, .20f, .41f)) : 1f;
+            float fill = interior ? (indirectFill <= .001f ? 0f : Mathf.Clamp(indirectFill * 2.40f, .26f, .53f)) : 1f;
             // Gameplay bounce is a restrained three-band palette. Warm rooms
             // reflect their plaster/concrete tone, cool rooms retain a steel tint.
             // Authored zero-fill cinematic zones remain exactly black in the ambient term.
-            Color targetSky = interior ? Color.Lerp(sky, color, .34f) * fill : sky;
-            Color targetEquator = interior ? Color.Lerp(equator, color * .8f, .36f) * fill : equator;
-            Color targetGround = interior ? Color.Lerp(ground, color * .5f, .42f) * fill : ground;
+            Color targetSky = interior ? Color.Lerp(new Color(.29f,.30f,.32f), Color.Lerp(sky,color,.25f), .50f) * fill : sky;
+            Color targetEquator = interior ? Color.Lerp(new Color(.24f,.25f,.27f),Color.Lerp(equator,color*.8f,.25f),.50f) * fill : equator;
+            Color targetGround = interior ? Color.Lerp(new Color(.17f,.18f,.19f),Color.Lerp(ground,color*.5f,.30f),.50f) * fill : ground;
             RenderSettings.ambientSkyColor = Color.Lerp(RenderSettings.ambientSkyColor, targetSky, blend);
             RenderSettings.ambientEquatorColor = Color.Lerp(RenderSettings.ambientEquatorColor, targetEquator, blend);
             RenderSettings.ambientGroundColor = Color.Lerp(RenderSettings.ambientGroundColor, targetGround, blend);
@@ -181,7 +183,7 @@ namespace TheLastBell.Player
                 ChooseDustPractical(view);
             }
             else if (!practicalDust) dustPractical = null;
-            float targetDensity = interior && !belowGround ? Mathf.Min(density, outdoorDensity) : density;
+            float targetDensity = interior ? Mathf.Min(density, belowGround ? .0055f : outdoorDensity) : density;
             RenderSettings.fogDensity = Mathf.Lerp(RenderSettings.fogDensity, targetDensity * FogDensityScale, blend);
             UpdateDust(practicalDust);
         }

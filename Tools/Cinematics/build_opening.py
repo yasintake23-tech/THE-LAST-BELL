@@ -814,11 +814,11 @@ def finish():
 
 # Drive: physical path, descending road mesh, civic architecture, real sedan, camera on driver rig.
 def drive():
-    asphalt=poly_scan('Wet asphalt scan','asphalt_02',(.65,.65,.65),(.52,.50,.48))
+    asphalt=poly_scan('Wet asphalt scan','asphalt_02',(.65,.65,.65),(.48,.48,.48))
     nt=asphalt.node_tree
-    p=nt.nodes.get('Principled BSDF'); p.inputs['Coat Weight'].default_value=.78; p.inputs['Coat Roughness'].default_value=.09
+    p=nt.nodes.get('Principled BSDF'); p.inputs['Coat Weight'].default_value=.26; p.inputs['Coat Roughness'].default_value=.25
     # Patchy wetness uses scanned base normal + spatial mask, not uniform shiny road.
-    rough=p.inputs['Roughness'].links[0].from_socket;nt.links.remove(p.inputs['Roughness'].links[0]);wet=nt.nodes.new('ShaderNodeMath');wet.operation='MULTIPLY';wet.inputs[1].default_value=.39;nt.links.new(rough,wet.inputs[0]);nt.links.new(wet.outputs[0],p.inputs['Roughness'])
+    rough=p.inputs['Roughness'].links[0].from_socket;nt.links.remove(p.inputs['Roughness'].links[0]);wet=nt.nodes.new('ShaderNodeMath');wet.operation='MULTIPLY';wet.inputs[1].default_value=.74;nt.links.new(rough,wet.inputs[0]);nt.links.new(wet.outputs[0],p.inputs['Roughness'])
     ground=poly_scan('Scanned wet grass and loam','grass_ground',(.42,.42,.42),(.65,.66,.54))
     mud=poly_scan('Scanned waterlogged leaves and mud','brown_mud_leaves_01',(.8,.8,.8),(.62,.56,.48))
     stone=poly_scan('Scanned irregular old stone wall','old_stone_wall_02',(.65,.65,.65),(.73,.70,.67))
@@ -860,7 +860,12 @@ def drive():
                 lateral=x+blend*(x*.055-1.65)
                 vertices.append((cx(s)+lateral,-s,h(s)+delta-(.15 if A.unity and s>=253 else 0)))
             if i: k=i*2; faces.append((k,k+1,k-1,k-2))
-        mesh=bpy.data.meshes.new(name); mesh.from_pydata(vertices,[],faces); mesh.update(); assert all(p.normal.z>0 for p in mesh.polygons),name; ob=bpy.data.objects.new(name,mesh); S.collection.objects.link(ob); mesh.materials.append(matr); return ob
+        mesh=bpy.data.meshes.new(name); mesh.from_pydata(vertices,[],faces); mesh.update(); assert all(p.normal.z>0 for p in mesh.polygons),name; ob=bpy.data.objects.new(name,mesh); S.collection.objects.link(ob); mesh.materials.append(matr)
+        uv=mesh.uv_layers.new(name='WorldMetres')
+        for lp in mesh.loops:
+            v=mesh.vertices[lp.vertex_index].co
+            uv.data[lp.index].uv=(v.x/2.0,v.y/2.0)
+        return ob
     red=mat('Weathered road red',(.58,.065,.035),.5)
     # Actual existing car with original material maps. Add detailed dashboard inside.
     car=empty('Automated car path')
@@ -882,7 +887,10 @@ def drive():
                     img=MODELS/'graphite_sedan'/('Sedan_paint_weathered.png' if name=='paint' else 'Sedan_'+name+'_diff.png')
                     if img.exists():
                         cm=mat('Sedan source '+name,(.16,.16,.16),.35 if name in ['paint','chrome','steel'] else .64,.65 if name in ['chrome','steel'] else 0)
-                        image_node(cm,img,'Base Color'); o.data.materials[i]=cm
+                        if name=='paint':
+                            cm.node_tree.nodes.get('Principled BSDF').inputs['Base Color'].default_value=(.028,.029,.032,1)
+                        else: image_node(cm,img,'Base Color')
+                        o.data.materials[i]=cm
     bpy.context.view_layer.update()
     # The mesh also contains the old steering wheel as two loose islands.
     # Remove only this verified local-space cabin geometry; keep exterior and other fittings.
@@ -986,10 +994,14 @@ def drive():
     mirror=mat('Reflective mirror glass',(.83,.86,.89),.065,1)
     rear=empty('Rearview housing pivot',(-.095,-.40,1.30),car);rear.rotation_euler.z=-.15
     box('Rearview rounded backing',(0,0,0),(.335,.06,.105),rubber,rear,bevel=.025)
-    box('Rearview reflective surface',(0,.036,0),(.301,.012,.079),mirror,rear,bevel=.017)
-    side=empty('Door mirror pivot',(.90,-.65,.982),car);side.rotation_euler.z=.13
-    box('Driver side mirror housing',(0,0,0),(.234,.11,.144),dash,side,bevel=.035)
-    box('Driver side mirror reflective glass',(0,.060,0),(.202,.012,.107),mirror,side,bevel=.022)
+    # One live pane with a complete 0..1 UV rectangle, not a six-face box.
+    pane=bpy.data.meshes.new('Rearview optical pane')
+    pane.from_pydata([(-.150,.036,-.039),(-.150,.036,.039),(.150,.036,.039),(.150,.036,-.039)],[],[(0,1,2,3)])
+    pane.update(); pane.materials.append(mirror)
+    uv=pane.uv_layers.new(name='MirrorUV')
+    for lp in pane.loops: uv.data[lp.index].uv=((0,0),(0,1),(1,1),(1,0))[lp.vertex_index]
+    glass=bpy.data.objects.new('Rearview reflective surface',pane);S.collection.objects.link(glass);glass.parent=rear
+    # Source sedan already has exterior side mirrors: do not overlay duplicate boxes.
     # Wipers mounted at windshield base with articulated sweep. Rain mesh remains in car space.
     wipers=[]
     for x in (-.43,.37):
@@ -1107,7 +1119,7 @@ def drive():
         st=-y; dist=x-cx(st)
         ridge=9*sin(x*.034)+5*cos(y*.023)+6*sin((x+y)*.016)+.45*sin(x*.41)*cos(y*.29)
         blend=min(1,max(0,(abs(dist)-19)/42))
-        return (h(st)-.48)*(1-blend)+(-4+ridge+(16 if dist>0 else 0))*blend
+        return (h(st)-.72)*(1-blend)+(-4+ridge+(16 if dist>0 else 0))*blend
     verts=[]; faces=[]; nx=161; ny=191
     for j in range(ny):
         y=30-j*4
@@ -1116,6 +1128,10 @@ def drive():
             verts.append((x,y,z))
             if i and j: k=j*nx+i; faces.append((k-1,k,k-nx,k-nx-1))
     mesh=bpy.data.meshes.new('Sculpted valley terrain'); mesh.from_pydata(verts,[],faces); mesh.update(); assert all(p.normal.z>0 for p in mesh.polygons); o=bpy.data.objects.new('City valley and wooded hills',mesh); S.collection.objects.link(o); mesh.materials.append(ground)
+    uv=mesh.uv_layers.new(name='WorldMetres')
+    for lp in mesh.loops:
+        v=mesh.vertices[lp.vertex_index].co
+        uv.data[lp.index].uv=(v.x/3.0,v.y/3.0)
     for p in mesh.polygons:p.use_smooth=True
     # Purposeful building types: masonry base, facade fields, cornice, real window frames, ledges and balconies.
     facade_src=import_fbx(CACHE/'modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf')

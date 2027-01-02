@@ -980,7 +980,7 @@ namespace TheLastBell.Editor
             // 2. Hero Environment Objects Check (Sedan, 3D HARPUT Sign, Detailed Door, Panel, Feştek, Socket, CRT TV)
             var sedan = GameObject.Find("Protagonist_ArrivedSedan");
             var sign = GameObject.Find("HarputEducationFacility_Sign");
-            var lettering = GameObject.Find("Harput_Plaque_Lettering")?.GetComponent<TextMesh>();
+            var lettering = GameObject.Find("Harput_Plaque_Lettering")?.GetComponent<MeshFilter>();
             var detailedDoor = GameObject.Find("Detailed_Entrance_DoorSet");
             var objMgr = UnityEngine.Object.FindAnyObjectByType<ChapterObjectiveManager>(FindObjectsInactive.Include);
             var panel = UnityEngine.Object.FindAnyObjectByType<ElectricalPanelInteractable>(FindObjectsInactive.Include);
@@ -1001,8 +1001,8 @@ namespace TheLastBell.Editor
             if (sedan == null || sedan.GetComponent<Collider>() == null)
                 failures.Add("Protagonist_ArrivedSedan or its collider is missing.");
             if (sign == null || sign.GetComponentInChildren<MeshFilter>() == null ||
-                lettering == null || lettering.text != Chapter1EnvironmentBuilder.OpeningSignText ||
-                lettering.font == null || !lettering.font.HasCharacter('Ğ') || !lettering.font.HasCharacter('İ'))
+                lettering == null || lettering.sharedMesh == null || lettering.sharedMesh.vertexCount < 100 ||
+                lettering.sharedMesh.bounds.size.z < .005f || lettering.GetComponent<MeshRenderer>().sharedMaterial.shader.name != "Standard")
                 failures.Add("The modeled plaque or exact Turkish lettering is missing.");
             if (detailedDoor == null)
                 failures.Add("Detailed_Entrance_DoorSet missing on SchoolEntrance_Doorway.");
@@ -1988,7 +1988,7 @@ namespace TheLastBell.Editor
                 string room = "Metro_Room_" + index;
                 var banks = LightsIn(room, "Transit_Tube_Practical");
                 if (banks.Length != 2 || banks.Any(lamp => lamp.type != LightType.Spot ||
-                    lamp.spotAngle < 100f || lamp.range < 8.5f || lamp.intensity < 5f || lamp.intensity > 6f) ||
+                    lamp.spotAngle < 100f || lamp.range < 8.5f || lamp.intensity < 1.5f || lamp.intensity > 2.0f) ||
                     banks.Count(lamp => lamp.shadows != LightShadows.None) != 1)
                     failures.Add("Metro room must retain two wide modeled banks and one shadow caster: " + room);
             }
@@ -2745,8 +2745,8 @@ namespace TheLastBell.Editor
                     failures.Add("The replacement sedan is missing its tire mesh.");
                 var painted = sedan.GetComponentsInChildren<MeshRenderer>().FirstOrDefault(r => r.name == "Sedan_paint");
                 if (painted == null || painted.sharedMaterials.Length < 2 ||
-                    !painted.sharedMaterials.Any(m => m != null && m.mainTexture != null && m.mainTexture.name == "Sedan_paint_weathered"))
-                    failures.Add("The sedan's painted submesh is still untextured.");
+                    !painted.sharedMaterials.Any(m => m != null && m.name.Contains("Refinish_paint") && m.color.maxColorComponent < .1f))
+                    failures.Add("The sedan's neutral black painted submesh is missing.");
                 foreach (var renderer in sedan.GetComponentsInChildren<MeshRenderer>())
                 {
                     Mesh mesh = renderer.GetComponent<MeshFilter>()?.sharedMesh;

@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using TheLastBell.Interaction;
 using TheLastBell.Player;
 using UnityEditor;
@@ -52,29 +53,27 @@ namespace TheLastBell.Editor
             foreach (var renderer in sign.GetComponentsInChildren<MeshRenderer>())
                 renderer.sharedMaterial = enamel;
 
-            // The sourced panel carries the two localized printed lines on its front surface.
-            var font = AssetDatabase.LoadAssetAtPath<Font>("Assets/TextMesh Pro/Examples & Extras/Fonts/Roboto-Bold.ttf");
-            if (font == null) throw new InvalidOperationException("The courtyard plaque font is missing.");
+            // The sourced panel carries true extruded letters seated on the front plane.
+            var glyph=JsonUtility.FromJson<AcademyGlyph>(File.ReadAllText(Path.Combine(Application.dataPath,"..","Tools","Cinematics","facility_plaque.json")));
+            if(glyph.letter!=OpeningSignText || glyph.vertices.Length<100)
+                throw new InvalidOperationException("Invalid extruded Turkish facility text.");
+            string inkPath=MAT_DIR+"/Facility_Plaque_Lettering.asset";
+            var mesh=AssetDatabase.LoadAssetAtPath<Mesh>(inkPath);
+            if(mesh==null) { mesh=new Mesh(); AssetDatabase.CreateAsset(mesh,inkPath); }
+            mesh.Clear(); mesh.vertices=glyph.vertices; mesh.triangles=glyph.triangles;
+            mesh.RecalculateNormals(); mesh.RecalculateBounds(); EditorUtility.SetDirty(mesh);
             var label = new GameObject("Harput_Plaque_Lettering");
             label.transform.SetParent(exterior,false);
-            label.transform.localPosition = new Vector3(0f,3.658f,-.335f);
-            var lettering = label.AddComponent<TextMesh>();
-            lettering.text = OpeningSignText;
-            lettering.font = font;
-            lettering.fontSize = 92;
-            lettering.characterSize = .052f;
-            lettering.lineSpacing = .88f;
-            lettering.anchor = TextAnchor.MiddleCenter;
-            lettering.alignment = TextAlignment.Center;
-            lettering.color = new Color(.84f,.81f,.71f);
-            var ink = label.GetComponent<MeshRenderer>();
-            ink.sharedMaterial = font.material;
-            ink.shadowCastingMode = ShadowCastingMode.Off;
-            ink.receiveShadows = false;
-            font.RequestCharactersInTexture(OpeningSignText,lettering.fontSize,FontStyle.Normal);
-            var inkSize = ink.bounds.size;
-            if (inkSize.x > .001f && inkSize.y > .001f)
-                label.transform.localScale = Vector3.one * Mathf.Min(2.77f/inkSize.x,.65f/inkSize.y);
+            var panels=sign.GetComponentsInChildren<MeshRenderer>();
+            Bounds plaqueBounds=panels[0].bounds;
+            foreach(var r in panels) plaqueBounds.Encapsulate(r.bounds);
+            var center=exterior.InverseTransformPoint(plaqueBounds.center);
+            var front=exterior.InverseTransformPoint(plaqueBounds.min);
+            label.transform.localPosition=new Vector3(center.x,center.y,front.z-.003f);
+            label.AddComponent<MeshFilter>().sharedMesh=mesh;
+            var ink=label.AddComponent<MeshRenderer>();
+            ink.sharedMaterial=CreateSimpleStandardMat("Harput_Extruded_Letters",new Color(.79f,.78f,.73f),.18f,.36f);
+            ink.shadowCastingMode=ShadowCastingMode.On; ink.receiveShadows=true;
 
             // Reuse the supplier's slotted fastening plate and bolts at the panel's rail ends.
             foreach (float x in new[] {-1.48f,1.48f})

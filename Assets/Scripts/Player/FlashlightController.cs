@@ -46,6 +46,17 @@ namespace TheLastBell.Player
         private float flickerTimer = 0f;
         private bool isPhysicsDropped = false;
         private bool isAttachedToHand = false;
+        private bool arrivalStowed, arrivalLocked;
+        public bool ArrivalLocked => arrivalLocked;
+        public void SetArrivalStowed(bool stowed,bool locked)
+        {
+            arrivalStowed=stowed; arrivalLocked=locked;
+            if(stowed) { isOn=false; if(flashlightLight) flashlightLight.enabled=false; }
+            foreach(var r in GetComponentsInChildren<Renderer>(true)) r.enabled=!stowed;
+            var actor=GetComponentInParent<FirstPersonController>();
+            if(actor) actor.GetComponentInChildren<ProtagonistAnimationController>(true)?.SetFlashlightEquipped(!stowed);
+            OnFlashlightToggled?.Invoke(isOn);
+        }
 
         public event Action<float> OnBatteryChanged;
         public event Action<bool> OnFlashlightToggled;
@@ -382,7 +393,8 @@ namespace TheLastBell.Player
 
         public void ToggleFlashlight()
         {
-            if (!isActiveAndEnabled || isPhysicsDropped) return;
+            if (!isActiveAndEnabled || isPhysicsDropped || arrivalLocked) return;
+            if(arrivalStowed) SetArrivalStowed(false,false);
             if (currentBattery <= 0f)
             {
                 currentBattery = maxBattery;

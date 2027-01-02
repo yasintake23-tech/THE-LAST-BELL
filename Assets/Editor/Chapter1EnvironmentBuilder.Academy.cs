@@ -22,7 +22,9 @@ namespace TheLastBell.Editor
             var dark = mats["PanelDark"];
             var steel = mats["PanelSteel"];
             var road = AssetDatabase.LoadAssetAtPath<Material>(MAT_DIR+"/Opening_Wet_Asphalt.mat");
-            BuildDetail("Academy_Approach_Foundation",root,new Vector3(0,-.155f,-36.6f),new Vector3(31.5f,.26f,23.5f),mats["Cobble"],true);
+            var verge=Tiled("Academy_Approach_Verge",mats["Grass"],new Vector2(19f,14f),new Color(.53f,.55f,.48f));
+            var paving=Tiled("Academy_Approach_Paving",mats["Cobble"],new Vector2(2.15f,15.5f),new Color(.65f,.65f,.65f));
+            BuildDetail("Academy_Approach_Foundation",root,new Vector3(0,-.155f,-36.6f),new Vector3(31.5f,.26f,23.5f),verge,true);
             BuildDetail("Academy_Approach_Road",root,new Vector3(0,-.13f,-36.6f),new Vector3(8.65f,.25f,23.5f),road,true);
             var paint=CreateSimpleStandardMat("Academy_Worn_Road_Marking",new Color(.58f,.57f,.49f),.05f,.42f);
             for(int i=0;i<6;i++)
@@ -30,7 +32,7 @@ namespace TheLastBell.Editor
             for (int side=-1;side<=1;side+=2)
             {
                 // Real ground and elevated paved sidewalks, retaining walls, and rain-darkened raised kerbs.
-                BuildDetail("Paved_Walkway",root,new Vector3(side*6.12f,-.02f,-36.6f),new Vector3(3.3f,.16f,23.5f),mats["Cobble"],true);
+                BuildDetail("Paved_Walkway",root,new Vector3(side*6.12f,-.02f,-36.6f),new Vector3(3.3f,.16f,23.5f),paving,true);
                 BuildDetail("Kerb",root,new Vector3(side*4.44f,.06f,-36.6f),new Vector3(.19f,.20f,23.5f),shell,true);
                 BuildDetail("Approach_Retaining_Wall",root,new Vector3(side*15.35f,1.05f,-36.6f),new Vector3(.65f,2.1f,23.5f),shell,true);
                 BuildDetail("Retaining_Stone_Capping",root,new Vector3(side*15.35f,2.14f,-36.6f),new Vector3(.88f,.14f,23.5f),shell);
@@ -54,6 +56,28 @@ namespace TheLastBell.Editor
                 for(int course=1;course<6;course++)
                     BuildDetail("Pier_Masonry_Joint",root,new Vector3(side*4.95f,course*.78f,-25.69f),new Vector3(1.36f,.035f,.025f),dark);
             }
+            // Extend the actual scene beyond the perimeter: no camera-only horizon or empty void at handoff.
+            var backdrop=CreateGroup("Academy_Persistent_Landscape",root).transform;
+            var distantGround=Tiled("Academy_Distant_Loam",mats["Grass"],new Vector2(50,36),new Color(.50f,.53f,.46f));
+            BuildDetail("Landscape_Foundation",backdrop,new Vector3(0,-.66f,-51f),new Vector3(126f,1.1f,100f),distantGround);
+            var farRoad=Tiled("Academy_Distant_Road",mats["Concrete"],new Vector2(5,28),new Color(.26f,.27f,.28f));
+            BuildDetail("Road_Continuation",backdrop,new Vector3(0,-.09f,-63.2f),new Vector3(8.65f,.14f,30f),farRoad);
+            var roof=CreateSimpleStandardMat("Academy_Distant_Roof",new Color(.23f,.18f,.16f),0,.18f);
+            var panes=CreateSimpleStandardMat("Academy_Distant_Glass",new Color(.16f,.19f,.22f),.08f,.28f);
+            for(int side=-1;side<=1;side+=2)
+                for(int i=0;i<4;i++)
+                {
+                    float x=side*(21f+(i%2)*12f),z=-39f-i*12.6f, height=4.3f+(i%3)*1.5f;
+                    var house=CreateGroup("Distant_House_"+side+"_"+i,backdrop).transform;
+                    house.localPosition=new Vector3(x,0,z);
+                    BuildDetail("Masonry",house,new Vector3(0,height*.5f,0),new Vector3(8f,height,6.8f),shell);
+                    BuildDetail("Roof_Coping",house,new Vector3(0,height+.16f,0),new Vector3(8.5f,.32f,7.3f),roof);
+                    for(int row=0;row<2;row++) for(int j=0;j<3;j++)
+                        BuildDetail("Recessed_Window",house,new Vector3(-2.55f+j*2.55f,1.2f+row*2.35f,side*3.44f),
+                            new Vector3(1.25f,1.35f,.08f),panes);
+                    for(int j=0;j<2;j++)
+                        models.Place(j==0?"shrub_02":"shrub_03",backdrop,new Vector3(side*(17.5f+j*3.2f),-.10f,z+3.7f),i*43+j*87,false,size:2.1f+j*.55f);
+                }
             // Hidden collision at the far end only, not across the playable gate.
             AddWallBlocker(root,"Approach_End_Boundary",new Vector3(0,1.55f,-48.25f),new Vector3(31.5f,3.1f,.25f));
 
@@ -122,27 +146,32 @@ namespace TheLastBell.Editor
 
             var panel=CreateGroup("Academy_Cable_Panel",root).transform;
             panel.localPosition=new Vector3(6.24f,1.42f,-25.82f);
-            BuildDetail("Steel_Backplate",panel,new Vector3(0,0,.05f),new Vector3(.83f,.88f,.14f),metal);
-            BuildDetail("Recessed_Insulated_Board",panel,new Vector3(0,0,-.04f),new Vector3(.70f,.74f,.045f),dark);
+            BuildDetail("Steel_Backplate",panel,new Vector3(0,0,.05f),new Vector3(.98f,.83f,.14f),metal);
+            BuildDetail("Recessed_Insulated_Board",panel,new Vector3(0,0,-.04f),new Vector3(.86f,.70f,.045f),dark);
             var panelHit=panel.gameObject.AddComponent<BoxCollider>();
-            panelHit.size=new Vector3(.85f,.9f,.22f);
+            panelHit.size=new Vector3(1.0f,.85f,.22f);
             for(int side=-1;side<=1;side+=2)
-                BuildDetail("Panel_Frame",panel,new Vector3(side*.39f,0,-.035f),new Vector3(.075f,.89f,.16f),steel);
+                BuildDetail("Panel_Frame",panel,new Vector3(side*.46f,0,-.035f),new Vector3(.075f,.89f,.16f),steel);
             BuildDetail("Panel_Conduit",root,new Vector3(6.24f,2.63f,-25.79f),new Vector3(.12f,1.6f,.115f),metal);
             var plugs=new Transform[3]; var sockets=new Transform[3]; var wireAnchors=new Transform[3]; var wires=new LineRenderer[3];
             Color[] colors={new Color(.53f,.12f,.09f),new Color(.68f,.49f,.16f),new Color(.19f,.39f,.51f)};
             for(int i=0;i<3;i++)
             {
-                float x=(i-1)*.22f;
+                float y=(1-i)*.21f;
                 var colorMat=LoadOrCreateStandardMat(MAT_DIR+"/Academy_Wire_"+i+".mat");
                 colorMat.color=colors[i]; colorMat.SetFloat("_Glossiness",.36f); EditorUtility.SetDirty(colorMat);
-                wireAnchors[i]=CreateGroup("Cable_Anchor_"+i,panel).transform; wireAnchors[i].localPosition=new Vector3(x,-.33f,-.13f);
-                plugs[i]=CreateGroup("Handheld_Plug_"+i,panel).transform; plugs[i].localPosition=new Vector3(x,-.12f,-.22f);
+                wireAnchors[i]=CreateGroup("Cable_Anchor_"+i,panel).transform; wireAnchors[i].localPosition=new Vector3(-.39f,y,-.13f);
+                plugs[i]=CreateGroup("Handheld_Plug_"+i,panel).transform; plugs[i].localPosition=new Vector3(-.17f,y,-.22f); plugs[i].localRotation=Quaternion.Euler(0,0,-90f);
                 AcademyCylinder("Insulated_Plug",plugs[i],Vector3.zero,new Vector3(.048f,.065f,.048f),colorMat);
                 AcademyCylinder("Metal_Contact",plugs[i],new Vector3(0,.075f,0),new Vector3(.023f,.03f,.023f),steel);
-                sockets[i]=CreateGroup("Matching_Socket_"+i,panel).transform; sockets[i].localPosition=new Vector3(x,.21f,-.14f);
+                sockets[i]=CreateGroup("Matching_Socket_"+i,panel).transform; sockets[i].localPosition=new Vector3(.28f,y,-.14f); sockets[i].localRotation=Quaternion.Euler(0,0,-90f);
                 AcademyCylinder("Socket_Insulator",sockets[i],new Vector3(0,.073f,.03f),new Vector3(.08f,.028f,.08f),colorMat);
                 AcademyCylinder("Socket_Metal",sockets[i],new Vector3(0,.05f,0),new Vector3(.043f,.016f,.043f),steel);
+                // Raised tactile sequence marks: one yellow, two blue, three red.
+                int marks=i==0?3:i==1?1:2;
+                for(int n=0;n<marks;n++)
+                    BuildDetail("Sequence_Mark_"+i+"_"+n,panel,new Vector3(.36f+n*.027f,y+.065f,-.115f),
+                        new Vector3(.013f,.033f,.018f),steel);
                 var wire=CreateGroup("Flexible_Cable_"+i,panel).AddComponent<LineRenderer>();
                 wire.useWorldSpace=true; wire.positionCount=13; wire.startWidth=wire.endWidth=.026f;
                 wire.numCapVertices=3; wire.numCornerVertices=3; wire.sharedMaterial=colorMat; wires[i]=wire;

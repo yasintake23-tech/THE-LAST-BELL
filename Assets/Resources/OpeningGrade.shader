@@ -513,7 +513,9 @@ Shader "TheLastBell/Opening Grade"
                 #if defined(UNITY_COLORSPACE_GAMMA)
                 c = saturate(c);
                 #endif
-                c = lerp(c, aces(c), _Tonemap);
+                // Preserve detail and hue in HDR practical highlights; never mix clipped raw HDR at full brightness.
+                float shoulder = smoothstep(.72, 1.8, max(c.r,max(c.g,c.b)));
+                c = lerp(c, aces(c), max(_Tonemap,shoulder));
 
                 float lum = dot(c, float3(.2126, .7152, .0722));
                 // Vibrance: lift the chroma of near-neutral pixels far more than of

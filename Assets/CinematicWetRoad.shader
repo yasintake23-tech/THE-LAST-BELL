@@ -38,9 +38,11 @@ Shader "TheLastBell/Cinematic Wet Road"
             half ripple=(1-smoothstep(.008,.035,abs(length(delta)-age*.31)))*(1-age);
             half3 n=UnpackNormal(tex2D(_BumpMap,i.uv_MainTex));
             o.Normal=normalize(lerp(n,half3(0,0,1),pool*.80)+half3(delta*ripple*pool*.17,0));
-            o.Albedo=tex2D(_MainTex,i.uv_MainTex).rgb*_Color.rgb*lerp(.83,.54,pool);
+            half3 baseColor=tex2D(_MainTex,i.uv_MainTex).rgb*_Color.rgb;
+            half luma=dot(baseColor,half3(.2126,.7152,.0722));
+            o.Albedo=lerp(baseColor,luma.xxx,.78)*lerp(.94,.70,pool);
             o.Occlusion=lerp(.72,1,arm.g);
-            o.Smoothness=lerp(.24+.45*arm.a,.945,pool);
+            o.Smoothness=lerp(.22+.28*arm.a,.82,pool);
             o.Metallic=0;
             o.Alpha=1;
         }

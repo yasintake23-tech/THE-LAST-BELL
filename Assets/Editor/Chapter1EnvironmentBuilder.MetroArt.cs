@@ -91,6 +91,15 @@ namespace TheLastBell.Editor
                             ? CreateTransparentStandardMat(name, color, surface.metallic, surface.smoothness)
                             : CreateSimpleStandardMat(name, color, surface.metallic, surface.smoothness, emission);
                         ApplyMaps(material, path, surface.albedo, surface.normal, surface.packed, surface.emissionMap, .65f);
+                        // Painted carriage panels are dielectric, not mirror metal. Their original albedo
+                        // must remain visible from station bounce even when the player torch is off.
+                        if((id=="MetroCab"||id=="MetroMiddle") && surface.alpha!="BLEND" && !string.IsNullOrEmpty(surface.albedo))
+                        {
+                            material.DisableKeyword("_METALLICGLOSSMAP");
+                            material.SetFloat("_Metallic",Mathf.Min(.16f,surface.metallic));
+                            material.SetFloat("_Glossiness",Mathf.Clamp(surface.smoothness,.18f,.48f));
+                            material.SetFloat("_OcclusionStrength",.32f);
+                        }
                         if (surface.alpha == "MASK")
                         {
                             material.SetOverrideTag("RenderType", "TransparentCutout");

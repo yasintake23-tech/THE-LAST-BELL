@@ -274,7 +274,15 @@ namespace TheLastBell.UI
         {
             if (staminaFillImage != null)
             {
-                staminaFillImage.fillAmount = percent;
+                // The generated HUD uses a sprite-less Image, so Filled has no effect.
+                // Shrink its actual visible rectangle from the left instead.
+                var r=staminaFillImage.rectTransform;
+                r.anchorMin=new Vector2(0f,0f);
+                r.anchorMax=new Vector2(Mathf.Clamp01(percent),1f);
+                r.offsetMin=Vector2.zero;
+                r.offsetMax=Vector2.zero;
+                staminaFillImage.type=Image.Type.Simple;
+                staminaFillImage.color=Color.Lerp(new Color(.87f,.33f,.19f),new Color(.78f,.83f,.75f),Mathf.Clamp01(percent));
             }
 
             // Stamina tam doluyken arayz sade tutmak iin yava yava gizle (alpha = 0)

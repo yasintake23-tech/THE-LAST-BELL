@@ -443,8 +443,8 @@ namespace TheLastBell.Editor
 
             dict["CarPaint"] = CreateSimpleStandardMat("Mat_Car_SlatePaint", new Color(0.23f, 0.29f, 0.31f, 1f), 0.30f, 0.46f);
             dict["CarTrim"] = CreateSimpleStandardMat("Mat_Car_TrimRubber", new Color(0.09f, 0.09f, 0.10f, 1f), 0.05f, 0.28f);
-            dict["ClassroomGlass"] = CreateTransparentStandardMat("Mat_Classroom_BrokenGlass", new Color(0.36f, 0.43f, 0.52f, 0.24f), 0f, 0.58f);
-            dict["CarGlass"] = CreateTransparentStandardMat("Mat_Car_TintedGlass", new Color(0.15f, 0.18f, 0.20f, 0.40f), 0.06f, 0.63f);
+            dict["ClassroomGlass"] = CreateTransparentStandardMat("Mat_Classroom_BrokenGlass", new Color(0.50f, 0.54f, 0.57f, 0.16f), 0f, 0.40f);
+            dict["CarGlass"] = CreateTransparentStandardMat("Mat_Car_TintedGlass", new Color(0.48f, 0.50f, 0.53f, 0.18f), 0f, 0.44f);
             dict["CarInterior"] = CreateSimpleStandardMat("Mat_Car_InteriorDark", new Color(0.12f, 0.12f, 0.14f, 1f), 0.0f, 0.20f);
             dict["Tire"] = CreateSimpleStandardMat("Mat_Car_TireSidewall", new Color(0.115f, 0.105f, 0.096f), 0f, 0.19f);
             dict["VehicleLower"] = CreateSimpleStandardMat("Mat_Car_DirtySill", new Color(0.15f, 0.17f, 0.16f), 0.15f, 0.28f);
@@ -1056,8 +1056,11 @@ namespace TheLastBell.Editor
             if (obsoleteCar != null) UnityEngine.Object.DestroyImmediate(obsoleteCar);
 
             const string sedanPath = "Assets/Environment/External/Models/graphite_sedan/";
+            var sedanImporter=AssetImporter.GetAtPath(sedanPath+"GraphiteSedan.fbx") as ModelImporter;
+            if(sedanImporter!=null && !sedanImporter.isReadable)
+            { sedanImporter.isReadable=true; sedanImporter.SaveAndReimport(); }
             var sedan = InstantiateFbx(sedanPath + "GraphiteSedan.fbx", "Protagonist_ArrivedSedan",
-                parent, OpeningSedan, Quaternion.Euler(0f,90f,0f), Vector3.one, true);
+                parent, OpeningSedan, Quaternion.Euler(0f,90f,0f), Vector3.one, false, editableHierarchy:true);
             RepairSedanMaterials(sedan, sedanPath, mats);
             var carBounds = BoundsIn(sedan.transform);
             var sedanModel = sedan.transform.GetChild(0);
@@ -1073,6 +1076,7 @@ namespace TheLastBell.Editor
             var carCollider = sedan.AddComponent<BoxCollider>();
             carCollider.center = carBounds.center;
             carCollider.size = new Vector3(Mathf.Min(carBounds.size.x, 1.91f), carBounds.size.y, carBounds.size.z);
+            BuildDriverDoor(sedan.transform,carBounds);
 
             BuildFacilitySign(parent,models);
 

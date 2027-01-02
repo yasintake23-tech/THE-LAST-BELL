@@ -322,8 +322,8 @@ namespace TheLastBell.Editor
                     }
                     if (bay < 6)
                     {
-                        SuspendedStationBank(new Vector3(-3.7f,9.94f,z),12.8f,21f,63f,true,StationCeiling);
-                        SuspendedStationBank(new Vector3(10.2f,8.87f,z+.34f),bay % 2 == 0 ? 9.5f : 5.4f,18.1f,56f,false,StationCeiling);
+                        SuspendedStationBank(new Vector3(-3.7f,9.94f,z),2.35f,22f,110f,true,StationCeiling);
+                        SuspendedStationBank(new Vector3(10.2f,8.87f,z+.34f),bay % 2 == 0 ? 1.85f : 1.25f,20f,105f,false,StationCeiling);
                         Prop("TR_DrainGrating",station,new Vector3(edge-.58f,-.047f,z+1.0f));
                     }
                     else
@@ -543,7 +543,7 @@ namespace TheLastBell.Editor
 
             void SuspendedStationBank(Vector3 at, float gain, float range, float opening, bool shadows, float ceiling)
             {
-                CeilingBank(station,at,gain*1.30f,range,opening,shadows);
+                CeilingBank(station,at,gain,range,opening,shadows);
                 for (int side = -1; side <= 1; side += 2)
                     Pipe(station,"Station_Luminaire_Suspension",at+new Vector3(side*.57f,0,0),
                         new Vector3(at.x+side*.57f,ceiling,at.z),.019f,steel);
@@ -580,7 +580,7 @@ namespace TheLastBell.Editor
                 Vector3 rightTube = PracticalOpticalExit(pair[1], -1, fixture, .038f);
                 var lamp = CreateFinaleLight(fixture,"Transit_Tube_Practical", (leftTube + rightTube) * .5f,
                     new Color(.90f,.92f,.95f),gain,range);
-                AimPracticalAtFloor(lamp,opening,opening*.5f);
+                AimPracticalAtFloor(lamp,Mathf.Max(85f,opening),Mathf.Max(52f,opening*.58f));
                 if (shadows)
                 {
                     lamp.shadows = LightShadows.Soft;

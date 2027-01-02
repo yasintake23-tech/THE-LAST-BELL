@@ -589,6 +589,7 @@ namespace TheLastBell.UI
 
         public void UpdateFlashlightVisual(bool isOn)
         {
+            if(flashlightButton && flashlight) flashlightButton.gameObject.SetActive(!flashlight.ArrivalLocked);
             if (flashlightButtonImage != null)
             {
                 flashlightButtonImage.color = isOn ? flashlightActiveColor : normalButtonColor;

@@ -122,7 +122,7 @@ namespace TheLastBell.Cinematics
                 var go=new GameObject("Opening live rear reflection");go.transform.SetParent(transform,false);
                 mirrorCamera=go.AddComponent<Camera>();mirrorCamera.enabled=false;
                 mirrorCamera.cullingMask=1<<layer;mirrorCamera.clearFlags=CameraClearFlags.Skybox;
-                mirrorCamera.nearClipPlane=.15f;mirrorCamera.farClipPlane=mobile?65:180;mirrorCamera.fieldOfView=55;mirrorCamera.aspect=2f;mirrorCamera.allowMSAA=false;mirrorCamera.allowHDR=false;
+                mirrorCamera.nearClipPlane=.15f;mirrorCamera.farClipPlane=mobile?120:220;mirrorCamera.fieldOfView=55;mirrorCamera.aspect=2f;mirrorCamera.allowMSAA=false;mirrorCamera.allowHDR=false;
                 mirrorTexture=new RenderTexture(mobile?192:512,mobile?96:256,16,RenderTextureFormat.ARGB32);
                 mirrorCamera.targetTexture=mirrorTexture;
                 foreach(var m in mirrorMaterials)if(m)m.mainTexture=mirrorTexture;
@@ -189,7 +189,7 @@ namespace TheLastBell.Cinematics
             // only the mips each view distance needs resident, so 2K maps stay affordable.
             QualitySettings.streamingMipmapsActive=true;
             QualitySettings.streamingMipmapsMemoryBudget=mobile?384:1024;
-            if(reflection){RenderSettings.defaultReflectionMode=DefaultReflectionMode.Custom;RenderSettings.customReflectionTexture=reflection;RenderSettings.reflectionIntensity=.9f;}
+            if(reflection){RenderSettings.defaultReflectionMode=DefaultReflectionMode.Custom;RenderSettings.customReflectionTexture=reflection;RenderSettings.reflectionIntensity=.67f;}
             RenderSettings.skybox=sky;
             // Exponential-squared at .0032 left the district with no aerial
             // perspective at all: a building 60 m away kept full contrast against
@@ -301,7 +301,7 @@ namespace TheLastBell.Cinematics
             streetProbe.timeSlicingMode=ReflectionProbeTimeSlicingMode.NoTimeSlicing;
             streetProbe.resolution=256;streetProbe.hdr=true;streetProbe.boxProjection=true;
             streetProbe.size=new Vector3(bounds.size.x+48,Mathf.Max(32,bounds.size.y+18),bounds.size.z+48);
-            streetProbe.importance=1;streetProbe.nearClipPlane=.1f;streetProbe.farClipPlane=420f;
+            streetProbe.intensity=.67f;streetProbe.importance=1;streetProbe.nearClipPlane=.1f;streetProbe.farClipPlane=420f;
             streetProbe.clearFlags=ReflectionProbeClearFlags.Skybox;
             streetProbe.cullingMask=~0;
             streetProbe.RenderProbe();
@@ -448,7 +448,7 @@ namespace TheLastBell.Cinematics
             if(mirrorCamera&&(lastMirror<0||Mathf.Abs(time-lastMirror)>(mobile?.48f:.13f))){
                 lastMirror=time;
                 var rear=Quaternion.LookRotation(-dir,up)*Quaternion.Euler(6f,0,0);
-                mirrorCamera.transform.SetPositionAndRotation(origin-dir.normalized*2.2f,rear);
+                mirrorCamera.transform.SetPositionAndRotation(origin-dir.normalized*2.55f+up*.12f,rear);
                 // Restore the driving camera target after the offscreen pass.
                 var previousRT=RenderTexture.active;
                 try { mirrorCamera.Render(); } finally { RenderTexture.active=previousRT; }
@@ -466,10 +466,12 @@ namespace TheLastBell.Cinematics
             if(driving && (lastVegetation<0 || Mathf.Abs(time-lastVegetation)>.3f)){
                 lastVegetation=time;
                 // Small props are batched separately from architectural shells.
-                float radius=mobile?32:85;
                 if(district!=null)foreach(var unit in district){
                     if(!unit)continue;
                     float sqr=unit.bounds.SqrDistance(origin);
+                    var extent=unit.bounds.size;
+                    // Large road/architecture/terrain batches remain present at the horizon.
+                    float radius=Mathf.Max(extent.x,extent.z)>8f || extent.y>4f ? (mobile?140:280) : (mobile?55:110);
                     unit.enabled=sqr<radius*radius;
                     unit.shadowCastingMode=sqr<(mobile?225f:2025f)?ShadowCastingMode.On:ShadowCastingMode.Off;
                 }
@@ -478,7 +480,7 @@ namespace TheLastBell.Cinematics
                     // Small ground cover drops out far sooner than mature canopies.
                     bool groundCover=r.bounds.size.y<1.6f;
                     float range=groundCover?(mobile?36:55):(mobile?105:220);
-                    float dist=(r.bounds.center-origin).sqrMagnitude;
+                    float dist=r.bounds.SqrDistance(origin);
                     r.enabled=dist<range*range;
                     r.shadowCastingMode=groundCover||(mobile&&dist>24f*24f)?ShadowCastingMode.Off:ShadowCastingMode.On;
                 }

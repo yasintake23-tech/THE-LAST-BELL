@@ -22,6 +22,10 @@ namespace TheLastBell.Cinematics
         private ProtagonistAnimationController rig;
         private CameraModeController view;
         private BoxCollider carCollider;
+        private Transform driverDoor;
+        private FlashlightController arrivalFlashlight;
+        private float boundaryCooldown;
+        private static readonly int[] CableOrder = { 1, 2, 0 };
         private ChapterObjectiveManager objectives;
         private Canvas cableCanvas;
         private Text status;
@@ -64,6 +68,7 @@ namespace TheLastBell.Cinematics
             parkedPosition=sedan.position; parkedRotation=sedan.rotation;
             closed=new[]{leaves[0].localPosition,leaves[1].localPosition};
             carCollider=sedan.GetComponent<BoxCollider>();
+            driverDoor=sedan.Find("Driver_Door_Hinge");
             for(int i=0;i<3;i++) UpdateWire(i);
         }
 
@@ -85,6 +90,9 @@ namespace TheLastBell.Cinematics
             player=actor; interactor=actor.GetComponent<PlayerInteractor>(); rig=actor.GetComponentInChildren<ProtagonistAnimationController>(true);
             view=actor.GetComponent<CameraModeController>(); objectives=ChapterObjectiveManager.Instance;
             if(view==null || rig==null || interactor==null) return false;
+            view.SetCameraMode(CameraViewMode.FirstPerson);
+            arrivalFlashlight=actor.GetComponentInChildren<FlashlightController>(true);
+            if(arrivalFlashlight) arrivalFlashlight.SetArrivalStowed(true,true);
             active=true; StartCoroutine(OpeningExit()); return true;
         }
 
@@ -135,11 +143,13 @@ namespace TheLastBell.Cinematics
 
         private IEnumerator ExitCar(bool final)
         {
-            // The source sedan has material-combined meshes, not a rigged door. Use the approved
-            // avatar's crouched step-out and stand animation; no replacement avatar or video.
+            // Open the actual hinged mesh first, then move the eye out at seated height before standing.
+            view.SetCameraMode(CameraViewMode.FirstPerson);
+            view.SetActorHiddenDuringShot(true);
+            view.SetFinaleEyePose(DriverEye,sedan.rotation);
+            yield return AnimateDoor(0f,64f,.48f);
             if(carCollider!=null) carCollider.enabled=false;
-            if(!final) player.SetStoryPosition(SidePoint(.70f)+Vector3.up*.035f,Quaternion.LookRotation(-sedan.right));
-            else player.transform.rotation=Quaternion.LookRotation(-sedan.right);
+            player.SetStoryPosition(SidePoint(.83f)+Vector3.up*.035f,Quaternion.LookRotation(-sedan.right));
             player.SetCrouch(true); player.SetInteractionHeading(true,player.transform.eulerAngles.y);
             view.SetActorHiddenDuringShot(true);
             Vector3 from=DriverEye;
@@ -151,16 +161,19 @@ namespace TheLastBell.Cinematics
                 elapsed+=Time.deltaTime;
                 float t=Mathf.Clamp01(elapsed/1.65f);
                 float fraction=Mathf.SmoothStep(0f,1f,t);
-                if(t>.25f) view.SetActorHiddenDuringShot(false);
+                if(t>.65f) view.SetActorHiddenDuringShot(false);
                 Vector3 goal=SidePoint(1.65f);
                 Vector3 delta=Vector3.ProjectOnPlane(goal-player.transform.position,Vector3.up);
                 if(t>.22f && delta.magnitude>.025f) player.MoveForInteraction(Vector3.ClampMagnitude(delta,Time.deltaTime*1.15f),Time.deltaTime);
-                if(t>.64f) player.SetCrouch(false);
-                Vector3 eye=Vector3.Lerp(from,player.transform.position+Vector3.up*1.61f,fraction);
+                if(t>.72f) player.SetCrouch(false);
+                Vector3 outside=SidePoint(1.55f)+Vector3.up*1.18f;
+                Vector3 eye=t<.72f ? Vector3.Lerp(from,outside,Mathf.SmoothStep(0f,1f,t/.72f)) :
+                    Vector3.Lerp(outside,player.transform.position+Vector3.up*1.61f,Mathf.SmoothStep(0f,1f,(t-.72f)/.28f));
                 Quaternion rot=Quaternion.Slerp(fromRot,Quaternion.LookRotation(-sedan.right),fraction);
                 view.SetFinaleEyePose(eye,rot);
                 yield return null;
             }
+            yield return AnimateDoor(64f,0f,.43f);
             if(carCollider!=null) carCollider.enabled=true;
             player.SetCrouch(false);
             view.SetActorHiddenDuringShot(false); view.ClearFinaleEyePose(true);
@@ -168,6 +181,29 @@ namespace TheLastBell.Cinematics
             {
                 player.SetInteractionHeading(true,0f); yield return new WaitForSeconds(.55f);
             }
+        }
+
+        private IEnumerator AnimateDoor(float from,float to,float duration)
+        {
+            if(!driverDoor) yield break;
+            for(float t=0;t<1f;t+=Time.deltaTime/duration)
+            {
+                driverDoor.localRotation=Quaternion.Euler(0,Mathf.SmoothStep(from,to,t),0);
+                yield return null;
+            }
+            driverDoor.localRotation=Quaternion.Euler(0,to,0);
+        }
+
+        private IEnumerator ReturnToApproach()
+        {
+            waiting=false; busy=true; LockActor();
+            var hud=Object.FindAnyObjectByType<PlayerHUD>();
+            hud?.ShowStatusMessage("Önce buradaki işimi halletmeliyim.");
+            var p=player.transform.position;
+            Vector3 safe=new Vector3(Mathf.Clamp(p.x,-10f,10f),p.y,Mathf.Clamp(p.z,-40.5f,-27f));
+            yield return WalkTo(safe,1.65f,5f);
+            busy=false; waiting=true; boundaryCooldown=Time.time+2f; UnlockActor();
+            SetObjective("Kapının sağındaki elektrik panosuna git ve kabloları bağla.");
         }
 
         public void FocusPanel(PlayerInteractor source)
@@ -238,18 +274,28 @@ namespace TheLastBell.Cinematics
                 player.AllowMovement=false;
                 if(interactor.enabled) interactor.enabled=false;
             }
+            if(active && waiting && !busy && player && Time.timeScale>0 && Time.time>=boundaryCooldown)
+            {
+                Vector3 p=player.transform.position;
+                if(Mathf.Abs(p.x)>12f || p.z < -43f)
+                { StartCoroutine(ReturnToApproach()); return; }
+            }
             if(!focused || busy || Time.timeScale<=0) return;
             if(Input.GetKeyDown(KeyCode.Escape)) { StartCoroutine(ClosePanel(false)); return; }
             if(Input.GetKeyDown(KeyCode.Alpha1)) ChooseCable(0);
             else if(Input.GetKeyDown(KeyCode.Alpha2)) ChooseCable(1);
             else if(Input.GetKeyDown(KeyCode.Alpha3)) ChooseCable(2);
             else if(Input.GetKeyDown(KeyCode.E))
-                for(int i=0;i<3;i++) if(!joined[i]) { ChooseCable(i); break; }
+                for(int i=0;i<3;i++) if(!joined[CableOrder[i]]) { ChooseCable(CableOrder[i]); break; }
         }
 
         public void ChooseCable(int index)
         {
             if(!focused || busy || index<0 || index>=3 || joined[index]) return;
+            int next=0; while(next<3 && joined[CableOrder[next]]) next++;
+            if(next>=3) return;
+            if(CableOrder[next]!=index)
+            { status.text="Yanlış sıra. Soketlerin yanındaki çentikleri say."; return; }
             busy=true; StartCoroutine(Connect(index));
         }
 
@@ -258,7 +304,7 @@ namespace TheLastBell.Cinematics
             RefreshCableUi();
             var grip=HandGripProfile.Handle;
             Vector3 start=plugs[index].position, end=sockets[index].position;
-            Quaternion rotation=Quaternion.Euler(0,0,90);
+            Quaternion rotation=Quaternion.Euler(0,0,-90);
             // Individual hand contact: reach, physically carry plug along an arch, seat, release.
             for(float t=0;t<1f;t+=Time.deltaTime/.48f)
             {
@@ -300,9 +346,20 @@ namespace TheLastBell.Cinematics
             if(cableCanvas!=null) cableCanvas.gameObject.SetActive(false);
             ReleasePointer();
             rig.ClearPhysicalContact(PreferredInteractionHand.Right);
+            // Physically withdraw to the actor eye rather than cutting the camera.
+            if(view.TryGetFirstPersonPose(out Vector3 backEye,out Quaternion backRot))
+            {
+                Vector3 closeEye=panel.position+new Vector3(0,.22f,-.75f);
+                Quaternion closeRot=Quaternion.LookRotation(panel.position-closeEye,Vector3.up);
+                for(float t=0;t<1f;t+=Time.deltaTime/.55f)
+                {
+                    float f=Mathf.SmoothStep(0,1,t);
+                    view.SetFinaleEyePose(Vector3.Lerp(closeEye,backEye,f),Quaternion.Slerp(closeRot,backRot,f));
+                    yield return null;
+                }
+            }
             view.SetCloseContactCamera(false); view.ClearFinaleEyePose(true);
-            UnlockActor();
-            if(!solved || !Connected) { waiting=true; busy=false; yield break; }
+            if(!solved || !Connected) { waiting=true; busy=false; UnlockActor(); yield break; }
             SetObjective("Bağlantı tamamlandı. Kapı açılıyor.");
             for(float t=0;t<1f;t+=Time.deltaTime/2.35f)
             {
@@ -329,6 +386,7 @@ namespace TheLastBell.Cinematics
                 waiting=true; busy=false; UnlockActor(); SetObjective("Yol açık. Panoya dönerek araç sekansını tekrar başlat.");
                 yield break;
             }
+            yield return AnimateDoor(0f,64f,.48f);
             if(carCollider!=null) carCollider.enabled=false;
             player.SetInteractionHeading(true,90f); player.SetCrouch(true);
             Vector3 from=player.transform.position+Vector3.up*1.58f;
@@ -338,10 +396,11 @@ namespace TheLastBell.Cinematics
                 float f=Mathf.SmoothStep(0,1,t);
                 Vector3 delta=Vector3.ProjectOnPlane(SidePoint(.70f)-player.transform.position,Vector3.up);
                 player.MoveForInteraction(Vector3.ClampMagnitude(delta,Time.deltaTime*.85f),Time.deltaTime);
-                if(t>.72f) view.SetActorHiddenDuringShot(true);
+                if(t>.24f) view.SetActorHiddenDuringShot(true);
                 view.SetFinaleEyePose(Vector3.Lerp(from,DriverEye,f),Quaternion.Slerp(fromRot,sedan.rotation,f));
                 yield return null;
             }
+            yield return AnimateDoor(64f,0f,.43f);
             SetObjective("Avluya giriliyor.");
             // Continuous world-space route, vehicle moves through the now open gate.
             Vector3 a=sedan.position,b=new Vector3(0,.01f,-22f),c=new Vector3(0,.01f,-17.9f),d=new Vector3(6.8f,.01f,-20.4f),e=parkedPosition;
@@ -361,9 +420,8 @@ namespace TheLastBell.Cinematics
                 if(f>.84f) heading=Quaternion.Slerp(heading,parkedRotation,Mathf.InverseLerp(.84f,1f,f));
                 sedan.SetPositionAndRotation(pos,heading);
                 player.transform.SetPositionAndRotation(sedan.TransformPoint(seat),heading);
-                // Exterior chase framing makes the actual vehicle/entry visible without a duplicate body or car.
-                Vector3 eye=sedan.position-sedan.forward*4.8f+sedan.right*2.65f+Vector3.up*2.55f;
-                view.SetFinaleEyePose(eye,Quaternion.LookRotation(sedan.position+sedan.forward*1.6f+Vector3.up*.85f-eye));
+                // Stay at the physical driver seat during the complete park route.
+                view.SetFinaleEyePose(DriverEye,sedan.rotation);
                 yield return null;
             }
             sedan.SetPositionAndRotation(parkedPosition,parkedRotation);
@@ -375,6 +433,7 @@ namespace TheLastBell.Cinematics
             HattesProgress.Commit(CompletedFlag);
             MetroCheckpoint.ClearAcademyArrivalPending();
             active=busy=waiting=false; objectives?.ClearFinaleObjective();
+            if(arrivalFlashlight) arrivalFlashlight.SetArrivalStowed(true,false);
             UnlockActor();
         }
 
@@ -432,7 +491,7 @@ namespace TheLastBell.Cinematics
                 if(joined[i]) count++;
                 buttons[i].interactable=!busy&&!joined[i];
             }
-            status.text=busy?"Kablo yuvasına yerleştiriliyor…":count+"/3 BAĞLANDI  •  Kablo seç";
+            status.text=busy?"Kablo yuvasına yerleştiriliyor…":count+"/3 BAĞLANDI  •  Çentikleri azdan çoğa izle";
         }
 
         private static RectTransform UiRect(Transform parent,string name,Vector2 min,Vector2 max)
@@ -449,6 +508,7 @@ namespace TheLastBell.Cinematics
         private void OnDestroy()
         {
             if(pointerOwned) ReleasePointer();
+            if(arrivalFlashlight && arrivalFlashlight.ArrivalLocked) arrivalFlashlight.SetArrivalStowed(true,false);
         }
     }
 }
