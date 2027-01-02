@@ -198,6 +198,24 @@ namespace TheLastBell.Cinematics
             p.contactLength = driving ? (mobile ? .16f : .24f) : 0f;
             p.fxaa = mobile ? .40f : .55f;
             p.ssrSteps = mobile ? 22 : 40;
+            // Neutral interior grade: warm/cool separation comes from the actual lamps.
+            // Preserve the entire drive profile and gameplay overrides.
+            if (!driving)
+            {
+                p.exposure = mobile ? 1.09f : 1.12f;
+                p.tonemap = .92f;
+                p.saturation = 1.06f;
+                p.vibrance = .12f;
+                p.contrast = .08f;
+                p.bloomThreshold = 1.15f;
+                p.bloomKnee = .30f;
+                p.bloomIntensity = bloom ? (mobile ? .10f : .15f) : 0f;
+                p.vignette = .07f;
+                p.grain = p.aberration = p.dof = p.wetness = p.haze = 0f;
+                p.sharpen = .03f;
+                p.warmShift = .07f;
+                p.ssaoIntensity = p.occlusion = p.contactLength = 0f;
+            }
             return p;
         }
 

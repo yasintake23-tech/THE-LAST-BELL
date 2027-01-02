@@ -551,13 +551,13 @@ def desk_room():
         box('Window mullion',(x,2.80,(z0+z1)/2),(.075,.17,z1-z0+.12),fr)
     for z in [z0,z0+.65,z0+1.3,z1]:
         box('Window transom',((x0+x1)/2,2.80,z),(x1-x0+.1,.17,.071),fr)
-    frost=mat('Condensation / translucent rain glass',(.14,.20,.25),.52)
+    frost=mat('Condensation / translucent rain glass',(.20,.27,.34),.62)
     nt=frost.node_tree; fp=nt.nodes.get('Principled BSDF')
     fp.inputs['Transmission Weight'].default_value=0
     fp.inputs['Specular IOR Level'].default_value=0
     fp.inputs['IOR'].default_value=1.45
-    tr=nt.nodes.new('ShaderNodeBsdfTransparent'); mix=nt.nodes.new('ShaderNodeMixShader');mix.inputs[0].default_value=.58
-    diff=nt.nodes.new('ShaderNodeBsdfDiffuse');diff.inputs['Color'].default_value=(.14,.20,.25,1);diff.inputs['Roughness'].default_value=.8
+    tr=nt.nodes.new('ShaderNodeBsdfTransparent'); mix=nt.nodes.new('ShaderNodeMixShader');mix.inputs[0].default_value=.32
+    diff=nt.nodes.new('ShaderNodeBsdfDiffuse');diff.inputs['Color'].default_value=(.20,.27,.34,1);diff.inputs['Roughness'].default_value=.8
     nt.links.new(diff.outputs[0],mix.inputs[1]);nt.links.new(tr.outputs[0],mix.inputs[2]);nt.links.new(mix.outputs[0],nt.nodes.get('Material Output').inputs['Surface'])
     for i in range(3):
         for j in range(3):
@@ -624,18 +624,18 @@ def desk_room():
             key(q,round(b*30)+1,(x,2.836,hi-(hi-lo)*(b-t)/period))
     # Volumetric exterior rain is made of independent streak meshes with irregular speed,
     # wind drift and staggered birth times. It keeps moving behind the window rather than reading as a static texture.
-    rainmat=mat('Exterior rain silver streaks',(.42,.55,.72),.18,0,emit=.12)
+    rainmat=mat('Exterior rain silver streaks',(.18,.23,.29),.60,0,emit=.015)
     rain_world=[]; rr=random.Random(441)
     for i in range(96):
         x=rr.uniform(-1.1,3.2); y=rr.uniform(2.98,4.05); z=rr.uniform(.74,2.94)
-        length=rr.uniform(.035,.18); drift=rr.uniform(-.035,.035); period=rr.uniform(.8,2.8); phase=rr.uniform(0,period)
-        q=tube('Exterior rain streak',[(0,0,0),(drift,-.012,-length)],rr.uniform(.0008,.0018),rainmat)
+        length=rr.uniform(.025,.105); drift=rr.uniform(-.025,.025); period=rr.uniform(.8,2.8); phase=rr.uniform(0,period)
+        q=tube('Exterior rain streak',[(0,0,0),(drift,-.012,-length)],rr.uniform(.0005,.0010),rainmat)
         for frame in range(1,1081,3):
             t=frame/30; u=(t+phase)%period/period
             key(q,frame,(x+drift*u,y,z+1.1-2.6*u))
-    windowLight=light('Cool storm bounce','AREA',(1.20,2.65,1.95),92,(.52,.70,.93),(-.15,-.4,.75),2.8)
+    windowLight=light('Cool storm bounce','AREA',(1.20,2.65,1.95),92,(.72,.83,.98),(-.43,-.55,1.16),2.8)
     windowLight.visible_glossy=False
-    light('Soft exterior light','AREA',(1.5,3.34,2.3),48,(.50,.58,.66),(1.1,2.6,1.5),2.8)
+    light('Soft exterior light','AREA',(1.5,3.34,2.3),32,(.64,.71,.80),(1.1,2.6,1.5),2.8)
     for t,e in [(0,155),(8.35,155),(8.55,235 if not A.reduced_flash else 175),(8.72,165),(21,155),(21.8,225 if not A.reduced_flash else 155),(22.7,155),(29.15,155),(29.35,205 if not A.reduced_flash else 165),(29.52,155),(36,155)]:
         windowLight.data.energy=e;windowLight.data.keyframe_insert('energy',frame=round(t*30)+1)
     assetpath=AS/'Environment/Original/Props/Radiator_CastIron.fbx'
@@ -707,9 +707,10 @@ def desk_room():
     mesh=bpy.data.meshes.new('Spun brass shade'); mesh.from_pydata(verts,[],faces); shade=bpy.data.objects.new('Curved brass desk shade',mesh); S.collection.objects.link(shade); mesh.materials.append(brass); shade.modifiers.new('Metal shell','SOLIDIFY').thickness=.003
     for f in mesh.polygons:f.use_smooth=True
     sphere('Lamp filament bulb',(shadecenter[0],shadecenter[1],1.41),(.045,.045,.055),mat('Warm bulb',(.95,.58,.16),.2,emit=4))
-    light('Desk lamp amber pool','AREA',(shadecenter[0],shadecenter[1],1.39),44,(1,.70,.40),(-1.0,.20,.83),.16)
-    light('Warm desk bounce','AREA',(-1.30,-.25,1.05),34,(1,.64,.39),(-.4,.1,1.25),.58)
-    light('Subtle room bounce','AREA',(-2,-1.9,2.55),16,(.60,.67,.80),(0,1,1),2.1)
+    light('Desk lamp amber pool','AREA',(shadecenter[0],shadecenter[1],1.39),38,(1,.83,.64),(-1.0,.20,.83),.24)
+    light('Warm desk bounce','AREA',(-1.30,-.25,1.05),22,(1,.84,.70),(-.4,.1,1.25),.90)
+    light('Subtle room bounce','AREA',(-2,-1.9,2.55),28,(.79,.84,.92),(-.43,-.45,1.25),2.1)
+    light('Wall reflected soft fill','AREA',(1.9,-1.65,2.10),22,(.80,.85,.92),(-.43,-.45,1.25),2.0)
     # Bakelite rotary phone, 10 individual dial holes and number plate.
     phone=(-.10,-.28,.85)
     base=empty('Rotary telephone',phone)

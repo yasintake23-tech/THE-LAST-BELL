@@ -173,10 +173,10 @@ namespace TheLastBell.Cinematics
                 oldDynamic=target.allowDynamicResolution;target.allowDynamicResolution=true;
             }
             RenderSettings.ambientMode=AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor=driving?new Color(.25f,.29f,.34f):new Color(.20f,.23f,.28f);
-            RenderSettings.ambientEquatorColor=driving?new Color(.16f,.17f,.18f):new Color(.16f,.17f,.19f);
-            RenderSettings.ambientGroundColor=driving?new Color(.105f,.11f,.10f):new Color(.095f,.080f,.069f);
-            QualitySettings.pixelLightCount=driving&&mobile?2:Mathf.Max(previousPixelLights,mobile?2:4);
+            RenderSettings.ambientSkyColor=driving?new Color(.25f,.29f,.34f):new Color(.235f,.25f,.28f);
+            RenderSettings.ambientEquatorColor=driving?new Color(.16f,.17f,.18f):new Color(.17f,.18f,.19f);
+            RenderSettings.ambientGroundColor=driving?new Color(.105f,.11f,.10f):new Color(.11f,.105f,.10f);
+            QualitySettings.pixelLightCount=driving?(mobile?2:Mathf.Max(previousPixelLights,4)):Mathf.Max(previousPixelLights,mobile?4:6);
             QualitySettings.shadows=ShadowQuality.All;
             QualitySettings.shadowResolution=mobile?ShadowResolution.Medium:ShadowResolution.VeryHigh;
             QualitySettings.shadowDistance=driving?(mobile?28:70):15;
@@ -205,8 +205,8 @@ namespace TheLastBell.Cinematics
                 if(binding.light && mobile && binding.street) binding.light.shadows=LightShadows.None;
             target.depthTextureMode|=DepthTextureMode.DepthNormals;
             // HDR gives the bloom pass real headroom on the lamps and wet highlights;
-            // the mobile profile keeps LDR to stay inside the GLES3 bandwidth budget.
-            target.allowHDR=!mobile;
+            // mobile driving retains LDR; the small room uses supported half-float HDR.
+            target.allowHDR=!mobile||(!driving&&SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBHalf));
             // Desktop keeps 4x MSAA under the FXAA pass: MSAA fixes geometry edges
             // that a post filter cannot reconstruct. Mobile stays on FXAA alone.
             target.allowMSAA=!mobile;
@@ -214,9 +214,10 @@ namespace TheLastBell.Cinematics
             grade.driving=driving;grade.mobile=mobile;grade.bloom=true;grade.enabled=true;
             // Stage gating per profile: reflections and the anamorphic streak are
             // desktop-only, the atmosphere march runs everywhere at quarter res.
-            grade.reflections=!mobile;grade.atmosphere=!mobile||!driving;grade.anamorphic=!mobile;
-            grade.wetSurfaces=!mobile;
-            grade.fogDensity=driving?.0035f:(mobile?.0105f:.0072f);grade.fogFalloff=.075f;grade.sunScatter=mobile?.45f:.62f;
+            // The room uses authored local lights and its cubemap, not outdoor screen overlays.
+            grade.reflections=driving&&!mobile;grade.atmosphere=driving&&!mobile;grade.anamorphic=driving&&!mobile;
+            grade.wetSurfaces=driving&&!mobile;
+            grade.fogDensity=driving?.0035f:0f;grade.fogFalloff=.075f;grade.sunScatter=mobile?.45f:.62f;
             if(driving) BindApproach();
             // Sample the authored pose first: the probes bake the lighting and emissive
             // state at t=0, so they must not capture pre-sample intensities.
@@ -327,25 +328,27 @@ namespace TheLastBell.Cinematics
             }
             if(!any)return;
             var go=new GameObject("Opening room reflection");go.transform.SetParent(transform,false);
-            go.transform.position=bounds.center;
+            // Exterior backdrop geometry must not pull the probe out of the office.
+            go.transform.position=cameraOrigin&&cameraForward
+                ?cameraOrigin.position+(cameraForward.position-cameraOrigin.position).normalized*1.6f:bounds.center;
             roomProbe=go.AddComponent<ReflectionProbe>();
             roomProbe.mode=ReflectionProbeMode.Realtime;
             roomProbe.refreshMode=ReflectionProbeRefreshMode.ViaScripting;
             roomProbe.timeSlicingMode=ReflectionProbeTimeSlicingMode.NoTimeSlicing;
             roomProbe.resolution=mobile?128:256;roomProbe.hdr=!mobile;roomProbe.boxProjection=true;
-            roomProbe.size=bounds.size+Vector3.one*.4f;
+            roomProbe.size=new Vector3(6.4f,3.2f,6.6f);
             roomProbe.nearClipPlane=.05f;roomProbe.farClipPlane=60f;
             roomProbe.clearFlags=ReflectionProbeClearFlags.SolidColor;
             roomProbe.backgroundColor=new Color(.021f,.026f,.032f);
             roomProbe.cullingMask=~0;
             roomProbe.importance=2;
-            roomProbe.intensity=1.08f;
+            roomProbe.intensity=.78f;
             roomProbe.RenderProbe();
             if(roomProbe.texture)
             {
                 RenderSettings.defaultReflectionMode=DefaultReflectionMode.Custom;
                 RenderSettings.customReflectionTexture=roomProbe.texture;
-                RenderSettings.reflectionIntensity=.93f;
+                RenderSettings.reflectionIntensity=.76f;
             }
         }
 

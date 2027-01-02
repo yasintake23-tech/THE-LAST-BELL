@@ -138,14 +138,17 @@ for i,o in enumerate([x for x in s.objects if x.type=='LIGHT' and not x.hide_ren
     # translation, deliberately no shadow on every street fixture.
     sun=l.type=='SUN'
     intensity=.46 if sun else min(2.2,max(.12,l.energy/95))
-    if 'Desk lamp amber pool' in name:intensity=1.38
-    if 'Cool storm bounce' in name:intensity=2.0
-    if 'Warm desk bounce' in name:intensity=.65
-    if 'Subtle room bounce' in name:intensity=.34
-    spot=l.type=='AREA' and ('Desk lamp' in name or 'Cool storm' in name or 'Street practical' in name or 'Warm desk bounce' in name or 'Subtle room bounce' in name)
+    if 'Desk lamp amber pool' in name:intensity=.84
+    if 'Cool storm bounce' in name:intensity=1.05
+    if 'Warm desk bounce' in name:intensity=.26
+    if 'Subtle room bounce' in name:intensity=.48
+    if 'Wall reflected soft fill' in name:intensity=.30
+    spot=l.type=='AREA' and ('Desk lamp' in name or 'Cool storm' in name or 'Street practical' in name or 'Warm desk bounce' in name or 'Subtle room bounce' in name or 'Wall reflected soft fill' in name)
     rng=1000 if sun else (13 if 'Street' in name else 6 if a.shot=='room' else 2.4)
+    if a.shot=='room':
+        rng=2.6 if 'Desk lamp amber pool' in name else 3.2 if 'Warm desk bounce' in name else 5.8 if 'Cool storm bounce' in name else 4.5
     lights.append(dict(prefix=prefix,name=name,directional=sun,
-        color=list(l.color),intensity=intensity,range=rng,spot=spot,spotAngle=115 if 'Cool storm' in name else 100 if 'Desk lamp' in name else 78,
+        color=list(l.color),intensity=intensity,range=rng,spot=spot,spotAngle=115 if 'Cool storm' in name else 105 if 'Desk lamp' in name else 125 if a.shot=='room' else 78,
         shadow=sun or 'Desk lamp amber pool' in name or 'Cool storm bounce' in name,
         flash='Cool storm bounce' in name,street='Street practical' in name))
 if a.shot=='room':
@@ -215,10 +218,10 @@ for i,m in enumerate(list(bpy.data.materials)):
         if 'leaves' in old.lower():tint=[.80,.80,.67,1]
     mode='opaque';alpha=1.;band=-1
     if 'automotive laminated' in old:mode='transparent';alpha=.09
-    elif 'Condensation /' in old:mode='window';alpha=.28
+    elif 'Condensation /' in old:mode='window';alpha=.76
     elif 'Reflective mirror glass' in old:mode='mirror';alpha=1
     elif 'Clock protective glass' in old:mode='transparent';alpha=.055
-    elif 'Clear beaded rainwater' in old:mode='transparent';alpha=.49;tint=[.30,.50,.72,1]
+    elif 'Clear beaded rainwater' in old:mode='transparent';alpha=.12;tint=[.24,.32,.39,1]
     elif 'Windshield water sweep sector' in old:
         mode='transparent';alpha=.55;band=int(old.split()[-1])
     elif bs and bs.inputs['Alpha'].is_linked:mode='cutout'

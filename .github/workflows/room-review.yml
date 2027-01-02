@@ -1,0 +1,112 @@
+name: Room visual review (no player build)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/chapter1-android-polish]
+    paths:
+      - '.github/workflows/room-review.yml'
+      - 'Tools/Cinematics/build_opening.py'
+      - 'Tools/Cinematics/export_realtime.py'
+      - 'Assets/Scripts/Cinematics/**'
+      - 'Assets/Editor/RealtimeOpeningBuilder.cs'
+      - 'Assets/CinematicRainGlass.shader'
+      - 'Assets/Resources/OpeningGrade.shader'
+
+permissions:
+  contents: read
+concurrency:
+  group: room-review-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  room-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - name: Prepare verified realtime opening input
+        uses: ./.github/actions/prepare-opening-runtime
+      - name: Restore Windows Unity Library cache
+        uses: actions/cache/restore@v4
+        with:
+          path: Library
+          key: unity-library-windows-shm-v3-${{ hashFiles('ProjectSettings/ProjectVersion.txt', 'Packages/manifest.json') }}
+          restore-keys: |
+            unity-library-windows-shm-v2-${{ hashFiles('ProjectSettings/ProjectVersion.txt', 'Packages/manifest.json') }}-
+            unity-library-windows-shm-v2-
+      - name: Increase Docker shared memory for Unity imports
+        run: |
+          set -euo pipefail
+          real_docker=$(command -v docker)
+          mkdir -p "$RUNNER_TEMP/tlb-docker-bin"
+          cat > "$RUNNER_TEMP/tlb-docker-bin/docker" <<'SH'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          real="${TLB_REAL_DOCKER:?}"
+          if [[ "${1:-}" == run || "${1:-}" == create ]]; then
+            sub="$1"; shift
+            args=()
+            while (($#)); do
+              case "$1" in
+                --shm-size) shift 2 ;;
+                --shm-size=*) shift ;;
+                *) args+=("$1"); shift ;;
+              esac
+            done
+            exec "$real" "$sub" --shm-size=8g "${args[@]}"
+          fi
+          exec "$real" "$@"
+          SH
+          chmod +x "$RUNNER_TEMP/tlb-docker-bin/docker"
+          echo "TLB_REAL_DOCKER=$real_docker" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/tlb-docker-bin" >> "$GITHUB_PATH"
+      - name: Capture real room frames (no APK or EXE)
+        uses: game-ci/unity-builder@v6
+        id: render
+        continue-on-error: true
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_LICENSING_SERVER: ${{ secrets.UNITY_LICENSING_SERVER }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          unityVersion: auto
+          cliVersion: v0.1.84
+          targetPlatform: StandaloneWindows64
+          buildMethod: TheLastBell.Editor.RealtimeOpeningBuilder.CaptureRoomReviewBatch
+          manualExit: true
+          allowDirtyBuild: true
+          containerRegistryImageVersion: '4'
+          customParameters: "-tlbRoomReviewSha ${{ github.sha }}"
+      - name: Require six current 1920x1080 Unity PNGs
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(cat Logs/RoomReview/success.sha)" = "$GITHUB_SHA"
+          python3 - <<'PY'
+          from pathlib import Path
+          import struct
+          for name in ('0012','0030','0180','0390','0654','mobile'):
+              path=Path('Logs/Screenshots') / ('RealtimeOpening_room_'+name+'.png')
+              data=path.read_bytes()
+              assert data[:8]==b'\x89PNG\r\n\x1a\n' and struct.unpack('>II',data[16:24])==(1920,1080), path
+              print(path, len(data))
+          PY
+      - name: Publish room frames
+        uses: actions/upload-artifact@v4
+        with:
+          name: Room-Review-${{ github.sha }}
+          path: Logs/Screenshots/RealtimeOpening_room_*.png
+          if-no-files-found: error
+      - name: Publish capture diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Room-Review-Logs-${{ github.sha }}
+          path: Logs/
+          if-no-files-found: warn

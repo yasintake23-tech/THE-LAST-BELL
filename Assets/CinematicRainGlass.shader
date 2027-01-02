@@ -129,6 +129,11 @@ Shader "TheLastBell/Cinematic Rain Glass"
                 // A freshly wiped strip is optically flat, so the world behind it
                 // reads sharper; the trailing edge of each blade catches the sky.
                 c+=cool*(under*.10*_WipeStrength);
+                // Fixed archive panes are frosted, unlike the swept windscreen.
+                // The opaque-looking mist is local to glass, not a full-screen overlay.
+                float fixedPane=1-step(.5,_WipeStrength);
+                c=lerp(c,_Color.rgb*.65+cool*(.11+.09*frost+.05*saturate(r)),fixedPane);
+                alpha=lerp(alpha,_Color.a*(.83+.16*frost)+saturate(r)*.035,fixedPane);
                 return fixed4(c,saturate(alpha));
             }
             ENDCG

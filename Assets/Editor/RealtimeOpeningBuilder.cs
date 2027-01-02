@@ -268,6 +268,25 @@ namespace TheLastBell.Editor
             tex=Texture(dir,s.normal,true);if(tex){m.SetTexture("_BumpMap",tex);m.EnableKeyword("_NORMALMAP");}
             tex=Texture(dir,s.packed,false,true);if(tex){m.SetTexture("_MetallicGlossMap",tex);if(foliage)m.SetFloat("_UsePacked",1);else if(!wet&&!window){m.SetFloat("_GlossMapScale",1);m.EnableKeyword("_METALLICGLOSSMAP");m.SetTexture("_OcclusionMap",tex);m.SetFloat("_OcclusionStrength",.85f);}}
             if(dir.EndsWith("/drive"))WeatherFinish(m,s,foliage,wet,window,mirror);
+            else if(dir.EndsWith("/room")&&!window&&!wet&&!mirror&&!foliage&&s.mode=="opaque")
+            {
+                string label=(s.label??"").ToLowerInvariant();
+                // Keep the real scanned albedo/normal/roughness. Only tame
+                // non-metallic indoor surfaces and avoid heavy imported AO.
+                if(label.Contains("skin")||label.Contains("face")||label.Contains("hand")||
+                    label.Contains("cloth")||label.Contains("denim")||label.Contains("fabric")||
+                    label.Contains("jacket")||label.Contains("shirt")||label.Contains("trousers"))
+                    WeatherFinish(m,s,false,false,false,false);
+                if(label.Contains("plaster")||label.Contains("wood")||label.Contains("walnut")||
+                    label.Contains("parquet")||label.Contains("paper")||label.Contains("leather"))
+                {
+                    m.SetFloat("_Metallic",0f);
+                    m.SetFloat("_GlossMapScale",.60f);
+                    m.SetFloat("_Glossiness",Mathf.Min(s.smoothness,.40f));
+                    m.SetFloat("_OcclusionStrength",.48f);
+                    m.SetFloat("_BumpScale",.80f);
+                }
+            }
             if(!window&&!wet&&!mirror&&!foliage&&!string.IsNullOrEmpty(s.height)){
                 var height=Texture(dir,s.height,false,true);
                 if(height){m.SetTexture("_ParallaxMap",height);m.SetFloat("_Parallax",ParallaxDepth(s.label));m.EnableKeyword("_PARALLAXMAP");}
@@ -447,8 +466,8 @@ namespace TheLastBell.Editor
                     light.type=l.directional?LightType.Directional:l.spot?LightType.Spot:LightType.Point;light.color=C(l.color);
                     if(l.spot){light.spotAngle=l.spotAngle;light.innerSpotAngle=l.spotAngle*.68f;}
                     light.intensity=l.intensity;light.range=l.range;light.shadows=l.shadow?LightShadows.Soft:LightShadows.None;
-                    light.shadowBias=.025f;light.shadowNormalBias=.13f;
-                    light.renderMode=l.shadow?LightRenderMode.ForcePixel:LightRenderMode.Auto;
+                    light.shadowBias=name=="room"?.018f:.025f;light.shadowNormalBias=name=="room"?.08f:.13f;
+                    light.renderMode=(l.shadow||name=="room")?LightRenderMode.ForcePixel:LightRenderMode.Auto;
                     lights.Add(new RealtimeOpeningShot.LightBinding{light=light,origin=Marker(motion,l.prefix+"_O"),
                         forward=Marker(motion,l.prefix+"_F"),up=Marker(motion,l.prefix+"_U"),intensity=l.intensity,flash=l.flash,street=l.street});
                 }
@@ -705,7 +724,7 @@ namespace TheLastBell.Editor
                 sum/count,min,max,100.0*black/count,100.0*white/count);
         }
 
-        public static void CaptureFrames(Camera camera,System.Text.StringBuilder log)
+        public static void CaptureFrames(Camera camera,System.Text.StringBuilder log,string onlyShot=null)
         {
             CaptureProblem=null;
             if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null||!camera){
@@ -723,7 +742,7 @@ namespace TheLastBell.Editor
             var tex=new Texture2D(1920,1080,TextureFormat.RGB24,false);
             try{
                 camera.targetTexture=rt;
-                foreach(string name in Shots){
+                foreach(string name in (onlyShot==null?Shots:new[]{onlyShot})){
                     GameObject instance=UnityEngine.Object.Instantiate(Load(name));
                     var shot=instance.GetComponent<RealtimeOpeningShot>();
                     try{
@@ -758,6 +777,57 @@ namespace TheLastBell.Editor
             }finally{
                 camera.targetTexture=originalTarget;camera.transform.SetPositionAndRotation(originalPosition,originalRotation);
                 RenderTexture.active=previousActive;UnityEngine.Object.DestroyImmediate(rt);UnityEngine.Object.DestroyImmediate(tex);
+            }
+        }
+
+        // Visual-only CI: the same generated room prefab and runtime camera as the player.
+        // No BuildPlayer, no drive prefab import, no saved gameplay scene mutation.
+        public static void CaptureRoomReviewBatch()
+        {
+            try
+            {
+                var args=Environment.GetCommandLineArgs();
+                int index=Array.IndexOf(args,"-tlbRoomReviewSha");
+                if(index<0||index+1>=args.Length||args[index+1].Length!=40)
+                    throw new BuildFailedException("Missing room review source SHA");
+                string marker="Logs/RoomReview/success.sha";
+                if(File.Exists(marker))File.Delete(marker);
+                if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)
+                    throw new BuildFailedException("Room review needs a real graphics device");
+                UnityEditor.SceneManagement.EditorSceneManager.NewScene(
+                    UnityEditor.SceneManagement.NewSceneSetup.EmptyScene,
+                    UnityEditor.SceneManagement.NewSceneMode.Single);
+                string src=Input+"/room",dst=Destination+"/room";
+                AssetDatabase.DeleteAsset(ResourceDir+"/Room.prefab");
+                if(Directory.Exists(dst))AssetDatabase.DeleteAsset(dst);
+                Directory.CreateDirectory(ResourceDir);
+                Directory.CreateDirectory(dst+"/textures");
+                Directory.CreateDirectory(dst+"/materials");
+                foreach(string file in Directory.GetFiles(src+"/textures"))
+                    File.Copy(file,dst+"/textures/"+Path.GetFileName(file),true);
+                File.Copy(src+"/environment.fbx",dst+"/environment.fbx",true);
+                File.Copy(src+"/motion.fbx",dst+"/motion.fbx",true);
+                AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+                BuildShot("room");
+                AssetDatabase.SaveAssets();
+                ValidateGeneratedShot("room");
+                var camera=new GameObject("Room review camera").AddComponent<Camera>();
+                var log=new System.Text.StringBuilder();
+                CaptureFrames(camera,log,"room");
+                UnityEngine.Object.DestroyImmediate(camera.gameObject);
+                Directory.CreateDirectory("Logs/RoomReview");
+                File.WriteAllText("Logs/RoomReview/capture.log",log.ToString());
+                if(!string.IsNullOrEmpty(CaptureProblem))throw new BuildFailedException(CaptureProblem);
+                foreach(string frame in new[]{"0012","0030","0180","0390","0654","mobile"})
+                    if(!File.Exists("Logs/Screenshots/RealtimeOpening_room_"+frame+".png"))
+                        throw new BuildFailedException("Missing room frame "+frame);
+                File.WriteAllText(marker,args[index+1]);
+                EditorApplication.Exit(0);
+            }
+            catch(Exception error)
+            {
+                Debug.LogException(error);
+                EditorApplication.Exit(1);
             }
         }
 
