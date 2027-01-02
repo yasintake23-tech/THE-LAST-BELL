@@ -77,6 +77,7 @@ namespace TheLastBell.Cinematics
         }
         private bool active, mobile, reduced;
         private AmbientMode previousAmbientMode;
+        private SphericalHarmonicsL2 previousAmbientProbe,roomAmbientProbe;
         private Color previousAmbient, previousFogColor, previousSkyColor,previousEquator,previousGround;
         private DefaultReflectionMode previousReflectionMode;
         private Texture previousReflection;
@@ -86,7 +87,8 @@ namespace TheLastBell.Cinematics
         private ShadowResolution previousShadowResolution;
         private int previousCascades, previousAntiAliasing;
         private bool previousRealtimeProbes;
-        private ReflectionProbe streetProbe, roomProbe;
+        private ReflectionProbe streetProbe;
+        private RenderTexture roomReflection;
         private GameObject dust;
         private Material dustMaterial;
         private static Texture2D dustTexture;
@@ -155,6 +157,7 @@ namespace TheLastBell.Cinematics
                 throw new InvalidOperationException("Opening animation, camera or model binding missing.");
             cameraTarget = target; mobile = isMobile; reduced = reducedFlash;
             previousAmbientMode=RenderSettings.ambientMode; previousAmbient=RenderSettings.ambientLight;
+            previousAmbientProbe=RenderSettings.ambientProbe;
             previousSky=RenderSettings.skybox; previousFog=RenderSettings.fog;
             previousSkyColor=RenderSettings.ambientSkyColor;previousEquator=RenderSettings.ambientEquatorColor;previousGround=RenderSettings.ambientGroundColor;
             previousReflectionMode=RenderSettings.defaultReflectionMode;previousReflection=RenderSettings.customReflectionTexture;previousReflectionIntensity=RenderSettings.reflectionIntensity;
@@ -172,11 +175,11 @@ namespace TheLastBell.Cinematics
                 savedWidth=ScalableBufferManager.widthScaleFactor;savedHeight=ScalableBufferManager.heightScaleFactor;
                 oldDynamic=target.allowDynamicResolution;target.allowDynamicResolution=true;
             }
-            RenderSettings.ambientMode=AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor=driving?new Color(.25f,.29f,.34f):new Color(.235f,.25f,.28f);
-            RenderSettings.ambientEquatorColor=driving?new Color(.16f,.17f,.18f):new Color(.17f,.18f,.19f);
-            RenderSettings.ambientGroundColor=driving?new Color(.105f,.11f,.10f):new Color(.11f,.105f,.10f);
-            QualitySettings.pixelLightCount=driving?(mobile?2:Mathf.Max(previousPixelLights,4)):Mathf.Max(previousPixelLights,mobile?4:6);
+            RenderSettings.ambientMode=driving?AmbientMode.Trilight:AmbientMode.Custom;
+            RenderSettings.ambientSkyColor=driving?new Color(.25f,.29f,.34f):new Color(.48f,.50f,.53f);
+            RenderSettings.ambientEquatorColor=driving?new Color(.16f,.17f,.18f):new Color(.44f,.42f,.39f);
+            RenderSettings.ambientGroundColor=driving?new Color(.105f,.11f,.10f):new Color(.34f,.30f,.26f);
+            QualitySettings.pixelLightCount=driving?(mobile?2:Mathf.Max(previousPixelLights,4)):Mathf.Max(previousPixelLights,mobile?5:7);
             QualitySettings.shadows=ShadowQuality.All;
             QualitySettings.shadowResolution=mobile?ShadowResolution.Medium:ShadowResolution.VeryHigh;
             QualitySettings.shadowDistance=driving?(mobile?28:70):15;
@@ -184,7 +187,7 @@ namespace TheLastBell.Cinematics
             // Camera allowMSAA only permits MSAA; the quality level selects it. 8x keeps
             // the thin scanned foliage and wiper silhouettes from sparking at 1080p.
             previousAntiAliasing=QualitySettings.antiAliasing;QualitySettings.antiAliasing=mobile?0:8;
-            previousRealtimeProbes=QualitySettings.realtimeReflectionProbes;QualitySettings.realtimeReflectionProbes=true;
+            previousRealtimeProbes=QualitySettings.realtimeReflectionProbes;QualitySettings.realtimeReflectionProbes=driving;
             // The district surfaces now import at their authored resolution; streaming keeps
             // only the mips each view distance needs resident, so 2K maps stay affordable.
             QualitySettings.streamingMipmapsActive=true;
@@ -219,10 +222,12 @@ namespace TheLastBell.Cinematics
             grade.wetSurfaces=driving&&!mobile;
             grade.fogDensity=driving?.0035f:0f;grade.fogFalloff=.075f;grade.sunScatter=mobile?.45f:.62f;
             if(driving) BindApproach();
+            else ConfigureRoomAmbient();
             // Sample the authored pose first: the probes bake the lighting and emissive
             // state at t=0, so they must not capture pre-sample intensities.
             CreateWeather();CreateInteriorDust();Sample(0);
-            BakeStreetReflection();BakeRoomReflection();ApplyEmissiveGI();
+            if(driving){BakeStreetReflection();ApplyEmissiveGI();}
+            else CaptureRoomReflection();
         }
 
         // Dust in the desk-light beam: real particles, not a screen-space overlay.
@@ -314,41 +319,83 @@ namespace TheLastBell.Cinematics
             }
         }
 
-        // The room is enclosed, so the skybox is the wrong reflection source: a
-        // probe captured from the real interior puts the lamp, the window and the
-        // furniture back into the brass, the glass and the phone handset.
-        private void BakeRoomReflection()
+        // Authored directional diffuse bounce, independent of the asynchronous
+        // Enlighten environment update or light probes inherited from gameplay.
+        // The low-frequency field is an approximation of window/wall/desk
+        // irradiance; local shadowing is still from actual scene lights.
+        private void ConfigureRoomAmbient()
+        {
+            roomAmbientProbe=new SphericalHarmonicsL2();
+            roomAmbientProbe.AddAmbientLight(new Color(.14f,.135f,.13f));
+            Vector3 towardWindow=(cameraForward.position-cameraOrigin.position).normalized;
+            roomAmbientProbe.AddDirectionalLight(towardWindow,new Color(.70f,.82f,1f),.24f);
+            roomAmbientProbe.AddDirectionalLight(-towardWindow,new Color(1f,.85f,.69f),.18f);
+            roomAmbientProbe.AddDirectionalLight(Vector3.up,new Color(.93f,.89f,.82f),.16f);
+            RenderSettings.ambientProbe=roomAmbientProbe;
+        }
+
+        // Isolate the room cubemap from the player camera and the realtime
+        // ReflectionProbe scheduler. The previous 256/128 probe path coincided
+        // with a resolution-dependent opaque square in the review frames. Capture
+        // actual scene geometry once, into a dedicated cube target with mips.
+        // This is a local environment reflection, not ray tracing or baked GI.
+        private void CaptureRoomReflection()
         {
             if(driving)return;
-            var bounds=new Bounds();bool any=false;
-            foreach(var r in GetComponentsInChildren<Renderer>(true))
+            var savedActive=RenderTexture.active;
+            var savedTarget=cameraTarget.targetTexture;
+            var captureObject=new GameObject("Opening isolated room cubemap camera");
+            captureObject.transform.SetParent(transform,false);
+            try
             {
-                if(!r||!r.enabled||r.GetComponent<ParticleSystemRenderer>())continue;
-                if(!any){bounds=r.bounds;any=true;}else bounds.Encapsulate(r.bounds);
+                // A review camera may already have a 1080p target; never let the
+                // cubemap path inherit that render surface or active framebuffer.
+                cameraTarget.targetTexture=null;
+                RenderTexture.active=null;
+                captureObject.transform.position=cameraOrigin.position+
+                    (cameraForward.position-cameraOrigin.position).normalized*1.6f;
+                captureObject.transform.rotation=Quaternion.identity;
+                var capture=captureObject.AddComponent<Camera>();
+                capture.enabled=false;
+                capture.clearFlags=CameraClearFlags.SolidColor;
+                capture.backgroundColor=new Color(.065f,.07f,.08f);
+                capture.cullingMask=cameraTarget.cullingMask;
+                capture.nearClipPlane=.05f;capture.farClipPlane=25f;
+                capture.allowHDR=SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBHalf);
+                capture.allowMSAA=false;
+                capture.depthTextureMode=DepthTextureMode.None;
+                int size=mobile?64:128;
+                var format=capture.allowHDR?RenderTextureFormat.ARGBHalf:RenderTextureFormat.ARGB32;
+                roomReflection=new RenderTexture(size,size,24,format){
+                    name="Opening room isolated environment",
+                    dimension=TextureDimension.Cube,
+                    useMipMap=true,autoGenerateMips=false,
+                    antiAliasing=1,filterMode=FilterMode.Trilinear,
+                    wrapMode=TextureWrapMode.Clamp
+                };
+                RenderSettings.reflectionIntensity=0f; // avoid stale exterior reflection inside the capture
+                if(roomReflection.Create()&&capture.RenderToCubemap(roomReflection,63)){
+                    roomReflection.GenerateMips();
+                    RenderSettings.defaultReflectionMode=DefaultReflectionMode.Custom;
+                    RenderSettings.customReflectionTexture=roomReflection;
+                    RenderSettings.reflectionIntensity=.66f;
+                }else{
+                    Debug.LogWarning("[RealtimeOpening] room cubemap unavailable; using direct lighting without exterior reflections.");
+                    roomReflection.Release();Release(roomReflection);roomReflection=null;
+                }
             }
-            if(!any)return;
-            var go=new GameObject("Opening room reflection");go.transform.SetParent(transform,false);
-            // Exterior backdrop geometry must not pull the probe out of the office.
-            go.transform.position=cameraOrigin&&cameraForward
-                ?cameraOrigin.position+(cameraForward.position-cameraOrigin.position).normalized*1.6f:bounds.center;
-            roomProbe=go.AddComponent<ReflectionProbe>();
-            roomProbe.mode=ReflectionProbeMode.Realtime;
-            roomProbe.refreshMode=ReflectionProbeRefreshMode.ViaScripting;
-            roomProbe.timeSlicingMode=ReflectionProbeTimeSlicingMode.NoTimeSlicing;
-            roomProbe.resolution=mobile?128:256;roomProbe.hdr=!mobile;roomProbe.boxProjection=true;
-            roomProbe.size=new Vector3(6.4f,3.2f,6.6f);
-            roomProbe.nearClipPlane=.05f;roomProbe.farClipPlane=60f;
-            roomProbe.clearFlags=ReflectionProbeClearFlags.SolidColor;
-            roomProbe.backgroundColor=new Color(.021f,.026f,.032f);
-            roomProbe.cullingMask=~0;
-            roomProbe.importance=2;
-            roomProbe.intensity=.78f;
-            roomProbe.RenderProbe();
-            if(roomProbe.texture)
+            catch(Exception error)
             {
-                RenderSettings.defaultReflectionMode=DefaultReflectionMode.Custom;
-                RenderSettings.customReflectionTexture=roomProbe.texture;
-                RenderSettings.reflectionIntensity=.76f;
+                Debug.LogWarning("[RealtimeOpening] isolated room cubemap failed: "+error.Message);
+                if(roomReflection){roomReflection.Release();Release(roomReflection);roomReflection=null;}
+                RenderSettings.reflectionIntensity=0f;
+            }
+            finally
+            {
+                cameraTarget.targetTexture=savedTarget;
+                RenderTexture.active=savedActive;
+                RenderSettings.ambientProbe=roomAmbientProbe;
+                Release(captureObject);
             }
         }
 
@@ -416,6 +463,7 @@ namespace TheLastBell.Cinematics
                 // courtyard overcast sky only takes over once the car reaches it.
                 if(arrivalSky && arrival>.55f && RenderSettings.skybox!=arrivalSky)RenderSettings.skybox=arrivalSky;
             }
+            if(!driving)RenderSettings.ambientProbe=roomAmbientProbe;
             foreach(var b in lights)
             {
                 if(!b.light)continue;
@@ -428,8 +476,8 @@ namespace TheLastBell.Cinematics
                 b.light.intensity=b.intensity*(1+.45f*pulse);
                 // A practical bulb is never perfectly steady; a slow ripple keeps
                 // the interior from reading as a flat CG render.
-                if(!driving && !b.street && b.light.type!=LightType.Directional)
-                    b.light.intensity=b.intensity*(1+.035f*Mathf.Sin(time*7.3f)+.02f*Mathf.Sin(time*17.1f));
+                if(!driving && b.light.name.Contains("Desk lamp amber pool"))
+                    b.light.intensity=b.intensity*(1+.012f*Mathf.Sin(time*7.3f)+.006f*Mathf.Sin(time*17.1f));
                 if(driving && b.light.type==LightType.Directional){
                     b.light.transform.rotation=Quaternion.Slerp(b.light.transform.rotation,approach.transform.rotation*Quaternion.Euler(45,-18,0),arrival);
                     b.light.color=Color.Lerp(new Color(1,.82f,.64f),new Color(.72f,.75f,.81f),arrival);
@@ -527,12 +575,14 @@ namespace TheLastBell.Cinematics
             QualitySettings.shadowDistance=previousShadowDistance;QualitySettings.shadowResolution=previousShadowResolution;
             QualitySettings.shadowCascades=previousCascades;QualitySettings.antiAliasing=previousAntiAliasing;QualitySettings.realtimeReflectionProbes=previousRealtimeProbes;
             if(streetProbe)Release(streetProbe.gameObject);streetProbe=null;
+            if(roomReflection){roomReflection.Release();Release(roomReflection);roomReflection=null;}
             if(dust)Release(dust);dust=null;
             if(dustMaterial)Release(dustMaterial);dustMaterial=null;
             QualitySettings.streamingMipmapsActive=previousStreamingActive;
             QualitySettings.streamingMipmapsMemoryBudget=previousStreamingBudget;
             RenderSettings.skybox=previousSky;RenderSettings.fog=previousFog;RenderSettings.fogColor=previousFogColor;
             RenderSettings.fogDensity=previousFogDensity;RenderSettings.fogMode=previousFogMode;
+            if(!driving)RenderSettings.ambientProbe=previousAmbientProbe;
             if(mirrorMaterials!=null)foreach(var m in mirrorMaterials)if(m)m.mainTexture=null;
             if(mirrorCamera){mirrorCamera.targetTexture=null;Release(mirrorCamera.gameObject);}
             if(mirrorTexture){mirrorTexture.Release();Release(mirrorTexture);}

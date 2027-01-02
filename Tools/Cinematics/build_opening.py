@@ -454,7 +454,7 @@ cloth=mat('Coarse wool',(.052,.045,.038),.88,0,55)
 plaster=scanned('Aged cracked plaster',OPEN/'Cracked_Wall_2k_Color.jpg',OPEN/'Cracked_Wall_2k_nor_gl.jpg',tile=(.65,.65,.65),roughness=.81)
 lower=texture_set('Weathered blue-green painted plaster','Plaster007',.84,(.75,.75,.75),(.16,.26,.26))
 floor_mats=[texture_set('Scanned oak parquet '+str(i),'Wood035',.38,(1.15,3.6,1.6),(.41+i*.035,.35+i*.025,.31+i*.018)) for i in range(5)]
-room_plaster=poly_scan('Scanned damaged aged plaster','damaged_plaster',(.29,.29,.29),(.72,.68,.61))
+room_plaster=poly_scan('Scanned damaged aged plaster','damaged_plaster',(.45,.45,.45),(.86,.82,.76))
 glass=mat('Wet glass transmission',(.9,.95,1),.08)
 gp=glass.node_tree.nodes.get('Principled BSDF'); gp.inputs['Transmission Weight'].default_value=1; gp.inputs['IOR'].default_value=1.45
 
@@ -487,9 +487,9 @@ def desk_room():
 
     # Reference coordinates: foreground desk at left, rear wall window at right, door to left, archive right.
     box('Floor structural slab',(0,0,-.112),(5.9,5.9,.20),woodDark,bevel=0)
-    floor=poly_scan('Scanned herringbone parquet','herringbone_parquet',(.55,.55,.55),(.53,.45,.39))
+    floor=poly_scan('Scanned herringbone parquet','herringbone_parquet',(.85,.85,.85),(.78,.68,.57))
     box('Continuous scanned herringbone oak',(0,0,-.018),(5.89,5.89,.036),floor,bevel=0)
-    box('Ceiling',(0,0,3.15),(6,6,.18),mat('Darker aged ceiling plaster',(.12,.12,.11),.86,0,6),bevel=0)
+    box('Ceiling',(0,0,3.15),(6,6,.18),mat('Darker aged ceiling plaster',(.28,.26,.23),.89,0,6),bevel=0)
     for x in (-2.95,2.95):
         box('Side plaster wall',(x,0,1.55),(.18,6,3.1),room_plaster,bevel=0)
         box('Lower painted wall',(x+(.097 if x<0 else -.097),0,.56),(.012,6,1.10),lower,bevel=0)
@@ -502,6 +502,9 @@ def desk_room():
     box('Window right masonry jamb',(2.82,2.95,1.84),(.18,.18,2.02),plaster,bevel=0)
     for x,w in [(-1.93,2.12),(.97,3.84)]: box('Back lower paint',(x,2.847,.50),(w,.014,1.0),lower,bevel=0)
     for x in (-2.83,2.83): box('Skirting board',(x,0,.075),(.05,5.75,.15),woodDark,bevel=.008)
+    box('Rear wall timber skirting',(0,2.815,.075),(5.7,.045,.15),woodDark,bevel=.008)
+    # A continuous narrow timber rail gives the two-tone paint an architectural edge.
+    box('Rear dado rail',(-1.93,2.827,1.01),(2.12,.04,.049),wood,bevel=.007)
     # Paneled timber door, hardware, coat and hooks.
     box('Door frame',(-2.28,2.79,1.16),(1.02,.20,2.32),woodDark)
     box('Door leaf',(-2.28,2.66,1.10),(.86,.10,2.18),wood)
@@ -538,9 +541,11 @@ def desk_room():
     line('Clock minute hand',(-1.57,2.653,2.56),(-1.58,2.653,2.71),.003,black)
     sphere('Clock spindle',(-1.57,2.649,2.56),(.009,.006,.009),brass)
     # Four drawer filing cabinet plus independent handles and label plates.
-    cabinet=(-.72,2.37); box('Filing enclosure',(cabinet[0],cabinet[1],.89),(.57,.61,1.78),steel)
+    cabinet=(-.72,2.37)
+    painted_steel=mat('Aged matte olive-grey filing paint',(.25,.28,.25),.64,.08,12)
+    box('Filing enclosure',(cabinet[0],cabinet[1],.89),(.57,.61,1.78),painted_steel)
     for i in range(4):
-        z=.24+i*.43; box('Individual filing drawer',(cabinet[0],2.04,z),(.53,.055,.405),steel)
+        z=.24+i*.43; box('Individual filing drawer',(cabinet[0],2.04,z),(.53,.055,.405),painted_steel)
         box('Brass label frame',(cabinet[0],2.001,z+.10),(.115,.02,.058),brass); box('Paper label',(cabinet[0],1.989,z+.10),(.092,.014,.038),paper)
         tube('Drawer pull',[(cabinet[0]-.09,2.006,z),(cabinet[0]-.08,1.96,z),(cabinet[0]+.08,1.96,z),(cabinet[0]+.09,2.006,z)],.014,steel)
     downloaded_model('potted_plant_02','Scanned archive potted plant',(-.73,2.37,1.78),(.62,.56,.69))
@@ -633,9 +638,9 @@ def desk_room():
         for frame in range(1,1081,3):
             t=frame/30; u=(t+phase)%period/period
             key(q,frame,(x+drift*u,y,z+1.1-2.6*u))
-    windowLight=light('Cool storm bounce','AREA',(1.20,2.65,1.95),92,(.72,.83,.98),(-.43,-.55,1.16),2.8)
+    windowLight=light('Cool storm bounce','AREA',(1.20,2.65,1.95),118,(.70,.82,.97),(-.43,-.55,1.16),2.8)
     windowLight.visible_glossy=False
-    light('Soft exterior light','AREA',(1.5,3.34,2.3),32,(.64,.71,.80),(1.1,2.6,1.5),2.8)
+    light('Soft exterior light','AREA',(1.5,3.34,2.3),38,(.64,.71,.80),(1.1,2.6,1.5),2.8)
     for t,e in [(0,155),(8.35,155),(8.55,235 if not A.reduced_flash else 175),(8.72,165),(21,155),(21.8,225 if not A.reduced_flash else 155),(22.7,155),(29.15,155),(29.35,205 if not A.reduced_flash else 165),(29.52,155),(36,155)]:
         windowLight.data.energy=e;windowLight.data.keyframe_insert('energy',frame=round(t*30)+1)
     assetpath=AS/'Environment/Original/Props/Radiator_CastIron.fbx'
@@ -644,7 +649,7 @@ def desk_room():
     # Original commercial-use bookshelf using its real UVs and geometry.
     # Shelf elevations measured from source upward polygons, not guessed spacings.
     shelf=asset(MODELS,'wooden_bookshelf_worn','Worn oak archival bookshelf',(2.60,1.48,0),(1.92,.51,2.78),-pi/2)
-    covers=[mat('Archive book cover '+str(i),c,.70,0,24) for i,c in enumerate([(.08,.09,.07),(.12,.045,.03),(.19,.15,.1),(.05,.09,.14),(.19,.18,.15)])]
+    covers=[mat('Archive book cover '+str(i),c,.70,0,24) for i,c in enumerate([(.16,.19,.13),(.22,.075,.047),(.28,.21,.13),(.09,.15,.23),(.31,.29,.23)])]
     for i,z0s in enumerate([.39,.67,.96,1.28,1.66]):
         z=z0s*2.78/2.063
         rngb=random.Random(711+i)
@@ -706,11 +711,13 @@ def desk_room():
             if j: k=j*72+i; faces.append((k,j*72+(i+1)%72,(j-1)*72+(i+1)%72,k-72))
     mesh=bpy.data.meshes.new('Spun brass shade'); mesh.from_pydata(verts,[],faces); shade=bpy.data.objects.new('Curved brass desk shade',mesh); S.collection.objects.link(shade); mesh.materials.append(brass); shade.modifiers.new('Metal shell','SOLIDIFY').thickness=.003
     for f in mesh.polygons:f.use_smooth=True
-    sphere('Lamp filament bulb',(shadecenter[0],shadecenter[1],1.41),(.045,.045,.055),mat('Warm bulb',(.95,.58,.16),.2,emit=4))
-    light('Desk lamp amber pool','AREA',(shadecenter[0],shadecenter[1],1.39),38,(1,.83,.64),(-1.0,.20,.83),.24)
-    light('Warm desk bounce','AREA',(-1.30,-.25,1.05),22,(1,.84,.70),(-.4,.1,1.25),.90)
-    light('Subtle room bounce','AREA',(-2,-1.9,2.55),28,(.79,.84,.92),(-.43,-.45,1.25),2.1)
-    light('Wall reflected soft fill','AREA',(1.9,-1.65,2.10),22,(.80,.85,.92),(-.43,-.45,1.25),2.0)
+    sphere('Lamp filament bulb',(shadecenter[0],shadecenter[1],1.41),(.045,.045,.055),mat('Warm bulb',(1,.81,.52),.25,emit=2.0))
+    light('Desk lamp amber pool','AREA',(shadecenter[0],shadecenter[1],1.39),65,(1,.82,.59),(-1.0,.20,.83),.23)
+    light('Warm desk bounce','AREA',(-1.30,-.25,1.05),37,(1,.84,.68),(-.4,.1,1.25),1.20)
+    light('Subtle room bounce','AREA',(-2,-1.9,2.55),64,(.92,.89,.81),(-1.7,2.3,1.2),2.1)
+    light('Wall reflected soft fill','AREA',(1.9,-1.65,2.10),42,(.80,.87,.98),(-.43,-.45,1.25),2.0)
+    # Broad warm ceiling bounce, separate from the localized practical pool.
+    light('Ceiling reflected ambient fill','AREA',(.1,.25,2.85),38,(.96,.86,.73),(.1,.50,.20),2.6)
     # Bakelite rotary phone, 10 individual dial holes and number plate.
     phone=(-.10,-.28,.85)
     base=empty('Rotary telephone',phone)

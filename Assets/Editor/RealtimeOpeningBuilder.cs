@@ -446,6 +446,12 @@ namespace TheLastBell.Editor
                         if(surface.rainBand>=0)rain.Add(new RealtimeOpeningShot.RainBinding{renderer=renderer,slot=i,band=surface.rainBand,color=material.color});
                     }
                     renderer.sharedMaterials=slots;
+                    if(name=="room"){
+                        // The generated opening is not part of the gameplay lightmap/probe
+                        // volume. Use the room's explicit ambient/environment field instead.
+                        renderer.lightProbeUsage=LightProbeUsage.Off;
+                        renderer.reflectionProbeUsage=ReflectionProbeUsage.Off;
+                    }
                     if(slots.All(m=>surfaces[m.name].mode=="transparent"||surfaces[m.name].mode=="window"))renderer.shadowCastingMode=ShadowCastingMode.Off;
                     if(renderer is SkinnedMeshRenderer skin)skin.updateWhenOffscreen=true;
                 }
@@ -467,6 +473,7 @@ namespace TheLastBell.Editor
                     if(l.spot){light.spotAngle=l.spotAngle;light.innerSpotAngle=l.spotAngle*.68f;}
                     light.intensity=l.intensity;light.range=l.range;light.shadows=l.shadow?LightShadows.Soft:LightShadows.None;
                     light.shadowBias=name=="room"?.018f:.025f;light.shadowNormalBias=name=="room"?.08f:.13f;
+                    if(name=="room"&&l.shadow)light.shadowStrength=.72f;
                     light.renderMode=(l.shadow||name=="room")?LightRenderMode.ForcePixel:LightRenderMode.Auto;
                     lights.Add(new RealtimeOpeningShot.LightBinding{light=light,origin=Marker(motion,l.prefix+"_O"),
                         forward=Marker(motion,l.prefix+"_F"),up=Marker(motion,l.prefix+"_U"),intensity=l.intensity,flash=l.flash,street=l.street});
@@ -756,7 +763,8 @@ namespace TheLastBell.Editor
                         }
                         float[] times=name=="room"?new[]{.4f,1f,6f,13f,21.8f}:new[]{1f,5f,10f,15f,20f,23.6f,27f,29.9f};
                         foreach(float time in times){
-                            shot.Sample(time);camera.Render();RenderTexture.active=rt;
+                            shot.Sample(time);if(name=="room")RenderTexture.active=null;
+                            camera.Render();RenderTexture.active=rt;
                             tex.ReadPixels(new Rect(0,0,1920,1080),0,0);tex.Apply();
                             string path=$"Logs/Screenshots/RealtimeOpening_{name}_{Mathf.RoundToInt(time*30):D4}.png";
                             File.WriteAllBytes(path,tex.EncodeToPNG());
@@ -768,6 +776,7 @@ namespace TheLastBell.Editor
                     shot=instance.GetComponent<RealtimeOpeningShot>();
                     try{
                         shot.Begin(camera,false,true);shot.Sample(name=="room"?13f:1f);
+                        if(name=="room")RenderTexture.active=null;
                         camera.Render();RenderTexture.active=rt;tex.ReadPixels(new Rect(0,0,1920,1080),0,0);tex.Apply();
                         string path=$"Logs/Screenshots/RealtimeOpening_{name}_mobile.png";
                         File.WriteAllBytes(path,tex.EncodeToPNG());

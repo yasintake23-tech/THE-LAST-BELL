@@ -202,19 +202,21 @@ namespace TheLastBell.Cinematics
             // Preserve the entire drive profile and gameplay overrides.
             if (!driving)
             {
-                p.exposure = mobile ? 1.09f : 1.12f;
-                p.tonemap = .92f;
-                p.saturation = 1.06f;
+                p.exposure = mobile ? 1.38f : 1.42f;
+                p.tonemap = .72f;
+                p.saturation = 1.08f;
                 p.vibrance = .12f;
-                p.contrast = .08f;
-                p.bloomThreshold = 1.15f;
+                p.contrast = .035f;
+                p.bloomThreshold = 1.05f;
                 p.bloomKnee = .30f;
-                p.bloomIntensity = bloom ? (mobile ? .10f : .15f) : 0f;
+                p.bloomIntensity = bloom ? (mobile ? .14f : .19f) : 0f;
                 p.vignette = .07f;
                 p.grain = p.aberration = p.dof = p.wetness = p.haze = 0f;
-                p.sharpen = .03f;
-                p.warmShift = .07f;
-                p.ssaoIntensity = p.occlusion = p.contactLength = 0f;
+                p.sharpen = .055f;
+                p.warmShift = .12f;
+                p.ssaoRadius = .24f;
+                p.ssaoIntensity = occlusion ? .22f : 0f;
+                p.occlusion = p.contactLength = 0f;
             }
             return p;
         }

@@ -79,6 +79,26 @@ Shader "TheLastBell/Cinematic Rain Glass"
                 return max(trail*.55,bead)*step(_DropDensity,r);
             }
 
+            // Small, staggered drops and narrow irregular rivulets on fixed panes.
+            // World metre UVs keep their apparent scale coherent through each mullion.
+            float2 paneDrops(float2 uv,float2 density,float speed) {
+                float2 g=uv*density;
+                float col=floor(g.x);
+                float seed=hash(float2(col,density.y));
+                g.y+=_RainTime*speed*(.65+.70*seed)+seed*13.;
+                float2 cell=floor(g);
+                float2 p=frac(g);
+                float rand=hash(cell+float2(31.7,19.2));
+                float x=p.x-(.30+.40*hash(cell+7.13));
+                x+=.035*sin(12.*p.y+rand*6.28);
+                float bead=1.-smoothstep(.075,.17,length(float2(x,(p.y-.18)*1.6)));
+                float tailLength=.30+.52*rand;
+                float trail=(1.-smoothstep(.013,.037,abs(x)))*smoothstep(.18,.28,p.y)
+                    *(1.-smoothstep(tailLength,tailLength+.12,p.y));
+                float presence=step(.42,rand);
+                return float2(bead,trail)*presence;
+            }
+
             // How much water is left at sweep position x, given the cycle phase p.
             // Blades run out and back over the first 68% of the authored 1.8 s
             // cycle (build_opening.py drives the same sine), then park. Each
@@ -131,9 +151,17 @@ Shader "TheLastBell/Cinematic Rain Glass"
                 c+=cool*(under*.10*_WipeStrength);
                 // Fixed archive panes are frosted, unlike the swept windscreen.
                 // The opaque-looking mist is local to glass, not a full-screen overlay.
-                float fixedPane=1-step(.5,_WipeStrength);
-                c=lerp(c,_Color.rgb*.65+cool*(.11+.09*frost+.05*saturate(r)),fixedPane);
-                alpha=lerp(alpha,_Color.a*(.83+.16*frost)+saturate(r)*.035,fixedPane);
+                if(_WipeStrength<.5){
+                    float2 drops=paneDrops(uv,float2(25,9),.28);
+                    drops+=paneDrops(uv+float2(.37,.61),float2(43,15),.46)*.45;
+                    float condensation=saturate(.34+.22*sin(uv.y*5.1+sin(uv.x*3.4))
+                        +.12*sin(uv.x*8.1+uv.y*6.7)+.10*scan);
+                    float beads=saturate(drops.x);
+                    float rivulets=saturate(drops.y);
+                    c=_Color.rgb*(.57+.16*condensation)+cool*(.04+.065*condensation+
+                        .065*beads+.035*rivulets+.06*fres);
+                    alpha=_Color.a*(.53+.36*condensation)+.10*beads+.045*rivulets;
+                }
                 return fixed4(c,saturate(alpha));
             }
             ENDCG

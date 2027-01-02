@@ -12,6 +12,7 @@ on:
       - 'Assets/Editor/RealtimeOpeningBuilder.cs'
       - 'Assets/CinematicRainGlass.shader'
       - 'Assets/Resources/OpeningGrade.shader'
+      - 'Tools/CI/check_room_review.py'
 
 permissions:
   contents: read
@@ -103,6 +104,8 @@ jobs:
           name: Room-Review-${{ github.sha }}
           path: Logs/Screenshots/RealtimeOpening_room_*.png
           if-no-files-found: error
+      - name: Check exposure and black window rectangles
+        run: python3 Tools/CI/check_room_review.py Logs/Screenshots --report Logs/RoomReview/quality.json
       - name: Publish capture diagnostics
         if: always()
         uses: actions/upload-artifact@v4
